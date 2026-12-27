@@ -188,7 +188,8 @@ static DESKTOP: std::sync::Mutex<()> = std::sync::Mutex::new(());
 #[ignore = "uses the real desktop"]
 fn whole_program() {
     let _desktop = DESKTOP.lock();
-    unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2).unwrap() };
+    // Fails if another test already set it.
+    let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     let dir = std::env::temp_dir().join(format!("toysrust-live-{}", std::process::id()));
     let on = |awake: bool, cross: bool| json!({"enabled": {"AlwaysOnTop": true, "Awake": awake, "ColorPicker": true, "FindMyMouse": true, "MouseHighlighter": true, "MousePointerCrosshairs": cross, "FancyZones": false}, "keep": "me"});
     let child = Command::new(env!("CARGO_BIN_EXE_toysrust"));
@@ -390,7 +391,8 @@ impl Drop for Held {
 #[ignore = "uses the real desktop"]
 fn fancy_zones() {
     let _desktop = DESKTOP.lock();
-    unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2).unwrap() };
+    // Fails if another test already set it.
+    let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     let dir = std::env::temp_dir().join(format!("toysrust-live-zones-{}", std::process::id()));
     let write = |path: &str, v: Value| {
         let p = dir.join(path);
@@ -503,7 +505,8 @@ fn fancy_zones() {
     unsafe { SendInput(&[INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi } }], size_of::<INPUT>() as i32) };
     pump(600);
     let px = shot(work, "zones-wheel");
-    assert_eq!((at(&px, 25), at(&px, 45)), (0xFF8000, 0x102030), "first custom layout: 30 % and 70 %");
+    // The window is in the middle third, in front of the zones.
+    assert_eq!((at(&px, 25), at(&px, 80)), (0xFF8000, 0x102030), "first custom layout: 30 % and 70 %");
     event(EVENT_SYSTEM_MOVESIZEEND);
     until("window fills 30 %", || fills(0, 90));
 
