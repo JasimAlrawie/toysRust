@@ -3,6 +3,8 @@ pub mod color;
 pub mod input;
 pub mod glide;
 pub mod gdi;
+#[cfg(windows)]
+pub mod locksmith;
 pub mod logic;
 pub mod ocr;
 pub mod ocr_text;
@@ -22,5 +24,9 @@ pub mod comp;
 pub mod modules;
 #[cfg(windows)]
 pub mod paint;
+#[cfg(windows)]
+pub mod rename;
+#[cfg(windows)]
+pub mod resize;
 #[cfg(windows)]
 pub mod sys;
