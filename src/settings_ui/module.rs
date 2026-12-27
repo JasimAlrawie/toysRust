@@ -16,7 +16,7 @@ impl Settings {
     }
 
     /// Scrolls to what was searched for, if this is it.
-    fn reveal(&mut self, ui: &mut Ui, c: &Col, top: f32, i: usize, key: &str) {
+    pub(super) fn reveal(&mut self, ui: &mut Ui, c: &Col, top: f32, i: usize, key: &str) {
         if self.target.is_some_and(|t| t == (i, key)) {
             self.target = None;
             ui.scroll_to(id_of(1, "page"), (c.y - top - 80.).max(0.));
@@ -54,7 +54,11 @@ impl Settings {
         cards::intro(ui, c, Some(catalog::entry(i).picture), catalog::about(i), &links);
         self.error(ui, c);
         self.enable_card(ui, c, i);
-        self.fields(ui, c, top, i, false);
+        if ALL[i].key == crate::modules::mouse_without_borders::KEY {
+            self.mouse_without_borders(ui, c, top, i);
+        } else {
+            self.fields(ui, c, top, i, false);
+        }
     }
 
     pub(super) fn mouse(&mut self, ui: &mut Ui, c: &mut Col, top: f32) {

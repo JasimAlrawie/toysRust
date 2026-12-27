@@ -152,6 +152,18 @@ const LANGUAGES: &[(&str, Text)] = &[
 ];
 
 pub const PAGES: &[Page] = &[
+    // Drawn by `mwb.rs`; here for how the file is written and for the shortcuts.
+    Page {
+        key: "MouseWithoutBorders",
+        shape: Shape::Except(&["MachineMatrixString", "ToggleEasyMouseShortcut", "LockMachineShortcut", "Switch2AllPCShortcut", "ReconnectShortcut"]),
+        version: "1.1",
+        fields: &[
+            shortcut("ToggleEasyMouseShortcut", win(true, false, true, b'E'), "Turn Easy Mouse on or off", "Activar o desactivar Easy Mouse"),
+            shortcut("LockMachineShortcut", win(true, false, true, b'L'), "Lock all machines", "Bloquear todos los equipos"),
+            shortcut("Switch2AllPCShortcut", NO_KEYS, "Control all computers at once", "Controlar todos los equipos a la vez"),
+            shortcut("ReconnectShortcut", win(true, false, true, b'R'), "Try reconnecting when connection is lost", "Reintentar al perder la conexión"),
+        ],
+    },
     Page {
         key: "AlwaysOnTop",
         shape: Shape::AllWrapped,

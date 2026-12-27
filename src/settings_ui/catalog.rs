@@ -43,6 +43,7 @@ const ENTRIES: &[Entry] = &[
     entry!("Workspaces", || res("Shell_Workspaces.Content"), || res("Workspaces.ModuleDescription"), "Workspaces", "Workspaces", "Workspaces", Some(|| res("LearnMore_Workspaces.Text"))),
     entry!("GrabAndMove", || res("Shell_GrabAndMove.Content"), || res("GrabAndMove.ModuleDescription"), "GrabAndMove", "GrabAndMove", "GrabAndMove", Some(|| res("LearnMore_GrabAndMove.Text"))),
     mouse!("MouseJump", || res("MouseUtils_Enable_MouseJump.Header"), || res("MouseUtils_MouseJump.Description"), "MouseJump"),
+    entry!("MouseWithoutBorders", || res("Shell_MouseWithoutBorders.Content"), || res("MouseWithoutBorders.ModuleDescription"), "MouseWithoutBorders", "MouseWithoutBorders", "MouseWithoutBorders", Some(|| res("LearnMore_MouseWithoutBorders.Text"))),
     entry!("LightSwitch", || res("Shell_LightSwitch.Content"), || res("LightSwitch.ModuleDescription"), "LightSwitch", "LightSwitch", "LightSwitch", Some(|| res("LearnMore_LightSwitch.Text"))),
     entry!("TextExtractor", || res("Shell_TextExtractor.Content"), || res("TextExtractor.ModuleDescription"), "TextExtractor", "TextExtractor", "TextExtractor", Some(|| res("LearnMore_TextExtractor.Text"))),
     entry!("ZoomIt", || res("Shell_ZoomIt.Content"), || res("ZoomIt.ModuleDescription"), "ZoomIt", "ZoomIt", "ZoomIt", Some(|| res("LearnMore_ZoomIt.Text"))),
@@ -112,7 +113,7 @@ pub const GROUPS: [(Res, &str, &[Item]); 5] = {
     [
         (|| res("Shell_TopLevelSystemTools.Content"), "SystemTools", &[M("AdvancedPaste"), M("Awake"), M("ColorPicker"), M("LightSwitch"), M("Measure Tool"), M("Shortcut Guide"), M("TextExtractor"), M("ZoomIt")]),
         (|| res("Shell_TopLevelWindowsAndLayouts.Content"), "WindowingAndLayouts", &[M("AlwaysOnTop"), M("CropAndLock"), M("FancyZones"), M("GrabAndMove"), M("AltWindowCycle"), M("Workspaces")]),
-        (|| res("Shell_TopLevelInputOutput.Content"), "InputOutput", &[M("Keyboard Manager"), Mouse, M("QuickAccent")]),
+        (|| res("Shell_TopLevelInputOutput.Content"), "InputOutput", &[M("Keyboard Manager"), Mouse, M("MouseWithoutBorders"), M("QuickAccent")]),
         (|| res("Shell_TopLevelFileManagement.Content"), "FileManagement", &[M("File Locksmith"), M("Image Resizer"), M("NewPlus"), M("Peek"), M("PowerRename")]),
         (|| res("Shell_TopLevelAdvanced.Content"), "Advanced", &[M("CmdNotFound"), M("EnvironmentVariables"), M("Hosts"), M("RegistryPreview")]),
     ]

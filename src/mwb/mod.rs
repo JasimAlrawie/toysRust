@@ -5,3 +5,8 @@ pub mod clip;
 pub mod net;
 pub mod options;
 pub mod engine;
+
+/// Where the resident process says how each machine is doing, for the settings window.
+pub fn status_path(private: bool) -> std::path::PathBuf {
+    std::env::temp_dir().join(format!("toysrust-mwb-status{}.json", if private { "-private" } else { "" }))
+}

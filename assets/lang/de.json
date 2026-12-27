@@ -941,5 +941,21 @@
   "Path of a .wav file.": "Pfad einer .wav-Datei.",
   "2x": "2x",
   "3x": "3x",
-  "4x": "4x"
+  "4x": "4x",
+  "Connected" : "Verbunden",
+  "Control all computers at once" : "Alle Computer gleichzeitig steuern",
+  "Disabled" : "Deaktiviert",
+  "Error" : "Fehler",
+  "Hide" : "Ausblenden",
+  "Invalid security key" : "Ungültiger Sicherheitsschlüssel",
+  "Lock all machines" : "Alle Computer sperren",
+  "Move left" : "Nach links verschieben",
+  "Move right" : "Nach rechts verschieben",
+  "Not connected" : "Nicht verbunden",
+  "Not found" : "Nicht gefunden",
+  "Show" : "Anzeigen",
+  "This device" : "Dieses Gerät",
+  "Try reconnecting when connection is lost" : "Bei Verbindungsverlust neu verbinden",
+  "Turn Easy Mouse on or off" : "Easy Mouse ein- oder ausschalten",
+  "Type the device names; the arrows rearrange their order." : "Gerätenamen eingeben; die Pfeile ändern ihre Reihenfolge."
 }

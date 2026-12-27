@@ -941,5 +941,21 @@
   "Path of a .wav file.": ".wav 文件的路径。",
   "2x": "2x",
   "3x": "3x",
-  "4x": "4x"
+  "4x": "4x",
+  "Connected" : "已连接",
+  "Control all computers at once" : "同时控制所有电脑",
+  "Disabled" : "已禁用",
+  "Error" : "错误",
+  "Hide" : "隐藏",
+  "Invalid security key" : "安全密钥无效",
+  "Lock all machines" : "锁定所有计算机",
+  "Move left" : "左移",
+  "Move right" : "右移",
+  "Not connected" : "未连接",
+  "Not found" : "未找到",
+  "Show" : "显示",
+  "This device" : "本设备",
+  "Try reconnecting when connection is lost" : "连接丢失时尝试重新连接",
+  "Turn Easy Mouse on or off" : "打开或关闭 Easy Mouse",
+  "Type the device names; the arrows rearrange their order." : "输入设备名称；用箭头调整顺序。"
 }

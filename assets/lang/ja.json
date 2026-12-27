@@ -941,5 +941,21 @@
   "Path of a .wav file.": ".wav ファイルのパス。",
   "2x": "2x",
   "3x": "3x",
-  "4x": "4x"
+  "4x": "4x",
+  "Connected" : "接続済み",
+  "Control all computers at once" : "すべてのコンピューターを同時に操作",
+  "Disabled" : "無効",
+  "Error" : "エラー",
+  "Hide" : "非表示",
+  "Invalid security key" : "セキュリティ キーが正しくありません",
+  "Lock all machines" : "すべてのマシンをロック",
+  "Move left" : "左へ移動",
+  "Move right" : "右へ移動",
+  "Not connected" : "未接続",
+  "Not found" : "見つかりません",
+  "Show" : "表示",
+  "This device" : "このデバイス",
+  "Try reconnecting when connection is lost" : "接続が切れたら再接続する",
+  "Turn Easy Mouse on or off" : "Easy Mouse のオン/オフ",
+  "Type the device names; the arrows rearrange their order." : "デバイス名を入力します。矢印で順序を変更できます。"
 }

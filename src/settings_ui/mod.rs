@@ -8,6 +8,7 @@ mod home;
 mod host;
 mod model;
 mod module;
+mod mwb;
 mod pages;
 mod panel;
 mod perf;
@@ -199,12 +200,13 @@ pub struct Settings {
     mode: Mode,
     /// Text typed in a box and not saved yet: (module, field, text).
     pending: Option<(usize, &'static Field, String)>,
+    mwb: mwb::Form,
 }
 
 impl Settings {
     pub fn new(data: Data, host: HWND) -> Self {
         let mode = host::mode_of(&data.general);
-        Self { data, host, monitor: Default::default(), startup: None, host_page: Default::default(), page: Page::Home, groups: Default::default(), search: Default::default(), target: None, mode, pending: None }
+        Self { data, host, monitor: Default::default(), startup: None, host_page: Default::default(), page: Page::Home, groups: Default::default(), search: Default::default(), target: None, mode, pending: None, mwb: Default::default() }
     }
     fn flush(&mut self) {
         if let Some((i, f, text)) = self.pending.take()
