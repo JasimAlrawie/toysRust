@@ -11,6 +11,7 @@ mod find_my_mouse;
 mod grab_and_move;
 mod hide_cursor;
 mod highlighter;
+mod mouse_jump;
 mod window_cycle;
 
 /// What a module gets at creation. Timer ids and hook bits are derived from `index`.
@@ -108,6 +109,7 @@ pub const ALL: &[Info] = &[
     Info { key: "AutoHideCursor", title: "Auto Hide Cursor", default_on: false, create: |cx| Box::new(hide_cursor::HideCursor::new(cx)), signals: &[] },
     Info { key: "AltWindowCycle", title: "Alt Window Cycle", default_on: false, create: |cx| Box::new(window_cycle::WindowCycle::new(cx)), signals: &[] },
     Info { key: "GrabAndMove", title: "Grab And Move", default_on: false, create: |cx| Box::new(grab_and_move::GrabAndMove::new(cx)), signals: &[] },
+    Info { key: "MouseJump", title: "Mouse Jump", default_on: false, create: |cx| Box::new(mouse_jump::MouseJump::new(cx)), signals: &["MouseJumpEvent-aa0be051-3396-4976-b7ba-1a9cc7d236a5"] },
 ];
 
 pub fn index_of(key: &str) -> usize {

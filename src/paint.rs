@@ -69,6 +69,16 @@ impl Canvas {
         unsafe { self.target.FillRoundedRectangle(&shape, &self.brush(c)?) };
         Ok(())
     }
+    /// From the top left corner to the bottom right one.
+    pub fn gradient(&self, r: Rect, (from, to): (Argb, Argb)) -> Result<()> {
+        let stops = [D2D1_GRADIENT_STOP { position: 0., color: color(from) }, D2D1_GRADIENT_STOP { position: 1., color: color(to) }];
+        let ends = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES { startPoint: windows_numerics::Vector2 { x: r.left as f32, y: r.top as f32 }, endPoint: windows_numerics::Vector2 { x: r.right as f32, y: r.bottom as f32 } };
+        unsafe {
+            let stops = self.target.CreateGradientStopCollection(&stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)?;
+            self.target.FillRectangle(&rect(r), &self.target.CreateLinearGradientBrush(&ends, None, &stops)?);
+        }
+        Ok(())
+    }
     /// The line is centered on the edge of `r`.
     pub fn outline(&self, r: Rect, radius: f32, width: f32, c: Argb) -> Result<()> {
         let shape = D2D1_ROUNDED_RECT { rect: rect(r), radiusX: radius, radiusY: radius };
