@@ -1,6 +1,6 @@
 //! Entries in the Explorer context menu: verbs under `HKCU\Software\Classes`, which need no DLL and
 //! no rights. What to write is computed apart from writing it, so that it can be tested.
-use crate::{app::tr, file_windows::Tool, newplus, settings::{Props, Store}, sys};
+use crate::{app::tr, editors::Editor, file_windows::Tool, newplus, settings::{Props, Store}, sys};
 use serde_json::json;
 use std::{ffi::c_void, io, path::Path};
 use windows::{
@@ -9,7 +9,7 @@ use windows::{
 };
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Menu { Rename, Resize, Locksmith, NewPlus }
+pub enum Menu { Rename, Resize, Locksmith, NewPlus, Registry }
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Value { Text(String), Number(u32) }
@@ -21,7 +21,7 @@ pub struct Key { pub path: String, pub values: Vec<(&'static str, Value)> }
 const CLASSES: &str = "Software\\Classes\\";
 
 impl Menu {
-    pub const ALL: [Menu; 4] = [Menu::Rename, Menu::Resize, Menu::Locksmith, Menu::NewPlus];
+    pub const ALL: [Menu; 5] = [Menu::Rename, Menu::Resize, Menu::Locksmith, Menu::NewPlus, Menu::Registry];
 
     /// Everything this menu ever writes is inside these.
     fn roots(self) -> &'static [&'static str] {
@@ -31,6 +31,7 @@ impl Menu {
             Menu::Resize => &[r"SystemFileAssociations\image\shell\ToysRust.ImageResizer"],
             Menu::Locksmith => &[r"AllFilesystemObjects\shell\ToysRust.FileLocksmith", r"Drive\shell\ToysRust.FileLocksmith"],
             Menu::NewPlus => &[r"Directory\Background\shell\ToysRust.NewPlus"],
+            Menu::Registry => &[r"SystemFileAssociations\.reg\shell\ToysRust.RegistryPreview"],
         }
     }
 }
@@ -47,6 +48,12 @@ pub fn keys(menu: Menu, root: &Path, exe: &Path) -> Vec<Key> {
     if menu == Menu::NewPlus {
         return new_menu(root, &exe.to_string());
     }
+    if menu == Menu::Registry {
+        let path = menu.roots()[0];
+        let values = vec![("MUIVerb", Value::Text(tr("Preview with Registry Preview", "Ver con Vista previa del Registro").into())), ("Icon", Value::Text(format!("\"{exe}\",0")))];
+        let command = Value::Text(format!("\"{exe}\" {} \"%1\"", Editor::Registry.flag()));
+        return vec![Key { path: path.into(), values }, Key { path: format!("{path}\\command"), values: vec![("", command)] }];
+    }
     let (tool, title, icon, extended) = match menu {
         Menu::Rename => (
             Tool::Rename,
@@ -56,7 +63,7 @@ pub fn keys(menu: Menu, root: &Path, exe: &Path) -> Vec<Key> {
         ),
         Menu::Resize => (Tool::Resize, tr("Resize with Image Resizer", "Cambiar tamaño con Image Resizer"), true, false),
         Menu::Locksmith => (Tool::Locksmith, tr("Unlock with File Locksmith", "Desbloquear con File Locksmith"), true, flag(root, "File Locksmith", "file-locksmith-settings.json", "showInExtendedContextMenu", false)),
-        Menu::NewPlus => unreachable!("a submenu"),
+        Menu::NewPlus | Menu::Registry => unreachable!("written above"),
     };
     menu.roots().iter().flat_map(|path| {
         let mut values = vec![("MUIVerb", Value::Text(title.into())), ("MultiSelectModel", Value::Text("Player".into()))];
@@ -174,6 +181,8 @@ mod tests {
         for menu in Menu::ALL {
             assert!(keys(menu, &root, exe).iter().all(|k| menu.roots().iter().any(|r| k.path.starts_with(r))));
         }
+        let preview = keys(Menu::Registry, &root, exe);
+        assert_eq!(text(&preview[1], "").unwrap(), r#""C:\a b\toysrust.exe" --registry "%1""#);
         let templates = root.join("NewPlus").join("Templates");
         std::fs::create_dir_all(&templates).unwrap();
         std::fs::write(templates.join("A & B.txt"), b"").unwrap();

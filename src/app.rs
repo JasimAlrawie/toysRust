@@ -1,5 +1,5 @@
 //! The host: one thread, one message loop, one tray icon, one keyboard hook.
-use crate::{file_windows::{self, Tool}, gpo, modules::{self, ALL, Cx, Module}, settings::{Props, Store, is_enabled}, settings_ui::{self, Window}, shell_menu::{self, Menu}, sys::{self, Bind, Event}};
+use crate::{editors::{self, Editor}, file_windows::{self, Tool}, gpo, modules::{self, ALL, Cx, Module}, settings::{Props, Store, is_enabled}, settings_ui::{self, Window}, shell_menu::{self, Menu}, sys::{self, Bind, Event}};
 use serde_json::Value;
 use std::{fmt::Display, io::Write, path::PathBuf, rc::Rc, sync::OnceLock};
 use windows::{
@@ -338,7 +338,8 @@ pub fn run() {
             Some("--awake") => awake = Some(args.by_ref().map(|a| a.to_string_lossy().into_owned()).collect()),
             Some("--replace") if let Some(h) = args.next().and_then(|a| a.to_str()?.parse::<usize>().ok()) => replaced = Some(HWND(h as *mut _)),
             Some(flag) if let Some(t) = Tool::from_flag(flag) => tool = Some(t),
-            _ if tool.is_some() => paths.push(file_windows::fix_path(a)),
+            Some(flag) if let Some(e) = Editor::from_flag(flag) => window = Some(Window::Editor(e)),
+            _ if tool.is_some() || matches!(window, Some(Window::Editor(_))) => paths.push(file_windows::fix_path(a)),
             _ => return message(usage),
         }
     }
@@ -358,6 +359,8 @@ pub fn run() {
         prepare().and_then(|_| modules::awake_cli::run(&args, root, is_private))
     } else if let Some(tool) = tool {
         prepare().and_then(|_| file_windows::run(tool, paths, root, is_private, load_icon(icon_size())?))
+    } else if let Some(Window::Editor(e)) = window {
+        prepare().and_then(|_| editors::run(e, paths.pop(), root, is_private, load_icon(icon_size())?))
     } else if let Some(which) = window {
         prepare().and_then(|_| settings_ui::run(which, root, is_private, load_icon(icon_size())?, host))
     } else {

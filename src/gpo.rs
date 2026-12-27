@@ -16,7 +16,11 @@ fn configured(read: &impl Fn(bool, &str) -> Option<u32>, name: &str) -> Option<b
 
 /// The policy of one utility, or else the one for all of them.
 fn utility(read: &impl Fn(bool, &str) -> Option<u32>, key: &str) -> Option<bool> {
-    let name = if key == "Measure Tool" { "ScreenRuler".to_string() } else { key.replace(' ', "") };
+    let name = match key {
+        "Measure Tool" => "ScreenRuler".to_string(),
+        "Hosts" => "HostsFileEditor".to_string(),
+        _ => key.replace(' ', ""),
+    };
     configured(read, &format!("ConfigureEnabledUtility{name}")).or_else(|| configured(read, "ConfigureGlobalUtilityEnabledState"))
 }
 
@@ -53,6 +57,7 @@ mod tests {
         };
         assert_eq!(utility(&values, "Measure Tool"), Some(false));
         assert_eq!(utility(&values, "FancyZones"), Some(true));
+        assert_eq!(utility(&|_, name| (name == "ConfigureEnabledUtilityHostsFileEditor").then_some(1), "Hosts"), Some(true));
         assert_eq!(utility(&values, "Shortcut Guide"), Some(false));
         assert_eq!(utility(&|_, _| None, "Awake"), None);
     }
