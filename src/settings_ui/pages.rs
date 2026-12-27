@@ -1,5 +1,6 @@
 //! What each module's page shows. A module without an entry here still gets a page with its switch,
 //! so adding one is: an entry in `PAGES` with the property names and defaults of PowerToys.
+use super::Window;
 use crate::settings::Hotkey;
 
 pub type Text = (&'static str, &'static str);
@@ -18,6 +19,8 @@ pub enum Kind {
     Text,
     /// Excluded applications, one per line.
     Apps,
+    /// A button that opens a window of the module.
+    Open(Window),
 }
 
 pub struct Field {
@@ -414,10 +417,13 @@ pub const PAGES: &[Page] = &[
     Page {
         key: "Keyboard Manager",
         icon: '\u{E92E}',
-        desc: ("Applies the key changes made in PowerToys. They cannot be edited here yet.", "Aplica los cambios de teclas hechos en PowerToys. Aún no se pueden editar aquí."),
+        desc: ("Keys and shortcuts that do something else.", "Teclas y atajos que hacen otra cosa."),
         shape: Shape::Wrapped,
         version: "1",
-        fields: &[],
+        fields: &[
+            field("editor", ("Keys and shortcuts to remap", "Teclas y atajos reasignados"), Kind::Open(Window::Keyboard)),
+            shortcut("EditorShortcut", crate::modules::KEYBOARD_EDITOR_SHORTCUT, "Shortcut that opens the editor", "Atajo que abre el editor"),
+        ],
     },
     Page {
         key: "QuickAccent",

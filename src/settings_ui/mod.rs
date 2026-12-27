@@ -6,11 +6,11 @@ mod pages;
 mod panel;
 mod perf;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use crate::{
     app::{log_err, tr},
-    modules::ALL,
+    modules::{ALL, KeyboardEditor},
     settings::{Argb, Hotkey, Props, Store, is_enabled},
     sys,
     ui::{gfx::*, theme::{Mode, Theme}, widgets::*, window, *},
@@ -298,6 +298,7 @@ impl Settings {
                 ui.hotkey_width(h).max(150.)
             }
             Kind::Text => 240.,
+            Kind::Open(_) => 120.,
             Kind::Heading | Kind::Apps => 0.,
         };
         let row = Row { icon: None, title, desc, control, enabled: true };
@@ -344,6 +345,12 @@ impl Settings {
                 let value = p.str(f.key).unwrap_or("").to_string();
                 let typed = ui.text_box(id, at, &value, BoxOpts { mono: true, ..Default::default() });
                 self.typed(typed, i, f);
+                None
+            }
+            Kind::Open(which) => {
+                if ui.button(id, at, tr("Open", "Abrir"), None, crate::ui::widgets::Kind::Standard, true) {
+                    open_window(*which, &self.data.store.root, self.data.private, self.host);
+                }
                 None
             }
             Kind::Heading | Kind::Apps => None,
@@ -409,12 +416,16 @@ impl View for Settings {
 #[derive(Clone, Copy)]
 pub enum Window {
     Settings,
+    /// The editor of Keyboard Manager.
+    Keyboard,
     /// Next to this rectangle of the tray icon.
     Panel(RECT),
 }
 
 fn class_of(which: Window, private: bool) -> PCWSTR {
     match (which, private) {
+        (Window::Keyboard, false) => w!("ToysRust.Keyboard"),
+        (Window::Keyboard, true) => w!("ToysRust.Keyboard-private"),
         (Window::Settings, false) => w!("ToysRust.Settings"),
         (Window::Settings, true) => w!("ToysRust.Settings-private"),
         (Window::Panel(_), false) => w!("ToysRust.Panel"),
@@ -439,7 +450,12 @@ fn launch(arg: &[&str], root: &std::path::Path, private: bool, host: HWND) {
 
 /// Shows the settings, or brings them to the front if they are already open.
 pub fn open(root: &std::path::Path, private: bool, host: HWND) {
-    if let Ok(w) = unsafe { FindWindowW(class_of(Window::Settings, private), None) } {
+    open_window(Window::Settings, root, private, host);
+}
+
+/// Shows one of our windows, or brings it to the front if it is already open.
+pub fn open_window(which: Window, root: &std::path::Path, private: bool, host: HWND) {
+    if let Ok(w) = unsafe { FindWindowW(class_of(which, private), None) } {
         unsafe {
             if IsIconic(w).as_bool() {
                 let _ = ShowWindow(w, SW_RESTORE);
@@ -447,7 +463,15 @@ pub fn open(root: &std::path::Path, private: bool, host: HWND) {
             let _ = SetForegroundWindow(w);
         }
     } else {
-        launch(&["--settings"], root, private, host);
+        launch(&[argument(which)], root, private, host);
+    }
+}
+
+/// Command line that opens it; see `app::run`.
+fn argument(which: Window) -> &'static str {
+    match which {
+        Window::Keyboard => "--keyboard-editor",
+        _ => "--settings",
     }
 }
 
@@ -484,6 +508,10 @@ pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND)
             let mut view = Settings::new(data, host);
             view.startup = (!private).then(|| (autostart::enabled(), autostart::set as fn(bool) -> _));
             (options, Box::new(view))
+        }
+        Window::Keyboard => {
+            let options = window::Options { title: "Keyboard Manager".into(), size: (900., 680.), min: (600., 420.), ..options };
+            (options, Box::new(KeyboardEditor::new(data.store.root, private)))
         }
         Window::Panel(at) => (window::Options { size: panel::size(), min: panel::size(), flyout: Some(at), ..options }, Box::new(panel::Panel::new(data, host))),
     };
