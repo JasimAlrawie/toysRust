@@ -9,6 +9,7 @@ Referencia: PowerToys, commit `bc4e1883` (26-12-2026).
 | Always On Top | Falta el aviso al fijar ventanas de administrador. |
 | Awake | Se maneja desde un submenú del icono común. Faltan los tiempos personalizados, la vinculación a un proceso y la línea de comandos. |
 | Color Picker | Falta el editor: la acción "elegir y abrir editor" copia el color y cierra. Falta el nombre del color (`%Na`). |
+| FancyZones | El editor es por ahora un menú: aplica plantillas, diseños ya creados, número de zonas y separación, pero no dibuja diseños nuevos. Faltan la rotación de ventanas entre monitores (desactivada de serie) y el aviso al arrastrar ventanas de administrador. El cambio de escritorio virtual se comprueba al usarlo, no se vigila. |
 | Find My Mouse | – |
 | Mouse Highlighter | – |
 | Mouse Pointer Crosshairs | Falta el cursor deslizante. |
@@ -18,8 +19,8 @@ Referencia: PowerToys, commit `bc4e1883` (26-12-2026).
 
 Orden propuesto, por uso y por ahorro:
 
-1. **FancyZones**, el módulo con más peticiones de la comunidad.
-2. **Ventana de configuración e inicio con Windows**: sin ellas no se puede sustituir PowerToys del todo.
+1. **Ventana de configuración e inicio con Windows**: sin ellas no se puede sustituir PowerToys del todo.
+2. Editor gráfico de diseños de FancyZones.
 3. Keyboard Manager, Mouse Jump, Cursor Wrap, Mouse Button Lock, Auto Hide Cursor, Quick Accent, Shortcut Guide.
 4. Módulos pequeños: Text Extractor, Screen Ruler, Crop And Lock, Light Switch, Alt Window Cycle, Grab And Move, Power Display.
 5. Peek, PowerRename, Image Resizer, File Locksmith, New+, vistas previas del Explorador.
