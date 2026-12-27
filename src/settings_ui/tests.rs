@@ -222,3 +222,30 @@ pub(crate) mod capture {
         fs::remove_dir_all(root).unwrap();
     }
 }
+
+#[test]
+fn character_sets_and_appearance_have_their_own_controls() {
+    let root = temp("sets");
+    let page = |key| ALL.iter().position(|m| m.key == key).unwrap() + 1;
+    let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
+    view.page = page("QuickAccent");
+    let mut ui = start(&mut view, (1000., 4000.));
+    click(&mut ui, &mut view, tr("None", "Ninguno"));
+    click(&mut ui, &mut view, tr("Spanish", "Español"));
+    click(&mut ui, &mut view, tr("French", "Francés"));
+    let file = root.join("QuickAccent").join("settings.json");
+    assert_eq!(Store::read(&file).unwrap()["properties"]["selected_lang"], json!({"value": "FR,SP"}));
+    click(&mut ui, &mut view, tr("All", "Todos"));
+    assert_eq!(Store::read(&file).unwrap()["properties"]["selected_lang"], json!({"value": "ALL"}));
+    // The colors of a style of one's own only show when it is the style.
+    view.page = page("MouseJump");
+    ui.pass(&mut view);
+    let has = |ui: &Ui| ui.nodes.iter().any(|n| n.name.starts_with(tr("Bezel color", "Color del bisel")));
+    assert!(!has(&ui));
+    Store::write(&root.join("MouseJump").join("settings.json"), &json!({"properties": {"preview_type": {"value": "Custom"}}})).unwrap();
+    view.data.reload();
+    ui.pass(&mut view);
+    assert!(has(&ui), "{:?}", ui.nodes.iter().map(|n| &n.name).collect::<Vec<_>>());
+    assert!(ui.cut.is_empty(), "{:?}", ui.cut);
+    fs::remove_dir_all(root).unwrap();
+}

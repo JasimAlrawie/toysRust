@@ -223,8 +223,10 @@ impl Module for MouseJump {
         let side = |k: &str, d: i32| size[k].as_i64().map_or(d, |v| v.clamp(160, 16384) as i32);
         self.canvas = (side("width", 1600), side("height", 1200));
         self.kind = p.str("preview_type").unwrap_or_default().to_owned();
-        self.colors = ["background_color_1", "background_color_2", "border_color", "bezel_color", "screen_color_1", "screen_color_2"].map(|k| p.str(k).map(str::to_owned));
-        self.sizes = ["border_thickness", "border_3d_depth", "border_padding", "bezel_thickness", "bezel_3d_depth", "screen_margin"].map(|k| p.int(k, 0, 0..=99));
+        // What is not in the file is as in the bezelled style, which is what PowerToys writes there.
+        self.colors = [("background_color_1", "#0D57D2"), ("background_color_2", "#0344C0"), ("border_color", "SystemColors.Highlight"), ("bezel_color", "#222222"), ("screen_color_1", "Color.MidnightBlue"), ("screen_color_2", "Color.MidnightBlue")]
+            .map(|(k, d)| Some(p.str(k).unwrap_or(d).to_owned()));
+        self.sizes = [("border_thickness", 6), ("border_3d_depth", 0), ("border_padding", 4), ("bezel_thickness", 15), ("bezel_3d_depth", 3), ("screen_margin", 4)].map(|(k, d)| p.int(k, d, 0..=99));
     }
     fn hotkeys(&self) -> Vec<(u8, Hotkey, bool)> {
         vec![(0, self.hotkey, false)]

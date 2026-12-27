@@ -1,7 +1,7 @@
-//! Keyboard Manager: keys and shortcuts that do something else. The editor is not part of this module;
-//! the one of PowerToys, or any program that writes the same file, can be used.
+//! Keyboard Manager: keys and shortcuts that do something else. The editor is a window of its own
+//! (`editor.rs`) that writes the same files as PowerToys' one.
 use super::{Cx, Module};
-use crate::{app::log_err, settings::{Props, Store}, sys::{self, Event, HookKey, KeyRemap, wide}};
+use crate::{app::log_err, settings::{Hotkey, Props, Store}, settings_ui::{self, Window}, sys::{self, Event, HookKey, KeyRemap, wide}};
 use engine::{Engine, Input, Press};
 use keys::{Key, with_origin};
 use launch::Launch;
@@ -18,12 +18,27 @@ use windows::{
 
 mod config;
 mod engine;
+mod editor;
 mod keys;
 mod launch;
+mod names;
+mod store;
+#[cfg(test)]
+mod store_tests;
+#[cfg(test)]
+mod editor_tests;
 #[cfg(test)]
 mod tests;
 
+pub use editor::Editor;
+
 pub const KEY: &str = "Keyboard Manager";
+pub const EDITOR_SHORTCUT: Hotkey = Hotkey { win: true, ctrl: false, shift: true, alt: false, key: b'Q' };
+
+/// While this event is set, the engine leaves the keys alone.
+fn editor_event(private: bool) -> String {
+    format!("PowerToys_KeyboardManager_Event_EditorWindow{}", if private { "-private" } else { "" })
+}
 
 #[derive(Default)]
 struct Windows {
@@ -118,20 +133,25 @@ pub struct KeyboardManager {
     name: String,
     loaded: Value,
     approvals: config::Approvals,
+    open_editor: Hotkey,
 }
 
 impl KeyboardManager {
     pub fn new(cx: Cx) -> Self {
-        let name = wide(&format!("PowerToys_KeyboardManager_Event_EditorWindow{}", if cx.private { "-private" } else { "" }));
+        let name = wide(&editor_event(cx.private));
         let editor = unsafe { CreateEventW(None, true, false, PCWSTR(name.as_ptr())) }.unwrap_or_default();
         let filter = Rc::new(Filter { index: cx.index, engine: Engine::new(Windows::default()), editor, suspended: Cell::new(false) });
-        Self { cx, filter, name: String::new(), loaded: Value::Null, approvals: Default::default() }
+        Self { cx, filter, name: String::new(), loaded: Value::Null, approvals: Default::default(), open_editor: EDITOR_SHORTCUT }
     }
 }
 
 impl Module for KeyboardManager {
     fn configure(&mut self, p: &Props) {
         self.name = p.str("activeConfiguration").unwrap_or("default").to_string();
+        self.open_editor = p.hotkey("EditorShortcut", EDITOR_SHORTCUT);
+    }
+    fn hotkeys(&self) -> Vec<(u8, Hotkey, bool)> {
+        vec![(0, self.open_editor, false)]
     }
     fn files_changed(&mut self) {
         let path = self.cx.store.root.join(KEY).join(format!("{}.json", self.name));
@@ -156,6 +176,7 @@ impl Module for KeyboardManager {
     fn event(&mut self, ev: &Event) {
         match ev {
             Event::Timer(_) => self.files_changed(),
+            Event::Hotkey { .. } => settings_ui::open_window(Window::Keyboard, &self.cx.store.root, self.cx.private, sys::host()),
             // We will not see the keys that are released on the lock screen.
             Event::SessionLock(true) => self.filter.engine.release(),
             _ => {}

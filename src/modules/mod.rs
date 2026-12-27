@@ -6,6 +6,7 @@ mod always_on_top;
 mod awake;
 mod button_lock;
 mod color_picker;
+mod color_picker_editor;
 mod crop_and_lock;
 mod crosshairs;
 mod cursor_wrap;
@@ -85,7 +86,7 @@ pub const ALL: &[Info] = &[
         title: "Color Picker",
         default_on: true,
         create: |cx| Box::new(color_picker::ColorPicker::new(cx)),
-        signals: &["ShowColorPickerEvent-8c46be2a-3e05-4186-b56b-4ae986ef2525"],
+        signals: &["ShowColorPickerEvent-8c46be2a-3e05-4186-b56b-4ae986ef2525", color_picker::PICK_EVENT],
     },
     Info {
         key: "FancyZones",
@@ -160,7 +161,13 @@ pub const ALL: &[Info] = &[
         create: |_| Box::new(advanced_paste::AdvancedPaste::default()),
         signals: &[],
     },
-    Info { key: keyboard_manager::KEY, title: "Keyboard Manager", default_on: false, create: |cx| Box::new(keyboard_manager::KeyboardManager::new(cx)), signals: &[] },
+    Info {
+        key: keyboard_manager::KEY,
+        title: "Keyboard Manager",
+        default_on: false,
+        create: |cx| Box::new(keyboard_manager::KeyboardManager::new(cx)),
+        signals: &["PowerToysOpenNewKeyboardManagerEvent-9c1d2e3f-4b5a-6c7d-8e9f-0a1b2c3d4e5f"],
+    },
     Info { key: quick_accent::KEY, title: "Quick Accent", default_on: false, create: |cx| Box::new(quick_accent::QuickAccent::new(cx)), signals: &[] },
     Info {
         key: "Measure Tool",
@@ -192,3 +199,5 @@ const fn keys(win: bool, ctrl: bool, shift: bool, alt: bool, key: u8) -> Hotkey 
 
 pub use awake::{set_mode as awake_set_mode, toggle_display as awake_toggle_display};
 pub use awake::menu as awake_menu;
+pub use color_picker_editor::Editor as ColorEditor;
+pub use keyboard_manager::{EDITOR_SHORTCUT as KEYBOARD_EDITOR_SHORTCUT, Editor as KeyboardEditor};

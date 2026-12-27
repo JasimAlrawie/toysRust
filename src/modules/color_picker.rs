@@ -1,6 +1,6 @@
 use super::*;
 use crate::sys::Event;
-use crate::{app::log_err, color::{self, Rgb}, sys, win};
+use crate::{app::{log_err, tr}, color::{self, Rgb}, settings::Store, settings_ui::{self, Window}, sys, win};
 use serde_json::{Value, json};
 use windows::{
     Win32::{
@@ -11,7 +11,41 @@ use windows::{
     core::*,
 };
 
+const OPEN_EDITOR: i32 = 0;
 const CLOSE: i32 = 2;
+/// Position of the event the editor sets to pick a color.
+const PICK_FOR_EDITOR: u8 = 1;
+pub const PICK_EVENT: &str = "ToysRustColorPickerPickEvent";
+
+fn restore_pointer() {
+    log_err("restore the pointer", unsafe { SystemParametersInfoW(SPI_SETCURSORS, 0, None, Default::default()) });
+}
+
+/// A cross as arrow and text pointer while picking. It does not touch the registry.
+fn cross_pointer() -> Result<()> {
+    for id in [OCR_NORMAL, OCR_IBEAM] {
+        unsafe {
+            // The system takes ownership of the copy.
+            let copy = CopyIcon(HICON(LoadCursorW(None, IDC_CROSS)?.0))?;
+            SetSystemCursor(HCURSOR(copy.0), id)?;
+        }
+    }
+    Ok(())
+}
+
+/// Puts a color first in PowerToys' history.
+pub fn remember(store: &Store, Rgb(r, g, b): Rgb, limit: usize) -> std::io::Result<()> {
+    let path = store.root.join("ColorPicker").join("colorHistory.json");
+    let mut list = match Store::read(&path)? {
+        Value::Array(a) => a,
+        _ => vec![],
+    };
+    let entry = format!("255|{r}|{g}|{b}");
+    list.retain(|v| v.as_str() != Some(&entry));
+    list.insert(0, json!(entry));
+    list.truncate(limit);
+    Store::write(&path, &Value::Array(list))
+}
 /// Side of the screen area captured for the magnifier.
 const CAPTURE: i32 = 50;
 const MAX_ZOOM: i32 = 4;
@@ -92,6 +126,8 @@ struct Session {
     zoom: Option<Zoom>,
     color: Rgb,
     text: String,
+    /// `text`, plus the name of the color if asked for.
+    caption: String,
     dark: bool,
     pos: Option<(i32, i32)>,
     size: (i32, i32),
@@ -120,7 +156,7 @@ impl Session {
             let s = |v: i32| v * dx as i32 / 96;
             let font = CreateFontW(-s(14), 0, 0, 0, FW_SEMIBOLD.0 as i32, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, 0, w!("Segoe UI"));
             let dc = GetDC(Some(self.label));
-            let mut text: Vec<u16> = self.text.encode_utf16().collect();
+            let mut text: Vec<u16> = self.caption.encode_utf16().collect();
             let old = SelectObject(dc, font.into());
             let mut extent = SIZE::default();
             let _ = GetTextExtentPoint32W(dc, &text, &mut extent);
@@ -169,6 +205,12 @@ pub struct ColorPicker {
     clicks: [i32; 3],
     history: usize,
     session: Option<Session>,
+    /// The shortcut opens the editor instead of picking.
+    editor_first: bool,
+    /// The pick was asked for by the editor, which comes back afterwards.
+    from_editor: bool,
+    cross: bool,
+    show_name: bool,
 }
 
 fn popup() -> Result<HWND> {
@@ -184,13 +226,17 @@ fn popup() -> Result<HWND> {
 
 impl ColorPicker {
     pub fn new(cx: Cx) -> Self {
-        Self { cx, hotkey: Hotkey::default(), format: String::new(), clicks: [1, 1, 2], history: 20, session: None }
+        Self { cx, hotkey: Hotkey::default(), format: String::new(), clicks: [0, 1, 2], history: 20, session: None, editor_first: false, from_editor: false, cross: false, show_name: false }
     }
     fn open(&mut self) -> Result<()> {
         let session = Session {
-            label: popup()?, pixel: Canvas::new(1, 1), zoom: None, color: Rgb(0, 0, 0), text: String::new(), dark: win::light_theme(w!("AppsUseLightTheme")) == Some(false), pos: None, size: (0, 0), finishing: false,
+            label: popup()?, pixel: Canvas::new(1, 1), zoom: None, color: Rgb(0, 0, 0), text: String::new(), caption: String::new(), dark: win::light_theme(w!("AppsUseLightTheme")) == Some(false), pos: None, size: (0, 0), finishing: false,
         };
         self.session = Some(session);
+        if self.cross {
+            sys::on_crash(self.cx.index, Some(restore_pointer));
+            log_err("change the pointer", cross_pointer());
+        }
         sys::capture_input(true);
         sys::use_mouse_hook(self.cx.index, true);
         sys::set_timer(self.cx.timer(0), 16);
@@ -198,10 +244,17 @@ impl ColorPicker {
         Ok(())
     }
     fn close(&mut self) {
+        if self.session.is_some() && self.cross {
+            restore_pointer();
+        }
+        self.from_editor = false;
         sys::capture_input(false);
         sys::use_mouse_hook(self.cx.index, false);
         sys::kill_timer(self.cx.timer(0));
         self.session = None;
+    }
+    fn show_editor(&self) {
+        settings_ui::open_window(Window::Colors, &self.cx.store.root, self.cx.private, sys::host());
     }
     /// Reads the pixel under the pointer and redraws only if something changed.
     fn sample(&mut self) {
@@ -215,7 +268,9 @@ impl ColorPicker {
         let moved = s.pos.replace((pt.x, pt.y)) != Some((pt.x, pt.y));
         if c != s.color || s.text.is_empty() {
             s.color = c;
-            s.text = color::format(c, &self.format);
+            let spanish = tr("", "es") == "es";
+            s.text = color::format_named(c, &self.format, spanish);
+            s.caption = if self.show_name { format!("{}   {}", s.text, tr(color::name(c).0, color::name(c).1)) } else { s.text.clone() };
         } else if !moved {
             return;
         }
@@ -254,19 +309,11 @@ impl ColorPicker {
             if !sys::set_clipboard(&s.text) {
                 log_err("color picker", Err("clipboard is in use by another program"));
             }
-            log_err("color history", self.remember(format!("255|{r}|{g}|{b}")));
+            log_err("color history", remember(&self.cx.store, Rgb(r, g, b), self.history));
+            if action == OPEN_EDITOR || self.from_editor {
+                self.show_editor();
+            }
         }
-    }
-    fn remember(&self, entry: String) -> std::io::Result<()> {
-        let path = self.cx.store.root.join("ColorPicker").join("colorHistory.json");
-        let mut list = match Store::read(&path)? {
-            Value::Array(a) => a,
-            _ => vec![],
-        };
-        list.retain(|v| v.as_str() != Some(&entry));
-        list.insert(0, json!(entry));
-        list.truncate(self.history);
-        Store::write(&path, &Value::Array(list))
     }
 }
 
@@ -276,7 +323,10 @@ impl Module for ColorPicker {
         let name = p.str("copiedcolorrepresentation").unwrap_or("HEX");
         let custom = p.0["properties"]["visiblecolorformats"][name]["Value"].as_str();
         self.format = custom.filter(|f| !f.is_empty()).or_else(|| color::default_format(name)).unwrap_or("%Rex%Grx%Blx").to_string();
-        self.clicks = [p.int("primaryclickaction", 1, 0..=2), p.int("middleclickaction", 1, 0..=2), p.int("secondaryclickaction", 2, 0..=2)];
+        self.editor_first = p.int("activationaction", 1, 0..=1) == 0;
+        self.cross = p.bool("changecursor", false);
+        self.show_name = p.bool("showcolorname", false);
+        self.clicks = [p.int("primaryclickaction", 0, 0..=2), p.int("middleclickaction", 1, 0..=2), p.int("secondaryclickaction", 2, 0..=2)];
         self.history = p.int("colorhistorylimit", 20, 0..=1000) as usize;
     }
     fn hotkeys(&self) -> Vec<(u8, Hotkey, bool)> {
@@ -285,7 +335,11 @@ impl Module for ColorPicker {
     fn event(&mut self, ev: &Event) {
         let finishing = self.session.as_ref().map(|s| s.finishing);
         match (*ev, finishing) {
-            (Event::Hotkey { .. }, None) => log_err("color picker", self.open()),
+            (Event::Hotkey { id: 0, .. }, None) if self.editor_first => self.show_editor(),
+            (Event::Hotkey { id, .. }, None) => {
+                self.from_editor = id == PICK_FOR_EDITOR;
+                log_err("color picker", self.open());
+            }
             (Event::Timer(t), Some(false)) if t == self.cx.timer(0) => self.sample(),
             (Event::Mouse { msg, wheel, .. }, Some(false)) => match msg {
                 WM_MOUSEMOVE => self.sample(),

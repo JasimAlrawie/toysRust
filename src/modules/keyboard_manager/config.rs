@@ -6,7 +6,7 @@ use std::{collections::HashMap, sync::Arc};
 /// Permissions to run as administrator, by entry. They last while the entry does not change.
 pub type Approvals = HashMap<String, Arc<Approval>>;
 
-fn code(s: &str) -> Option<u32> {
+pub(super) fn code(s: &str) -> Option<u32> {
     let s = s.trim_start();
     s[..s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len())].parse().ok()
 }
