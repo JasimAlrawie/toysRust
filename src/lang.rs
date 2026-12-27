@@ -29,7 +29,8 @@ const PACKED: [&[u8]; 6] = [
     include_bytes!(concat!(env!("OUT_DIR"), "/zh.json.z")),
 ];
 
-/// PowerToys' texts (`assets/strings`, taken from its resources), in the order of `LANGS`.
+/// PowerToys' texts (`assets/strings`, taken from its resources), in the order of `LANGS`; only the
+/// keys the code uses.
 const RES_PACKED: [&[u8]; 8] = [
     include_bytes!(concat!(env!("OUT_DIR"), "/res-en.json.z")),
     include_bytes!(concat!(env!("OUT_DIR"), "/res-es.json.z")),
@@ -140,6 +141,10 @@ pub fn tr(en: &'static str, es: &'static str) -> &'static str {
         lang => table(lang).get(en).copied().unwrap_or(en),
     }
 }
+
+#[cfg(test)]
+#[path = "res_keys.rs"]
+mod res_keys;
 
 /// The code without the items marked `#[cfg(test)]`: their texts are samples, not the interface.
 #[cfg(test)]
@@ -321,6 +326,24 @@ mod tests {
     fn finds_the_pairs() {
         let src = "let a = tr(\"Hi \\\"you\\\"\", \"Hola\"); // tr(\"no\", \"no\")\nconst X: Text = (\"A\\u{2192}\", \"B\"); f('\"', r\"x\", \"y\"); g(\"k\", 1, \"Up\", \"Arriba\")";
         assert_eq!(pairs_in(src), [("Hi \"you\"".into(), "Hola".into()), ("A\u{2192}".into(), "B".into()), ("Up".into(), "Arriba".into())]);
+    }
+
+    #[test]
+    fn finds_the_keys() {
+        let src = "// res(\"no\")\nlet a = res(\"A.Header\"); lang::res(\n    \"B\"); pres(\"no\"); res(key);";
+        assert_eq!(res_keys::keys_in(src), ["A.Header", "B"]);
+    }
+
+    #[test]
+    fn every_key_used_is_in_powertoys_english() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let used = res_keys::used(root);
+        let text = std::fs::read_to_string(root.join("assets/strings/en.json")).unwrap();
+        let en: HashMap<String, String> = serde_json::from_str(text.trim_start_matches('\u{feff}')).unwrap();
+        let missing: Vec<_> = used.iter().filter(|k| !en.contains_key(*k)).collect();
+        assert!(missing.is_empty(), "not in assets/strings/en.json: {missing:#?}");
+        let packed: BTreeSet<&String> = res_table(Lang::En).keys().collect();
+        assert_eq!(packed, used.iter().collect(), "build again");
     }
 
     #[test]
