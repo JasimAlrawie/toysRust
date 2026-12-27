@@ -214,7 +214,10 @@ mod tests {
     /// Leaves out pairs that are not texts of the interface: symbols, names of metadata and keys.
     fn is_text(en: &str, es: &str) -> bool {
         let constant = en.len() > 1 && en.chars().all(|c| c.is_ascii_uppercase() || c == '_' || c.is_ascii_digit()) && (en.contains('_') || es.contains(':'));
-        en.chars().any(char::is_alphabetic) && !constant && !en.starts_with("HKEY_")
+        // Names of properties, colors of the settings and registry types: one word that is code.
+        let camel = en.as_bytes().windows(2).any(|w| w[0].is_ascii_lowercase() && w[1].is_ascii_uppercase());
+        let code = !en.contains(' ') && (en.contains(['_', ':', '<', '.']) || camel || (en.contains('-') && !en.chars().any(|c| c.is_ascii_uppercase())));
+        en.chars().any(char::is_alphabetic) && !constant && !code && !en.starts_with("HKEY_")
     }
 
     fn all_pairs() -> BTreeMap<String, String> {

@@ -316,13 +316,15 @@ fn elevates(root: &std::path::Path) -> bool {
 pub fn run() {
     let mut args = std::env::args_os().skip(1);
     let (mut private, mut window, mut host) = (None, None, HWND::default());
-    let (mut tool, mut paths) = (None, vec![]);
+    let (mut tool, mut paths, mut peeked) = (None, vec![], None);
     let (mut replaced, mut restarted) = (None, false);
     let mut awake: Option<Vec<String>> = None;
     let usage = "toysrust [--settings] [--settings-dir DIR]";
     while let Some(a) = args.next() {
         match a.to_str() {
             Some("--settings") => window = Some(Window::Settings),
+            // Everything that follows is its.
+            Some("--peek") => peeked = Some(args.by_ref().collect::<Vec<_>>()),
             Some("--zones") => window = Some(Window::Zones),
             Some("--keyboard-editor") => window = Some(Window::Keyboard),
             Some("--color-editor") => window = Some(Window::Colors),
@@ -345,7 +347,7 @@ pub fn run() {
     let _ = std::fs::create_dir_all(&log_dir);
     let log = log_dir.join("toysrust.log");
     // A window adds to the log of the resident process.
-    if window.is_none() && tool.is_none() && awake.is_none() {
+    if window.is_none() && tool.is_none() && awake.is_none() && peeked.is_none() {
         let _ = std::fs::remove_file(&log);
     }
     let _ = LOG.set(log);
@@ -355,6 +357,8 @@ pub fn run() {
     crate::lang::load(&root);
     let result = if let Some(args) = awake {
         prepare().and_then(|_| modules::awake_cli::run(&args, root, is_private))
+    } else if let Some(files) = peeked {
+        prepare().and_then(|_| crate::peek::run(files, root, is_private, load_icon(icon_size())?))
     } else if let Some(tool) = tool {
         prepare().and_then(|_| file_windows::run(tool, paths, root, is_private, load_icon(icon_size())?))
     } else if let Some(Window::Editor(e)) = window {

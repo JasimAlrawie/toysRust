@@ -70,6 +70,14 @@ impl Data {
             if let Ok(v) = Store::read(&flat.clone().unwrap_or_else(|| self.store.module_path(info.key))) {
                 *doc = if flat.is_some() { json!({ "properties": v }) } else { v };
             }
+            if let Some(Shape::Split(file, _)) = pages::of(info.key).map(|p| p.shape)
+                && let Ok(Value::Object(other)) = Store::read(&self.store.root.join(info.key).join(file))
+            {
+                if !doc["properties"].is_object() {
+                    doc["properties"] = json!({});
+                }
+                doc["properties"].as_object_mut().unwrap().extend(other);
+            }
         }
     }
     pub fn enabled(&self, i: usize) -> bool {
@@ -89,6 +97,11 @@ impl Data {
             Shape::Bare => false,
             Shape::Wrapped => !v.is_object() && !key.contains('/'),
             Shape::AllWrapped => true,
+            Shape::Split(file, keys) if keys.contains(&key) => {
+                let r = Store::update(&self.store.root.join(page.key).join(file), |d| d[key] = json!({ "value": v }));
+                return self.done(r);
+            }
+            Shape::Split(..) => !v.is_object(),
             Shape::Except(bare) => !bare.contains(&key),
             Shape::Flat(file) => {
                 let r = Store::update(&self.store.root.join(page.key).join(file), |d| d[key] = v);
@@ -496,7 +509,7 @@ impl View for Settings {
                 self.host_page.picked();
             }
             Notice::SystemColors => ui.th = Theme::load(Mode::System),
-            Notice::Message(_) => {}
+            Notice::Message(_) | Notice::Moved => {}
         }
     }
 }
