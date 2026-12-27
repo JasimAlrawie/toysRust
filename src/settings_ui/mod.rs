@@ -6,7 +6,7 @@ mod pages;
 mod panel;
 mod perf;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use crate::{
     app::{log_err, tr},

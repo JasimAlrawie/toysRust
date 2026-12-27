@@ -1,5 +1,5 @@
 //! The host: one thread, one message loop, one tray icon, one keyboard hook.
-use crate::{modules::{self, ALL, Cx, Module}, settings::{Props, Store, is_enabled}, settings_ui::{self, Window}, sys::{self, Bind, Event}};
+use crate::{file_windows::{self, Tool}, modules::{self, ALL, Cx, Module}, settings::{Props, Store, is_enabled}, settings_ui::{self, Window}, sys::{self, Bind, Event}};
 use serde_json::Value;
 use std::{fmt::Display, io::Write, path::PathBuf, rc::Rc, sync::OnceLock};
 use windows::{
@@ -309,6 +309,7 @@ fn parse_rect(s: &str) -> Option<RECT> {
 pub fn run() {
     let mut args = std::env::args_os().skip(1);
     let (mut private, mut window, mut host) = (None, None, HWND::default());
+    let (mut tool, mut paths) = (None, vec![]);
     let usage = "toysrust [--settings] [--settings-dir DIR]";
     while let Some(a) = args.next() {
         match a.to_str() {
@@ -316,6 +317,8 @@ pub fn run() {
             Some("--panel") if let Some(r) = args.next().and_then(|a| parse_rect(a.to_str()?)) => window = Some(Window::Panel(r)),
             Some("--host") if let Some(h) = args.next().and_then(|a| a.to_str()?.parse::<usize>().ok()) => host = HWND(h as *mut _),
             Some("--settings-dir") if let Some(dir) = args.next() => private = Some(PathBuf::from(dir)),
+            Some(flag) if let Some(t) = Tool::from_flag(flag) => tool = Some(t),
+            _ if tool.is_some() => paths.push(file_windows::fix_path(a)),
             _ => return message(usage),
         }
     }
@@ -324,14 +327,16 @@ pub fn run() {
     let _ = std::fs::create_dir_all(&log_dir);
     let log = log_dir.join("toysrust.log");
     // A window adds to the log of the resident process.
-    if window.is_none() {
+    if window.is_none() && tool.is_none() {
         let _ = std::fs::remove_file(&log);
     }
     let _ = LOG.set(log);
 
     let is_private = private.is_some();
     let root = private.unwrap_or_else(|| local.join("Microsoft").join("PowerToys"));
-    let result = if let Some(which) = window {
+    let result = if let Some(tool) = tool {
+        prepare().and_then(|_| file_windows::run(tool, paths, root, is_private, make_icon(icon_size())?))
+    } else if let Some(which) = window {
         prepare().and_then(|_| settings_ui::run(which, root, is_private, make_icon(icon_size())?, host))
     } else {
         if !is_private {

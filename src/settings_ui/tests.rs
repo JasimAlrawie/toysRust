@@ -116,7 +116,7 @@ fn default_shortcuts_do_not_clash() {
 
 /// `cargo test capture -- --ignored` draws each page in a window off screen and saves what it looks
 /// like under the target folder.
-mod capture {
+pub(crate) mod capture {
     use super::*;
     use windows::Win32::{Graphics::Gdi::*, Storage::Xps::*, System::Com::*, UI::HiDpi::*};
 
