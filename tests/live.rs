@@ -55,6 +55,10 @@ fn wait_for_idle() {
 }
 fn focus(w: HWND) {
     unsafe {
+        // Windows may refuse the focus, but this always puts it in front.
+        for place in [HWND_TOPMOST, HWND_NOTOPMOST] {
+            let _ = SetWindowPos(w, Some(place), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
         let other = GetWindowThreadProcessId(GetForegroundWindow(), None);
         let me = GetCurrentThreadId();
         let attached = other != me && AttachThreadInput(me, other, true).as_bool();
@@ -362,7 +366,12 @@ fn whole_program() {
     }
     unsafe { PostMessageW(Some(host), WM_CLOSE, WPARAM(0), LPARAM(0)).unwrap() };
     let mut p = p;
-    until("clean exit", || p.child.try_wait().unwrap().is_some_and(|s| s.success()));
+    let mut status = None;
+    until("exit", || {
+        status = p.child.try_wait().unwrap();
+        status.is_some()
+    });
+    assert!(status.unwrap().success(), "{status:?}");
     assert!(!ex(w, WS_EX_TOPMOST), "window left pinned");
     focus(user_window);
     unsafe {
