@@ -2,6 +2,8 @@
 pub mod color;
 pub mod logic;
 pub mod settings;
+pub mod zone_store;
+pub mod zones;
 
 #[cfg(windows)]
 pub mod app;
