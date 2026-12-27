@@ -316,6 +316,7 @@ fn elevates(root: &std::path::Path) -> bool {
 pub fn run() {
     let mut args = std::env::args_os().skip(1);
     let (mut private, mut window, mut host) = (None, None, HWND::default());
+    let mut launcher = false;
     let (mut tool, mut paths, mut peeked) = (None, vec![], None);
     let (mut replaced, mut restarted) = (None, false);
     let mut awake: Option<Vec<String>> = None;
@@ -337,6 +338,7 @@ pub fn run() {
             // A workspace to launch, with what else its launcher takes.
             Some("--launch-workspace") => launched = Some(vec![]),
             // Everything after it is Awake's.
+            Some(crate::run::FLAG) => launcher = true,
             Some("--awake") => awake = Some(args.by_ref().map(|a| a.to_string_lossy().into_owned()).collect()),
             Some("--replace") if let Some(h) = args.next().and_then(|a| a.to_str()?.parse::<usize>().ok()) => replaced = Some(HWND(h as *mut _)),
             Some(flag) if let Some(t) = Tool::from_flag(flag) => tool = Some(t),
@@ -351,7 +353,7 @@ pub fn run() {
     let _ = std::fs::create_dir_all(&log_dir);
     let log = log_dir.join("toysrust.log");
     // A window adds to the log of the resident process.
-    if window.is_none() && tool.is_none() && awake.is_none() && peeked.is_none() && launched.is_none() {
+    if window.is_none() && tool.is_none() && awake.is_none() && peeked.is_none() && launched.is_none() && !launcher {
         let _ = std::fs::remove_file(&log);
     }
     let _ = LOG.set(log);
@@ -359,7 +361,9 @@ pub fn run() {
     let is_private = private.is_some();
     let root = private.unwrap_or_else(|| local.join("Microsoft").join("PowerToys"));
     crate::lang::load(&root);
-    let result = if let Some(args) = launched {
+    let result = if launcher {
+        prepare().and_then(|_| crate::run::window::run(root, is_private, load_icon(icon_size())?))
+    } else if let Some(args) = launched {
         prepare().and_then(|_| crate::workspaces::launcher::run(&args, &root, is_private, load_icon(icon_size())?))
     } else if let Some(args) = awake {
         prepare().and_then(|_| modules::awake_cli::run(&args, root, is_private))

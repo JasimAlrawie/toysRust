@@ -446,10 +446,14 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             if !on {
                 hotkey::sync_hook(hwnd, false);
                 if flyout {
+                    // A view that wants to stay only hides.
+                    let stays = with(|w| std::mem::take(&mut w.ui.keep)) == Some(true);
                     unsafe {
                         let _ = ShowWindow(hwnd, SW_HIDE);
                         // It lingers so that the click on the tray icon that closed it does not open it again.
-                        SetTimer(Some(hwnd), T_CLOSE, 300, None);
+                        if !stays {
+                            SetTimer(Some(hwnd), T_CLOSE, 300, None);
+                        }
                     }
                 }
             }

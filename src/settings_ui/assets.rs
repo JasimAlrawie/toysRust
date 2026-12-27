@@ -18,20 +18,20 @@ const ICONS: &[(&str, &[u8])] = files!(
     "ColorPicker", "LightSwitch", "ScreenRuler", "ShortcutGuide", "TextExtractor", "AlwaysOnTop", "CropAndLock", "FancyZones", "GrabAndMove",
     "WindowHopper", "KeyboardManager", "MouseUtils", "QuickAccent", "FindMyMouse", "MouseHighlighter", "MouseCrosshairs", "CursorWrap",
     "MouseJump", "MouseButtonLock", "CursorHide", "FileLocksmith", "ImageResizer", "NewPlus", "Peek", "PowerRename", "CommandNotFound",
-    "EnvironmentVariables", "Hosts", "RegistryPreview", "Workspaces",
+    "EnvironmentVariables", "Hosts", "RegistryPreview", "Workspaces", "PowerToysRun",
 );
 
 const PICTURES: &[(&str, &[u8])] = files!(
     "modules", ".jpg", "AdvancedPaste", "AlwaysOnTop", "Awake", "CmdNotFound", "ColorPicker", "CropAndLock", "EnvironmentVariables",
     "FancyZones", "FileLocksmith", "GrabAndMove", "HostsFileEditor", "ImageResizer", "KBM", "LightSwitch", "MouseUtils", "NewPlus", "Peek",
-    "PowerRename", "QuickAccent", "RegistryPreview", "ScreenRuler", "ShortcutGuide", "TextExtractor", "WindowHopper", "Workspaces"
+    "PowerRename", "QuickAccent", "RegistryPreview", "ScreenRuler", "ShortcutGuide", "TextExtractor", "WindowHopper", "Workspaces", "PowerToysRun"
 );
 
 // By name and radius: icons and pictures share names.
 thread_local!(static DECODED: RefCell<HashMap<(&'static str, u32), Option<Image>>> = RefCell::default());
 
 /// Premultiplied pixels of a PNG or JPEG, with corners rounded to `radius` pixels.
-fn decode(bytes: &[u8], radius: f32) -> Result<Image> {
+pub(crate) fn decode(bytes: &[u8], radius: f32) -> Result<Image> {
     unsafe {
         // Fails harmlessly if the thread has it already.
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);

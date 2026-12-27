@@ -649,4 +649,25 @@ pub const PAGES: &[Page] = &[
             field("open", ("Open editor", "Abrir el editor"), Kind::Open(Window::Editor(Editor::Workspaces))),
         ],
     },
+    // Its plugins are listed below by `run_plugins.rs`.
+    Page {
+        key: "PowerToys Run",
+        shape: Shape::Bare,
+        version: "1.0",
+        fields: &[
+            activation("open_powerlauncher", Hotkey { win: false, ctrl: false, shift: false, alt: true, key: 0x20 }),
+            switch("ignore_hotkeys_in_fullscreen", false, "Ignore shortcuts in fullscreen mode", "Ignorar los atajos en pantalla completa"),
+            heading("Search & results", "Búsqueda y resultados"),
+            number("maximum_number_of_results", (4, 1, 20), "Number of results shown before scrolling", "Resultados visibles antes de desplazar"),
+            switch("clear_input_on_launch", false, "Clear the previous query on launch", "Borrar la consulta anterior al abrir"),
+            switch("tab_selects_context_buttons", true, "Tab through context buttons", "Tabulador recorre los botones de cada resultado"),
+            switch("search_query_tuning_enabled", false, "Results order tuning", "Ajustar el orden de los resultados"),
+            only(number("search_clicked_item_weight", (5, 0, 1000), "Selected item weight", "Peso de lo elegido"), "search_query_tuning_enabled", 0, 1),
+            heading("Position & appearance", "Posición y apariencia"),
+            field("startupPosition", ("Preferred monitor position", "Monitor preferido"), Kind::Choice { default: 0, options: &[("Monitor with mouse cursor", "Monitor con el puntero"), ("Primary monitor", "Monitor principal"), ("Monitor with focused window", "Monitor con la ventana activa")] }),
+            field("theme", ("App theme", "Tema de la aplicación"), Kind::Choice { default: 0, options: &[("Windows default", "El de Windows"), ("Light", "Claro"), ("Dark", "Oscuro")] }),
+            field("show_plugins_overview", ("Plugin hints", "Ayudas de complementos"), Kind::Choice { default: 0, options: &[("All", "Todos"), ("Not included in global results", "Los que no están en los resultados globales"), ("None", "Ninguno")] }),
+            number("title_fontsize", (16, 10, 28), "Text size (pt)", "Tamaño del texto (pt)"),
+        ],
+    },
 ];

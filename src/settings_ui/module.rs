@@ -55,6 +55,9 @@ impl Settings {
         self.error(ui, c);
         self.enable_card(ui, c, i);
         self.fields(ui, c, top, i, false);
+        if ALL[i].key == crate::run::KEY {
+            self.run_plugins(ui, c, i);
+        }
     }
 
     pub(super) fn mouse(&mut self, ui: &mut Ui, c: &mut Col, top: f32) {

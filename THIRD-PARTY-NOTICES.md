@@ -31,7 +31,9 @@ Parts of this project are ported from https://github.com/microsoft/PowerToys, un
 The texts in `assets/strings` are those of Microsoft PowerToys and its official translations, taken
 from its repository (English) and from the resource files of PowerToys 0.103 (the other languages,
 and the texts of its windows). Copyright (c) Microsoft Corporation. They are part of PowerToys and
-are used under the MIT License above.
+are used under the MIT License above. The icons in `assets/run` are those of the
+plugins of PowerToys Run, and `assets/run/windows_settings.tsv` is made from the list of its Windows
+Settings plugin, under the same license.
 
 ## PowerToys' pictures
 
