@@ -6,7 +6,7 @@ use windows::{
         Foundation::*,
         Graphics::Dwm::*,
         Security::*,
-        System::{Com::*, Threading::*},
+        System::{Com::*, Registry::*, Threading::*},
         UI::{Shell::*, WindowsAndMessaging::*},
     },
     core::*,
@@ -36,6 +36,14 @@ pub fn dwm<T: Default>(w: HWND, attr: DWMWINDOWATTRIBUTE) -> Option<T> {
     let mut v = T::default();
     unsafe { DwmGetWindowAttribute(w, attr, &mut v as *mut _ as *mut _, size_of::<T>() as u32) }.ok()?;
     Some(v)
+}
+
+pub const THEME_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
+/// Whether Windows (`SystemUsesLightTheme`) or the apps (`AppsUseLightTheme`) use the light theme.
+pub fn light_theme(value: PCWSTR) -> Option<bool> {
+    let (mut light, mut size) = (0u32, 4u32);
+    unsafe { RegGetValueW(HKEY_CURRENT_USER, THEME_KEY, value, RRF_RT_REG_DWORD, None, Some(&mut light as *mut _ as *mut _), Some(&mut size)) }.ok().ok()?;
+    (light <= 1).then_some(light == 1)
 }
 
 /// Visible top-level windows, front to back.

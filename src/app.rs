@@ -259,7 +259,9 @@ fn start(root: PathBuf, private: bool) -> Result<()> {
             }
             continue;
         }
-        let woke = unsafe { MsgWaitForMultipleObjectsEx(Some(&handles), INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE) }.0 as usize;
+        let watched = sys::watched();
+        let all: Vec<HANDLE> = handles.iter().copied().chain(watched.iter().map(|w| w.0)).collect();
+        let woke = unsafe { MsgWaitForMultipleObjectsEx(Some(&all), INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE) }.0 as usize;
         match woke {
             0 => {
                 let _ = unsafe { FindNextChangeNotification(handles[0]) };
@@ -267,6 +269,7 @@ fn start(root: PathBuf, private: bool) -> Result<()> {
                 sys::set_timer(T_RELOAD, 150);
             }
             n if n < handles.len() => sys::push(signals[n - 1]),
+            n if n < all.len() => sys::push(Event::Timer(watched[n - handles.len()].1)),
             _ => {}
         }
     }

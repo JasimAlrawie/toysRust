@@ -7,6 +7,7 @@ mod color_picker;
 mod crosshairs;
 mod find_my_mouse;
 mod highlighter;
+mod light_switch;
 
 /// What a module gets at creation. Timer ids and hook bits are derived from `index`.
 #[derive(Clone)]
@@ -91,6 +92,13 @@ pub const ALL: &[Info] = &[
         default_on: false,
         create: |cx| Box::new(crosshairs::Crosshairs::new(cx)),
         signals: &["MouseCrosshairsTriggerEvent-0d4c7f92-0a5c-4f5c-b64b-8a2a2f7e0b21"],
+    },
+    Info {
+        key: "LightSwitch",
+        title: "Light Switch",
+        default_on: false,
+        create: |cx| Box::new(light_switch::LightSwitch::new(cx)),
+        signals: &["PowerToys-LightSwitch-ToggleEvent-d8dc2f29-8c94-4ca1-8c5f-3e2b1e3c4f5a"],
     },
 ];
 

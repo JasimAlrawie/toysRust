@@ -1,6 +1,7 @@
 //! ToysRust: PowerToys-compatible utilities hosted in one process.
 pub mod color;
 pub mod logic;
+pub mod schedule;
 pub mod settings;
 pub mod win;
 pub mod zone_store;

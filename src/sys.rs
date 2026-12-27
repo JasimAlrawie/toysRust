@@ -29,6 +29,10 @@ pub enum Event {
     Repaint(HWND),
     SessionLock(bool),
     PowerResume,
+    /// The light or dark theme changed.
+    ThemeChange,
+    /// The time or the time zone changed.
+    ClockChange,
     /// Resolution, monitors or taskbar changed.
     DisplayChange,
     Tray(u32),
@@ -59,6 +63,7 @@ thread_local! {
     static HOST: Cell<HWND> = const { Cell::new(HWND(std::ptr::null_mut())) };
     static MOUSE: RefCell<(u32, Option<HHOOK>)> = const { RefCell::new((0, None)) };
     static RAW: Cell<bool> = const { Cell::new(false) };
+    static WATCHED: RefCell<Vec<(HANDLE, usize)>> = const { RefCell::new(Vec::new()) };
     static TASKBAR_CREATED: Cell<u32> = const { Cell::new(0) };
 }
 
@@ -106,6 +111,16 @@ pub fn set_timer(id: usize, ms: u32) {
 }
 pub fn kill_timer(id: usize) {
     let _ = unsafe { KillTimer(Some(host()), id) };
+}
+/// The main loop also waits for this handle, which fires `Event::Timer(id)`. It must reset itself.
+pub fn watch_handle(h: HANDLE, id: usize) {
+    WATCHED.with_borrow_mut(|w| w.push((h, id)));
+}
+pub fn unwatch_handle(h: HANDLE) {
+    WATCHED.with_borrow_mut(|w| w.retain(|(x, _)| *x != h));
+}
+pub fn watched() -> Vec<(HANDLE, usize)> {
+    WATCHED.with_borrow(Vec::clone)
 }
 pub fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
@@ -282,6 +297,8 @@ unsafe extern "system" fn host_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
         }
         WM_DISPLAYCHANGE => push(Event::DisplayChange),
         WM_SETTINGCHANGE if wp.0 == SPI_SETWORKAREA.0 as usize => push(Event::DisplayChange),
+        WM_SETTINGCHANGE if lp.0 != 0 && unsafe { PCWSTR(lp.0 as _).to_string() }.is_ok_and(|s| s == "ImmersiveColorSet") => push(Event::ThemeChange),
+        WM_TIMECHANGE => push(Event::ClockChange),
         WM_QUERYENDSESSION => return LRESULT(1),
         WM_ENDSESSION if wp.0 != 0 => push(Event::Quit),
         WM_CLOSE => push(Event::Quit),
