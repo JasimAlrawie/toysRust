@@ -2,13 +2,37 @@
 //! so adding one is: an entry in `PAGES` with the property names and defaults of PowerToys.
 use super::Window;
 use crate::editors::Editor;
-use crate::settings::Hotkey;
+use crate::{settings::Hotkey, ui::widgets::Tone};
 
 pub type Text = (&'static str, &'static str);
 
 pub enum Kind {
-    Heading,
+    /// The title of a group of cards.
+    Group,
+    /// Nothing to set: a card that only heads an expander.
+    None,
     Switch(bool),
+    /// A tick box in a row of an expander.
+    Check(bool),
+    /// A tick box that is ticked while the property is off.
+    Unticks(bool),
+    /// A shortcut, and a switch saved in this other property that shows the action.
+    Action(&'static str),
+    /// A switch saved as a combo box: `first` is what the first option saves.
+    Flag { default: bool, first: bool, options: &'static [Text; 2] },
+    /// Shown in seconds, saved in milliseconds.
+    Seconds { default: i32, min: i32, max: i32 },
+    /// Two numbers in one card, each with its own property.
+    Pair(&'static [Field; 2]),
+    /// Minutes after midnight, typed as HH:MM.
+    Clock(i32),
+    /// The day or the time of a moment saved as `2030-01-31T18:00:00+00:00`, shown in local time.
+    Date,
+    Time,
+    /// A strip with something to know, and perhaps a link.
+    Info(Tone, Option<(Text, &'static str)>),
+    /// A link in a row of its own.
+    Link(&'static str),
     Number { default: i32, min: i32, max: i32 },
     Slider { default: f64, min: f64, max: f64, step: f64 },
     /// Saved as the position of the chosen option.
@@ -17,8 +41,6 @@ pub enum Kind {
     Names { default: &'static str, options: &'static [&'static str] },
     /// Saved as the word of the chosen option, shown with its text.
     Words { default: &'static str, options: &'static [(&'static str, Text)] },
-    /// Any number of options: their words joined with commas, or `ALL`.
-    Set(&'static [(&'static str, Text)]),
     /// `{"width": x, "height": y}`
     Size { width: i32, height: i32 },
     Color { default: &'static str, alpha: bool },
@@ -26,19 +48,42 @@ pub enum Kind {
     Text,
     /// Excluded applications, one per line.
     Apps,
-    /// A button that opens a window of the module.
-    Open(Window),
+    /// Opens a window of the module: a button with this text, or the whole card if it is empty.
+    Open(Window, Text),
+    /// A folder, chosen with a button of this text.
+    Folder(Text),
+    /// Quick Accent's character sets, chosen in a dialog.
+    Sets(&'static [(&'static str, Text)]),
+    /// Mouse Highlighter's mode, saved as `spotlight_mode` and `ripple_mode`.
+    Highlight,
+    /// Color Picker's copied format, among the ones shown.
+    CopiedFormat,
+    /// Color Picker's list of formats.
+    ColorFormats,
+    /// Image Resizer's presets.
+    Sizes,
+    /// The OCR languages of Windows.
+    OcrLanguage,
 }
+
+/// A condition on a whole number (switches count as 0 or 1): (property, default, bit per value).
+pub type When = (&'static str, i64, u32);
 
 pub struct Field {
     pub key: &'static str,
     pub title: Text,
     pub desc: Text,
     pub kind: Kind,
-    /// Shown only while this property (and its default) has this value; switches count as 0 or 1.
-    pub when: Option<(&'static str, i64, i64)>,
+    /// Shown only while this holds.
+    pub when: Option<When>,
+    /// Usable only while this holds.
+    pub gray: Option<When>,
     /// The same for a property that holds a word: (key, default, word).
     pub word: Option<(&'static str, &'static str, &'static str)>,
+    /// A row of the expander that the field before it heads.
+    pub sub: bool,
+    /// The expander this field heads starts open.
+    pub open: bool,
 }
 
 /// How PowerToys writes a property that is not in the file yet.
@@ -71,10 +116,27 @@ pub fn of(key: &str) -> Option<&'static Page> {
 }
 
 const fn field(key: &'static str, title: Text, kind: Kind) -> Field {
-    Field { key, title, desc: ("", ""), kind, when: None, word: None }
+    Field { key, title, desc: ("", ""), kind, when: None, gray: None, word: None, sub: false, open: false }
+}
+/// A card with PowerToys' title and description.
+const fn card(key: &'static str, title: Text, desc: Text, kind: Kind) -> Field {
+    Field { desc, ..field(key, title, kind) }
+}
+/// One of PowerToys' texts, by the name of its resource: written as `res("…")` so `build.rs` packs it.
+const fn res(key: &'static str) -> Text {
+    (key, "")
+}
+const fn group(title: Text) -> Field {
+    field("", title, Kind::Group)
+}
+const fn sub(f: Field) -> Field {
+    Field { sub: true, ..f }
+}
+const fn open(f: Field) -> Field {
+    Field { open: true, ..f }
 }
 const fn heading(en: &'static str, es: &'static str) -> Field {
-    field("", (en, es), Kind::Heading)
+    group((en, es))
 }
 const fn switch(key: &'static str, default: bool, en: &'static str, es: &'static str) -> Field {
     field(key, (en, es), Kind::Switch(default))
@@ -98,10 +160,22 @@ const fn win(ctrl: bool, shift: bool, alt: bool, key: u8) -> Hotkey {
     Hotkey { win: true, ctrl, shift, alt, key }
 }
 const fn apps(key: &'static str) -> Field {
-    Field { key, title: ("Excluded apps", "Aplicaciones excluidas"), desc: ("One program name or window title per line.", "Un nombre de programa o título de ventana por línea."), kind: Kind::Apps, when: None, word: None }
+    sub(field(key, res("AlwaysOnTop_ExcludedApps_TextBoxControl.PlaceholderText"), Kind::Apps))
 }
 const fn only(f: Field, key: &'static str, default: i64, value: i64) -> Field {
-    Field { when: Some((key, default, value)), ..f }
+    Field { when: Some((key, default, 1 << value)), ..f }
+}
+/// Shown while the value is one of those in `mask`.
+const fn any(f: Field, key: &'static str, default: i64, mask: u32) -> Field {
+    Field { when: Some((key, default, mask)), ..f }
+}
+/// Usable while the value is one of those in `mask`.
+const fn gray(f: Field, key: &'static str, default: i64, mask: u32) -> Field {
+    Field { gray: Some((key, default, mask)), ..f }
+}
+/// Usable while this switch is on.
+const fn with(f: Field, key: &'static str, default: bool) -> Field {
+    gray(f, key, default as i64, 2)
 }
 const fn only_word(f: Field, key: &'static str, default: &'static str, want: &'static str) -> Field {
     Field { word: Some((key, default, want)), ..f }
@@ -110,24 +184,20 @@ const fn note(f: Field, en: &'static str, es: &'static str) -> Field {
     Field { desc: (en, es), ..f }
 }
 const NO_KEYS: Hotkey = Hotkey { win: false, ctrl: false, shift: false, alt: false, key: 0 };
-/// The rows of one of Advanced Paste's file actions, hidden with their group.
-const fn file_action(key: &'static str, en: &'static str, es: &'static str) -> Field {
-    only(switch(key, false, en, es), "additional-actions/paste-as-file/isShown", 1, 1)
+/// One of Advanced Paste's actions: its shortcut and whether it is shown.
+const fn action(key: &'static str, shown: &'static str, title: Text) -> Field {
+    field(key, title, Kind::Action(shown))
 }
-const fn file_keys(key: &'static str, shown: &'static str, en: &'static str, es: &'static str) -> Field {
-    only(shortcut(key, NO_KEYS, en, es), shown, 0, 1)
+const fn paste_file(f: Field) -> Field {
+    with(f, "additional-actions/paste-as-file/isShown", true)
+}
+/// Shown with this schedule of Light Switch.
+const fn scheduled(f: Field, mode: &'static str) -> Field {
+    only_word(f, "scheduleMode", "Off", mode)
 }
 const GAME: (&str, &str) = ("Do not activate in game mode", "No activar en modo juego");
 const AUTO: (&str, &str) = ("Turn on when ToysRust starts", "Activar al iniciar ToysRust");
-const CLICK: &[Text] = &[("Copy and open the editor", "Copiar y abrir el editor"), ("Copy and close", "Copiar y cerrar"), ("Close", "Cerrar")];
-const ACTIVATE: &[Text] = &[("Open the editor", "Abrir el editor"), ("Pick a color", "Elegir un color")];
-
-const SCHEDULES: &[(&str, Text)] = &[
-    ("Off", ("Off", "Desactivado")),
-    ("FixedHours", ("Fixed hours", "Horas fijas")),
-    ("SunsetToSunrise", ("Sunset to sunrise", "Del anochecer al amanecer")),
-    ("FollowNightLight", ("Follow Night light", "Seguir la luz nocturna")),
-];
+const CLICK: &[Text] = &[res("ColorPicker_PickColorThenEditor.Content"), res("ColorPicker_PickColorAndClose.Content"), res("ColorPicker_Close.Content")];
 const fn custom(f: Field) -> Field {
     only_word(f, "preview_type", "Bezelled", "Custom")
 }
@@ -175,17 +245,22 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Bare,
         version: "1.0",
         fields: &[
-            field("mode", ("Mode", "Modo"), Kind::Choice { default: 0, options: &[
-                ("Use the power plan", "Según el plan de energía"),
-                ("Indefinitely", "Indefinidamente"),
-                ("For a while", "Durante un tiempo"),
-                ("Until a date", "Hasta una fecha"),
+            group(res("Awake_BehaviorSettingsGroup.Header")),
+            card("mode", res("Awake_ModeSettingsCard.Header"), res("Awake_ModeSettingsCard.Description"), Kind::Choice { default: 0, options: &[
+                res("Awake_NoKeepAwakeSelector.Content"),
+                res("Awake_IndefiniteKeepAwakeSelector.Content"),
+                res("Awake_TemporaryKeepAwakeSelector.Content"),
+                res("Awake_ExpirableKeepAwakeSelector.Content"),
             ] }),
-            only(number("intervalHours", (0, 0, 100_000), "Hours", "Horas"), "mode", 0, 2),
-            only(number("intervalMinutes", (1, 0, 100_000), "Minutes", "Minutos"), "mode", 0, 2),
-            only(note(field("expirationDateTime", ("Until", "Hasta"), Kind::Text), "Date and time, such as 2030-01-31T18:00:00+01:00.", "Fecha y hora, como 2030-01-31T18:00:00+01:00."), "mode", 0, 3),
-            switch("keepDisplayOn", false, "Keep the screen on", "Mantener la pantalla encendida"),
-            switch("allowDisplayOffWhileLocked", true, "Let the screen turn off while locked", "Permitir que se apague la pantalla si está bloqueado"),
+            open(only(card("expiration", res("Awake_ExpirationSettingsExpander.Header"), res("Awake_ExpirationSettingsExpander.Description"), Kind::None), "mode", 0, 3)),
+            sub(field("expirationDateTime", res("Awake_ExpirationSettingsExpander_Date.Header"), Kind::Date)),
+            sub(field("expirationDateTime#time", res("Awake_ExpirationSettingsExpander_Time.Header"), Kind::Time)),
+            only(field("interval", res("Awake_IntervalSettingsCard.Header"), Kind::Pair(&[
+                field("intervalHours", res("Awake_IntervalHoursInput.Header"), Kind::Number { default: 0, min: 0, max: 100_000 }),
+                field("intervalMinutes", res("Awake_IntervalMinutesInput.Header"), Kind::Number { default: 1, min: 0, max: 60 }),
+            ])), "mode", 0, 2),
+            gray(card("keepDisplayOn", res("Awake_DisplaySettingsCard.Header"), res("Awake_DisplaySettingsCard.Description"), Kind::Switch(false)), "mode", 0, 0b1110),
+            gray(card("allowDisplayOffWhileLocked", res("Awake_AllowDisplayOffWhileLockedSettingsCard.Header"), res("Awake_AllowDisplayOffWhileLockedSettingsCard.Description"), Kind::Switch(true)), "mode", 0, 0b1110),
         ],
     },
     Page {
@@ -193,21 +268,21 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Bare,
         version: "2.1",
         fields: &[
-            activation("ActivationShortcut", win(false, true, false, b'C')),
-            field("activationaction", ("The shortcut", "El atajo"), Kind::Choice { default: 1, options: ACTIVATE }),
-            field("editor", ("Colors and formats", "Colores y formatos"), Kind::Open(Window::Colors)),
-            field("copiedcolorrepresentation", ("Copied format", "Formato copiado"), Kind::Names { default: "HEX", options: &[
-                "HEX", "RGB", "HSL", "HSV", "CMYK", "HSB", "HSI", "HWB", "NCol", "CIEXYZ", "CIELAB", "Oklab", "Oklch", "VEC4", "Decimal", "HEX Int",
-            ] }),
-            heading("Mouse buttons", "Botones del ratón"),
-            field("primaryclickaction", ("Main button", "Botón principal"), Kind::Choice { default: 0, options: CLICK }),
-            field("middleclickaction", ("Middle button", "Botón central"), Kind::Choice { default: 1, options: CLICK }),
-            field("secondaryclickaction", ("Secondary button", "Botón secundario"), Kind::Choice { default: 2, options: CLICK }),
-            number("colorhistorylimit", (20, 0, 1000), "Colors to remember", "Colores que se recuerdan"),
-            heading("Appearance", "Apariencia"),
+            group(res("Shortcut.Header")),
+            card("ActivationShortcut", res("Activation_Shortcut.Header"), res("Activation_Shortcut.Description"), Kind::Keys(win(false, true, false, b'C'))),
+            field("activationaction", res("ColorPicker_ActivationAction.Header"), Kind::Choice { default: 1, options: &[res("ColorPicker_OpenEditor.Content"), res("ColorPicker_PickColor.Content")] }),
+            card("mouse-actions", res("ColorPicker_MouseActions.Header"), res("ColorPicker_MouseActions.Description"), Kind::None),
+            sub(field("primaryclickaction", res("ColorPicker_PrimaryClick.Header"), Kind::Choice { default: 0, options: CLICK })),
+            sub(field("middleclickaction", res("ColorPicker_MiddleClick.Header"), Kind::Choice { default: 1, options: CLICK })),
+            sub(field("secondaryclickaction", res("ColorPicker_SecondaryClick.Header"), Kind::Choice { default: 2, options: CLICK })),
+            group(res("ColorFormats.Header")),
+            card("copiedcolorrepresentation", res("ColorPicker_CopiedColorRepresentation.Header"), res("ColorPicker_CopiedColorRepresentation.Description"), Kind::CopiedFormat),
+            card("showcolorname", res("ColorPicker_ShowColorName.Header"), res("ColorPicker_ShowColorName.Description"), Kind::Switch(false)),
+            card("editoralwaysontop", res("ColorPicker_EditorAlwaysOnTop.Header"), res("ColorPicker_EditorAlwaysOnTop.Description"), Kind::Switch(true)),
             switch("changecursor", false, "Cross pointer while picking", "Puntero en cruz al elegir"),
-            switch("showcolorname", false, "Show the name of the color", "Mostrar el nombre del color"),
-            switch("editoralwaysontop", true, "Keep the editor on top", "Mantener el editor siempre visible"),
+            number("colorhistorylimit", (20, 0, 1000), "Colors to remember", "Colores que se recuerdan"),
+            group(res("ColorPicker_Editor.Header")),
+            field("formats", res("ColorPicker_ColorFormats.Header"), Kind::ColorFormats),
         ],
     },
     Page {
@@ -416,16 +491,29 @@ pub const PAGES: &[Page] = &[
         shape: Shape::AllWrapped,
         version: "1.0",
         fields: &[
-            shortcut("toggle-theme-hotkey", win(true, true, false, b'D'), "Change the theme now", "Cambiar el tema ahora"),
-            field("scheduleMode", ("Schedule", "Horario"), Kind::Words { default: "Off", options: SCHEDULES }),
-            only_word(note(number("lightTime", (480, 0, 1439), "Light from", "Claro desde"), "Minutes after midnight.", "Minutos desde medianoche."), "scheduleMode", "Off", "FixedHours"),
-            only_word(note(number("darkTime", (1200, 0, 1439), "Dark from", "Oscuro desde"), "Minutes after midnight.", "Minutos desde medianoche."), "scheduleMode", "Off", "FixedHours"),
-            only_word(number("sunrise_offset", (0, -1439, 1439), "Minutes after sunrise", "Minutos después del amanecer"), "scheduleMode", "Off", "SunsetToSunrise"),
-            only_word(number("sunset_offset", (0, -1439, 1439), "Minutes after sunset", "Minutos después del anochecer"), "scheduleMode", "Off", "SunsetToSunrise"),
-            only_word(field("latitude", ("Latitude", "Latitud"), Kind::Text), "scheduleMode", "Off", "SunsetToSunrise"),
-            only_word(field("longitude", ("Longitude", "Longitud"), Kind::Text), "scheduleMode", "Off", "SunsetToSunrise"),
-            switch("changeSystem", true, "Taskbar and Start", "Barra de tareas e Inicio"),
-            switch("changeApps", true, "Applications", "Aplicaciones"),
+            group(res("LightSwitch_ShortcutsSettingsGroup.Header")),
+            card("toggle-theme-hotkey", res("LightSwitch_ThemeToggle_Shortcut.Header"), res("LightSwitch_ThemeToggle_Shortcut.Description"), Kind::Keys(win(true, true, false, b'D'))),
+            group(res("LightSwitch_ScheduleSettingsGroup.Header")),
+            open(card("scheduleMode", res("LightSwitch_ModeSettingsExpander.Header"), res("LightSwitch_ModeSettingsExpander.Description"), Kind::Words { default: "Off", options: &[
+                ("Off", res("LightSwitch_ModeOff.Content")),
+                ("FixedHours", res("LightSwitch_ModeManual.Content")),
+                ("SunsetToSunrise", res("LightSwitch_ModeSunsetToSunrise.Content")),
+                ("FollowNightLight", res("LightSwitch_ModeFollowNightLight.Content")),
+            ] })),
+            sub(scheduled(field("darkTime", res("LightSwitch_TurnOnDarkMode.Header"), Kind::Clock(1200)), "FixedHours")),
+            sub(scheduled(field("lightTime", res("LightSwitch_TurnOffDarkMode.Header"), Kind::Clock(480)), "FixedHours")),
+            sub(scheduled(field("latitude", res("LightSwitch_LatitudeBox.Header"), Kind::Text), "SunsetToSunrise")),
+            sub(scheduled(field("longitude", res("LightSwitch_LongitudeBox.Header"), Kind::Text), "SunsetToSunrise")),
+            sub(scheduled(card("offsets", res("LightSwitch_OffsetSettingsCard.Header"), res("LightSwitch_OffsetSettingsCard.Description"), Kind::Pair(&[
+                field("sunrise_offset", res("LightSwitch_SunriseText.Text"), Kind::Number { default: 0, min: -1439, max: 1439 }),
+                field("sunset_offset", res("LightSwitch_SunsetText.Text"), Kind::Number { default: 0, min: -1439, max: 1439 }),
+            ])), "SunsetToSunrise")),
+            sub(scheduled(field("schedule-off", res("LightSwitch_ScheduleOffMessage.Title"), Kind::Info(Tone::Info, None)), "Off")),
+            sub(scheduled(field("night-light", res("LightSwitch_FollowNightLightCardMessage.Text"), Kind::Info(Tone::Info, Some((res("LightSwitch_NightLightSettingsButton.Content"), "ms-settings:nightlight")))), "FollowNightLight")),
+            group(res("LightSwitch_BehaviorSettingsGroup.Header")),
+            open(card("apply-to", res("LightSwitch_ApplyDarkModeExpander.Header"), res("LightSwitch_ApplyDarkModeExpander.Description"), Kind::None)),
+            sub(card("changeSystem", res("LightSwitch_SystemCheckbox.Header"), res("LightSwitch_SystemCheckbox.Description"), Kind::Check(true))),
+            sub(card("changeApps", res("LightSwitch_AppsCheckbox.Header"), res("LightSwitch_AppsCheckbox.Description"), Kind::Check(true))),
         ],
     },
     Page {
@@ -433,8 +521,16 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Bare,
         version: "1",
         fields: &[
-            activation("ActivationShortcut", win(false, true, false, b'T')),
-            note(field("PreferredLanguage", ("Language", "Idioma"), Kind::Text), "Name of a language installed in Windows. Empty: the one of the keyboard.", "Nombre de un idioma instalado en Windows. Vacío: el del teclado."),
+            field("snipping-tool", res("TextExtractor_UseSnippingToolWarning.Title"), Kind::Info(Tone::Info, None)),
+            field("ocr-languages", res("TextExtractor_SupportedLanguages.Title"), Kind::Info(Tone::Info, Some((res("TextExtractor_SupportedLanguages_Link.Content"), "https://aka.ms/PowerToysOverview_TextExtractor#supported-languages")))),
+            group(res("Shortcut.Header")),
+            card("ActivationShortcut", res("Activation_Shortcut.Header"), res("Activation_Shortcut.Description"), Kind::Keys(win(false, true, false, b'T'))),
+            field("PreferredLanguage", res("TextExtractor_Languages.Header"), Kind::OcrLanguage),
+            card("DefaultCaptureMode", res("TextExtractor_DefaultCaptureMode.Header"), res("TextExtractor_DefaultCaptureMode.Description"), Kind::Choice { default: 0, options: &[
+                res("TextExtractor_DefaultCaptureMode_Normal.Content"),
+                res("TextExtractor_DefaultCaptureMode_SingleLine.Content"),
+                res("TextExtractor_DefaultCaptureMode_Table.Content"),
+            ] }),
         ],
     },
     Page {
@@ -452,28 +548,22 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Wrapped,
         version: "1",
         fields: &[
-            heading("Window", "Ventana"),
-            shortcut("advanced-paste-ui-hotkey", win(false, true, false, b'V'), "Open Advanced Paste", "Abrir Advanced Paste"),
-            switch("EnableClipboardPreview", true, "Show what the clipboard holds", "Mostrar el contenido del portapapeles"),
-            switch("ShowCustomPreview", true, "Preview the text read from an image", "Ver el texto leído de una imagen antes de pegar"),
-            switch("CloseAfterLosingFocus", false, "Close when clicking elsewhere", "Cerrar al hacer clic fuera"),
-            heading("Direct shortcuts", "Atajos directos"),
-            shortcut("paste-as-plain-hotkey", win(true, false, true, b'V'), "Paste as plain text", "Pegar como texto sin formato"),
-            shortcut("paste-as-markdown-hotkey", NO_KEYS, "Paste as markdown", "Pegar como Markdown"),
-            shortcut("paste-as-json-hotkey", NO_KEYS, "Paste as JSON", "Pegar como JSON"),
-            heading("Additional actions", "Acciones adicionales"),
-            switch("additional-actions/image-to-text/isShown", false, "Image to text", "Imagen a texto"),
-            only(shortcut("additional-actions/image-to-text/shortcut", NO_KEYS, "Shortcut", "Atajo"), "additional-actions/image-to-text/isShown", 0, 1),
-            switch("additional-actions/paste-as-file/isShown", true, "Paste as file", "Pegar como archivo"),
-            file_action("additional-actions/paste-as-file/paste-as-txt-file/isShown", "Paste as .txt file", "Pegar como archivo .txt"),
-            file_keys("additional-actions/paste-as-file/paste-as-txt-file/shortcut", "additional-actions/paste-as-file/paste-as-txt-file/isShown", "Shortcut for .txt", "Atajo para .txt"),
-            file_action("additional-actions/paste-as-file/paste-as-png-file/isShown", "Paste as .png file", "Pegar como archivo .png"),
-            file_keys("additional-actions/paste-as-file/paste-as-png-file/shortcut", "additional-actions/paste-as-file/paste-as-png-file/isShown", "Shortcut for .png", "Atajo para .png"),
-            file_action("additional-actions/paste-as-file/paste-as-jpg-file/isShown", "Paste as .jpg file", "Pegar como archivo .jpg"),
-            file_keys("additional-actions/paste-as-file/paste-as-jpg-file/shortcut", "additional-actions/paste-as-file/paste-as-jpg-file/isShown", "Shortcut for .jpg", "Atajo para .jpg"),
-            percent("paste-as-jpg-quality", 90, "JPEG quality", "Calidad del JPEG"),
-            file_action("additional-actions/paste-as-file/paste-as-html-file/isShown", "Paste as .html file", "Pegar como archivo .html"),
-            file_keys("additional-actions/paste-as-file/paste-as-html-file/shortcut", "additional-actions/paste-as-file/paste-as-html-file/isShown", "Shortcut for .html", "Atajo para .html"),
+            group(res("AdvancedPaste_BehaviorSettingsGroup.Header")),
+            open(field("advanced-paste-ui-hotkey", res("AdvancedPasteUI_Shortcut.Header"), Kind::Keys(win(false, true, false, b'V')))),
+            sub(field("EnableClipboardPreview", res("AdvancedPaste_EnableClipboardPreview.Content"), Kind::Check(true))),
+            sub(field("CloseAfterLosingFocus", res("AdvancedPaste_CloseAfterLosingFocus.Content"), Kind::Check(false))),
+            sub(card("ShowCustomPreview", res("AdvancedPaste_ShowCustomPreviewSettingsCard.Header"), res("AdvancedPaste_ShowCustomPreviewSettingsCard.Description"), Kind::Check(true))),
+            group(res("AdvancedPaste_Direct_Access_Hotkeys_GroupSettings.Header")),
+            field("paste-as-plain-hotkey", res("PasteAsPlainText_Shortcut.Header"), Kind::Keys(win(true, false, true, b'V'))),
+            field("paste-as-markdown-hotkey", res("PasteAsMarkdown_Shortcut.Header"), Kind::Keys(NO_KEYS)),
+            field("paste-as-json-hotkey", res("PasteAsJson_Shortcut.Header"), Kind::Keys(NO_KEYS)),
+            action("additional-actions/image-to-text/shortcut", "additional-actions/image-to-text/isShown", res("ImageToText.Header")),
+            field("additional-actions/paste-as-file/isShown", res("PasteAsFile.Header"), Kind::Switch(true)),
+            sub(paste_file(action("additional-actions/paste-as-file/paste-as-txt-file/shortcut", "additional-actions/paste-as-file/paste-as-txt-file/isShown", res("PasteAsTxtFile.Header")))),
+            sub(paste_file(action("additional-actions/paste-as-file/paste-as-png-file/shortcut", "additional-actions/paste-as-file/paste-as-png-file/isShown", res("PasteAsPngFile.Header")))),
+            sub(paste_file(action("additional-actions/paste-as-file/paste-as-jpg-file/shortcut", "additional-actions/paste-as-file/paste-as-jpg-file/isShown", res("PasteAsJpgFile.Header")))),
+            sub(paste_file(card("paste-as-jpg-quality", res("PasteAsJpgQuality.Header"), res("PasteAsJpgQuality.Description"), Kind::Slider { default: 90., min: 1., max: 100., step: 1. }))),
+            sub(paste_file(action("additional-actions/paste-as-file/paste-as-html-file/shortcut", "additional-actions/paste-as-file/paste-as-html-file/isShown", res("PasteAsHtmlFile.Header")))),
         ],
     },
     Page {
@@ -481,7 +571,7 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Wrapped,
         version: "1",
         fields: &[
-            field("editor", ("Keys and shortcuts to remap", "Teclas y atajos reasignados"), Kind::Open(Window::Keyboard)),
+            field("editor", ("Keys and shortcuts to remap", "Teclas y atajos reasignados"), Kind::Open(Window::Keyboard, ("Open", "Abrir"))),
             shortcut("EditorShortcut", crate::modules::KEYBOARD_EDITOR_SHORTCUT, "Shortcut that opens the editor", "Atajo que abre el editor"),
         ],
     },
@@ -490,7 +580,7 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Except(&["activation_key", "do_not_activate_on_game_mode", "show_description", "sort_by_usage_frequency", "start_selection_from_the_left"]),
         version: "0.0.1",
         fields: &[
-            field("selected_lang", ("Character sets", "Juegos de caracteres"), Kind::Set(LANGUAGES)),
+            field("selected_lang", ("Character sets", "Juegos de caracteres"), Kind::Sets(LANGUAGES)),
             field("activation_key", ("Activate with", "Activar con"), Kind::Choice { default: 2, options: &[("Arrows", "Flechas"), ("Space", "Espacio"), ("Both", "Ambas"), ("Holding the letter", "Manteniendo la letra")] }),
             number("input_time_ms", (300, 0, 10_000), "Wait before showing it (ms)", "Espera antes de mostrarlo (ms)"),
             only(number("hold_duration_ms", (500, 0, 10_000), "Hold time (ms)", "Tiempo de pulsación (ms)"), "activation_key", 2, 3),
@@ -507,14 +597,29 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Except(&["ActivationShortcut", "ContinuousCapture", "DrawFeetOnCross", "PerColorChannelEdgeDetection"]),
         version: "1",
         fields: &[
-            activation("ActivationShortcut", win(true, true, false, b'M')),
-            field("DefaultMeasureStyle", ("Start with", "Empezar con"), Kind::Choice { default: 0, options: &[("Nothing", "Nada"), ("Bounds", "Límites"), ("Cross", "Cruz"), ("Horizontal", "Horizontal"), ("Vertical", "Vertical")] }),
-            field("UnitsOfMeasure", ("Second unit", "Segunda unidad"), Kind::Choice { default: 0, options: &[("Only pixels", "Solo píxeles"), ("Inches", "Pulgadas"), ("Centimeters", "Centímetros"), ("Millimeters", "Milímetros"), ("Scaled pixels", "Píxeles escalados")] }),
-            number("PixelTolerance", (30, 0, 255), "Tolerance", "Tolerancia"),
-            switch("PerColorChannelEdgeDetection", false, "Compare each color channel", "Comparar cada canal de color"),
-            switch("ContinuousCapture", false, "Follow changes on the screen", "Seguir los cambios de la pantalla"),
-            switch("DrawFeetOnCross", true, "Ends on the lines", "Remates en las líneas"),
-            color("MeasureCrossColor", "#FF4500", false, "Line color", "Color de las líneas"),
+            group(res("MeasureTool_ActivationSettings.Header")),
+            card("ActivationShortcut", res("MeasureTool_ActivationShortcut.Header"), res("MeasureTool_ActivationShortcut.Description"), Kind::Keys(win(true, true, false, b'M'))),
+            card("DefaultMeasureStyle", res("MeasureTool_DefaultMeasureStyle.Header"), res("MeasureTool_DefaultMeasureStyle.Description"), Kind::Choice { default: 0, options: &[
+                res("MeasureTool_DefaultMeasureStyle_None.Content"),
+                res("MeasureTool_DefaultMeasureStyle_Bounds.Content"),
+                res("MeasureTool_DefaultMeasureStyle_Spacing.Content"),
+                res("MeasureTool_DefaultMeasureStyle_Horizontal_Spacing.Content"),
+                res("MeasureTool_DefaultMeasureStyle_Vertical_Spacing.Content"),
+            ] }),
+            group(res("MeasureTool_Settings.Header")),
+            card("ContinuousCapture", res("MeasureTool_ContinuousCapture.Header"), res("MeasureTool_ContinuousCapture.Description"), Kind::Switch(false)),
+            only(field("continuous-warning", res("MeasureTool_ContinuousCapture_Information.Title"), Kind::Info(Tone::Warn, None)), "ContinuousCapture", 0, 1),
+            card("PerColorChannelEdgeDetection", res("MeasureTool_PerColorChannelEdgeDetection.Header"), res("MeasureTool_PerColorChannelEdgeDetection.Description"), Kind::Switch(false)),
+            field("PixelTolerance", res("MeasureTool_PixelTolerance.Header"), Kind::Slider { default: 30., min: 0., max: 255., step: 1. }),
+            card("UnitsOfMeasure", res("MeasureTool_UnitsOfMeasure.Header"), res("MeasureTool_UnitsOfMeasure.Description"), Kind::Choice { default: 0, options: &[
+                res("MeasureTool_UnitsOfMeasure_Pixels.Content"),
+                res("MeasureTool_UnitsOfMeasure_Inches.Content"),
+                res("MeasureTool_UnitsOfMeasure_Centimeters.Content"),
+                res("MeasureTool_UnitsOfMeasure_Millimeters.Content"),
+                res("MeasureTool_UnitsOfMeasure_DIP.Content"),
+            ] }),
+            card("DrawFeetOnCross", res("MeasureTool_DrawFeetOnCross.Header"), res("MeasureTool_DrawFeetOnCross.Description"), Kind::Switch(true)),
+            field("MeasureCrossColor", res("MeasureTool_MeasureCrossColor.Header"), Kind::Color { default: "#FF4500", alpha: false }),
         ],
     },
     Page {
@@ -522,12 +627,25 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Wrapped,
         version: "2.0",
         fields: &[
-            activation("open_shortcutguide", win(false, true, false, 0xBF)),
-            field("win_key_action", ("Holding the Windows key", "Al mantener la tecla Windows"), Kind::Choice { default: 1, options: &[("Does nothing", "No hace nada"), ("Numbers the taskbar", "Numera la barra de tareas"), ("Opens the guide", "Abre la guía")] }),
-            number("press_time", (900, 100, 5000), "Hold time (ms)", "Tiempo de pulsación (ms)"),
-            switch("close_on_windows_key_release", true, "Close on release", "Cerrar al soltarla"),
-            field("theme", ("Theme", "Tema"), Kind::Names { default: "system", options: &["system", "light", "dark"] }),
-            field("window_position", ("Side", "Lado"), Kind::Choice { default: 0, options: &[("Left", "Izquierda"), ("Right", "Derecha")] }),
+            group(res("Shortcut.Header")),
+            card("open_shortcutguide", res("Activation_Shortcut.Header"), res("Activation_Shortcut.Description"), Kind::Keys(win(false, true, false, 0xBF))),
+            card("win_key_action", res("ShortcutGuide_WindowsKeyAction.Header"), res("ShortcutGuide_WindowsKeyAction.Description"), Kind::Choice { default: 1, options: &[
+                res("ShortcutGuide_WindowsKeyAction_Off.Content"),
+                res("ShortcutGuide_WindowsKeyAction_TaskbarIndicators.Content"),
+                res("ShortcutGuide_WindowsKeyAction_OpenShortcutGuide.Content"),
+            ] }),
+            sub(gray(field("press_time", res("ShortcutGuide_PressTime.Header"), Kind::Number { default: 900, min: 100, max: 5000 }), "win_key_action", 1, 0b110)),
+            sub(only(field("close_on_windows_key_release", res("ShortcutGuide_CloseOnWindowsKeyRelease.Content"), Kind::Check(true)), "win_key_action", 1, 2)),
+            group(res("Appearance_Behavior.Header")),
+            field("theme", res("ColorModeHeader.Header"), Kind::Words { default: "system", options: &[
+                ("dark", res("Radio_Theme_Dark.Content")),
+                ("light", res("Radio_Theme_Light.Content")),
+                ("system", res("Radio_Theme_Default.Content")),
+            ] }),
+            field("colors-link", res("Windows_Color_Settings.Content"), Kind::Link("ms-settings:colors")),
+            field("window_position", res("ShortcutGuide_WindowPosition.Header"), Kind::Choice { default: 0, options: &[res("ShortcutGuide_WindowPosition_Left.Content"), res("ShortcutGuide_WindowPosition_Right.Content")] }),
+            group(res("ExcludedApps.Header")),
+            open(card("excluded", res("ShortcutGuide_DisabledApps.Header"), res("ShortcutGuide_DisabledApps.Description"), Kind::None)),
             apps("disabled_apps"),
         ],
     },
@@ -603,7 +721,7 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Except(&["AdditionalLinesPosition", "Encoding", "BackupPath", "DeleteBackupsMode", "DeleteBackupsDays", "DeleteBackupsCount"]),
         version: "1.0",
         fields: &[
-            field("open", ("Hosts File Editor", "Editor del archivo hosts"), Kind::Open(Window::Editor(Editor::Hosts))),
+            field("open", ("Hosts File Editor", "Editor del archivo hosts"), Kind::Open(Window::Editor(Editor::Hosts), ("Open", "Abrir"))),
             switch("LaunchAdministrator", true, "Open as administrator", "Abrir como administrador"),
             switch("ShowStartupWarning", true, "Warn when it opens", "Advertir al abrirlo"),
             switch("LoopbackDuplicates", false, "Count loopback addresses as duplicates", "Contar como duplicadas las direcciones de bucle invertido"),
@@ -624,7 +742,7 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
-            field("open", ("Environment Variables", "Variables de entorno"), Kind::Open(Window::Editor(Editor::Environment))),
+            field("open", ("Environment Variables", "Variables de entorno"), Kind::Open(Window::Editor(Editor::Environment), ("Open", "Abrir"))),
             switch("LaunchAdministrator", true, "Open as administrator", "Abrir como administrador"),
         ],
     },
@@ -632,12 +750,12 @@ pub const PAGES: &[Page] = &[
         key: "RegistryPreview",
         shape: Shape::Wrapped,
         version: "1.0",
-        fields: &[field("open", ("Registry Preview", "Vista previa del Registro"), Kind::Open(Window::Editor(Editor::Registry)))],
+        fields: &[field("open", ("Registry Preview", "Vista previa del Registro"), Kind::Open(Window::Editor(Editor::Registry), ("Open", "Abrir")))],
     },
     Page {
         key: "CmdNotFound",
         shape: Shape::Wrapped,
         version: "1.0",
-        fields: &[field("open", ("Install or uninstall", "Instalar o desinstalar"), Kind::Open(Window::Editor(Editor::CommandNotFound)))],
+        fields: &[field("open", ("Install or uninstall", "Instalar o desinstalar"), Kind::Open(Window::Editor(Editor::CommandNotFound), ("Open", "Abrir")))],
     },
 ];

@@ -77,7 +77,7 @@ fn plan(a: &Args, now: i64, local: impl Fn(i64) -> i64) -> std::result::Result<(
 }
 
 /// A time of the local clock, as seconds since 1970, in UTC.
-fn from_local(t: i64) -> i64 {
+pub(crate) fn from_local(t: i64) -> i64 {
     let ticks = (t + 11_644_473_600) * 10_000_000;
     let file = FILETIME { dwLowDateTime: ticks as u32, dwHighDateTime: (ticks >> 32) as u32 };
     let (mut local, mut utc, mut back) = (SYSTEMTIME::default(), SYSTEMTIME::default(), FILETIME::default());

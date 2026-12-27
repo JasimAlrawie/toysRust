@@ -49,7 +49,7 @@ fn default_folder() -> PathBuf {
     PathBuf::from(documents.unwrap_or_default()).join("PowerToys").join("Backup")
 }
 
-fn pick_folder(owner: isize) -> Receiver<PathBuf> {
+pub(super) fn pick_folder(owner: isize) -> Receiver<PathBuf> {
     let (send, receive) = channel();
     std::thread::spawn(move || unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);

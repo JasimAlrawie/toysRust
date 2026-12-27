@@ -129,6 +129,7 @@ pub fn expander(ui: &mut Ui, id: Id, c: &mut Col, mut what: Card, open: bool) ->
     what.control = what.control.max(0.);
     let p = measure(ui, c, &what, chevron);
     paint(ui, c, &what, &p);
+    ui.label = Default::default();
     let st = ui.node(id, p.r, Role::Expander(open), what.title, true, 0);
     if st.hover {
         ui.fill(rect(p.r.right() - 44., p.r.cy() - 16., 32., 32.), 4., ui.th.hover);
@@ -203,19 +204,69 @@ pub fn intro(ui: &mut Ui, c: &mut Col, picture: Option<&'static str>, desc: &str
     c.y = if beside { ty.max(y + ph) } else { ty } + 24.;
 }
 
+/// The background of a row with contents of its own, inside an expander or not.
+pub fn panel(ui: &mut Ui, c: &mut Col, height: f32) -> Rect {
+    let r = rect(c.x, c.y, c.w, height);
+    let radius = if c.inside { 0. } else { 4. };
+    ui.fill(r, radius, ui.th.card);
+    ui.stroke(r, radius, ui.th.card_line, 1.);
+    c.y += height + if c.inside { -1. } else { 2. };
+    r
+}
+
+/// A row with a tick box; its texts tick it too. Returns true when flipped.
+pub fn check(ui: &mut Ui, id: Id, c: &mut Col, title: &str, desc: &str, on: bool, enabled: bool) -> bool {
+    let x = c.x + if c.inside { INDENT } else { PAD };
+    let (tx, tw) = (x + 32., c.x + c.w - x - 32. - PAD);
+    let (h1, h2) = (ui.paragraph_height(title, BODY, tw), ui.paragraph_height(desc, CAPTION, tw));
+    let r = panel(ui, c, (h1 + h2 + 22.).max(44.));
+    let y = r.cy() - (h1 + h2) / 2.;
+    let dim = if enabled || ui.th.contrast { 1. } else { 0.42 };
+    let (ink, ink2) = if enabled || !ui.th.contrast { (ui.th.ink, ui.th.ink2) } else { (ui.th.ink3, ui.th.ink3) };
+    let words = id_of(id, "words");
+    ui.label = Default::default();
+    ui.node(words, rect(tx, y, tw, h1 + h2), Role::Handle, "", enabled, 0);
+    ui.paragraph(title, BODY, tx, y, tw, ink.alpha(dim));
+    if !desc.is_empty() {
+        ui.paragraph(desc, CAPTION, tx, y + h1, tw, ink2.alpha(dim));
+    }
+    ui.label = (title.to_string(), desc.to_string());
+    let flipped = ui.checkbox(id, x, r.cy(), on, enabled) | ui.clicked(words);
+    ui.label = Default::default();
+    flipped
+}
+
+/// The credits at the end of a page.
+pub fn attribution(ui: &mut Ui, c: &mut Col, links: &[(&str, &str)]) {
+    if links.is_empty() {
+        return;
+    }
+    group(ui, c, res("Awake.SecondaryLinksHeader"));
+    c.y -= 4.;
+    for (text, url) in links {
+        web_link(ui, c.x + 1., c.y + 11., text, url);
+        c.y += 24.;
+    }
+}
+
 /// A card that is a button to somewhere else.
 pub fn link_card(ui: &mut Ui, id: Id, c: &mut Col, what: &Card) -> bool {
+    action_card(ui, id, c, what, '\u{E76C}')
+}
+
+/// A card that is a button, with the sign of what it does at the right.
+pub fn action_card(ui: &mut Ui, id: Id, c: &mut Col, what: &Card, sign: char) -> bool {
     let top = c.y;
     let mut what = *what;
-    what.control = 0.;
+    what.control = 20.;
     card(ui, c, &what);
     ui.label = Default::default();
     let r = rect(c.x, top, c.w, c.y - top - 2.);
-    let st = ui.node(id, r, Role::Link, what.title, true, 0);
-    if st.hover {
+    let st = ui.node(id, r, Role::Link, what.title, what.enabled, 0);
+    if st.hover && what.enabled {
         ui.fill(r, 4., ui.th.hover);
     }
-    ui.icon('\u{E76C}', 12., r.right() - 20., r.cy(), ui.th.ink2);
+    ui.icon(sign, 12., r.right() - 20., r.cy(), if what.enabled { ui.th.ink2 } else { ui.th.ink3 });
     ui.ring(st, r, 4.);
     ui.clicked(id)
 }

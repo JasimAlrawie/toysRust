@@ -217,6 +217,27 @@ pub(crate) mod capture {
         thread.join().unwrap();
     }
 
+    /// The pages of `TOYSRUST_PAGES` (module keys and `Mouse`), tall and with everything on.
+    #[test]
+    #[ignore = "needs a desktop: opens windows off screen"]
+    fn module_pages() {
+        let root = temp("pages");
+        let on: serde_json::Map<_, _> = ALL.iter().map(|m| (m.key.to_string(), json!(true))).collect();
+        Store::write(&root.join("settings.json"), &json!({"enabled": on})).unwrap();
+        for key in std::env::var("TOYSRUST_PAGES").unwrap_or_default().split(',').filter(|k| !k.is_empty()) {
+            let page = if key == "Mouse" { Page::Mouse } else { of_module(key) };
+            let height = std::env::var("TOYSRUST_HEIGHT").ok().and_then(|h| h.parse().ok()).unwrap_or(1500.);
+            let root = root.clone();
+            let name: &'static str = format!("page-{}", key.replace(' ', "")).leak();
+            shot(name, (1000., height), false, move || {
+                let mut view = Settings::new(Data::new(root, true), HWND::default());
+                view.page = page;
+                Box::new(view)
+            });
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     #[ignore = "needs a desktop: opens windows off screen"]
     fn windows() {
@@ -260,12 +281,20 @@ fn character_sets_and_appearance_have_their_own_controls() {
     let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
     view.page = of_module("QuickAccent");
     let mut ui = start(&mut view, (1000., 4000.));
-    click(&mut ui, &mut view, tr("None", "Ninguno"));
+    let manage = res("QuickAccent_EditCharacterSets_Button.Content");
+    let all = res("QuickAccent_CharacterSetsDialog_SelectAll.Content");
+    let save = res("QuickAccent_CharacterSetsDialog.PrimaryButtonText");
+    click(&mut ui, &mut view, &format!("{}: {manage}", res("QuickAccent_SelectedLanguage.Header")));
+    click(&mut ui, &mut view, all);
     click(&mut ui, &mut view, tr("Spanish", "Español"));
     click(&mut ui, &mut view, tr("French", "Francés"));
     let file = root.join("QuickAccent").join("settings.json");
+    assert_eq!(Store::read(&file).unwrap(), Value::Null, "nothing is written before saving");
+    click(&mut ui, &mut view, save);
     assert_eq!(Store::read(&file).unwrap()["properties"]["selected_lang"], json!({"value": "FR,SP"}));
-    click(&mut ui, &mut view, tr("All", "Todos"));
+    click(&mut ui, &mut view, &format!("{}: {manage}", res("QuickAccent_SelectedLanguage.Header")));
+    click(&mut ui, &mut view, all);
+    click(&mut ui, &mut view, save);
     assert_eq!(Store::read(&file).unwrap()["properties"]["selected_lang"], json!({"value": "ALL"}));
     // The colors of a style of one's own only show when it is the style.
     view.page = of_module("MouseJump");
@@ -346,5 +375,47 @@ fn the_navigation_search_and_dashboard_lead_to_the_pages() {
     click(&mut ui, &mut view, res("Shell_General.Content"));
     assert_eq!(view.page, Page::General);
     assert!(!ui.any_popup());
+    fs::remove_dir_all(root).unwrap();
+}
+
+fn saved(root: &std::path::Path, module: &str) -> Value {
+    Store::read(&root.join(module).join("settings.json")).unwrap()["properties"].clone()
+}
+
+#[test]
+fn expanders_lists_and_dialogs_write_what_powertoys_writes() {
+    let root = temp("lists");
+    Store::write(&root.join("settings.json"), &json!({"enabled": {"ColorPicker": true, "AdvancedPaste": true, "LightSwitch": true}})).unwrap();
+    let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
+    view.page = of_module("ColorPicker");
+    let mut ui = start(&mut view, (1000., 4000.));
+    assert!(!ui.nodes.iter().any(|n| n.name == res("ColorPicker_PrimaryClick.Header")), "closed at first");
+    click(&mut ui, &mut view, res("ColorPicker_MouseActions.Header"));
+    assert!(ui.nodes.iter().any(|n| n.name == res("ColorPicker_PrimaryClick.Header")));
+    flip(&mut ui, &mut view, "HEX");
+    let formats = saved(&root, "ColorPicker")["visiblecolorformats"].clone();
+    assert_eq!(formats["HEX"]["Key"], json!(false));
+    assert_eq!(formats.as_object().unwrap().keys().next().unwrap(), "HEX", "the order is the list's");
+
+    view.page = of_module("AdvancedPaste");
+    ui.pass(&mut view);
+    assert!(!ui.nodes.iter().any(|n| n.name == res("PasteAsPngFile.Header")));
+    click(&mut ui, &mut view, res("PasteAsFile.Header"));
+    flip(&mut ui, &mut view, res("PasteAsPngFile.Header"));
+    assert_eq!(saved(&root, "AdvancedPaste")["additional-actions"]["paste-as-file"]["paste-as-png-file"]["isShown"], json!(true));
+
+    view.page = of_module("LightSwitch");
+    ui.pass(&mut view);
+    let box_of = |ui: &Ui, name: &str| ui.nodes.iter().find(|n| n.name == name && matches!(n.role, Role::Edit(_))).map(|n| n.id);
+    assert!(box_of(&ui, res("LightSwitch_TurnOnDarkMode.Header")).is_none());
+    Store::write(&root.join("LightSwitch").join("settings.json"), &json!({"properties": {"scheduleMode": {"value": "FixedHours"}}})).unwrap();
+    view.data.reload();
+    ui.pass(&mut view);
+    let id = box_of(&ui, res("LightSwitch_TurnOnDarkMode.Header")).unwrap();
+    ui.set_focus(id, false);
+    ui.pass(&mut view);
+    ui.set_value(&mut view, Ev::SetText(id, "21:30".into()));
+    assert_eq!(saved(&root, "LightSwitch")["darkTime"], json!({"value": 1290}));
+    assert!(ui.cut.is_empty(), "{:?}", ui.cut);
     fs::remove_dir_all(root).unwrap();
 }
