@@ -64,11 +64,15 @@ fn flat_files_are_written_flat() {
     let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
     view.page = of_module("File Locksmith");
     let mut ui = start(&mut view, (1000., 4000.));
-    click(&mut ui, &mut view, tr("Only with Shift and right click", "Solo con Mayús y clic derecho"));
+    let pick = |ui: &mut Ui, view: &mut Settings, then: &str| {
+        click(ui, view, res("FileLocksmith_Toggle_ContextMenu.Header"));
+        click(ui, view, res(then));
+    };
+    pick(&mut ui, &mut view, "FileLocksmith_Toggle_ExtendedContextMenu.Content");
     let doc = Store::read(&root.join("File Locksmith").join("file-locksmith-settings.json")).unwrap();
     assert_eq!(doc, json!({"showInExtendedContextMenu": true}));
-    // And read back: the switch is now on, so clicking turns it off.
-    click(&mut ui, &mut view, tr("Only with Shift and right click", "Solo con Mayús y clic derecho"));
+    // And read back.
+    pick(&mut ui, &mut view, "FileLocksmith_Toggle_StandardContextMenu.Content");
     let doc = Store::read(&root.join("File Locksmith").join("file-locksmith-settings.json")).unwrap();
     assert_eq!(doc, json!({"showInExtendedContextMenu": false}));
     fs::remove_dir_all(root).unwrap();

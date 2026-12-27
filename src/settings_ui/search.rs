@@ -41,7 +41,7 @@ pub fn find(query: &str) -> (Vec<Hit>, Vec<Hit>) {
         }
         for f in pages::of(info.key).map_or(&[][..], |p| p.fields) {
             let (title, desc) = (t(f.title), t(f.desc));
-            if !matches!(f.kind, Kind::Group | Kind::Info(..) | Kind::Apps) && !title.is_empty() && (has(title) || has(desc)) {
+            if !matches!(f.kind, Kind::Group | Kind::Info(..) | Kind::Legend(_) | Kind::Apps) && !title.is_empty() && (has(title) || has(desc)) {
                 settings.push(Hit { page, target: Some((i, f.key)), title, place: name, desc, icon });
             }
         }

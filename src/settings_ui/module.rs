@@ -147,12 +147,23 @@ impl Settings {
                 return None;
             }
             Kind::Info(tone, link) => {
+                ui.label = Default::default();
                 let text = if desc.is_empty() { title.to_string() } else { format!("{title} {desc}") };
                 c.y += ui.info(c.x, c.y, c.w, *tone, &text) + if c.inside { -1. } else { 2. };
                 if let Some((label, url)) = link {
                     let r = cards::panel(ui, c, 36.);
                     cards::web_link(ui, r.x + 48., r.cy(), t(*label), url);
                 }
+                return None;
+            }
+            Kind::Legend(entries) => {
+                ui.label = Default::default();
+                let mut text = title.to_string();
+                for (n, (code, what)) in entries.iter().enumerate() {
+                    text.push_str(if n == 0 && title.is_empty() { "" } else { "\n" });
+                    text.push_str(&format!("{code} – {}", t(*what)));
+                }
+                c.y += ui.info(c.x, c.y, c.w, crate::ui::widgets::Tone::Info, &text) + 2.;
                 return None;
             }
             Kind::Link(url) => {
@@ -230,7 +241,15 @@ impl Settings {
         let path;
         let desc = match &f.kind {
             Kind::Folder(_) => {
-                path = p.str(f.key).filter(|s| !s.is_empty()).map_or_else(|| desc.to_string(), String::from);
+                path = p.str(f.key).filter(|s| !s.is_empty()).map_or_else(
+                    // The folders that are used while none is chosen.
+                    || match page.key {
+                        "NewPlus" => self.data.store.root.join(page.key).join("Templates").display().to_string(),
+                        "Hosts" => std::env::var("SystemRoot").map(|r| format!(r"{r}\System32\drivers\etc")).unwrap_or_default(),
+                        _ => desc.to_string(),
+                    },
+                    String::from,
+                );
                 path.as_str()
             }
             _ => desc,
