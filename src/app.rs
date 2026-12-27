@@ -1,5 +1,5 @@
 //! The host: one thread, one message loop, one tray icon, one keyboard hook.
-use crate::{file_windows::{self, Tool}, modules::{self, ALL, Cx, Module}, settings::{Props, Store, is_enabled}, settings_ui::{self, Window}, shell_menu::{self, Menu}, sys::{self, Bind, Event}};
+use crate::{file_windows::{self, Tool}, gpo, modules::{self, ALL, Cx, Module}, settings::{Props, Store, is_enabled}, settings_ui::{self, Window}, shell_menu::{self, Menu}, sys::{self, Bind, Event}};
 use serde_json::Value;
 use std::{fmt::Display, io::Write, path::PathBuf, rc::Rc, sync::OnceLock};
 use windows::{
@@ -49,6 +49,8 @@ struct App {
     /// Last settings given to each module, to skip files that did not really change.
     given: Vec<Value>,
     general: Value,
+    /// What group policies force on or off, by module.
+    policies: Vec<Option<bool>>,
     icon: HICON,
 }
 
@@ -61,7 +63,7 @@ impl App {
             Err(_) => return sys::set_timer(T_RELOAD, 500),
         }
         for (index, info) in ALL.iter().enumerate() {
-            if !is_enabled(&self.general, info.key, info.default_on) {
+            if !self.policies[index].unwrap_or_else(|| is_enabled(&self.general, info.key, info.default_on)) {
                 self.modules[index] = None;
                 self.given[index] = Value::Null;
                 continue;
@@ -126,6 +128,9 @@ impl App {
             };
             for (i, info) in ALL.iter().enumerate() {
                 item(menu, MENU_MODULE + i, info.title, self.modules[i].is_some());
+                if self.policies[i].is_some() {
+                    let _ = EnableMenuItem(menu, (MENU_MODULE + i) as u32, MF_GRAYED);
+                }
             }
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
             if self.modules[modules::index_of("Awake")].is_some() {
@@ -218,6 +223,7 @@ fn start(root: PathBuf, private: bool) -> Result<()> {
         modules: ALL.iter().map(|_| None).collect(),
         given: vec![Value::Null; ALL.len()],
         general: Value::Null,
+        policies: gpo::modules(),
         icon: load_icon(icon_size())?,
     };
     let _ = unsafe { WTSRegisterSessionNotification(host, NOTIFY_FOR_THIS_SESSION) };
@@ -239,6 +245,9 @@ fn start(root: PathBuf, private: bool) -> Result<()> {
     // Menus left by a run that did not end well; the enabled ones come back.
     if !private {
         Menu::ALL.into_iter().for_each(|m| log_err("context menu", shell_menu::remove(m)));
+    }
+    if !private && let Some(on) = gpo::run_at_startup() && on != settings_ui::autostart::enabled() {
+        log_err("start with Windows", settings_ui::autostart::set(on));
     }
     app.reload();
     let hook = sys::install_keyboard_hook()?;
@@ -284,6 +293,25 @@ fn parse_rect(s: &str) -> Option<RECT> {
     Some(RECT { left, top, right, bottom })
 }
 
+/// Waits for the instance that owns that window to leave, asking it to.
+fn replace(host: HWND) {
+    let mut pid = 0;
+    unsafe {
+        GetWindowThreadProcessId(host, Some(&mut pid));
+        let Ok(process) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) else { return };
+        log_err("close the previous instance", PostMessageW(Some(host), WM_CLOSE, WPARAM(0), LPARAM(0)));
+        WaitForSingleObject(process, 10_000);
+        let _ = CloseHandle(process);
+    }
+}
+
+/// PowerToys' `run_elevated`: the resident process starts again as administrator. It stays as it is if the user
+/// says no, and does not ask again after `--restartedElevated`.
+fn elevates(root: &std::path::Path) -> bool {
+    let general = Store::read(&Store { root: root.into() }.general_path()).unwrap_or_default();
+    general["run_elevated"].as_bool() == Some(true) && !sys::elevated() && sys::run_as_administrator(&["--restartedElevated".into()])
+}
+
 /// `toysrust [--settings-dir DIR]`. With a private directory it also uses private event
 /// names, so it can run next to PowerToys without the two reacting to each other's triggers.
 /// The resident process starts itself again with `--settings` or `--panel RECT` to show a window, so
@@ -292,6 +320,8 @@ pub fn run() {
     let mut args = std::env::args_os().skip(1);
     let (mut private, mut window, mut host) = (None, None, HWND::default());
     let (mut tool, mut paths) = (None, vec![]);
+    let (mut replaced, mut restarted) = (None, false);
+    let mut awake: Option<Vec<String>> = None;
     let usage = "toysrust [--settings] [--settings-dir DIR]";
     while let Some(a) = args.next() {
         match a.to_str() {
@@ -299,9 +329,14 @@ pub fn run() {
             Some("--zones") => window = Some(Window::Zones),
             Some("--keyboard-editor") => window = Some(Window::Keyboard),
             Some("--color-editor") => window = Some(Window::Colors),
+            Some("--advanced-paste") => window = Some(Window::Paste),
             Some("--panel") if let Some(r) = args.next().and_then(|a| parse_rect(a.to_str()?)) => window = Some(Window::Panel(r)),
             Some("--host") if let Some(h) = args.next().and_then(|a| a.to_str()?.parse::<usize>().ok()) => host = HWND(h as *mut _),
             Some("--settings-dir") if let Some(dir) = args.next() => private = Some(PathBuf::from(dir)),
+            Some("--restartedElevated") => restarted = true,
+            // Everything after it is Awake's.
+            Some("--awake") => awake = Some(args.by_ref().map(|a| a.to_string_lossy().into_owned()).collect()),
+            Some("--replace") if let Some(h) = args.next().and_then(|a| a.to_str()?.parse::<usize>().ok()) => replaced = Some(HWND(h as *mut _)),
             Some(flag) if let Some(t) = Tool::from_flag(flag) => tool = Some(t),
             _ if tool.is_some() => paths.push(file_windows::fix_path(a)),
             _ => return message(usage),
@@ -312,19 +347,27 @@ pub fn run() {
     let _ = std::fs::create_dir_all(&log_dir);
     let log = log_dir.join("toysrust.log");
     // A window adds to the log of the resident process.
-    if window.is_none() && tool.is_none() {
+    if window.is_none() && tool.is_none() && awake.is_none() {
         let _ = std::fs::remove_file(&log);
     }
     let _ = LOG.set(log);
 
     let is_private = private.is_some();
     let root = private.unwrap_or_else(|| local.join("Microsoft").join("PowerToys"));
-    let result = if let Some(tool) = tool {
+    let result = if let Some(args) = awake {
+        prepare().and_then(|_| modules::awake_cli::run(&args, root, is_private))
+    } else if let Some(tool) = tool {
         prepare().and_then(|_| file_windows::run(tool, paths, root, is_private, load_icon(icon_size())?))
     } else if let Some(which) = window {
         prepare().and_then(|_| settings_ui::run(which, root, is_private, load_icon(icon_size())?, host))
     } else {
+        if let Some(old) = replaced {
+            replace(old);
+        }
         if !is_private {
+            if !restarted && replaced.is_none() && elevates(&root) {
+                return;
+            }
             // PowerToys' own mutex: neither program starts while the other one runs.
             let mutex = unsafe { CreateMutexW(None, true, w!("Local\\PowerToys_Runner_MSI_InstanceMutex")) };
             if mutex.is_err() || unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {

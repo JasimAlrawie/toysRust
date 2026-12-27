@@ -1,9 +1,10 @@
 use crate::{settings::{Hotkey, Props, Store}, shell_menu::Menu, sys::Event};
 use std::rc::Rc;
 
-mod advanced_paste;
+pub mod advanced_paste;
 mod always_on_top;
 mod awake;
+pub mod awake_cli;
 mod button_lock;
 mod color_picker;
 mod color_picker_editor;
@@ -158,8 +159,8 @@ pub const ALL: &[Info] = &[
         key: "AdvancedPaste",
         title: "Advanced Paste",
         default_on: false,
-        create: |_| Box::new(advanced_paste::AdvancedPaste::default()),
-        signals: &[],
+        create: |cx| Box::new(advanced_paste::AdvancedPaste::new(cx)),
+        signals: &["PowerToys_AdvancedPaste_ShowUI"],
     },
     Info {
         key: keyboard_manager::KEY,

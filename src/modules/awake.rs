@@ -4,10 +4,10 @@ use serde_json::json;
 use std::time::{SystemTime, UNIX_EPOCH};
 use windows::Win32::System::Power::*;
 
-const PASSIVE: i32 = 0;
-const INDEFINITE: i32 = 1;
-const TIMED: i32 = 2;
-const EXPIRABLE: i32 = 3;
+pub(super) const PASSIVE: i32 = 0;
+pub(super) const INDEFINITE: i32 = 1;
+pub(super) const TIMED: i32 = 2;
+pub(super) const EXPIRABLE: i32 = 3;
 
 pub struct Awake {
     cx: Cx,
@@ -19,15 +19,17 @@ pub struct Awake {
     until: i64,
     /// Settings that started the current session, to ignore unrelated file changes.
     applied: Option<(i32, bool, i64)>,
+    /// Off for a session asked in the command line, which leaves the settings file alone.
+    pub persist: bool,
 }
 
-fn unix_now() -> i64 {
+pub(super) fn unix_now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
 }
 
 impl Awake {
     pub fn new(cx: Cx) -> Self {
-        Self { cx, mode: PASSIVE, display: false, display_off_when_locked: true, locked: false, until: 0, applied: None }
+        Self { cx, mode: PASSIVE, display: false, display_off_when_locked: true, locked: false, until: 0, applied: None, persist: true }
     }
     fn apply(&self) {
         let mut state = ES_CONTINUOUS;
@@ -39,32 +41,8 @@ impl Awake {
         }
         unsafe { SetThreadExecutionState(state) };
     }
-    fn arm(&self) {
-        let left = self.until - unix_now();
-        // Long waits are split: SetTimer takes 32-bit milliseconds and does not count sleep time.
-        sys::set_timer(self.cx.timer(0), (left.clamp(0, 60) * 1000).max(10) as u32);
-    }
-    fn finish(&mut self) {
-        self.mode = PASSIVE;
-        self.apply();
-        sys::kill_timer(self.cx.timer(0));
-        self.save("mode", json!(PASSIVE));
-    }
-    fn save(&self, key: &str, v: serde_json::Value) {
-        let path = self.cx.store.module_path("Awake");
-        crate::app::log_err("save Awake settings", Store::update(&path, |s| s["properties"][key] = v));
-    }
-}
-
-impl Module for Awake {
-    fn configure(&mut self, p: &Props) {
-        self.display_off_when_locked = p.bool("allowDisplayOffWhileLocked", true);
-        let (mode, display) = (p.int("mode", PASSIVE, 0..=3), p.bool("keepDisplayOn", false));
-        let span = match mode {
-            TIMED => p.int("intervalHours", 0, 0..=100_000) as i64 * 3600 + p.int("intervalMinutes", 1, 0..=100_000) as i64 * 60,
-            EXPIRABLE => p.str("expirationDateTime").and_then(logic::parse_iso).unwrap_or(0),
-            _ => 0,
-        };
+    /// `span` is the length of a timed session in seconds, or when an expirable one ends.
+    pub fn start(&mut self, mode: i32, display: bool, span: i64) {
         if self.applied.replace((mode, display, span)) == Some((mode, display, span)) && mode == self.mode {
             return self.apply();
         }
@@ -85,6 +63,40 @@ impl Module for Awake {
             self.arm();
         }
         self.apply();
+    }
+    fn arm(&self) {
+        let left = self.until - unix_now();
+        // Long waits are split: SetTimer takes 32-bit milliseconds and does not count sleep time.
+        sys::set_timer(self.cx.timer(0), (left.clamp(0, 60) * 1000).max(10) as u32);
+    }
+    fn finish(&mut self) {
+        self.mode = PASSIVE;
+        self.apply();
+        sys::kill_timer(self.cx.timer(0));
+        self.save("mode", json!(PASSIVE));
+    }
+    pub fn passive(&self) -> bool {
+        self.mode == PASSIVE
+    }
+    fn save(&self, key: &str, v: serde_json::Value) {
+        if !self.persist {
+            return;
+        }
+        let path = self.cx.store.module_path("Awake");
+        crate::app::log_err("save Awake settings", Store::update(&path, |s| s["properties"][key] = v));
+    }
+}
+
+impl Module for Awake {
+    fn configure(&mut self, p: &Props) {
+        self.display_off_when_locked = p.bool("allowDisplayOffWhileLocked", true);
+        let (mode, display) = (p.int("mode", PASSIVE, 0..=3), p.bool("keepDisplayOn", false));
+        let span = match mode {
+            TIMED => p.int("intervalHours", 0, 0..=100_000) as i64 * 3600 + p.int("intervalMinutes", 1, 0..=100_000) as i64 * 60,
+            EXPIRABLE => p.str("expirationDateTime").and_then(logic::parse_iso).unwrap_or(0),
+            _ => 0,
+        };
+        self.start(mode, display, span);
     }
     fn event(&mut self, ev: &Event) {
         match *ev {

@@ -35,7 +35,7 @@ impl View for Panel {
                 ui.icon(pages::of(info.key).map_or('\u{ECAA}', |p| p.icon), 16., 24., y + ITEM / 2., if on { ui.th.ink } else { ui.th.ink3 });
                 ui.say(info.title, BODY, 42., y + ITEM / 2., w - 110., ui.th.ink);
                 ui.label = (info.title.to_string(), String::new());
-                if ui.toggle(id_of(4, i), w - 16., y + ITEM / 2., on, true) {
+                if ui.toggle(id_of(4, i), w - 16., y + ITEM / 2., on, self.data.policies[i].is_none()) {
                     self.data.set_enabled(i, !on);
                 }
                 y += ITEM;

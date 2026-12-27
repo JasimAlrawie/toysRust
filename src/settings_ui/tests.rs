@@ -249,3 +249,27 @@ fn character_sets_and_appearance_have_their_own_controls() {
     assert!(ui.cut.is_empty(), "{:?}", ui.cut);
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn general_page_backs_up_restores_and_locks_what_policies_force() {
+    let root = temp("host");
+    let folder = temp("host-backups");
+    let general = root.join("settings.json");
+    Store::write(&general, &json!({"enabled": {"Awake": true}})).unwrap();
+    let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
+    view.host_page.folder = Some(folder.clone());
+    let awake = ALL.iter().position(|m| m.key == "Awake").unwrap();
+    view.data.policies[awake] = Some(false);
+    assert!(!view.data.enabled(awake));
+    let mut ui = start(&mut view, (1000., 6000.));
+    let locked = ui.nodes.iter().find(|n| n.name.starts_with("Awake") && matches!(n.role, Role::Toggle(_))).unwrap();
+    assert!(!locked.enabled);
+    click(&mut ui, &mut view, tr("Always run as administrator", "Ejecutar siempre como administrador"));
+    assert_eq!(Store::read(&general).unwrap()["run_elevated"], json!(true));
+    click(&mut ui, &mut view, &format!("{}: {}", tr("Settings", "Ajustes"), tr("Back up", "Hacer copia")));
+    Store::write(&general, &json!({"enabled": {"Awake": false}, "run_elevated": false})).unwrap();
+    click(&mut ui, &mut view, &format!("{}: {}", tr("Settings", "Ajustes"), tr("Restore", "Restaurar")));
+    assert_eq!(Store::read(&general).unwrap(), json!({"enabled": {"Awake": true}, "run_elevated": true}));
+    fs::remove_dir_all(root).unwrap();
+    fs::remove_dir_all(folder).unwrap();
+}

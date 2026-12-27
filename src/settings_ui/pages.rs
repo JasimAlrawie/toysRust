@@ -108,6 +108,14 @@ const fn only_word(f: Field, key: &'static str, default: &'static str, want: &'s
 const fn note(f: Field, en: &'static str, es: &'static str) -> Field {
     Field { desc: (en, es), ..f }
 }
+const NO_KEYS: Hotkey = Hotkey { win: false, ctrl: false, shift: false, alt: false, key: 0 };
+/// The rows of one of Advanced Paste's file actions, hidden with their group.
+const fn file_action(key: &'static str, en: &'static str, es: &'static str) -> Field {
+    only(switch(key, false, en, es), "additional-actions/paste-as-file/isShown", 1, 1)
+}
+const fn file_keys(key: &'static str, shown: &'static str, en: &'static str, es: &'static str) -> Field {
+    only(shortcut(key, NO_KEYS, en, es), shown, 0, 1)
+}
 const GAME: (&str, &str) = ("Do not activate in game mode", "No activar en modo juego");
 const AUTO: (&str, &str) = ("Turn on when ToysRust starts", "Activar al iniciar ToysRust");
 const CLICK: &[Text] = &[("Copy and open the editor", "Copiar y abrir el editor"), ("Copy and close", "Copiar y cerrar"), ("Close", "Cerrar")];
@@ -473,10 +481,33 @@ pub const PAGES: &[Page] = &[
     Page {
         key: "AdvancedPaste",
         icon: '\u{E77F}',
-        desc: ("Pastes only the text, without its format.", "Pega solo el texto, sin su formato."),
-        shape: Shape::Bare,
+        desc: ("Pastes the clipboard as plain text, Markdown, JSON or a file.", "Pega el portapapeles como texto, Markdown, JSON o un archivo."),
+        shape: Shape::Wrapped,
         version: "1",
-        fields: &[shortcut("paste-as-plain-hotkey", win(true, false, true, b'V'), "Paste as plain text", "Pegar como texto sin formato")],
+        fields: &[
+            heading("Window", "Ventana"),
+            shortcut("advanced-paste-ui-hotkey", win(false, true, false, b'V'), "Open Advanced Paste", "Abrir Advanced Paste"),
+            switch("EnableClipboardPreview", true, "Show what the clipboard holds", "Mostrar el contenido del portapapeles"),
+            switch("ShowCustomPreview", true, "Preview the text read from an image", "Ver el texto leído de una imagen antes de pegar"),
+            switch("CloseAfterLosingFocus", false, "Close when clicking elsewhere", "Cerrar al hacer clic fuera"),
+            heading("Direct shortcuts", "Atajos directos"),
+            shortcut("paste-as-plain-hotkey", win(true, false, true, b'V'), "Paste as plain text", "Pegar como texto sin formato"),
+            shortcut("paste-as-markdown-hotkey", NO_KEYS, "Paste as markdown", "Pegar como Markdown"),
+            shortcut("paste-as-json-hotkey", NO_KEYS, "Paste as JSON", "Pegar como JSON"),
+            heading("Additional actions", "Acciones adicionales"),
+            switch("additional-actions/image-to-text/isShown", false, "Image to text", "Imagen a texto"),
+            only(shortcut("additional-actions/image-to-text/shortcut", NO_KEYS, "Shortcut", "Atajo"), "additional-actions/image-to-text/isShown", 0, 1),
+            switch("additional-actions/paste-as-file/isShown", true, "Paste as file", "Pegar como archivo"),
+            file_action("additional-actions/paste-as-file/paste-as-txt-file/isShown", "Paste as .txt file", "Pegar como archivo .txt"),
+            file_keys("additional-actions/paste-as-file/paste-as-txt-file/shortcut", "additional-actions/paste-as-file/paste-as-txt-file/isShown", "Shortcut for .txt", "Atajo para .txt"),
+            file_action("additional-actions/paste-as-file/paste-as-png-file/isShown", "Paste as .png file", "Pegar como archivo .png"),
+            file_keys("additional-actions/paste-as-file/paste-as-png-file/shortcut", "additional-actions/paste-as-file/paste-as-png-file/isShown", "Shortcut for .png", "Atajo para .png"),
+            file_action("additional-actions/paste-as-file/paste-as-jpg-file/isShown", "Paste as .jpg file", "Pegar como archivo .jpg"),
+            file_keys("additional-actions/paste-as-file/paste-as-jpg-file/shortcut", "additional-actions/paste-as-file/paste-as-jpg-file/isShown", "Shortcut for .jpg", "Atajo para .jpg"),
+            percent("paste-as-jpg-quality", 90, "JPEG quality", "Calidad del JPEG"),
+            file_action("additional-actions/paste-as-file/paste-as-html-file/isShown", "Paste as .html file", "Pegar como archivo .html"),
+            file_keys("additional-actions/paste-as-file/paste-as-html-file/shortcut", "additional-actions/paste-as-file/paste-as-html-file/isShown", "Shortcut for .html", "Atajo para .html"),
+        ],
     },
     Page {
         key: "Keyboard Manager",
