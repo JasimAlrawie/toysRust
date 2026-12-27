@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles PowerToys' own Mouse Without Borders packet, key and stream code, to record
+       tests/data/mwb.json and to be the other end of the live check in tests/mwb.rs. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <PropertyGroup>
+    <PowerToys Condition="'$(PowerToys)'==''">../../PowerToys</PowerToys>
+    <Mwb>$(PowerToys)/src/modules/MouseWithoutBorders/App</Mwb>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Mwb)/Core/AuthenticatedStream.cs;$(Mwb)/Core/DATA.cs;$(Mwb)/Core/PackageType.cs;$(Mwb)/Core/ID.cs;$(Mwb)/Core/MOUSEDATA.cs;$(Mwb)/Core/KEYBDDATA.cs;$(Mwb)/Core/ClipboardPostAction.cs;$(Mwb)/Core/Encryption.cs;$(Mwb)/Core/Package.cs;$(Mwb)/Core/PackageMonitor.cs" />
+  </ItemGroup>
+</Project>
