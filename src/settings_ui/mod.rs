@@ -1,5 +1,6 @@
 //! The settings window. It runs in a process of its own (`toysrust --settings`), so it costs nothing
 //! while closed. It only edits PowerToys' files; the resident process picks the changes up.
+mod autostart;
 mod model;
 mod pages;
 mod panel;
@@ -111,6 +112,9 @@ impl Data {
     }
 }
 
+/// A switch that is on, and how to flip it.
+type Startup = (bool, fn(bool) -> std::io::Result<()>);
+
 /// The column of cards being laid out; `y` is where the next one goes.
 struct Col {
     x: f32,
@@ -123,6 +127,8 @@ pub struct Settings {
     /// Window of the resident process.
     host: HWND,
     monitor: perf::Monitor,
+    /// Whether Windows starts us, and how to change it. None for a private instance, and in tests.
+    pub startup: Option<Startup>,
     /// 0 is the general page; then one per module, then performance.
     pub page: usize,
     /// Text typed in a box and not saved yet: (module, field, text).
@@ -131,7 +137,7 @@ pub struct Settings {
 
 impl Settings {
     pub fn new(data: Data, host: HWND) -> Self {
-        Self { data, host, monitor: Default::default(), page: 0, pending: None }
+        Self { data, host, monitor: Default::default(), startup: None, page: 0, pending: None }
     }
     fn flush(&mut self) {
         if let Some((i, f, text)) = self.pending.take()
@@ -184,6 +190,15 @@ impl Settings {
     fn general(&mut self, ui: &mut Ui, c: &mut Col) {
         let (x, w) = (c.x, c.w);
         self.title(ui, c, "ToysRust", tr("Small utilities for Windows, compatible with the settings of PowerToys.", "Pequeñas utilidades para Windows, compatibles con los ajustes de PowerToys."));
+        if let Some((on, set)) = self.startup {
+            let title = tr("Start with Windows", "Iniciar con Windows");
+            let desc = tr("Only for your user. PowerToys and ToysRust cannot run together, so turn off its automatic start.", "Solo para tu usuario. PowerToys y ToysRust no pueden funcionar a la vez, así que desactiva su inicio automático.");
+            if Self::switch_card(ui, id_of(2, "startup"), c, Some('\u{E7E8}'), title, desc, on) {
+                let r = set(!on);
+                self.startup = Some((if r.is_ok() { !on } else { on }, set));
+                self.data.done(r);
+            }
+        }
         Self::section(ui, c, tr("Utilities", "Utilidades"));
         for (i, info) in ALL.iter().enumerate() {
             let page = pages::of(info.key);
@@ -464,7 +479,11 @@ pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND)
     };
     let data = Data::new(root, private);
     let (options, view): (_, Box<dyn View>) = match which {
-        Window::Settings => (options, Box::new(Settings::new(data, host))),
+        Window::Settings => {
+            let mut view = Settings::new(data, host);
+            view.startup = (!private).then(|| (autostart::enabled(), autostart::set as fn(bool) -> _));
+            (options, Box::new(view))
+        }
         Window::Panel(at) => (window::Options { size: panel::size(), min: panel::size(), flyout: Some(at), ..options }, Box::new(panel::Panel::new(data, host))),
     };
     window::run(options, Theme::load(Mode::System), view)

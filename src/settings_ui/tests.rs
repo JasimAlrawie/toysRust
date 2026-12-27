@@ -72,6 +72,23 @@ fn the_panel_switches_modules() {
 }
 
 #[test]
+fn starting_with_windows_is_flipped_from_the_general_page() {
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+    static ASKED: AtomicBool = AtomicBool::new(false);
+    let root = temp("startup");
+    let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
+    view.startup = Some((false, |on| {
+        ASKED.store(on, Relaxed);
+        Ok(())
+    }));
+    let mut ui = start(&mut view, (1000., 4000.));
+    click(&mut ui, &mut view, tr("Start with Windows", "Iniciar con Windows"));
+    assert!(ASKED.load(Relaxed) && view.startup.is_some_and(|s| s.0));
+    assert!(ui.cut.is_empty(), "{:?}", ui.cut);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn pages_belong_to_modules_and_their_fields_are_unique() {
     for p in pages::PAGES {
         assert!(ALL.iter().any(|m| m.key == p.key), "{}", p.key);
@@ -172,6 +189,7 @@ mod capture {
             shot(name, size, false, move || {
                 let mut view = Settings::new(Data::new(root, true), HWND::default());
                 view.page = page;
+                view.startup = Some((false, |_| Ok(())));
                 Box::new(view)
             });
         }
