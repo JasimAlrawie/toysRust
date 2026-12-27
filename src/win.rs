@@ -38,6 +38,15 @@ pub fn dwm<T: Default>(w: HWND, attr: DWMWINDOWATTRIBUTE) -> Option<T> {
     Some(v)
 }
 
+/// Of the round corners Windows gives it, before scaling.
+pub fn corner_radius(w: HWND) -> i32 {
+    match dwm::<DWM_WINDOW_CORNER_PREFERENCE>(w, DWMWA_WINDOW_CORNER_PREFERENCE) {
+        Some(DWMWCP_DEFAULT | DWMWCP_ROUND) => 8,
+        Some(DWMWCP_ROUNDSMALL) => 4,
+        _ => 0,
+    }
+}
+
 /// Visible top-level windows, front to back.
 pub fn visible_windows() -> Vec<HWND> {
     unsafe extern "system" fn collect(w: HWND, lp: LPARAM) -> BOOL {

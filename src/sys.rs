@@ -62,6 +62,9 @@ thread_local! {
     static HOST: Cell<HWND> = const { Cell::new(HWND(std::ptr::null_mut())) };
     static MOUSE: RefCell<(u64, Option<HHOOK>)> = const { RefCell::new((0, None)) };
     static FILTERS: RefCell<Vec<(usize, MouseFilter)>> = const { RefCell::new(Vec::new()) };
+    static KEY_FILTERS: RefCell<Vec<(usize, KeyFilter)>> = const { RefCell::new(Vec::new()) };
+    /// Pointer over the overlays that can be clicked.
+    static CURSOR: Cell<HCURSOR> = const { Cell::new(HCURSOR(std::ptr::null_mut())) };
     static RAW: Cell<u64> = const { Cell::new(0) };
     static TASKBAR_CREATED: Cell<u32> = const { Cell::new(0) };
 }
@@ -161,6 +164,9 @@ unsafe extern "system" fn keyboard_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LR
     }
     let (vk, down) = (info.vkCode, matches!(wp.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN));
     let repeated = down && HELD.replace(if down { vk } else { 0 }) == vk;
+    if KEY_FILTERS.with(|f| f.try_borrow_mut().is_ok_and(|mut f| f.iter_mut().fold(false, |taken, (_, f)| f(info, down) | taken))) {
+        return LRESULT(1);
+    }
 
     if (CAPTURE.get() && [VK_ESCAPE, VK_RETURN, VK_SPACE].iter().any(|k| k.0 as u32 == vk)) || TAKE_KEY.get().is_some_and(|k| k.0 as u32 == vk) {
         push(Event::Key { vk, down });
@@ -197,15 +203,37 @@ pub fn replay_key(vk: u8) {
     unsafe { SendInput(&[INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki } }], size_of::<INPUT>() as i32) };
 }
 
-/// Presses and releases a key. Our own hooks ignore it.
+pub enum Input {
+    /// Key, scan code and flags.
+    Key(VIRTUAL_KEY, u16, KEYBD_EVENT_FLAGS),
+    Mouse(MOUSE_EVENT_FLAGS),
+}
+/// Injects input that nothing can get in the middle of. Our own hooks ignore it.
+pub fn send_all(input: &[Input]) -> bool {
+    let input: Vec<_> = input.iter().map(|i| match *i {
+        Input::Key(vk, scan, flags) => INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: scan, dwFlags: flags, dwExtraInfo: INJECTED_TAG, ..Default::default() } } },
+        Input::Mouse(flags) => INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, dwExtraInfo: INJECTED_TAG, ..Default::default() } } },
+    }).collect();
+    !input.is_empty() && unsafe { SendInput(&input, size_of::<INPUT>() as i32) as usize == input.len() }
+}
+/// Presses and releases a key.
 pub fn tap_key(vk: VIRTUAL_KEY) {
-    let key = |flags| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, dwFlags: flags, dwExtraInfo: INJECTED_TAG, ..Default::default() } } };
-    unsafe { SendInput(&[key(Default::default()), key(KEYEVENTF_KEYUP)], size_of::<INPUT>() as i32) };
+    send_all(&[Input::Key(vk, 0, Default::default()), Input::Key(vk, 0, KEYEVENTF_KEYUP)]);
 }
 
 /// Does nothing, but counts as input: that allows us to change the foreground window.
 pub fn empty_input() {
     unsafe { SendInput(&[INPUT { r#type: INPUT_MOUSE, ..Default::default() }], size_of::<INPUT>() as i32) };
+}
+
+/// Sees each key before anyone else and can keep it. Like `MouseFilter`, it must return at once.
+pub type KeyFilter = Box<dyn FnMut(&KBDLLHOOKSTRUCT, bool) -> bool>;
+
+pub fn filter_keys(module: usize, filter: Option<KeyFilter>) {
+    KEY_FILTERS.with_borrow_mut(|f| {
+        f.retain(|(m, _)| *m != module);
+        f.extend(filter.map(|filter| (module, filter)));
+    });
 }
 
 pub fn install_keyboard_hook() -> Result<HHOOK> {
@@ -215,7 +243,7 @@ pub fn install_keyboard_hook() -> Result<HHOOK> {
 // ---- mouse ---------------------------------------------------------------
 
 /// Decides inside the hook whether an event is kept from every program. It must return at once, and
-/// leave injecting input and changing hooks to the event that gets queued anyway.
+/// leave changing hooks to the event that gets queued anyway.
 pub type MouseFilter = Box<dyn FnMut(u32, &MSLLHOOKSTRUCT) -> bool>;
 
 unsafe extern "system" fn mouse_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -254,12 +282,6 @@ pub fn filter_mouse(module: usize, filter: Option<MouseFilter>) {
         f.extend(filter.map(|filter| (module, filter)));
     });
     use_mouse_hook(module, on);
-}
-
-/// Our own hooks ignore it.
-pub fn send_mouse(flags: MOUSE_EVENT_FLAGS) -> bool {
-    let mi = MOUSEINPUT { dwFlags: flags, dwExtraInfo: INJECTED_TAG, ..Default::default() };
-    unsafe { SendInput(&[INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi } }], size_of::<INPUT>() as i32) == 1 }
 }
 
 /// Raw input is cheaper than a hook when we only need to observe: nobody waits for us.
@@ -351,7 +373,11 @@ unsafe extern "system" fn host_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
 
 unsafe extern "system" fn overlay_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
-        WM_NCHITTEST => LRESULT(HTTRANSPARENT as isize),
+        WM_NCHITTEST if crate::win::ex_style(hwnd).contains(WS_EX_TRANSPARENT) => LRESULT(HTTRANSPARENT as isize),
+        WM_SETCURSOR if !CURSOR.get().is_invalid() => {
+            unsafe { SetCursor(Some(CURSOR.get())) };
+            LRESULT(1)
+        }
         WM_ERASEBKGND => LRESULT(1),
         WM_PAINT => {
             let _ = unsafe { ValidateRect(Some(hwnd), None) };
@@ -376,6 +402,16 @@ pub fn create_host() -> Result<HWND> {
         let hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, CLASS_HOST, w!("ToysRust"), WS_POPUP, 0, 0, 0, 0, None, None, Some(instance()), None)?;
         HOST.set(hwnd);
         Ok(hwnd)
+    }
+}
+
+/// Makes an overlay catch the pointer, with this shape.
+pub fn catch_pointer(hwnd: HWND, shape: PCWSTR) {
+    let ex = crate::win::ex_style(hwnd) & !WS_EX_TRANSPARENT;
+    unsafe {
+        SetWindowLongW(hwnd, GWL_EXSTYLE, ex.0 as i32);
+        CURSOR.set(LoadCursorW(None, shape).unwrap_or_default());
+        SetCursor(Some(CURSOR.get()));
     }
 }
 

@@ -69,7 +69,10 @@ impl Props<'_> {
     }
     /// One application per line, upper-cased as the matcher expects.
     pub fn excluded_apps(&self) -> Vec<String> {
-        let raw = ["excluded_apps", "excluded-apps", "fancyzones_excluded_apps"].iter().find_map(|k| self.str(k)).unwrap_or("");
+        self.apps(&["excluded_apps", "excluded-apps", "fancyzones_excluded_apps"])
+    }
+    pub fn apps(&self, keys: &[&str]) -> Vec<String> {
+        let raw = keys.iter().find_map(|k| self.str(k)).unwrap_or("");
         raw.split(['\r', '\n']).map(|l| l.trim().to_uppercase()).filter(|l| !l.is_empty()).collect()
     }
 }

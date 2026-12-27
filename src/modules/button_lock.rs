@@ -27,7 +27,7 @@ fn is_down(b: Button) -> bool {
     sys::is_down([VK_LBUTTON, VK_RBUTTON, VK_MBUTTON][physical(b)])
 }
 fn inject_release(b: Button) -> bool {
-    sys::send_mouse([MOUSEEVENTF_LEFTUP, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_MIDDLEUP][physical(b)])
+    sys::send_all(&[sys::Input::Mouse([MOUSEEVENTF_LEFTUP, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_MIDDLEUP][physical(b)])])
 }
 
 /// One bit per locked button, for the crash handler.

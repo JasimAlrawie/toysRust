@@ -170,12 +170,7 @@ impl AlwaysOnTop {
         let t = self.thickness;
         let (width, height) = (r.right - r.left + 2 * t, r.bottom - r.top + 2 * t);
         let dpi = unsafe { GetDpiForWindow(w) };
-        let corner = match dwm::<i32>(w, DWMWA_WINDOW_CORNER_PREFERENCE) {
-            _ if !self.round => 0,
-            Some(c) if c == DWMWCP_DEFAULT.0 || c == DWMWCP_ROUND.0 => 8,
-            Some(c) if c == DWMWCP_ROUNDSMALL.0 => 4,
-            _ => 0,
-        };
+        let corner = if self.round { win::corner_radius(w) } else { 0 };
         if b.drawn.replace((width, height, dpi, corner)) != Some((width, height, dpi, corner)) {
             let scale = dpi as f32 / 96.;
             let stroke = (t as f32 * scale).trunc();

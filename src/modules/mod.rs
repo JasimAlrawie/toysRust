@@ -8,6 +8,7 @@ mod color_picker;
 mod crosshairs;
 mod cursor_wrap;
 mod find_my_mouse;
+mod grab_and_move;
 mod hide_cursor;
 mod highlighter;
 mod window_cycle;
@@ -106,6 +107,7 @@ pub const ALL: &[Info] = &[
     Info { key: "MouseButtonLock", title: "Mouse Button Lock", default_on: false, create: |cx| Box::new(button_lock::ButtonLock::new(cx)), signals: &[] },
     Info { key: "AutoHideCursor", title: "Auto Hide Cursor", default_on: false, create: |cx| Box::new(hide_cursor::HideCursor::new(cx)), signals: &[] },
     Info { key: "AltWindowCycle", title: "Alt Window Cycle", default_on: false, create: |cx| Box::new(window_cycle::WindowCycle::new(cx)), signals: &[] },
+    Info { key: "GrabAndMove", title: "Grab And Move", default_on: false, create: |cx| Box::new(grab_and_move::GrabAndMove::new(cx)), signals: &[] },
 ];
 
 pub fn index_of(key: &str) -> usize {
