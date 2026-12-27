@@ -386,6 +386,7 @@ fn argument(which: Window) -> &'static str {
         Window::Keyboard => "--keyboard-editor",
         Window::Colors => "--color-editor",
         Window::Paste => "--advanced-paste",
+        Window::Zones => "--zones",
         _ => "--settings",
     }
 }

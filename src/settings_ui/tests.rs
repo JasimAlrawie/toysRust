@@ -46,11 +46,11 @@ fn switches_write_powertoys_files_and_keep_what_they_do_not_know() {
     view.page = of_module("AlwaysOnTop");
     // Tall enough for every row to be on screen.
     let mut ui = start(&mut view, (1000., 4000.));
-    flip(&mut ui, &mut view, tr("Frame around pinned windows", "Marco alrededor de las ventanas fijadas"));
-    flip(&mut ui, &mut view, tr("Play a sound", "Reproducir un sonido"));
+    flip(&mut ui, &mut view, res("AlwaysOnTop_FrameEnabled.Header"));
+    flip(&mut ui, &mut view, res("AlwaysOnTop_Sound.Header"));
     flip(&mut ui, &mut view, "Always On Top");
     // What is off cannot be changed.
-    assert!(ui.nodes.iter().any(|n| n.name == tr("Play a sound", "Reproducir un sonido") && !n.enabled));
+    assert!(ui.nodes.iter().any(|n| n.name == res("AlwaysOnTop_Sound.Header") && !n.enabled));
     let general = Store::read(&root.join("settings.json")).unwrap();
     assert_eq!(general, json!({"theme": "dark", "enabled": {"Peek": true, "AlwaysOnTop": false}}));
     let doc = Store::read(&module).unwrap();
@@ -349,7 +349,7 @@ fn the_navigation_search_and_dashboard_lead_to_the_pages() {
     assert_eq!(view.page, Page::Mouse);
     assert!(has(&ui, res("Shell_MouseUtilities.Content")) && ui.nodes.iter().any(|n| n.name == res("MouseUtils_Enable_MouseJump.Header")));
     // The box finds utilities and settings by their texts.
-    let (modules, settings) = search::find(tr("Play a sound", "Reproducir un sonido"));
+    let (modules, settings) = search::find(res("AlwaysOnTop_Sound.Header"));
     assert!(modules.is_empty() && settings.iter().any(|h| h.page == of_module("AlwaysOnTop")));
     let (modules, _) = search::find("fancyzones");
     assert_eq!(modules[0].page, of_module("FancyZones"));
