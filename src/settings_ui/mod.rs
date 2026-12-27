@@ -2,6 +2,7 @@
 //! while closed. It only edits PowerToys' files; the resident process picks the changes up.
 mod model;
 mod pages;
+mod panel;
 #[cfg(test)]
 mod tests;
 
@@ -38,11 +39,13 @@ pub struct Data {
     general: Value,
     docs: Vec<Value>,
     pub error: Option<String>,
+    /// A settings folder of its own, given in the command line.
+    pub private: bool,
 }
 
 impl Data {
-    pub fn new(root: PathBuf) -> Self {
-        let mut d = Self { store: Store { root }, general: Value::Null, docs: vec![Value::Null; ALL.len()], error: None };
+    pub fn new(root: PathBuf, private: bool) -> Self {
+        let mut d = Self { store: Store { root }, general: Value::Null, docs: vec![Value::Null; ALL.len()], error: None, private };
         d.reload();
         d
     }
@@ -378,17 +381,30 @@ impl View for Settings {
     }
 }
 
-fn class_of(private: bool) -> PCWSTR {
-    if private { w!("ToysRust.Settings-private") } else { w!("ToysRust.Settings") }
+/// Which window this process shows.
+#[derive(Clone, Copy)]
+pub enum Window {
+    Settings,
+    /// Next to this rectangle of the tray icon.
+    Panel(RECT),
 }
 
-/// Command line of a window process of ours.
-pub fn launch(args: &[&str], settings_dir: Option<&std::path::Path>) {
+fn class_of(which: Window, private: bool) -> PCWSTR {
+    match (which, private) {
+        (Window::Settings, false) => w!("ToysRust.Settings"),
+        (Window::Settings, true) => w!("ToysRust.Settings-private"),
+        (Window::Panel(_), false) => w!("ToysRust.Panel"),
+        (Window::Panel(_), true) => w!("ToysRust.Panel-private"),
+    }
+}
+
+/// Starts a window process of ours, telling it where the resident one and a private folder are.
+fn launch(arg: &[&str], root: &std::path::Path, private: bool, host: HWND) {
     let Ok(exe) = std::env::current_exe() else { return };
     let mut c = std::process::Command::new(exe);
-    c.args(args);
-    if let Some(d) = settings_dir {
-        c.arg("--settings-dir").arg(d);
+    c.args(arg).args(["--host", &(host.0 as usize).to_string()]);
+    if private {
+        c.arg("--settings-dir").arg(root);
     }
     match c.spawn() {
         // Lets the new window come to the front.
@@ -398,8 +414,8 @@ pub fn launch(args: &[&str], settings_dir: Option<&std::path::Path>) {
 }
 
 /// Shows the settings, or brings them to the front if they are already open.
-pub fn open(private_dir: Option<&std::path::Path>) {
-    if let Ok(w) = unsafe { FindWindowW(class_of(private_dir.is_some()), None) } {
+pub fn open(root: &std::path::Path, private: bool, host: HWND) {
+    if let Ok(w) = unsafe { FindWindowW(class_of(Window::Settings, private), None) } {
         unsafe {
             if IsIconic(w).as_bool() {
                 let _ = ShowWindow(w, SW_RESTORE);
@@ -407,7 +423,15 @@ pub fn open(private_dir: Option<&std::path::Path>) {
             let _ = SetForegroundWindow(w);
         }
     } else {
-        launch(&["--settings"], private_dir);
+        launch(&["--settings"], root, private, host);
+    }
+}
+
+/// Shows the panel next to the tray icon. If it was just dismissed by this very click, it stays so.
+pub fn open_panel(root: &std::path::Path, private: bool, host: HWND, icon: RECT) {
+    if unsafe { FindWindowW(class_of(Window::Panel(icon), private), None) }.is_err() {
+        let at = format!("{},{},{},{}", icon.left, icon.top, icon.right, icon.bottom);
+        launch(&["--panel", &at], root, private, host);
     }
 }
 
@@ -416,19 +440,24 @@ fn changed(h: HANDLE) {
 }
 
 /// Entry point of the settings process. `root` is the folder of PowerToys' settings.
-pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
+pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND) -> Result<()> {
     let dir = sys::wide(&root.to_string_lossy());
     let watch = unsafe { FindFirstChangeNotificationW(PCWSTR(dir.as_ptr()), true, FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_FILE_NAME) }.ok();
     let options = window::Options {
-        class: class_of(private),
+        class: class_of(which, private),
         title: tr("ToysRust settings", "Ajustes de ToysRust").into(),
         size: (1000., 680.),
         min: (560., 420.),
         icon,
-        flyout: None,
+        flyout: None::<RECT>,
         hidden: false,
         signal: watch,
         on_signal: changed,
     };
-    window::run(options, Theme::load(Mode::System), Box::new(Settings::new(Data::new(root))))
+    let data = Data::new(root, private);
+    let (options, view): (_, Box<dyn View>) = match which {
+        Window::Settings => (options, Box::new(Settings::new(data))),
+        Window::Panel(at) => (window::Options { size: panel::size(), min: panel::size(), flyout: Some(at), ..options }, Box::new(panel::Panel::new(data, host))),
+    };
+    window::run(options, Theme::load(Mode::System), view)
 }

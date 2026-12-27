@@ -1,5 +1,5 @@
 //! The host: one thread, one message loop, one tray icon, one keyboard hook.
-use crate::{modules::{self, ALL, Cx, Module}, settings::{Props, Store, is_enabled}, settings_ui, sys::{self, Bind, Event}};
+use crate::{modules::{self, ALL, Cx, Module}, settings::{Props, Store, is_enabled}, settings_ui::{self, Window}, sys::{self, Bind, Event}};
 use serde_json::Value;
 use std::{fmt::Display, io::Write, path::PathBuf, rc::Rc, sync::OnceLock};
 use windows::{
@@ -104,6 +104,15 @@ impl App {
         let _ = unsafe { Shell_NotifyIconW(action, &data) };
     }
 
+    fn panel(&self) {
+        let id = NOTIFYICONIDENTIFIER { cbSize: size_of::<NOTIFYICONIDENTIFIER>() as u32, hWnd: sys::host(), uID: 1, ..Default::default() };
+        let at = unsafe { Shell_NotifyIconGetRect(&id) }.unwrap_or_else(|_| {
+            let p = sys::cursor();
+            RECT { left: p.x, top: p.y, right: p.x, bottom: p.y }
+        });
+        settings_ui::open_panel(&self.store.root, self.private, sys::host(), at);
+    }
+
     /// Returns false if the user chose to exit.
     fn menu(&mut self) -> bool {
         let awake = Store::read(&self.store.module_path("Awake")).unwrap_or(Value::Null);
@@ -140,7 +149,7 @@ impl App {
         };
         match chosen {
             MENU_EXIT => return false,
-            MENU_SETTINGS => settings_ui::open(self.private.then_some(self.store.root.as_path())),
+            MENU_SETTINGS => settings_ui::open(&self.store.root, self.private, sys::host()),
             MENU_FOLDER => {
                 let path = sys::wide(&self.store.root.to_string_lossy());
                 unsafe { ShellExecuteW(None, w!("open"), PCWSTR(path.as_ptr()), None, None, SW_SHOWNORMAL) };
@@ -165,7 +174,8 @@ impl App {
     fn handle(&mut self, ev: Event) -> bool {
         match ev {
             Event::Quit => return false,
-            Event::Tray(WM_RBUTTONUP | WM_LBUTTONUP | WM_CONTEXTMENU) => return self.menu(),
+            Event::Tray(WM_LBUTTONUP) => self.panel(),
+            Event::Tray(WM_RBUTTONUP | WM_CONTEXTMENU) => return self.menu(),
             Event::Tray(_) => {}
             Event::TaskbarCreated => self.tray(NIM_ADD),
             Event::Timer(T_RELOAD) => {
@@ -282,17 +292,27 @@ fn start(root: PathBuf, private: bool) -> Result<()> {
     Ok(())
 }
 
-/// `toysrust [--settings] [--settings-dir DIR]`. With a private directory it also uses private event
+fn parse_rect(s: &str) -> Option<RECT> {
+    let v: Vec<i32> = s.split(',').map(str::parse).collect::<std::result::Result<_, _>>().ok()?;
+    let [left, top, right, bottom] = v[..] else { return None };
+    Some(RECT { left, top, right, bottom })
+}
+
+/// `toysrust [--settings-dir DIR]`. With a private directory it also uses private event
 /// names, so it can run next to PowerToys without the two reacting to each other's triggers.
-/// `--settings` shows the settings window instead, in a process that ends when it is closed.
+/// The resident process starts itself again with `--settings` or `--panel RECT` to show a window, so
+/// that all a window needs is gone when it is closed; `--host` then says which window is the resident one.
 pub fn run() {
     let mut args = std::env::args_os().skip(1);
-    let (mut private, mut window) = (None, false);
+    let (mut private, mut window, mut host) = (None, None, HWND::default());
+    let usage = "toysrust [--settings] [--settings-dir DIR]";
     while let Some(a) = args.next() {
         match a.to_str() {
-            Some("--settings") => window = true,
+            Some("--settings") => window = Some(Window::Settings),
+            Some("--panel") if let Some(r) = args.next().and_then(|a| parse_rect(a.to_str()?)) => window = Some(Window::Panel(r)),
+            Some("--host") if let Some(h) = args.next().and_then(|a| a.to_str()?.parse::<usize>().ok()) => host = HWND(h as *mut _),
             Some("--settings-dir") if let Some(dir) = args.next() => private = Some(PathBuf::from(dir)),
-            _ => return message("toysrust [--settings] [--settings-dir DIR]"),
+            _ => return message(usage),
         }
     }
     let local = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default());
@@ -300,15 +320,15 @@ pub fn run() {
     let _ = std::fs::create_dir_all(&log_dir);
     let log = log_dir.join("toysrust.log");
     // A window adds to the log of the resident process.
-    if !window {
+    if window.is_none() {
         let _ = std::fs::remove_file(&log);
     }
     let _ = LOG.set(log);
 
     let is_private = private.is_some();
     let root = private.unwrap_or_else(|| local.join("Microsoft").join("PowerToys"));
-    let result = if window {
-        prepare().and_then(|_| settings_ui::run(root, is_private, make_icon(icon_size())?))
+    let result = if let Some(which) = window {
+        prepare().and_then(|_| settings_ui::run(which, root, is_private, make_icon(icon_size())?, host))
     } else {
         if !is_private {
             // PowerToys' own mutex: neither program starts while the other one runs.

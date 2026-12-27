@@ -9,14 +9,14 @@ fn temp(name: &str) -> PathBuf {
     dir
 }
 
-fn start(view: &mut Settings, size: (f32, f32)) -> Ui {
+fn start(view: &mut impl View, size: (f32, f32)) -> Ui {
     let mut ui = Ui::new(Theme::plain(true, Argb::rgb(0x4CC2FF))).unwrap();
     (ui.size, ui.motion, ui.now, ui.clipboard) = (size, false, 1000., Clipboard::Local(String::new()));
     ui.pass(view);
     ui
 }
 
-fn click(ui: &mut Ui, view: &mut Settings, name: &str) {
+fn click(ui: &mut Ui, view: &mut impl View, name: &str) {
     let found = ui.nodes.iter().find(|n| n.name == name);
     let id = found.unwrap_or_else(|| panic!("{name}: {:?}", ui.nodes.iter().map(|n| &n.name).collect::<Vec<_>>())).id;
     ui.click(view, id);
@@ -30,7 +30,7 @@ fn switches_write_powertoys_files_and_keep_what_they_do_not_know() {
     fs::create_dir_all(root.join("AlwaysOnTop")).unwrap();
     let module = root.join("AlwaysOnTop").join("settings.json");
     fs::write(&module, r#"{"name":"AlwaysOnTop","version":"9","properties":{"frame-enabled":{"value":true},"other":1}}"#).unwrap();
-    let mut view = Settings::new(Data::new(root.clone()));
+    let mut view = Settings::new(Data::new(root.clone(), true));
     view.page = 1;
     // Tall enough for every row to be on screen.
     let mut ui = start(&mut view, (1000., 4000.));
@@ -47,7 +47,7 @@ fn switches_write_powertoys_files_and_keep_what_they_do_not_know() {
 #[test]
 fn every_page_lays_out_without_cut_texts() {
     let root = temp("layout");
-    let mut view = Settings::new(Data::new(root.clone()));
+    let mut view = Settings::new(Data::new(root.clone(), true));
     for page in 0..=ALL.len() {
         view.page = page;
         for size in [(1000., 4000.), (600., 4000.)] {
@@ -56,6 +56,18 @@ fn every_page_lays_out_without_cut_texts() {
         }
     }
     assert!(!root.join("settings.json").exists(), "looking writes nothing");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn the_panel_switches_modules() {
+    let root = temp("panel");
+    let mut view = panel::Panel::new(Data::new(root.clone(), true), HWND::default());
+    let mut ui = start(&mut view, panel::size());
+    assert!(ui.cut.is_empty(), "{:?}", ui.cut);
+    click(&mut ui, &mut view, ALL[0].title);
+    let general = Store::read(&root.join("settings.json")).unwrap();
+    assert_eq!(general["enabled"][ALL[0].key], json!(!ALL[0].default_on));
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -74,7 +86,7 @@ fn pages_belong_to_modules_and_their_fields_are_unique() {
 #[test]
 fn default_shortcuts_do_not_clash() {
     let root = temp("clash");
-    let data = Data::new(root.clone());
+    let data = Data::new(root.clone(), true);
     for (i, info) in ALL.iter().enumerate() {
         for f in pages::of(info.key).map_or(&[][..], |p| p.fields) {
             if let Some(h) = data.keys_of(i, f) {
@@ -158,11 +170,13 @@ mod capture {
         for (name, page, size) in [("general", 0, (1000., 680.)), ("module", 1, (1000., 680.)), ("narrow", 4, (620., 560.))] {
             let root = root.clone();
             shot(name, size, false, move || {
-                let mut view = Settings::new(Data::new(root));
+                let mut view = Settings::new(Data::new(root, true));
                 view.page = page;
                 Box::new(view)
             });
         }
+        let data = root.clone();
+        shot("panel", panel::size(), true, move || Box::new(panel::Panel::new(Data::new(data, true), HWND::default())));
         fs::remove_dir_all(root).unwrap();
     }
 }
