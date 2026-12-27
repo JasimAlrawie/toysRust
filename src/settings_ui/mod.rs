@@ -10,7 +10,7 @@ pub(crate) mod tests;
 
 use crate::{
     app::{log_err, tr},
-    modules::{ALL, KeyboardEditor},
+    modules::{ALL, ColorEditor, KeyboardEditor},
     settings::{Argb, Hotkey, Props, Store, is_enabled},
     sys,
     ui::{gfx::*, theme::{Mode, Theme}, widgets::*, window, *},
@@ -418,6 +418,8 @@ pub enum Window {
     Settings,
     /// The editor of Keyboard Manager.
     Keyboard,
+    /// The editor of Color Picker.
+    Colors,
     /// Next to this rectangle of the tray icon.
     Panel(RECT),
 }
@@ -426,6 +428,8 @@ fn class_of(which: Window, private: bool) -> PCWSTR {
     match (which, private) {
         (Window::Keyboard, false) => w!("ToysRust.Keyboard"),
         (Window::Keyboard, true) => w!("ToysRust.Keyboard-private"),
+        (Window::Colors, false) => w!("ToysRust.Colors"),
+        (Window::Colors, true) => w!("ToysRust.Colors-private"),
         (Window::Settings, false) => w!("ToysRust.Settings"),
         (Window::Settings, true) => w!("ToysRust.Settings-private"),
         (Window::Panel(_), false) => w!("ToysRust.Panel"),
@@ -471,6 +475,7 @@ pub fn open_window(which: Window, root: &std::path::Path, private: bool, host: H
 fn argument(which: Window) -> &'static str {
     match which {
         Window::Keyboard => "--keyboard-editor",
+        Window::Colors => "--color-editor",
         _ => "--settings",
     }
 }
@@ -512,6 +517,10 @@ pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND)
         Window::Keyboard => {
             let options = window::Options { title: "Keyboard Manager".into(), size: (900., 680.), min: (600., 420.), ..options };
             (options, Box::new(KeyboardEditor::new(data.store.root, private)))
+        }
+        Window::Colors => {
+            let options = window::Options { title: "Color Picker".into(), size: (720., 700.), min: (480., 420.), ..options };
+            (options, Box::new(ColorEditor::new(data.store.root, private, host)))
         }
         Window::Panel(at) => (window::Options { size: panel::size(), min: panel::size(), flyout: Some(at), ..options }, Box::new(panel::Panel::new(data, host))),
     };

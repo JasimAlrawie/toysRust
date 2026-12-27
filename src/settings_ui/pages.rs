@@ -98,6 +98,7 @@ const fn note(f: Field, en: &'static str, es: &'static str) -> Field {
 const GAME: (&str, &str) = ("Do not activate in game mode", "No activar en modo juego");
 const AUTO: (&str, &str) = ("Turn on when ToysRust starts", "Activar al iniciar ToysRust");
 const CLICK: &[Text] = &[("Copy and open the editor", "Copiar y abrir el editor"), ("Copy and close", "Copiar y cerrar"), ("Close", "Cerrar")];
+const ACTIVATE: &[Text] = &[("Open the editor", "Abrir el editor"), ("Pick a color", "Elegir un color")];
 
 pub const PAGES: &[Page] = &[
     Page {
@@ -153,14 +154,20 @@ pub const PAGES: &[Page] = &[
         version: "2.1",
         fields: &[
             activation("ActivationShortcut", win(false, true, false, b'C')),
+            field("activationaction", ("The shortcut", "El atajo"), Kind::Choice { default: 1, options: ACTIVATE }),
+            field("editor", ("Colors and formats", "Colores y formatos"), Kind::Open(Window::Colors)),
             field("copiedcolorrepresentation", ("Copied format", "Formato copiado"), Kind::Names { default: "HEX", options: &[
                 "HEX", "RGB", "HSL", "HSV", "CMYK", "HSB", "HSI", "HWB", "NCol", "CIEXYZ", "CIELAB", "Oklab", "Oklch", "VEC4", "Decimal", "HEX Int",
             ] }),
             heading("Mouse buttons", "Botones del ratón"),
-            field("primaryclickaction", ("Main button", "Botón principal"), Kind::Choice { default: 1, options: CLICK }),
+            field("primaryclickaction", ("Main button", "Botón principal"), Kind::Choice { default: 0, options: CLICK }),
             field("middleclickaction", ("Middle button", "Botón central"), Kind::Choice { default: 1, options: CLICK }),
             field("secondaryclickaction", ("Secondary button", "Botón secundario"), Kind::Choice { default: 2, options: CLICK }),
             number("colorhistorylimit", (20, 0, 1000), "Colors to remember", "Colores que se recuerdan"),
+            heading("Appearance", "Apariencia"),
+            switch("changecursor", false, "Cross pointer while picking", "Puntero en cruz al elegir"),
+            switch("showcolorname", false, "Show the name of the color", "Mostrar el nombre del color"),
+            switch("editoralwaysontop", true, "Keep the editor on top", "Mantener el editor siempre visible"),
         ],
     },
     Page {
