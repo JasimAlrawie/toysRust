@@ -1,0 +1,16 @@
+{
+  "BtnBounds.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name": "边界(Ctrl+1)",
+  "BtnBoundsTooltip.Text": "边界(Ctrl+1)",
+  "BtnClosePanelTooltip.Text": "关闭(Esc)",
+  "BtnHorizontalSpacing.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name": "水平间距(Ctrl+3)",
+  "BtnHorizontalSpacingTooltip.Text": "水平间距(Ctrl+3)",
+  "BtnSpacing.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name": "间距(Ctrl+2)",
+  "BtnSpacingTooltip.Text": "间距(Ctrl+2)",
+  "BtnVerticalSpacing.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name": "垂直间距(Ctrl+4)",
+  "BtnVerticalSpacingTooltip.Text": "垂直间距(Ctrl+4)",
+  "MeasurementUnitAbbrCentimetre": "厘米",
+  "MeasurementUnitAbbrDip": "DIP",
+  "MeasurementUnitAbbrInch": "含于",
+  "MeasurementUnitAbbrMillimetre": "毫米",
+  "MeasurementUnitAbbrPixel": "像素"
+}

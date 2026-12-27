@@ -1,0 +1,19 @@
+{
+  "AppAdminTitle": "管理者: File Locksmith",
+  "AppTitle": "File Locksmith",
+  "EmptyListDescription.Text": "結果はありません",
+  "EndTask.Text": "タスクを終了する",
+  "Files.Text": "ファイル",
+  "NoFilesSelected.Text": "ファイルが選択されていません",
+  "PathsTooltipDescription.Text": "クリックすると、パスの一覧全体が表示されます。",
+  "ProcessFilesListDialog.CloseButtonText": "閉じる",
+  "ProcessFilesListDialog.Title": "ファイル",
+  "ProcessID.Header": "プロセス ID",
+  "ProcessIsSystemUserWarning.Text": "プロセスはシステム ユーザーに属しています。閉じると、システムが正常に動作しなくなる可能性があります。",
+  "Reload.Text": "再読み込み",
+  "RestartAsAdmin.Text": "管理者として再起動する",
+  "SelectedFilesListDialog.CloseButtonText": "閉じる",
+  "SelectedFilesListDialog.Title": "選択したファイル パス",
+  "ShowProcessFiles.Text": "ファイルを表示",
+  "User.Header": "ユーザー"
+}

@@ -1,0 +1,19 @@
+{
+  "AppAdminTitle": "Administrador: Cerrajero de archivos",
+  "AppTitle": "Cerrajero de archivos",
+  "EmptyListDescription.Text": "No hay resultados",
+  "EndTask.Text": "Finalizar tarea",
+  "Files.Text": "Archivos",
+  "NoFilesSelected.Text": "No hay ningún archivo seleccionado",
+  "PathsTooltipDescription.Text": "Haga clic para ver toda la lista de rutas de acceso.",
+  "ProcessFilesListDialog.CloseButtonText": "Cerrar",
+  "ProcessFilesListDialog.Title": "Archivos",
+  "ProcessID.Header": "Id. de proceso",
+  "ProcessIsSystemUserWarning.Text": "El proceso pertenece a un usuario del sistema. Si lo cierra, es posible que el sistema no funcione correctamente.",
+  "Reload.Text": "Volver a cargar",
+  "RestartAsAdmin.Text": "Reiniciar como administrador",
+  "SelectedFilesListDialog.CloseButtonText": "Cerrar",
+  "SelectedFilesListDialog.Title": "Rutas de acceso de archivo seleccionadas",
+  "ShowProcessFiles.Text": "Mostrar archivos",
+  "User.Header": "Usuario"
+}

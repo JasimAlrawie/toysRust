@@ -1,0 +1,19 @@
+{
+  "AppAdminTitle": "Administrador: File Locksmith",
+  "AppTitle": "File Locksmith",
+  "EmptyListDescription.Text": "Nenhum resultado encontrado",
+  "EndTask.Text": "Finalizar tarefa",
+  "Files.Text": "Arquivos",
+  "NoFilesSelected.Text": "Nenhum arquivo selecionado",
+  "PathsTooltipDescription.Text": "Clique para ver a lista inteira de caminhos.",
+  "ProcessFilesListDialog.CloseButtonText": "Fechar",
+  "ProcessFilesListDialog.Title": "Arquivos",
+  "ProcessID.Header": "ID do Processo",
+  "ProcessIsSystemUserWarning.Text": "O processo pertence a um usuário do sistema. Fechá-lo pode fazer com que o sistema não funcione corretamente.",
+  "Reload.Text": "Recarregar",
+  "RestartAsAdmin.Text": "Reiniciar como administrador",
+  "SelectedFilesListDialog.CloseButtonText": "Fechar",
+  "SelectedFilesListDialog.Title": "Caminhos de arquivo selecionados",
+  "ShowProcessFiles.Text": "Mostrar arquivos",
+  "User.Header": "Usuário"
+}
