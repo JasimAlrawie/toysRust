@@ -21,6 +21,7 @@ mod highlighter;
 mod mouse_jump;
 mod peek;
 mod window_cycle;
+mod workspaces;
 mod light_switch;
 mod text_extractor;
 mod keyboard_manager;
@@ -213,6 +214,13 @@ pub const ALL: &[Info] = &[
         signals: &["RegistryPreviewEvent-4C559468-F75A-4E7F-BC4F-9C9688316687"],
     },
     Info { key: "CmdNotFound", title: "Command Not Found", default_on: false, create: |cx| Box::new(editors::Launcher::new(cx, Editor::CommandNotFound)), signals: &[] },
+    Info {
+        key: crate::workspaces::KEY,
+        title: "Workspaces",
+        default_on: false,
+        create: |cx| Box::new(workspaces::Workspaces::new(cx)),
+        signals: &[crate::workspaces::EDITOR_EVENT, crate::workspaces::HOTKEY_EVENT],
+    },
 ];
 
 pub fn index_of(key: &str) -> usize {

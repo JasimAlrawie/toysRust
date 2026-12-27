@@ -24,6 +24,7 @@ pub mod shell_menu;
 pub mod shortcuts;
 pub mod win;
 pub mod window;
+pub mod workspaces;
 pub mod zone_store;
 pub mod zones;
 

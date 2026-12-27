@@ -702,4 +702,15 @@ pub const PAGES: &[Page] = &[
         version: "1.0",
         fields: &[field("open", ("Install or uninstall", "Instalar o desinstalar"), Kind::Open(Window::Editor(Editor::CommandNotFound)))],
     },
+    Page {
+        key: "Workspaces",
+        icon: '\u{E737}',
+        desc: ("Workspaces is a quick and easy way to launch a set of applications to custom positions and configurations with one-click.", "Workspaces permite abrir de un clic un conjunto de aplicaciones en las posiciones y con la configuración que quieras."),
+        shape: Shape::AllWrapped,
+        version: "0.0.1",
+        fields: &[
+            shortcut("hotkey", win(true, false, false, 0xC0), "Activation shortcut", "Atajo de activación"),
+            field("open", ("Open editor", "Abrir el editor"), Kind::Open(Window::Editor(Editor::Workspaces))),
+        ],
+    },
 ];
