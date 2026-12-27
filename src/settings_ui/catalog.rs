@@ -45,6 +45,7 @@ const ENTRIES: &[Entry] = &[
     mouse!("MouseJump", || res("MouseUtils_Enable_MouseJump.Header"), || res("MouseUtils_MouseJump.Description"), "MouseJump"),
     entry!("LightSwitch", || res("Shell_LightSwitch.Content"), || res("LightSwitch.ModuleDescription"), "LightSwitch", "LightSwitch", "LightSwitch", Some(|| res("LearnMore_LightSwitch.Text"))),
     entry!("TextExtractor", || res("Shell_TextExtractor.Content"), || res("TextExtractor.ModuleDescription"), "TextExtractor", "TextExtractor", "TextExtractor", Some(|| res("LearnMore_TextExtractor.Text"))),
+    entry!("ZoomIt", || res("Shell_ZoomIt.Content"), || res("ZoomIt.ModuleDescription"), "ZoomIt", "ZoomIt", "ZoomIt", Some(|| res("LearnMore_ZoomIt.Text"))),
     entry!("CropAndLock", || res("Shell_CropAndLock.Content"), || res("CropAndLock.ModuleDescription"), "CropAndLock", "CropAndLock", "CropAndLock", Some(|| res("LearnMore_CropAndLock.Text"))),
     entry!("AdvancedPaste", || res("Shell_AdvancedPaste.Content"), || res("AdvancedPaste.ModuleDescription"), "AdvancedPaste", "AdvancedPaste", "AdvancedPaste", Some(|| res("LearnMore_AdvancedPaste.Text"))),
     entry!("Keyboard Manager", || res("Shell_KeyboardManager.Content"), || res("KeyboardManager.ModuleDescription"), "KeyboardManager", "KBM", "KeyboardManager", Some(|| res("LearnMore_KBM.Text"))),
@@ -109,7 +110,7 @@ pub enum Item {
 pub const GROUPS: [(Res, &str, &[Item]); 5] = {
     use Item::{Module as M, Mouse};
     [
-        (|| res("Shell_TopLevelSystemTools.Content"), "SystemTools", &[M("AdvancedPaste"), M("Awake"), M("ColorPicker"), M("LightSwitch"), M("Measure Tool"), M("Shortcut Guide"), M("TextExtractor")]),
+        (|| res("Shell_TopLevelSystemTools.Content"), "SystemTools", &[M("AdvancedPaste"), M("Awake"), M("ColorPicker"), M("LightSwitch"), M("Measure Tool"), M("Shortcut Guide"), M("TextExtractor"), M("ZoomIt")]),
         (|| res("Shell_TopLevelWindowsAndLayouts.Content"), "WindowingAndLayouts", &[M("AlwaysOnTop"), M("CropAndLock"), M("FancyZones"), M("GrabAndMove"), M("AltWindowCycle"), M("Workspaces")]),
         (|| res("Shell_TopLevelInputOutput.Content"), "InputOutput", &[M("Keyboard Manager"), Mouse, M("QuickAccent")]),
         (|| res("Shell_TopLevelFileManagement.Content"), "FileManagement", &[M("File Locksmith"), M("Image Resizer"), M("NewPlus"), M("Peek"), M("PowerRename")]),

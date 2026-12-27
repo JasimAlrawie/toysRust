@@ -56,6 +56,8 @@ pub enum Shape {
     Flat(&'static str),
     /// Wrapped, except these keys, which are at the top level of a second file, wrapped too.
     Split(&'static str, &'static [&'static str]),
+    /// In the registry, as ZoomIt keeps them.
+    Registry,
 }
 
 pub struct Page {
@@ -96,6 +98,9 @@ const fn activation(key: &'static str, keys: Hotkey) -> Field {
 }
 const fn win(ctrl: bool, shift: bool, alt: bool, key: u8) -> Hotkey {
     Hotkey { win: true, ctrl, shift, alt, key }
+}
+const fn ctrl(key: u8) -> Hotkey {
+    Hotkey { win: false, ctrl: true, shift: false, alt: false, key }
 }
 const fn apps(key: &'static str) -> Field {
     Field { key, title: ("Excluded apps", "Aplicaciones excluidas"), desc: ("One program name or window title per line.", "Un nombre de programa o título de ventana por línea."), kind: Kind::Apps, when: None, word: None }
@@ -647,6 +652,49 @@ pub const PAGES: &[Page] = &[
         fields: &[
             shortcut("hotkey", win(true, false, false, 0xC0), "Activation shortcut", "Atajo de activación"),
             field("open", ("Open editor", "Abrir el editor"), Kind::Open(Window::Editor(Editor::Workspaces))),
+        ],
+    },
+    Page {
+        key: "ZoomIt",
+        shape: Shape::Registry,
+        version: "1.0",
+        fields: &[
+            heading("Zoom", "Zoom"),
+            shortcut("ToggleKey", ctrl(b'1'), "Zoom activation", "Activación de zoom"),
+            switch("AnimnateZoom", true, "Animate zoom in and out", "Animar acercar y alejar"),
+            switch("SmoothImage", true, "Smooth the zoomed image", "Suavizar la imagen ampliada"),
+            field("ZoominSliderLevel", ("Initial zoom level", "Nivel de zoom inicial"), Kind::Choice { default: 3, options: &[("1.25x", "1.25x"), ("1.5x", "1.5x"), ("1.75x", "1.75x"), ("2x", "2x"), ("3x", "3x"), ("4x", "4x")] }),
+            heading("Live Zoom", "Zoom en directo"),
+            shortcut("LiveZoomToggleKey", ctrl(b'4'), "Live Zoom activation", "Activación de zoom en directo"),
+            heading("Draw", "Dibujar"),
+            shortcut("DrawToggleKey", ctrl(b'2'), "Draw without zoom hotkey", "Tecla de acceso rápido de dibujar sin zoom"),
+            heading("Break", "Descanso"),
+            shortcut("BreakTimerKey", ctrl(b'3'), "Break timer activation", "Pausar activación del temporizador"),
+            number("BreakTimeout", (10, 1, 99), "Timer (minutes)", "Temporizador (minutos)"),
+            switch("ShowExpiredTime", true, "Show time elapsed after expiration", "Mostrar tiempo transcurrido después de la expiración"),
+            switch("BreakPlaySoundFile", false, "Play sound on expiration", "Reproducir sonido al expirar"),
+            only(note(field("BreakSoundFile", ("Alarm sound file", "Archivo de sonido de alarma"), Kind::Text), "Path of a .wav file.", "Ruta de un archivo .wav."), "BreakPlaySoundFile", 0, 1),
+            field("BreakOpacity", ("Timer opacity", "Opacidad del temporizador"), Kind::Slider { default: 100., min: 1., max: 100., step: 1. }),
+            field("BreakTimerPosition", ("Timer position", "Posición del temporizador"), Kind::Choice { default: 4, options: &[
+                ("Top left corner", "Esquina superior izquierda"),
+                ("Top center", "Parte superior central"),
+                ("Top right corner", "Esquina superior derecha"),
+                ("Left", "Izquierda"),
+                ("Center", "Centro"),
+                ("Right", "Derecha"),
+                ("Bottom left corner", "Esquina inferior izquierda"),
+                ("Bottom center", "Parte inferior central"),
+                ("Bottom right corner", "Esquina inferior derecha"),
+            ] }),
+            switch("BreakShowBackgroundFile", false, "Show background bitmap", "Mostrar mapa de bits de fondo"),
+            only(switch("BreakShowDesktop", true, "Faded desktop", "Escritorio atenuado"), "BreakShowBackgroundFile", 0, 1),
+            only(field("BreakBackgroundFile", ("Background image file", "Archivo de imagen de fondo"), Kind::Text), "BreakShowBackgroundFile", 0, 1),
+            only(switch("BreakBackgroundStretch", false, "Scale to screen", "Ajustar a pantalla"), "BreakShowBackgroundFile", 0, 1),
+            heading("Snip", "Recortar"),
+            shortcut("SnipToggleKey", ctrl(b'6'), "Snip activation", "Activación de recorte"),
+            shortcut("SnipSaveToggleKey", Hotkey { win: false, ctrl: true, shift: true, alt: false, key: b'6' }, "Save snip to file", "Guardar recorte en archivo"),
+            shortcut("SnipOcrToggleKey", Hotkey { win: false, ctrl: true, shift: false, alt: true, key: b'6' }, "Text recognition and extraction", "Reconocimiento y extracción de texto"),
+            switch("SnipCopyToClipboard", false, "Copy to clipboard when saving", "Copiar en el Portapapeles al guardar"),
         ],
     },
 ];
