@@ -14,6 +14,12 @@ pub enum Kind {
     Choice { default: i32, options: &'static [Text] },
     /// Saved as the chosen word.
     Names { default: &'static str, options: &'static [&'static str] },
+    /// Saved as the word of the chosen option, shown with its text.
+    Words { default: &'static str, options: &'static [(&'static str, Text)] },
+    /// Any number of options: their words joined with commas, or `ALL`.
+    Set(&'static [(&'static str, Text)]),
+    /// `{"width": x, "height": y}`
+    Size { width: i32, height: i32 },
     Color { default: &'static str, alpha: bool },
     Keys(Hotkey),
     Text,
@@ -30,6 +36,8 @@ pub struct Field {
     pub kind: Kind,
     /// Shown only while this property (and its default) has this value; switches count as 0 or 1.
     pub when: Option<(&'static str, i64, i64)>,
+    /// The same for a property that holds a word: (key, default, word).
+    pub word: Option<(&'static str, &'static str, &'static str)>,
 }
 
 /// How PowerToys writes a property that is not in the file yet.
@@ -60,7 +68,7 @@ pub fn of(key: &str) -> Option<&'static Page> {
 }
 
 const fn field(key: &'static str, title: Text, kind: Kind) -> Field {
-    Field { key, title, desc: ("", ""), kind, when: None }
+    Field { key, title, desc: ("", ""), kind, when: None, word: None }
 }
 const fn heading(en: &'static str, es: &'static str) -> Field {
     field("", (en, es), Kind::Heading)
@@ -87,10 +95,13 @@ const fn win(ctrl: bool, shift: bool, alt: bool, key: u8) -> Hotkey {
     Hotkey { win: true, ctrl, shift, alt, key }
 }
 const fn apps(key: &'static str) -> Field {
-    Field { key, title: ("Excluded apps", "Aplicaciones excluidas"), desc: ("One program name or window title per line.", "Un nombre de programa o título de ventana por línea."), kind: Kind::Apps, when: None }
+    Field { key, title: ("Excluded apps", "Aplicaciones excluidas"), desc: ("One program name or window title per line.", "Un nombre de programa o título de ventana por línea."), kind: Kind::Apps, when: None, word: None }
 }
 const fn only(f: Field, key: &'static str, default: i64, value: i64) -> Field {
     Field { when: Some((key, default, value)), ..f }
+}
+const fn only_word(f: Field, key: &'static str, default: &'static str, want: &'static str) -> Field {
+    Field { word: Some((key, default, want)), ..f }
 }
 const fn note(f: Field, en: &'static str, es: &'static str) -> Field {
     Field { desc: (en, es), ..f }
@@ -99,6 +110,30 @@ const GAME: (&str, &str) = ("Do not activate in game mode", "No activar en modo 
 const AUTO: (&str, &str) = ("Turn on when ToysRust starts", "Activar al iniciar ToysRust");
 const CLICK: &[Text] = &[("Copy and open the editor", "Copiar y abrir el editor"), ("Copy and close", "Copiar y cerrar"), ("Close", "Cerrar")];
 const ACTIVATE: &[Text] = &[("Open the editor", "Abrir el editor"), ("Pick a color", "Elegir un color")];
+
+const SCHEDULES: &[(&str, Text)] = &[
+    ("Off", ("Off", "Desactivado")),
+    ("FixedHours", ("Fixed hours", "Horas fijas")),
+    ("SunsetToSunrise", ("Sunset to sunrise", "Del anochecer al amanecer")),
+    ("FollowNightLight", ("Follow Night light", "Seguir la luz nocturna")),
+];
+const fn custom(f: Field) -> Field {
+    only_word(f, "preview_type", "Bezelled", "Custom")
+}
+/// Quick Accent's character sets, with the codes and names of PowerToys.
+const LANGUAGES: &[(&str, Text)] = &[
+    ("BE_CYRL", ("Belarusian Cyrillic", "Bielorruso cirílico")), ("BE", ("Belarusian Latin", "Bielorruso latino")), ("BG", ("Bulgarian", "Búlgaro")),
+    ("CA", ("Catalan", "Catalán")), ("CRH", ("Crimean Tatar", "Tártaro de Crimea")), ("HR", ("Croatian", "Croata")), ("CUR", ("Currency", "Monedas")),
+    ("CZ", ("Czech", "Checo")), ("DK", ("Danish", "Danés")), ("NL", ("Dutch", "Neerlandés")), ("EPO", ("Esperanto", "Esperanto")), ("EST", ("Estonian", "Estonio")),
+    ("FI", ("Finnish", "Finés")), ("FR", ("French", "Francés")), ("GA", ("Gaeilge", "Irlandés")), ("GD", ("Gàidhlig", "Gaélico escocés")), ("DE", ("German", "Alemán")),
+    ("EL", ("Greek", "Griego")), ("GRC", ("Greek Polytonic", "Griego politónico")), ("HE", ("Hebrew", "Hebreo")), ("HU", ("Hungarian", "Húngaro")),
+    ("IS", ("Icelandic", "Islandés")), ("IPA", ("IPA", "AFI")), ("IT", ("Italian", "Italiano")), ("KU", ("Kurdish", "Kurdo")), ("LT", ("Lithuanian", "Lituano")),
+    ("MK", ("Macedonian", "Macedonio")), ("MT", ("Maltese", "Maltés")), ("MI", ("Maori", "Maorí")), ("ROM", ("Middle Eastern Romanization", "Romanización (O. Próximo)")),
+    ("NO", ("Norwegian", "Noruego")), ("PI", ("Pinyin", "Pinyin")), ("PJT", ("Pitjantjatjara", "Pitjantjatjara")), ("PL", ("Polish", "Polaco")), ("PT", ("Portuguese", "Portugués")),
+    ("PIE", ("Proto Indo European", "Protoindoeuropeo")), ("RO", ("Romanian", "Rumano")), ("SR", ("Serbian", "Serbio")), ("SR_CYRL", ("Serbian Cyrillic", "Serbio cirílico")),
+    ("SK", ("Slovak", "Eslovaco")), ("SL", ("Slovenian", "Esloveno")), ("SP", ("Spanish", "Español")), ("SPECIAL", ("Special Characters", "Caracteres especiales")),
+    ("SV", ("Swedish", "Sueco")), ("TK", ("Turkish", "Turco")), ("VI", ("Vietnamese", "Vietnamita")), ("CY", ("Welsh", "Galés")),
+];
 
 pub const PAGES: &[Page] = &[
     Page {
@@ -369,7 +404,24 @@ pub const PAGES: &[Page] = &[
         desc: ("Shows a small picture of the desktop to jump anywhere with a click.", "Muestra una miniatura del escritorio para saltar a cualquier punto con un clic."),
         shape: Shape::Wrapped,
         version: "1.1",
-        fields: &[activation("activation_shortcut", win(false, true, false, b'D'))],
+        fields: &[
+            activation("activation_shortcut", win(false, true, false, b'D')),
+            field("thumbnail_size", ("Largest size of the preview", "Tamaño máximo de la vista previa"), Kind::Size { width: 1600, height: 1200 }),
+            heading("Appearance", "Apariencia"),
+            field("preview_type", ("Style", "Estilo"), Kind::Words { default: "Bezelled", options: &[("Compact", ("Compact", "Compacto")), ("Bezelled", ("Bezelled", "Con bisel")), ("Custom", ("Custom", "Personalizado"))] }),
+            custom(color("background_color_1", "#0D57D2", false, "Background, first color", "Fondo, primer color")),
+            custom(color("background_color_2", "#0344C0", false, "Background, second color", "Fondo, segundo color")),
+            custom(number("border_thickness", (6, 0, 25), "Border thickness", "Grosor del borde")),
+            custom(color("border_color", "#0078D4", false, "Border color", "Color del borde")),
+            custom(number("border_3d_depth", (0, 0, 25), "Border depth", "Relieve del borde")),
+            custom(number("border_padding", (4, 0, 25), "Padding", "Espacio interior")),
+            custom(number("bezel_thickness", (15, 0, 25), "Bezel thickness", "Grosor del bisel")),
+            custom(color("bezel_color", "#222222", false, "Bezel color", "Color del bisel")),
+            custom(number("bezel_3d_depth", (3, 0, 25), "Bezel depth", "Relieve del bisel")),
+            custom(number("screen_margin", (4, 0, 25), "Space between screens", "Espacio entre pantallas")),
+            custom(color("screen_color_1", "#191970", false, "Screen, first color", "Pantalla, primer color")),
+            custom(color("screen_color_2", "#191970", false, "Screen, second color", "Pantalla, segundo color")),
+        ],
     },
     Page {
         key: "LightSwitch",
@@ -379,13 +431,13 @@ pub const PAGES: &[Page] = &[
         version: "1.0",
         fields: &[
             shortcut("toggle-theme-hotkey", win(true, true, false, b'D'), "Change the theme now", "Cambiar el tema ahora"),
-            field("scheduleMode", ("Schedule", "Horario"), Kind::Names { default: "Off", options: &["Off", "FixedHours", "SunsetToSunrise", "FollowNightLight"] }),
-            note(number("lightTime", (480, 0, 1439), "Light from", "Claro desde"), "Minutes after midnight. Only with FixedHours.", "Minutos desde medianoche. Solo con FixedHours."),
-            note(number("darkTime", (1200, 0, 1439), "Dark from", "Oscuro desde"), "Minutes after midnight. Only with FixedHours.", "Minutos desde medianoche. Solo con FixedHours."),
-            number("sunrise_offset", (0, -1439, 1439), "Minutes after sunrise", "Minutos después del amanecer"),
-            number("sunset_offset", (0, -1439, 1439), "Minutes after sunset", "Minutos después del anochecer"),
-            field("latitude", ("Latitude", "Latitud"), Kind::Text),
-            field("longitude", ("Longitude", "Longitud"), Kind::Text),
+            field("scheduleMode", ("Schedule", "Horario"), Kind::Words { default: "Off", options: SCHEDULES }),
+            only_word(note(number("lightTime", (480, 0, 1439), "Light from", "Claro desde"), "Minutes after midnight.", "Minutos desde medianoche."), "scheduleMode", "Off", "FixedHours"),
+            only_word(note(number("darkTime", (1200, 0, 1439), "Dark from", "Oscuro desde"), "Minutes after midnight.", "Minutos desde medianoche."), "scheduleMode", "Off", "FixedHours"),
+            only_word(number("sunrise_offset", (0, -1439, 1439), "Minutes after sunrise", "Minutos después del amanecer"), "scheduleMode", "Off", "SunsetToSunrise"),
+            only_word(number("sunset_offset", (0, -1439, 1439), "Minutes after sunset", "Minutos después del anochecer"), "scheduleMode", "Off", "SunsetToSunrise"),
+            only_word(field("latitude", ("Latitude", "Latitud"), Kind::Text), "scheduleMode", "Off", "SunsetToSunrise"),
+            only_word(field("longitude", ("Longitude", "Longitud"), Kind::Text), "scheduleMode", "Off", "SunsetToSunrise"),
             switch("changeSystem", true, "Taskbar and Start", "Barra de tareas e Inicio"),
             switch("changeApps", true, "Applications", "Aplicaciones"),
         ],
@@ -439,6 +491,7 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Except(&["activation_key", "do_not_activate_on_game_mode", "show_description", "sort_by_usage_frequency", "start_selection_from_the_left"]),
         version: "0.0.1",
         fields: &[
+            field("selected_lang", ("Character sets", "Juegos de caracteres"), Kind::Set(LANGUAGES)),
             field("activation_key", ("Activate with", "Activar con"), Kind::Choice { default: 2, options: &[("Arrows", "Flechas"), ("Space", "Espacio"), ("Both", "Ambas"), ("Holding the letter", "Manteniendo la letra")] }),
             number("input_time_ms", (300, 0, 10_000), "Wait before showing it (ms)", "Espera antes de mostrarlo (ms)"),
             only(number("hold_duration_ms", (500, 0, 10_000), "Hold time (ms)", "Tiempo de pulsación (ms)"), "activation_key", 2, 3),

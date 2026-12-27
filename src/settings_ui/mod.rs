@@ -97,6 +97,9 @@ impl Data {
     }
     fn visible(&self, i: usize, f: &Field) -> bool {
         let p = Props(&self.docs[i]);
+        if f.word.is_some_and(|(key, default, want)| !p.str(key).unwrap_or(default).eq_ignore_ascii_case(want)) {
+            return false;
+        }
         f.when.is_none_or(|(key, default, want)| {
             let v = &p.0["properties"][key];
             let v = v.get("value").unwrap_or(v);
@@ -286,12 +289,20 @@ impl Settings {
             c.y += r.h + 4.;
             return;
         }
+        if let Kind::Set(options) = f.kind {
+            if let Some(v) = Self::set(ui, c, title, p.str(f.key).unwrap_or("ALL"), options) {
+                self.data.save(page, f.key, json!(v));
+            }
+            return;
+        }
         let control = match &f.kind {
             Kind::Switch(_) => 40.,
             Kind::Number { .. } => 110.,
             Kind::Slider { .. } => 240.,
             Kind::Choice { options, .. } => ui.dropdown_width(&options.iter().map(|o| t(*o)).collect::<Vec<_>>()),
             Kind::Names { options, .. } => ui.dropdown_width(options),
+            Kind::Words { options, .. } => ui.dropdown_width(&options.iter().map(|o| t(o.1)).collect::<Vec<_>>()),
+            Kind::Size { .. } => 240.,
             Kind::Color { alpha, .. } => Ui::color_width(*alpha),
             Kind::Keys(default) => {
                 let h = p.hotkey(f.key, *default);
@@ -299,7 +310,7 @@ impl Settings {
             }
             Kind::Text => 240.,
             Kind::Open(_) => 120.,
-            Kind::Heading | Kind::Apps => 0.,
+            Kind::Heading | Kind::Apps | Kind::Set(_) => 0.,
         };
         let row = Row { icon: None, title, desc, control, enabled: true };
         let r = rect(x, c.y, w, ui.row_height(w, &row, 52.));
@@ -332,6 +343,24 @@ impl Settings {
                 let v = p.str(f.key).unwrap_or(default);
                 ui.dropdown(id, at, options, options.iter().position(|o| *o == v), true).map(|n| json!(options[n]))
             }
+            Kind::Words { default, options } => {
+                let names: Vec<&str> = options.iter().map(|o| t(o.1)).collect();
+                let v = p.str(f.key).unwrap_or(default);
+                ui.dropdown(id, at, &names, options.iter().position(|o| o.0.eq_ignore_ascii_case(v)), true).map(|n| json!(options[n].0))
+            }
+            Kind::Size { width, height } => {
+                let side = |k: &str, d: i32| doc["properties"][f.key][k].as_i64().map_or(d, |v| v as i32);
+                let mut size = [side("width", *width), side("height", *height)];
+                let mut changed = false;
+                for (n, (v, name)) in size.iter_mut().zip([tr("Width", "Ancho"), tr("Height", "Alto")]).enumerate() {
+                    let r = rect(at.x + n as f32 * 122., at.y, 118., at.h);
+                    ui.label = (name.to_string(), title.to_string());
+                    if let Some(new) = ui.number(ui.id(name), r, *v as f64, Span { min: 160., max: 16384., step: 10. }, true) {
+                        (*v, changed) = (new.round() as i32, true);
+                    }
+                }
+                changed.then(|| json!({"width": size[0], "height": size[1]}))
+            }
             Kind::Color { default, alpha } => {
                 let v = p.color(f.key, default);
                 ui.color(id, at, v, *alpha, true).map(|c| json!(hex(c, *alpha)))
@@ -353,11 +382,47 @@ impl Settings {
                 }
                 None
             }
-            Kind::Heading | Kind::Apps => None,
+            Kind::Heading | Kind::Apps | Kind::Set(_) => None,
         };
         if let Some(v) = new {
             self.data.save(page, f.key, v);
         }
+    }
+
+    /// A card of options that can be on or off each. Returns the new value.
+    fn set(ui: &mut Ui, c: &mut Col, title: &str, value: &str, options: &[(&str, pages::Text)]) -> Option<String> {
+        let words: Vec<&str> = value.split(',').map(str::trim).collect();
+        let all = words.iter().any(|w| w.eq_ignore_ascii_case("ALL"));
+        let mut chosen: Vec<bool> = options.iter().map(|o| all || words.iter().any(|w| w.eq_ignore_ascii_case(o.0))).collect();
+        let (x, w) = (c.x, c.w);
+        let columns = ((w - 2. * PAD) / 190.).floor().max(1.) as usize;
+        let cell = (w - 2. * PAD - (columns - 1) as f32 * 6.) / columns as f32;
+        let r = rect(x, c.y, w, 52. + options.len().div_ceil(columns) as f32 * (ROW + 6.) + 6.);
+        ui.card(r);
+        ui.say(title, BODY, r.x + PAD, r.y + 24., w - 280., ui.th.ink);
+        ui.label = Default::default();
+        let mut changed = false;
+        for (n, (label, on)) in [(tr("All", "Todos"), true), (tr("None", "Ninguno"), false)].into_iter().enumerate() {
+            if ui.button(ui.id(label), rect(r.right() - PAD - 196. + n as f32 * 100., r.y + 8., 96., ROW), label, None, crate::ui::widgets::Kind::Standard, true) {
+                chosen.iter_mut().for_each(|c| *c = on);
+                changed = true;
+            }
+        }
+        for (i, o) in options.iter().enumerate() {
+            let at = rect(r.x + PAD + (i % columns) as f32 * (cell + 6.), r.y + 46. + (i / columns) as f32 * (ROW + 6.), cell, ROW);
+            let kind = if chosen[i] { crate::ui::widgets::Kind::Accent } else { crate::ui::widgets::Kind::Standard };
+            if ui.button(ui.id(o.0), at, t(o.1), chosen[i].then_some('\u{E73E}'), kind, true) {
+                chosen[i] = !chosen[i];
+                changed = true;
+            }
+        }
+        c.y += r.h + 4.;
+        changed.then(|| {
+            if chosen.iter().all(|c| *c) {
+                return "ALL".into();
+            }
+            options.iter().zip(&chosen).filter(|(_, on)| **on).map(|(o, _)| o.0).collect::<Vec<_>>().join(",")
+        })
     }
 
     /// Saved when the box is left, so half-typed text never takes effect.
