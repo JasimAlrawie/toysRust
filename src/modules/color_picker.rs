@@ -18,13 +18,13 @@ const CAPTURE: i32 = 50;
 const MAX_ZOOM: i32 = 4;
 
 /// Memory bitmap that frees itself.
-struct Canvas {
-    dc: HDC,
+pub(super) struct Canvas {
+    pub(super) dc: HDC,
     bmp: HBITMAP,
     old: HGDIOBJ,
 }
 impl Canvas {
-    fn new(w: i32, h: i32) -> Self {
+    pub(super) fn new(w: i32, h: i32) -> Self {
         unsafe {
             let screen = GetDC(None);
             let dc = CreateCompatibleDC(Some(screen));
@@ -183,7 +183,7 @@ fn popup() -> Result<HWND> {
     Ok(hwnd)
 }
 
-fn dark_theme() -> bool {
+pub(super) fn dark_theme() -> bool {
     let (mut light, mut size) = (0u32, 4u32);
     let key = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
     unsafe { RegGetValueW(HKEY_CURRENT_USER, key, w!("AppsUseLightTheme"), RRF_RT_REG_DWORD, None, Some(&mut light as *mut _ as *mut _), Some(&mut size)) }.is_ok() && light == 0

@@ -201,6 +201,14 @@ unsafe extern "system" fn keyboard_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LR
     if dragging && shift && down { LRESULT(1) } else { pass() }
 }
 
+/// Types on behalf of a module; our own hook will not see it.
+pub fn send_tagged(keys: &[KEYBDINPUT]) {
+    let inputs: Vec<_> = keys.iter().map(|&ki| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { dwExtraInfo: INJECTED_TAG, ..ki } } }).collect();
+    if !inputs.is_empty() {
+        unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) };
+    }
+}
+
 /// Hands a swallowed arrow or digit back to Windows. The modifiers are still held by the user.
 pub fn replay_key(vk: u8) {
     let extended = (VK_LEFT.0..=VK_DOWN.0).contains(&(vk as u16));
