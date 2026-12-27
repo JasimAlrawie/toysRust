@@ -6,7 +6,7 @@ mod pages;
 mod panel;
 mod perf;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use crate::{
     app::{log_err, tr},
@@ -411,6 +411,8 @@ pub enum Window {
     Settings,
     /// Next to this rectangle of the tray icon.
     Panel(RECT),
+    /// FancyZones' layout editor.
+    Zones,
 }
 
 fn class_of(which: Window, private: bool) -> PCWSTR {
@@ -419,6 +421,8 @@ fn class_of(which: Window, private: bool) -> PCWSTR {
         (Window::Settings, true) => w!("ToysRust.Settings-private"),
         (Window::Panel(_), false) => w!("ToysRust.Panel"),
         (Window::Panel(_), true) => w!("ToysRust.Panel-private"),
+        (Window::Zones, false) => w!("ToysRust.ZonesEditor"),
+        (Window::Zones, true) => w!("ToysRust.ZonesEditor-private"),
     }
 }
 
@@ -451,6 +455,14 @@ pub fn open(root: &std::path::Path, private: bool, host: HWND) {
     }
 }
 
+/// Opens FancyZones' layout editor, or closes it if it is open, as PowerToys' shortcut does.
+pub fn toggle_zones(root: &std::path::Path, private: bool, host: HWND) {
+    match unsafe { FindWindowW(class_of(Window::Zones, private), None) } {
+        Ok(w) => _ = unsafe { PostMessageW(Some(w), WM_CLOSE, WPARAM(0), LPARAM(0)) },
+        Err(_) => launch(&["--zones"], root, private, host),
+    }
+}
+
 /// Shows the panel next to the tray icon. If it was just dismissed by this very click, it stays so.
 pub fn open_panel(root: &std::path::Path, private: bool, host: HWND, icon: RECT) {
     if unsafe { FindWindowW(class_of(Window::Panel(icon), private), None) }.is_err() {
@@ -478,6 +490,7 @@ pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND)
         signal: watch,
         on_signal: changed,
     };
+    let zones = matches!(which, Window::Zones).then(|| crate::modules::fancy_zones::editor::Editor::new(&root));
     let data = Data::new(root, private);
     let (options, view): (_, Box<dyn View>) = match which {
         Window::Settings => {
@@ -486,6 +499,11 @@ pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND)
             (options, Box::new(view))
         }
         Window::Panel(at) => (window::Options { size: panel::size(), min: panel::size(), flyout: Some(at), ..options }, Box::new(panel::Panel::new(data, host))),
+        Window::Zones => {
+            use crate::modules::fancy_zones::editor::{MIN_SIZE, SIZE};
+            let title = tr("FancyZones layouts", "Diseños de FancyZones").into();
+            (window::Options { title, size: SIZE, min: MIN_SIZE, ..options }, Box::new(zones.unwrap()))
+        }
     };
     window::run(options, Theme::load(Mode::System), view)
 }

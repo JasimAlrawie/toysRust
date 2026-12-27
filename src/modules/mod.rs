@@ -9,7 +9,7 @@ mod color_picker;
 mod crop_and_lock;
 mod crosshairs;
 mod cursor_wrap;
-mod fancy_zones;
+pub mod fancy_zones;
 mod find_my_mouse;
 mod grab_and_move;
 mod hide_cursor;

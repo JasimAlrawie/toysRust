@@ -2,15 +2,17 @@
 mod areas;
 mod place;
 mod view;
+pub mod editor;
 
 use super::*;
 use crate::{
-    app::{log_err, tr},
+    app::log_err,
     settings::Argb,
+    settings_ui,
     sys::{self, Event, WinEventHook},
     win::{self, Opacity},
     zone_store::{AreaId, ZoneStore},
-    zones::{Arrow, Guid, Kind, Layout, LayoutData, Overlap, Rect, ZoneSet, next_by_position, order_monitors, wrap_around},
+    zones::{Arrow, Guid, Layout, LayoutData, Overlap, Rect, ZoneSet, next_by_position, order_monitors, wrap_around},
 };
 use place::Marks;
 use view::{LabelLook, Look, View};
@@ -98,7 +100,6 @@ struct Options {
     restore_size: bool,
     quick_switch: bool,
     flash: bool,
-    editor_at_cursor: bool,
     show_everywhere: bool,
     span: bool,
     transparent: bool,
@@ -542,62 +543,6 @@ impl FancyZones {
             self.apply(i, l, self.o.flash);
         }
     }
-    /// Menu to choose the layout of the current monitor.
-    fn choose_layout(&mut self) {
-        self.sync();
-        let area = if self.o.editor_at_cursor { self.area_at(sys::cursor()) } else { self.area_of(foreground()) };
-        let Some(i) = area.or(if self.areas.is_empty() { None } else { Some(0) }) else { return };
-        let now = self.areas[i].layout.data;
-        let template = |kind| LayoutData { kind, uuid: Guid::default(), ..now };
-        let kinds = [
-            (Kind::Blank, tr("No layout", "Sin diseño")),
-            (Kind::Focus, tr("Focus", "Foco")),
-            (Kind::Columns, tr("Columns", "Columnas")),
-            (Kind::Rows, tr("Rows", "Filas")),
-            (Kind::Grid, tr("Grid", "Cuadrícula")),
-            (Kind::PriorityGrid, tr("Priority grid", "Cuadrícula con prioridad")),
-        ];
-        let mut choices: Vec<LayoutData> = vec![];
-        let chosen = unsafe {
-            let (Ok(menu), Ok(count), Ok(gap)) = (CreatePopupMenu(), CreatePopupMenu(), CreatePopupMenu()) else { return };
-            let mut add = |m: HMENU, text: &str, l: LayoutData| {
-                choices.push(l);
-                let text = sys::wide(text);
-                let _ = AppendMenuW(m, if l == now { MF_CHECKED } else { MF_STRING }, choices.len(), PCWSTR(text.as_ptr()));
-            };
-            for (kind, name) in kinds {
-                add(menu, name, template(kind));
-            }
-            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
-            for c in &self.store.custom {
-                add(menu, &c.name.replace('&', "&&"), c.data);
-            }
-            // The shape of a custom layout is fixed.
-            if now.kind != Kind::Custom && now.kind != Kind::Blank {
-                if !self.store.custom.is_empty() {
-                    let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
-                }
-                (1..=12).for_each(|n| add(count, &n.to_string(), LayoutData { zone_count: n, ..now }));
-                add(gap, tr("None", "Ninguno"), LayoutData { show_spacing: false, ..now });
-                [4, 8, 16, 24, 32].iter().for_each(|n| add(gap, &format!("{n} px"), LayoutData { show_spacing: true, spacing: *n, ..now }));
-                for (m, text) in [(count, tr("Number of zones", "Número de zonas")), (gap, tr("Space between zones", "Espacio entre zonas"))] {
-                    let text = sys::wide(text);
-                    let _ = AppendMenuW(menu, MF_POPUP, m.0 as usize, PCWSTR(text.as_ptr()));
-                }
-            }
-            let at = sys::cursor();
-            // Required for the menu to close when clicking elsewhere.
-            sys::empty_input();
-            let _ = SetForegroundWindow(sys::host());
-            let id = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, at.x, at.y, None, sys::host(), None);
-            let _ = DestroyMenu(menu);
-            id.0 as usize
-        };
-        if let Some(l) = chosen.checked_sub(1).and_then(|c| choices.get(c)) {
-            self.apply(i, *l, true);
-        }
-    }
-
     // ---- keyboard --------------------------------------------------------
 
     /// Moves the foreground window with an arrow. False if the key is not for us.
@@ -756,7 +701,6 @@ impl Module for FancyZones {
             restore_size: on("restoreSize", false),
             quick_switch: on("quickLayoutSwitch", true),
             flash: on("flashZonesOnQuickSwitch", true),
-            editor_at_cursor: p.bool("use_cursorpos_editor_startupscreen", true),
             show_everywhere: on("show_on_all_monitors", false),
             span: on("span_zones_across_monitors", false),
             transparent: on("makeDraggedWindowTransparent", true),
@@ -824,7 +768,7 @@ impl Module for FancyZones {
     }
     fn event(&mut self, ev: &Event) {
         match *ev {
-            Event::Hotkey { id: EDITOR, .. } => self.choose_layout(),
+            Event::Hotkey { id: EDITOR, .. } => settings_ui::toggle_zones(&self.cx.store.root, self.cx.private, sys::host()),
             Event::Hotkey { id: NEXT, .. } => self.cycle_windows(false),
             Event::Hotkey { id: PREVIOUS, .. } => self.cycle_windows(true),
             Event::Hotkey { id, .. } if id >= DIGIT => {

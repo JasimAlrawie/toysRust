@@ -185,6 +185,19 @@ impl CustomLayout {
         };
         Some(Self { name: v["name"].as_str()?.into(), shape, data })
     }
+    /// An entry of custom-layouts.json.
+    pub fn to_json(&self) -> Value {
+        let d = &self.data;
+        let (kind, info) = match &self.shape {
+            Shape::Grid { rows, columns, map } => ("grid", json!({"rows": rows.len(), "columns": columns.len(), "rows-percentage": rows, "columns-percentage": columns,
+                "cell-child-map": map, "show-spacing": d.show_spacing, "spacing": d.spacing, "sensitivity-radius": d.radius})),
+            Shape::Canvas { size, zones } => {
+                let zones: Vec<Value> = zones.iter().map(|z| json!({"X": z[0], "Y": z[1], "width": z[2], "height": z[3]})).collect();
+                ("canvas", json!({"ref-width": size.0, "ref-height": size.1, "zones": zones, "sensitivity-radius": d.radius}))
+            }
+        };
+        json!({"uuid": d.uuid.to_string(), "name": self.name, "type": kind, "info": info})
+    }
 }
 
 pub type ZoneSet = Vec<usize>;
@@ -244,15 +257,21 @@ fn grid(w: i32, h: i32, rows: &[i32], columns: &[i32], map: &[Vec<i32>], spacing
     zones
 }
 
-fn even_grid(w: i32, h: i32, count: i32, spacing: i32) -> BTreeMap<usize, Rect> {
-    let rows = (1..).take_while(|r| count / r >= *r).last().unwrap_or(1);
-    let columns = (count + rows - 1) / rows;
-    let split = |n: i32| (0..n).map(|i| FULL * (i + 1) / n - FULL * i / n).collect::<Vec<_>>();
-    let map: Vec<Vec<i32>> = (0..rows).map(|r| (0..columns).map(|c| (r * columns + c).min(count - 1)).collect()).collect();
-    grid(w, h, &split(rows), &split(columns), &map, spacing)
+/// Rows, columns and cell map, as in `Shape::Grid`.
+type Cells = (Vec<i32>, Vec<i32>, Vec<Vec<i32>>);
+
+fn split(n: i32) -> Vec<i32> {
+    (0..n).map(|i| FULL * (i + 1) / n - FULL * i / n).collect()
 }
 
-fn priority_grid(w: i32, h: i32, count: i32, spacing: i32) -> BTreeMap<usize, Rect> {
+fn even_cells(count: i32) -> Cells {
+    let rows = (1..).take_while(|r| count / r >= *r).last().unwrap_or(1);
+    let columns = (count + rows - 1) / rows;
+    let map = (0..rows).map(|r| (0..columns).map(|c| (r * columns + c).min(count - 1)).collect()).collect();
+    (split(rows), split(columns), map)
+}
+
+fn priority_cells(count: i32) -> Cells {
     const THIRDS: [i32; 3] = [3333, 3334, 3333];
     let (rows, columns, map): (&[i32], &[i32], &[&[i32]]) = match count {
         1 => (&[FULL], &[FULL], &[&[0]]),
@@ -266,9 +285,22 @@ fn priority_grid(w: i32, h: i32, count: i32, spacing: i32) -> BTreeMap<usize, Re
         9 => (&THIRDS, &[2500; 4], &[&[0, 1, 2, 3], &[4, 1, 2, 5], &[6, 1, 7, 8]]),
         10 => (&THIRDS, &[2500; 4], &[&[0, 1, 2, 3], &[4, 1, 5, 6], &[7, 1, 8, 9]]),
         11 => (&THIRDS, &[2500; 4], &[&[0, 1, 2, 3], &[4, 1, 5, 6], &[7, 8, 9, 10]]),
-        _ => return even_grid(w, h, count, spacing),
+        _ => return even_cells(count),
     };
-    grid(w, h, rows, columns, &map.iter().map(|r| r.to_vec()).collect::<Vec<_>>(), spacing)
+    (rows.to_vec(), columns.to_vec(), map.iter().map(|r| r.to_vec()).collect())
+}
+
+/// The grid behind a template of `count` zones, to draw it or to make a custom layout out of it.
+pub fn template_grid(kind: Kind, count: i32) -> Option<Shape> {
+    let count = count.clamp(1, 128);
+    let (rows, columns, map) = match kind {
+        Kind::Columns => (split(1), split(count), vec![(0..count).collect()]),
+        Kind::Rows => (split(count), split(1), (0..count).map(|i| vec![i]).collect()),
+        Kind::Grid => even_cells(count),
+        Kind::PriorityGrid => priority_cells(count),
+        _ => return None,
+    };
+    Some(Shape::Grid { rows, columns, map })
 }
 
 /// Zones 0, 1, 2…; empty if any of them is invalid.
@@ -307,8 +339,10 @@ impl Layout {
                     Some(r)
                 }))
             }
-            Kind::Grid if n > 0 => even_grid(w, h, n, s),
-            Kind::PriorityGrid if n > 0 => priority_grid(w, h, n, s),
+            Kind::Grid | Kind::PriorityGrid if n > 0 => match template_grid(data.kind, n) {
+                Some(Shape::Grid { rows, columns, map }) => grid(w, h, &rows, &columns, &map, s),
+                _ => BTreeMap::new(),
+            },
             Kind::Custom => match custom {
                 Some(Shape::Grid { rows, columns, map }) => grid(w, h, rows, columns, map, s),
                 Some(Shape::Canvas { size, zones }) => {
