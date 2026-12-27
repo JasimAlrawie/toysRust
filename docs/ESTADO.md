@@ -12,7 +12,7 @@ Referencia: PowerToys, commit `bc4e1883` (26-12-2026).
 | FancyZones | El editor es por ahora un menú: aplica plantillas, diseños ya creados, número de zonas y separación, pero no dibuja diseños nuevos. Faltan la rotación de ventanas entre monitores (desactivada de serie) y el aviso al arrastrar ventanas de administrador. El cambio de escritorio virtual se comprueba al usarlo, no se vigila. |
 | Find My Mouse | – |
 | Mouse Highlighter | – |
-| Mouse Pointer Crosshairs | Falta el cursor deslizante. |
+| Mouse Pointer Crosshairs | El cursor deslizante recorre toda la pantalla virtual; el original empieza en la coordenada 0 y no llega a monitores situados a la izquierda o encima del principal. |
 | Anfitrión | Faltan la ventana de configuración, el inicio con Windows, las directivas de grupo, las actualizaciones y el icono y manifiesto del `.exe`. Mientras tanto se configura editando los `settings.json`. |
 
 ## Pendiente

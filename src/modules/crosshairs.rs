@@ -1,6 +1,9 @@
 use super::*;
-use crate::{app::log_err, comp::*, logic::Crosshair, settings::Argb, sys};
-use windows::{UI::Composition::SpriteVisual, Win32::{Foundation::POINT, UI::WindowsAndMessaging::*}, core::Result};
+use crate::{app::log_err, comp::*, glide::{Glide, Press, Stage}, logic::Crosshair, settings::Argb, sys};
+use windows::{UI::Composition::SpriteVisual, Win32::{Foundation::POINT, UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*}}, core::Result};
+
+const T_HIDE: usize = 0;
+const T_GLIDE: usize = 1;
 
 struct View {
     overlay: Overlay,
@@ -11,6 +14,10 @@ struct View {
 pub struct Crosshairs {
     cx: Cx,
     hotkey: Hotkey,
+    glide_key: Hotkey,
+    speeds: (i32, i32),
+    /// With the time of the last step.
+    glide: Option<(Glide, u64)>,
     shape: Crosshair,
     line: Argb,
     outline: Argb,
@@ -24,7 +31,7 @@ impl Crosshairs {
     pub fn new(cx: Cx) -> Self {
         let black = Argb { a: 255, r: 0, g: 0, b: 0 };
         let shape = Crosshair { radius: 0., thickness: 1, border: 0., fixed_length: None, orientation: 0 };
-        Self { cx, hotkey: Hotkey::default(), shape, line: black, outline: black, opacity: 1., auto_hide: false, started: false, view: None }
+        Self { cx, hotkey: Hotkey::default(), glide_key: Hotkey::default(), speeds: (25, 5), glide: None, shape, line: black, outline: black, opacity: 1., auto_hide: false, started: false, view: None }
     }
     fn open(&mut self) -> Result<()> {
         let overlay = Overlay::full_screen()?;
@@ -47,13 +54,13 @@ impl Crosshairs {
         self.view.as_ref().unwrap().overlay.show(true);
         sys::use_mouse_hook(self.cx.index, true);
         if self.auto_hide {
-            sys::set_timer(self.cx.timer(0), 1000);
+            sys::set_timer(self.cx.timer(T_HIDE), 1000);
         }
         Ok(())
     }
     fn close(&mut self) {
         sys::use_mouse_hook(self.cx.index, false);
-        sys::kill_timer(self.cx.timer(0));
+        sys::kill_timer(self.cx.timer(T_HIDE));
         self.view = None;
     }
     /// `pt` comes from the event: inside a hook the cursor has not moved yet.
@@ -63,17 +70,77 @@ impl Crosshairs {
         let pt = POINT { x: pt.x.clamp(m.left, m.right - 1), y: pt.y.clamp(m.top, m.bottom - 1) };
         let (l, t) = v.overlay.to_client(POINT { x: m.left, y: m.top });
         let (r, b) = v.overlay.to_client(POINT { x: m.right, y: m.bottom });
-        for ((o, i), (vo, vi)) in self.shape.layout(v.overlay.to_client(pt), (l, t, r, b)).iter().zip(&v.arms) {
+        // Both lines while gliding, whatever the setting.
+        let shape = Crosshair { orientation: if self.glide.is_some() { 0 } else { self.shape.orientation }, ..self.shape.clone() };
+        for ((o, i), (vo, vi)) in shape.layout(v.overlay.to_client(pt), (l, t, r, b)).iter().zip(&v.arms) {
             v.overlay.fill(vo, o.x, o.y, o.w, o.h)?;
             v.overlay.fill(vi, i.x, i.y, i.w, i.h)?;
         }
         Ok(())
+    }
+
+    // ---- gliding cursor ----
+
+    fn screen() -> (i32, i32, i32, i32) {
+        let m = |i| unsafe { GetSystemMetrics(i) };
+        (m(SM_XVIRTUALSCREEN), m(SM_YVIRTUALSCREEN), m(SM_CXVIRTUALSCREEN), m(SM_CYVIRTUALSCREEN))
+    }
+    fn put_cursor(&self) {
+        let Some((g, _)) = &self.glide else { return };
+        let (x, y, ..) = Self::screen();
+        let pt = POINT { x: x + g.x, y: y + g.y };
+        let _ = unsafe { SetCursorPos(pt.x, pt.y) };
+        log_err("crosshairs", self.place(pt));
+    }
+    fn glide_key(&mut self) {
+        let Some((g, _)) = &mut self.glide else {
+            let (.., h) = Self::screen();
+            self.glide = Some((Glide::new(self.speeds.0, self.speeds.1, h), sys::now()));
+            if self.view.is_none() {
+                log_err("crosshairs", self.open());
+            }
+            self.put_cursor();
+            sys::set_timer(self.cx.timer(T_GLIDE), 10);
+            sys::watch_keys_for(self.cx.index, true);
+            return;
+        };
+        let before = g.stage;
+        if g.press() == Press::Click {
+            self.stop_glide(false);
+            let click = |flags| INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, ..Default::default() } } };
+            unsafe { SendInput(&[click(MOUSEEVENTF_LEFTDOWN), click(MOUSEEVENTF_LEFTUP)], size_of::<INPUT>() as i32) };
+        } else if before == Stage::SlowAcross {
+            self.put_cursor();
+        }
+    }
+    fn glide_step(&mut self) {
+        let Some((g, last)) = &mut self.glide else { return };
+        let (.., w, h) = Self::screen();
+        let now = sys::now();
+        g.tick(now - std::mem::replace(last, now), w, h);
+        self.put_cursor();
+    }
+    /// `keep`: the crosshairs stay, with the user's settings.
+    fn stop_glide(&mut self, keep: bool) {
+        if self.glide.take().is_none() {
+            return;
+        }
+        sys::kill_timer(self.cx.timer(T_GLIDE));
+        sys::watch_keys_for(self.cx.index, false);
+        if keep {
+            log_err("crosshairs", self.place(sys::cursor()));
+        } else {
+            self.close();
+        }
     }
 }
 
 impl Module for Crosshairs {
     fn configure(&mut self, p: &Props) {
         self.hotkey = p.hotkey("activation_shortcut", keys(true, false, false, true, b'P'));
+        self.glide_key = p.hotkey("gliding_cursor_activation_shortcut", keys(true, false, false, true, 0xBE));
+        self.speeds = (p.int("gliding_travel_speed", 25, 5..=60), p.int("gliding_delay_speed", 5, 5..=60));
+        self.stop_glide(false);
         self.shape = Crosshair {
             radius: p.int("crosshairs_radius", 20, 0..=500) as f32,
             thickness: p.int("crosshairs_thickness", 5, 1..=50),
@@ -92,14 +159,18 @@ impl Module for Crosshairs {
         }
     }
     fn hotkeys(&self) -> Vec<(u8, Hotkey, bool)> {
-        vec![(0, self.hotkey, false)]
+        vec![(0, self.hotkey, false), (1, self.glide_key, false)]
     }
     fn event(&mut self, ev: &Event) {
         match *ev {
+            Event::Hotkey { id: 1, .. } => self.glide_key(),
+            Event::Hotkey { .. } if self.glide.is_some() => self.stop_glide(true),
             Event::Hotkey { .. } if self.view.is_some() => self.close(),
             Event::Hotkey { .. } => log_err("crosshairs", self.open()),
-            Event::Mouse { msg: WM_MOUSEMOVE, pt, .. } => log_err("crosshairs", self.place(pt)),
-            Event::Timer(t) if t == self.cx.timer(0) => {
+            Event::Key { vk, down: true } if vk == VK_ESCAPE.0 as u32 => self.stop_glide(false),
+            Event::Timer(t) if t == self.cx.timer(T_GLIDE) => self.glide_step(),
+            Event::Mouse { msg: WM_MOUSEMOVE, pt, .. } if self.glide.is_none() => log_err("crosshairs", self.place(pt)),
+            Event::Timer(t) if t == self.cx.timer(T_HIDE) => {
                 let mut ci = CURSORINFO { cbSize: size_of::<CURSORINFO>() as u32, ..Default::default() };
                 if let (Some(v), Ok(())) = (&mut self.view, unsafe { GetCursorInfo(&mut ci) }) {
                     let hidden = ci.flags.0 & CURSOR_SHOWING.0 == 0;
@@ -115,6 +186,7 @@ impl Module for Crosshairs {
 
 impl Drop for Crosshairs {
     fn drop(&mut self) {
+        self.stop_glide(false);
         self.close();
     }
 }

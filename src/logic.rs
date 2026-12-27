@@ -127,6 +127,7 @@ pub struct RectF {
     pub h: f32,
 }
 
+#[derive(Clone)]
 pub struct Crosshair {
     pub radius: f32,
     pub thickness: i32,
