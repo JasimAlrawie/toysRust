@@ -291,11 +291,13 @@ fn parse_rect(s: &str) -> Option<RECT> {
 pub fn run() {
     let mut args = std::env::args_os().skip(1);
     let (mut private, mut window, mut host) = (None, None, HWND::default());
-    let (mut tool, mut paths) = (None, vec![]);
+    let (mut tool, mut paths, mut peeked) = (None, vec![], None);
     let usage = "toysrust [--settings] [--settings-dir DIR]";
     while let Some(a) = args.next() {
         match a.to_str() {
             Some("--settings") => window = Some(Window::Settings),
+            // Everything that follows is its.
+            Some("--peek") => peeked = Some(args.by_ref().collect::<Vec<_>>()),
             Some("--zones") => window = Some(Window::Zones),
             Some("--keyboard-editor") => window = Some(Window::Keyboard),
             Some("--color-editor") => window = Some(Window::Colors),
@@ -312,14 +314,16 @@ pub fn run() {
     let _ = std::fs::create_dir_all(&log_dir);
     let log = log_dir.join("toysrust.log");
     // A window adds to the log of the resident process.
-    if window.is_none() && tool.is_none() {
+    if window.is_none() && tool.is_none() && peeked.is_none() {
         let _ = std::fs::remove_file(&log);
     }
     let _ = LOG.set(log);
 
     let is_private = private.is_some();
     let root = private.unwrap_or_else(|| local.join("Microsoft").join("PowerToys"));
-    let result = if let Some(tool) = tool {
+    let result = if let Some(files) = peeked {
+        prepare().and_then(|_| crate::peek::run(files, root, is_private, load_icon(icon_size())?))
+    } else if let Some(tool) = tool {
         prepare().and_then(|_| file_windows::run(tool, paths, root, is_private, load_icon(icon_size())?))
     } else if let Some(which) = window {
         prepare().and_then(|_| settings_ui::run(which, root, is_private, load_icon(icon_size())?, host))

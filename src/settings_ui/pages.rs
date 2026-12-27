@@ -53,6 +53,8 @@ pub enum Shape {
     Except(&'static [&'static str]),
     /// `"key": x` at the top level of a file of its own, not settings.json.
     Flat(&'static str),
+    /// Wrapped, except these keys, which are at the top level of a second file, wrapped too.
+    Split(&'static str, &'static [&'static str]),
 }
 
 pub struct Page {
@@ -554,6 +556,27 @@ pub const PAGES: &[Page] = &[
             switch("MRUEnabled", true, "Suggest recent texts", "Sugerir textos recientes"),
             number("MaxMRUSize", (10, 0, 1000), "Recent texts to keep", "Textos recientes que se guardan"),
             switch("UseBoostLib", false, "Boost syntax for regular expressions", "Sintaxis de Boost en las expresiones regulares"),
+        ],
+    },
+    Page {
+        key: "Peek",
+        icon: '\u{E8A7}',
+        desc: ("Previews the file selected in Explorer or on the desktop.", "Muestra una vista previa del archivo seleccionado en el Explorador o en el escritorio."),
+        shape: Shape::Split("preview-settings.json", &["SourceCodeWrapText", "SourceCodeTryFormat", "SourceCodeFontSize", "SourceCodeMaxFileSize"]),
+        version: "0.0.2",
+        fields: &[
+            switch("EnableSpaceToActivate", true, "Open with the space bar", "Abrir con la barra espaciadora"),
+            only(activation("ActivationShortcut", Hotkey { win: false, ctrl: true, shift: false, alt: false, key: 0x20 }), "EnableSpaceToActivate", 1, 0),
+            switch("AlwaysOnTop", false, "Keep the window on top", "Mantener la ventana encima"),
+            switch("ShowTaskbarIcon", true, "Show in the taskbar", "Mostrar en la barra de tareas"),
+            switch("CloseAfterLosingFocus", false, "Close when it loses the focus", "Cerrar al perder el foco"),
+            switch("ConfirmFileDelete", true, "Ask before deleting a file", "Preguntar antes de eliminar un archivo"),
+            switch("ShowFilePreviewTooltip", true, "Details when the pointer rests on the preview", "Detalles al dejar el puntero sobre la vista previa"),
+            heading("Text and source code", "Texto y código fuente"),
+            switch("SourceCodeWrapText", false, "Wrap long lines", "Ajustar las líneas largas"),
+            switch("SourceCodeTryFormat", false, "Format JSON", "Formatear JSON"),
+            number("SourceCodeFontSize", (14, 6, 72), "Font size", "Tamaño de letra"),
+            number("SourceCodeMaxFileSize", (10240, 1, 102400), "Largest text file shown, in KB", "Mayor archivo de texto que se muestra, en KB"),
         ],
     },
     Page {

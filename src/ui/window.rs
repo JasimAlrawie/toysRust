@@ -309,6 +309,9 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             if let Some(Some(change)) = with(|w| w.reframe(hwnd)) {
                 change();
             }
+            for work in with(|w| std::mem::take(&mut w.ui.after)).into_iter().flatten() {
+                work();
+            }
             let active = with(|w| {
                 access::update(hwnd, &w.ui);
                 w.ui.active_window
@@ -320,6 +323,10 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             repaint(hwnd);
             // Painted now, so the contents follow the edge being dragged.
             let _ = unsafe { UpdateWindow(hwnd) };
+        }
+        WM_MOVE => {
+            input(hwnd, |ui, v| v.notice(ui, Notice::Moved));
+            return default();
         }
         WM_DPICHANGED => {
             let r = unsafe { &*(lp.0 as *const RECT) };

@@ -10,6 +10,8 @@ pub mod locksmith;
 pub mod logic;
 pub mod ocr;
 pub mod ocr_text;
+#[cfg(windows)]
+pub mod peek;
 pub mod schedule;
 pub mod selection;
 pub mod measure;

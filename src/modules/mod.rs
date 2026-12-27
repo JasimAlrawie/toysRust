@@ -17,6 +17,7 @@ mod grab_and_move;
 mod hide_cursor;
 mod highlighter;
 mod mouse_jump;
+mod peek;
 mod window_cycle;
 mod light_switch;
 mod text_extractor;
@@ -183,6 +184,7 @@ pub const ALL: &[Info] = &[
         create: |cx| Box::new(shortcut_guide::ShortcutGuide::new(cx)),
         signals: &["ShortcutGuide-TriggerEvent-d4275ad3-2531-4d19-9252-c0becbd9b496", "ShortcutGuide-WinKeyHoldEvent-b5eb7614-d1c4-49d7-9813-ab277aabdd80"],
     },
+    Info { key: "Peek", title: "Peek", default_on: true, create: |cx| Box::new(peek::Peek::new(cx)), signals: &["ShowPeekEvent"] },
     Info { key: "PowerRename", title: "PowerRename", default_on: true, create: |cx| Box::new(file_menus::FileMenu::new(cx, Menu::Rename)), signals: &[] },
     Info { key: "Image Resizer", title: "Image Resizer", default_on: true, create: |cx| Box::new(file_menus::FileMenu::new(cx, Menu::Resize)), signals: &[] },
     Info { key: "File Locksmith", title: "File Locksmith", default_on: true, create: |cx| Box::new(file_menus::FileMenu::new(cx, Menu::Locksmith)), signals: &[] },

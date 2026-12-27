@@ -1,0 +1,178 @@
+//! The loaders on files made here; `cargo test peek -- --ignored` also draws the window off screen
+//! with each of them and saves the pictures under the target folder. Nothing is played.
+use super::*;
+use crate::{settings::Argb, settings_ui::tests::capture::shot, ui::theme::Theme};
+use load::{Content, Found};
+use std::fs;
+
+/// A 24-bit BMP with a gradient.
+fn bmp(w: u32, h: u32) -> Vec<u8> {
+    let row = (w * 3).next_multiple_of(4);
+    let mut out = b"BM".to_vec();
+    for v in [54 + row * h, 0, 54, 40, w, h, 1 | 24 << 16, 0, row * h, 2835, 2835, 0, 0] {
+        out.extend(v.to_le_bytes());
+    }
+    for y in 0..h {
+        let start = out.len();
+        (0..w).for_each(|x| out.extend([(x * 255 / w) as u8, (y * 255 / h) as u8, 120]));
+        out.resize(start + row as usize, 0);
+    }
+    out
+}
+
+/// Two frames of one pixel, black then white.
+const GIF: &[u8] = b"GIF89a\x01\0\x01\0\x80\0\0\0\0\0\xff\xff\xff!\xf9\x04\x04\x05\0\0\0,\0\0\0\0\x01\0\x01\0\0\x02\x02D\x01\0!\xf9\x04\x04\x07\0\0\0,\0\0\0\0\x01\0\x01\0\0\x02\x02L\x01\0;";
+
+fn pdf() -> Vec<u8> {
+    let stream = "BT /F1 24 Tf 40 120 Td (Peek PDF page) Tj ET";
+    let objects = [
+        "<</Type/Catalog/Pages 2 0 R>>".to_string(),
+        "<</Type/Pages/Kids[3 0 R 3 0 R]/Count 2>>".into(),
+        "<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>".into(),
+        format!("<</Length {}>>stream\n{stream}\nendstream", stream.len()),
+        "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>".into(),
+    ];
+    let mut out = "%PDF-1.4\n".to_string();
+    let mut at = vec![];
+    for (i, o) in objects.iter().enumerate() {
+        at.push(out.len());
+        out += &format!("{} 0 obj{o}endobj\n", i + 1);
+    }
+    let table = out.len();
+    out += &format!("xref\n0 6\n0000000000 65535 f \n{}", at.iter().map(|o| format!("{o:010} 00000 n \n")).collect::<String>());
+    out += &format!("trailer<</Size 6/Root 1 0 R>>\nstartxref\n{table}\n%%EOF");
+    out.into_bytes()
+}
+
+fn files(name: &str) -> (PathBuf, Vec<PathBuf>) {
+    let root = std::env::temp_dir().join(format!("toysrust-peek-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let folder = root.join("folder");
+    fs::create_dir_all(folder.join("inner")).unwrap();
+    fs::write(folder.join("inner").join("a.txt"), "hello").unwrap();
+    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80"><rect x="10" y="10" width="80" height="60" rx="8" fill="#3a7"/><circle cx="50" cy="40" r="20" fill="#fc3"/></svg>"##;
+    let markdown = "# Peek\n\nA paragraph with **bold**, *italic*, `code` and a [link](https://example.com) that is long enough to wrap onto a second line of the window, so that wrapping shows.\n\n## List\n\n- one\n- [x] done\n  1. nested\n\n> Quoted text.\n\n```rust\nfn main() {\n    println!(\"hi\"); // comment\n}\n```\n\n| Key | What it does |\n|---|---|\n| Esc | Closes |\n\n---\nEnd.\n";
+    let source = "//! A sample.\nuse std::fs;\n\nfn main() {\n\tlet n: u32 = 42; /* a comment\n\tover two lines */\n    println!(\"the answer is {n} 中文\");\n}\n// ".to_string() + &"a very long line ".repeat(20) + "\n";
+    let made: [(&str, Vec<u8>); 9] = [
+        ("picture.bmp", bmp(320, 200)),
+        ("animation.gif", GIF.to_vec()),
+        ("drawing.svg", svg.into()),
+        ("readme.md", markdown.into()),
+        ("main.rs", source.into()),
+        ("pages.pdf", pdf()),
+        ("unknown.bin", vec![0, 1, 2, 3]),
+        ("notes", b"text without an extension\n".to_vec()),
+        ("data.json", br#"{"b":1,"a":[true,null]}"#.to_vec()),
+    ];
+    let mut paths: Vec<PathBuf> = made.into_iter().map(|(n, data)| {
+        let p = root.join(n);
+        fs::write(&p, data).unwrap();
+        p
+    }).collect();
+    let zip = root.join("archive.zip");
+    let tar = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32").join("tar.exe");
+    assert!(std::process::Command::new(tar).args(["-a", "-c", "-f"]).arg(&zip).arg("-C").arg(&root).args(["folder", "main.rs"]).status().unwrap().success());
+    paths.extend([zip, folder]);
+    (root, paths)
+}
+
+/// What the loader sends for one file.
+fn load_one(path: &Path) -> (load::Details, Content, Option<(u64, u64, u64)>) {
+    let (mail, inbox, _) = mailbox();
+    let job = load::Job { mail, latest: Default::default(), id: 0 };
+    let limits = load::Limits { text_bytes: 1 << 20, format_json: true };
+    let path = path.to_path_buf();
+    std::thread::spawn(move || load::load(job, Some(path), "name".into(), limits)).join().unwrap();
+    let (mut details, mut content, mut size) = (Default::default(), None, None);
+    for (_, found) in inbox.try_iter() {
+        match found {
+            Found::Details(d) => details = d,
+            Found::Content(c) => content = Some(c),
+            Found::FolderSize(bytes, files, folders, true) => size = Some((bytes, files, folders)),
+            _ => {}
+        }
+    }
+    (details, content.unwrap(), size)
+}
+
+#[test]
+fn each_kind_of_file_gets_its_preview() {
+    let (root, paths) = files("load");
+    let loaded: Vec<_> = paths.iter().map(|p| load_one(p)).collect();
+    let [picture, animation, drawing, readme, source, pages, unknown, notes, data, archive, folder] = &loaded[..] else { unreachable!() };
+    let Content::Image { frames, size } = &picture.1 else { panic!("picture") };
+    assert_eq!((frames.len(), *size, picture.0.size), (1, (320, 200), Some(192_054)));
+    // Top row of the file is its bottom: blue is 120 everywhere and alpha is solid.
+    assert_eq!(&frames[0].0.data[2..4], &[120, 255]);
+    let Content::Image { frames, .. } = &animation.1 else { panic!("animation") };
+    assert_eq!(frames.iter().map(|f| (f.0.data.clone(), f.1)).collect::<Vec<_>>(), [(vec![0, 0, 0, 255], 50), (vec![255, 255, 255, 255], 70)]);
+    assert!(matches!(drawing.1, Content::Svg { size: (100., 80.), .. }));
+    assert!(matches!(&readme.1, Content::Markdown(b) if b.len() > 8));
+    assert!(matches!(&source.1, Content::Text(l) if l.len() == 9));
+    let Content::Pdf { document, pages: sizes } = &pages.1 else { panic!("pdf") };
+    assert_eq!(sizes.len(), 2);
+    let page = std::thread::spawn({
+        let document = document.clone();
+        move || load::page(&document, 1, 150)
+    }).join().unwrap().unwrap();
+    // Windows draws it at the scale of the display, so it may be sharper than asked.
+    assert!(page.width >= 150 && (page.width as f32 / page.height as f32 - 1.5).abs() < 0.02, "{}x{}", page.width, page.height);
+    assert!(matches!(unknown.1, Content::Card { icon: Some(_), .. }));
+    assert!(matches!(notes.1, Content::Text(_)));
+    assert!(matches!(&data.1, Content::Text(l) if l.len() == 7));
+    let Content::Archive { entries, all: true } = &archive.1 else { panic!("zip") };
+    let listed: Vec<_> = entries.iter().map(|e| (e.name.as_str(), e.depth, e.folder)).collect();
+    assert_eq!(listed, [("folder", 0, true), ("inner", 1, true), ("a.txt", 2, false), ("main.rs", 0, false)]);
+    assert_eq!(entries[2].size, 5);
+    assert!(matches!(folder.1, Content::Card { .. }));
+    assert_eq!(folder.2, Some((5, 1, 1)));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn settings_follow_powertoys_files() {
+    let root = std::env::temp_dir().join(format!("toysrust-peek-settings-{}", std::process::id()));
+    fs::create_dir_all(root.join("Peek")).unwrap();
+    let s = Settings::load(&root);
+    assert!(!s.always_on_top && s.taskbar_icon && !s.close_on_focus_loss && s.confirm_delete && s.tooltip && !s.wrap);
+    assert_eq!((s.font, s.limits.text_bytes), (14., 10240 * 1024));
+    fs::write(root.join("Peek").join("preview-settings.json"), r#"{"SourceCodeWrapText":{"value":true},"SourceCodeFontSize":{"value":18}}"#).unwrap();
+    fs::write(root.join("Peek").join("settings.json"), r#"{"properties":{"ConfirmFileDelete":{"value":false}}}"#).unwrap();
+    let s = Settings::load(&root);
+    assert!(s.wrap && !s.confirm_delete);
+    assert_eq!(s.font, 18.);
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// Pictures are taken of windows that are not woken by the loaders, so this one looks by itself,
+/// and can be given another theme.
+struct Watched(Box<dyn View>, Option<Theme>);
+
+impl View for Watched {
+    fn view(&mut self, ui: &mut Ui) {
+        if let Some(th) = self.1.take() {
+            ui.th = th;
+        }
+        self.0.view(ui);
+        ui.wake_at(ui.now + 100.);
+    }
+}
+
+#[test]
+#[ignore = "needs a desktop: opens windows off screen"]
+fn capture() {
+    let (root, paths) = files("capture");
+    for (i, path) in paths.iter().enumerate() {
+        let name = format!("peek-{}", path.file_name().unwrap().to_string_lossy());
+        let mut list = paths.clone();
+        list.rotate_left(i);
+        let root = root.clone();
+        shot(&name, (800., 600.), false, move || Box::new(Watched(sample(root, &list), None)));
+    }
+    // With the light theme the colours of code change.
+    let r = root.clone();
+    shot("peek-light", (800., 600.), false, move || {
+        Box::new(Watched(sample(r, &paths[4..5]), Some(Theme::plain(false, Argb::rgb(0x005FB8)))))
+    });
+    fs::remove_dir_all(root).unwrap();
+}

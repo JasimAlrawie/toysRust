@@ -148,7 +148,7 @@ fn hash(v: impl std::hash::Hash) -> u64 {
 
 /// These libraries are loaded by name so that the resident process, which shares this executable but
 /// never opens a window of this kind, does not map them.
-pub(super) fn import<F: Copy>(dll: PCWSTR, name: PCSTR) -> Result<F> {
+pub(crate) fn import<F: Copy>(dll: PCWSTR, name: PCSTR) -> Result<F> {
     const { assert!(size_of::<F>() == size_of::<usize>()) };
     unsafe {
         let lib = LoadLibraryExW(dll, None, LOAD_LIBRARY_SEARCH_SYSTEM32)?;
@@ -210,6 +210,10 @@ impl TextEngine {
         Ok(f)
     }
 
+    pub fn factory(&self) -> &IDWriteFactory {
+        &self.dwrite
+    }
+
     pub fn layout16(&mut self, text: &[u16], st: Style, max_w: f32) -> Rc<Layout> {
         let max_w = max_w.max(1.);
         let key = hash((text, st.font, st.size.to_bits(), st.weight, st.wrap, max_w.to_bits()));
@@ -259,6 +263,8 @@ pub struct Image {
     pub pixels: Rc<Vec<u32>>,
 }
 
+pub type Draw = Rc<dyn Fn(&ID2D1DeviceContext) -> Result<()>>;
+
 #[derive(Clone)]
 pub enum Cmd {
     Fill { r: Rect, radius: f32, c: Argb },
@@ -269,6 +275,8 @@ pub enum Cmd {
     Image { r: Rect, image: Image },
     Clip(Rect),
     Unclip,
+    /// Drawing of its own that the toolkit knows nothing about.
+    Custom(Draw),
 }
 
 // ---- devices ---------------------------------------------------------------
@@ -440,6 +448,7 @@ impl Renderer {
                 }
                 Cmd::Clip(r) => ctx.PushAxisAlignedClip(&snap(r), D2D1_ANTIALIAS_MODE_ALIASED),
                 Cmd::Unclip => ctx.PopAxisAlignedClip(),
+                Cmd::Custom(draw) => draw(ctx)?,
             }
         }
         Ok(())

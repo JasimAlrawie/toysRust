@@ -60,13 +60,13 @@ impl<T> Mail<T> {
     }
 }
 
-fn mailbox<T>() -> (Mail<T>, mpsc::Receiver<T>, Option<HANDLE>) {
+pub(crate) fn mailbox<T>() -> (Mail<T>, mpsc::Receiver<T>, Option<HANDLE>) {
     let (tx, rx) = mpsc::channel();
     let event = unsafe { CreateEventW(None, false, false, None) }.ok();
     (Mail { tx, event: event.map_or(0, |e| e.0 as isize) }, rx, event)
 }
 
-fn check(ui: &mut Ui, id: Id, x: f32, cy: f32, label: &str, on: bool, enabled: bool) -> bool {
+pub(crate) fn check(ui: &mut Ui, id: Id, x: f32, cy: f32, label: &str, on: bool, enabled: bool) -> bool {
     let tw = if label.is_empty() { 0. } else { ui.measure(label, BODY) + 8. };
     let r = rect(x, cy - 12., 20. + tw, 24.);
     let st = ui.node(id, r, Role::Toggle(on), label, enabled, 0);

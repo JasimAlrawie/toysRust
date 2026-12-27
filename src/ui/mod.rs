@@ -37,6 +37,8 @@ pub enum Notice {
     Active(bool),
     /// The handle given to `window::run` was signaled.
     Signal,
+    /// The window was moved.
+    Moved,
     /// Another launch sent its command line.
     Message(String),
     /// Colors or animation settings of Windows changed.
@@ -199,6 +201,10 @@ pub struct Ui {
     wake: Option<f64>,
     /// Where the text caret is, for the IME window.
     pub caret: Option<Rect>,
+    /// Wheel lines turned where no scroll area took them, positive upwards, for the view to use.
+    pub spin: f32,
+    /// Work that moves or creates windows, done after painting because it sends messages.
+    pub after: Vec<Box<dyn FnOnce()>>,
     /// Texts that did not fit, to find them in tests.
     pub cut: Vec<String>,
 }
@@ -258,6 +264,8 @@ impl Ui {
             moving: false,
             wake: None,
             caret: None,
+            spin: 0.,
+            after: vec![],
             cut: vec![],
         })
     }
@@ -407,6 +415,8 @@ impl Ui {
             && layer == self.popups.len()
         {
             self.scroll_by(id, -lines * 40.);
+        } else {
+            self.spin += lines;
         }
     }
     fn scroll_by(&mut self, id: Id, dy: f32) {
@@ -623,6 +633,9 @@ impl Ui {
     }
     pub fn image(&mut self, r: Rect, image: &Image) {
         self.push(r, Cmd::Image { r, image: image.clone() });
+    }
+    pub fn custom(&mut self, r: Rect, draw: impl Fn(&windows::Win32::Graphics::Direct2D::ID2D1DeviceContext) -> windows::core::Result<()> + 'static) {
+        self.push(r, Cmd::Custom(Rc::new(draw)));
     }
     pub fn put(&mut self, l: &Rc<Layout>, x: f32, y: f32, c: Argb) {
         self.push(rect(x, y, l.w.max(1.), l.h), Cmd::Text { x, y, l: l.clone(), c: c.alpha(self.fade) });
