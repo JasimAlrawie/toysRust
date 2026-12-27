@@ -1,7 +1,7 @@
 //! PowerRename, Image Resizer, File Locksmith and New+ live in Explorer's context menu: while one is
 //! enabled its entry is there, and each use starts a process of its own.
 use super::{Cx, Module};
-use crate::{app::log_err, settings::Props, shell_menu::{self, Key, Menu}, sys::Event};
+use crate::{app::log_err, newplus, settings::Props, shell_menu::{self, Key, Menu}, sys::Event};
 
 pub struct FileMenu {
     cx: Cx,
@@ -25,6 +25,9 @@ impl Module for FileMenu {
             return;
         }
         let Ok(exe) = std::env::current_exe() else { return };
+        if self.menu == Menu::NewPlus {
+            log_err("templates folder", newplus::ensure_templates(&newplus::Settings::load(&self.cx.store.root).templates));
+        }
         let keys = shell_menu::keys(self.menu, &self.cx.store.root, &exe);
         if self.written.as_ref() != Some(&keys) {
             log_err("context menu", shell_menu::install(self.menu, &keys));

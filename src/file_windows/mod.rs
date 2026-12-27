@@ -20,7 +20,7 @@ use windows::{
 };
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Tool { Rename, Resize, Locksmith }
+pub enum Tool { Rename, Resize, Locksmith, NewPlus }
 
 impl Tool {
     pub fn from_flag(flag: &str) -> Option<Tool> {
@@ -28,11 +28,12 @@ impl Tool {
             "--rename" => Some(Tool::Rename),
             "--resize" => Some(Tool::Resize),
             "--locksmith" => Some(Tool::Locksmith),
+            "--newplus" => Some(Tool::NewPlus),
             _ => None,
         }
     }
     pub fn flag(self) -> &'static str {
-        match self { Tool::Rename => "--rename", Tool::Resize => "--resize", Tool::Locksmith => "--locksmith" }
+        match self { Tool::Rename => "--rename", Tool::Resize => "--resize", Tool::Locksmith => "--locksmith", Tool::NewPlus => "--newplus" }
     }
 }
 
@@ -99,8 +100,21 @@ fn show(class: PCWSTR, title: &str, size: (f32, f32), min: (f32, f32), icon: HIC
     window::run(options, Theme::load(Mode::System), view)
 }
 
+fn new_item(template: &Path, folder: &Path, root: &Path) {
+    match crate::newplus::create(template, folder, &crate::newplus::Settings::load(root)) {
+        Ok(made) => crate::newplus::edit_name(&made),
+        Err(e) => log_err("new from template", Err(e)),
+    }
+}
+
 /// Entry point of a tool process. `root` is the folder of PowerToys' settings.
 pub fn run(tool: Tool, paths: Vec<PathBuf>, root: PathBuf, private: bool, icon: HICON) -> Result<()> {
+    if tool == Tool::NewPlus {
+        if let [template, folder] = &paths[..] {
+            new_item(&crate::newplus::unescape(template), folder, &root);
+        }
+        return Ok(());
+    }
     // Explorer starts one process per selected file: the first one takes the others' files.
     let name = format!("ToysRust.{}{}", &tool.flag()[2..], if private { "-private" } else { "" });
     let Some(paths) = gather::gather(&name, paths, 600) else { return Ok(()) };
@@ -108,5 +122,6 @@ pub fn run(tool: Tool, paths: Vec<PathBuf>, root: PathBuf, private: bool, icon: 
         Tool::Rename => rename::run(paths, root.join("PowerRename"), icon),
         Tool::Resize => resize::run(paths, root, private, icon),
         Tool::Locksmith => locksmith::run(paths, root, private, icon),
+        Tool::NewPlus => Ok(()),
     }
 }

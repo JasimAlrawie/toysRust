@@ -515,4 +515,17 @@ pub const PAGES: &[Page] = &[
             switch("confirmOnlyForOthers", false, "Do not ask before ending your own processes", "No preguntar antes de finalizar tus propios procesos"),
         ],
     },
+    Page {
+        key: "NewPlus",
+        icon: '\u{E8F4}',
+        desc: ("New files and folders from your templates, from the menu of a folder's background (Show more options in Windows 11).", "Archivos y carpetas nuevos a partir de tus plantillas, desde el menú del fondo de una carpeta (Mostrar más opciones en Windows 11)."),
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[
+            note(field("TemplateLocation", ("Templates folder", "Carpeta de plantillas"), Kind::Text), "Empty uses the folder NewPlus\\Templates next to these settings.", "Vacío usa la carpeta NewPlus\\Templates junto a estos ajustes."),
+            switch("HideFileExtension", true, "Hide extensions in the menu", "Ocultar las extensiones en el menú"),
+            switch("HideStartingDigits", true, "Hide the digits that start a name", "Ocultar los números del principio del nombre"),
+            switch("ReplaceVariables", false, "Replace variables in names", "Sustituir variables en los nombres"),
+        ],
+    },
 ];

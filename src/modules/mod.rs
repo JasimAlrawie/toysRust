@@ -179,6 +179,7 @@ pub const ALL: &[Info] = &[
     Info { key: "PowerRename", title: "PowerRename", default_on: true, create: |cx| Box::new(file_menus::FileMenu::new(cx, Menu::Rename)), signals: &[] },
     Info { key: "Image Resizer", title: "Image Resizer", default_on: true, create: |cx| Box::new(file_menus::FileMenu::new(cx, Menu::Resize)), signals: &[] },
     Info { key: "File Locksmith", title: "File Locksmith", default_on: true, create: |cx| Box::new(file_menus::FileMenu::new(cx, Menu::Locksmith)), signals: &[] },
+    Info { key: "NewPlus", title: "New+", default_on: false, create: |cx| Box::new(file_menus::FileMenu::new(cx, Menu::NewPlus)), signals: &[] },
 ];
 
 pub fn index_of(key: &str) -> usize {

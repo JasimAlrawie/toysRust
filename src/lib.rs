@@ -29,6 +29,8 @@ pub mod comp;
 #[cfg(windows)]
 pub mod modules;
 #[cfg(windows)]
+pub mod newplus;
+#[cfg(windows)]
 pub mod paint;
 #[cfg(windows)]
 pub mod rename;

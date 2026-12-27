@@ -8,7 +8,7 @@ mod names;
 pub mod regex;
 
 use metadata::{Patterns, Source};
-pub use names::wide;
+pub use names::{expand_time, wide};
 use names::{Case, Part, Scope};
 use regex::{Dialect, Regex};
 use std::os::windows::{ffi::{OsStrExt, OsStringExt}, fs::MetadataExt};

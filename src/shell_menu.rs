@@ -1,6 +1,6 @@
 //! Entries in the Explorer context menu: verbs under `HKCU\Software\Classes`, which need no DLL and
 //! no rights. What to write is computed apart from writing it, so that it can be tested.
-use crate::{app::tr, file_windows::Tool, settings::{Props, Store}, sys};
+use crate::{app::tr, file_windows::Tool, newplus, settings::{Props, Store}, sys};
 use serde_json::json;
 use std::{ffi::c_void, io, path::Path};
 use windows::{
@@ -9,7 +9,7 @@ use windows::{
 };
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Menu { Rename, Resize, Locksmith }
+pub enum Menu { Rename, Resize, Locksmith, NewPlus }
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Value { Text(String), Number(u32) }
@@ -21,7 +21,7 @@ pub struct Key { pub path: String, pub values: Vec<(&'static str, Value)> }
 const CLASSES: &str = "Software\\Classes\\";
 
 impl Menu {
-    pub const ALL: [Menu; 3] = [Menu::Rename, Menu::Resize, Menu::Locksmith];
+    pub const ALL: [Menu; 4] = [Menu::Rename, Menu::Resize, Menu::Locksmith, Menu::NewPlus];
 
     /// Everything this menu ever writes is inside these.
     fn roots(self) -> &'static [&'static str] {
@@ -30,6 +30,7 @@ impl Menu {
             // Explorer offers it for what Windows perceives as pictures, as PowerToys does.
             Menu::Resize => &[r"SystemFileAssociations\image\shell\ToysRust.ImageResizer"],
             Menu::Locksmith => &[r"AllFilesystemObjects\shell\ToysRust.FileLocksmith", r"Drive\shell\ToysRust.FileLocksmith"],
+            Menu::NewPlus => &[r"Directory\Background\shell\ToysRust.NewPlus"],
         }
     }
 }
@@ -43,6 +44,9 @@ fn flag(root: &Path, module: &str, file: &str, key: &str, default: bool) -> bool
 /// What `menu` should have in the registry. `root` is the folder of PowerToys' settings.
 pub fn keys(menu: Menu, root: &Path, exe: &Path) -> Vec<Key> {
     let exe = exe.display();
+    if menu == Menu::NewPlus {
+        return new_menu(root, &exe.to_string());
+    }
     let (tool, title, icon, extended) = match menu {
         Menu::Rename => (
             Tool::Rename,
@@ -52,6 +56,7 @@ pub fn keys(menu: Menu, root: &Path, exe: &Path) -> Vec<Key> {
         ),
         Menu::Resize => (Tool::Resize, tr("Resize with Image Resizer", "Cambiar tamaño con Image Resizer"), true, false),
         Menu::Locksmith => (Tool::Locksmith, tr("Unlock with File Locksmith", "Desbloquear con File Locksmith"), true, flag(root, "File Locksmith", "file-locksmith-settings.json", "showInExtendedContextMenu", false)),
+        Menu::NewPlus => unreachable!("a submenu"),
     };
     menu.roots().iter().flat_map(|path| {
         let mut values = vec![("MUIVerb", Value::Text(title.into())), ("MultiSelectModel", Value::Text("Player".into()))];
@@ -64,6 +69,30 @@ pub fn keys(menu: Menu, root: &Path, exe: &Path) -> Vec<Key> {
         let command = Value::Text(format!("\"{exe}\" {} \"%1\"", tool.flag()));
         [Key { path: path.to_string(), values }, Key { path: format!("{path}\\command"), values: vec![("", command)] }]
     }).collect()
+}
+
+/// Explorer shows at most this many entries in a submenu written in the registry.
+const SUBMENU: usize = 16;
+
+fn new_menu(root: &Path, exe: &str) -> Vec<Key> {
+    let s = newplus::Settings::load(root);
+    let path = Menu::NewPlus.roots()[0];
+    let text = |t: String| Value::Text(t);
+    let mut keys = vec![Key { path: path.into(), values: vec![("MUIVerb", text("New+".into())), ("SubCommands", text(String::new())), ("Icon", text(format!("\"{exe}\",0")))] }];
+    let mut entry = |n: usize, values: Vec<(&'static str, Value)>, command: String| {
+        keys.push(Key { path: format!("{path}\\shell\\{n:02}"), values });
+        keys.push(Key { path: format!("{path}\\shell\\{n:02}\\command"), values: vec![("", Value::Text(command))] });
+    };
+    let templates = newplus::templates(&s.templates);
+    let shown = templates.len().min(SUBMENU - 1);
+    for (n, template) in templates.iter().take(shown).enumerate() {
+        // A single & would be read as the letter to press.
+        let title = newplus::title(template, &s).replace('&', "&&");
+        entry(n, vec![("MUIVerb", text(title))], format!("\"{exe}\" {} \"{}\" \"%V\"", Tool::NewPlus.flag(), newplus::escape(template)));
+    }
+    // 0x20 draws a line above.
+    entry(shown, vec![("MUIVerb", text(tr("Open templates", "Abrir plantillas").into())), ("CommandFlags", Value::Number(0x20))], format!("explorer.exe \"{}\"", s.templates.display()));
+    keys
 }
 
 fn done(r: WIN32_ERROR) -> io::Result<()> {
@@ -145,6 +174,19 @@ mod tests {
         for menu in Menu::ALL {
             assert!(keys(menu, &root, exe).iter().all(|k| menu.roots().iter().any(|r| k.path.starts_with(r))));
         }
+        let templates = root.join("NewPlus").join("Templates");
+        std::fs::create_dir_all(&templates).unwrap();
+        std::fs::write(templates.join("A & B.txt"), b"").unwrap();
+        let new = keys(Menu::NewPlus, &root, exe);
+        assert_eq!(new.len(), 5);
+        assert_eq!(text(&new[0], "SubCommands").as_deref(), Some(""));
+        assert_eq!(text(&new[1], "MUIVerb").as_deref(), Some("A && B"));
+        assert_eq!(text(&new[2], "").unwrap(), format!(r#""C:\a b\toysrust.exe" --newplus "{}" "%V""#, templates.join("A & B.txt").display()));
+        assert_eq!(text(&new[3], "CommandFlags").as_deref(), Some("32"));
+        for n in 0..20 {
+            std::fs::write(templates.join(format!("{n}x.txt")), b"").unwrap();
+        }
+        assert_eq!(keys(Menu::NewPlus, &root, exe).len(), 1 + 2 * SUBMENU);
         std::fs::remove_dir_all(root).unwrap();
     }
 }
