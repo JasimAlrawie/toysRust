@@ -2,6 +2,7 @@
 //! settings are in the registry, shared with ZoomIt and PowerToys (`config`).
 use super::*;
 use crate::{app::{self, log_err}, sys::{self, Event}};
+use break_timer::BreakTimer;
 use config::Config;
 use draw::Ink;
 use screen::Screen;
@@ -12,6 +13,7 @@ use windows::{
     core::*,
 };
 
+mod break_timer;
 pub mod config;
 mod draw;
 mod export;
@@ -44,6 +46,7 @@ pub const SIGNALS: &[&str] = &[
 /// Timers of the module.
 const FRAME: usize = 0;
 const REFRESH: usize = 1;
+const SECOND: usize = 2;
 
 /// The event PowerToys' settings, or ours, set after changing the registry.
 struct Refresh(HANDLE);
@@ -81,6 +84,7 @@ pub struct ZoomIt {
     key: String,
     config: Config,
     screen: Option<Screen>,
+    pause: Option<BreakTimer>,
     _refresh: Option<Refresh>,
 }
 
@@ -89,7 +93,7 @@ impl ZoomIt {
         let key = config::key_path(cx.private, &cx.store.root);
         let refresh = Refresh::new(cx.private, cx.timer(REFRESH));
         log_err("zoomit", refresh.as_ref().map(|_| ()).map_err(Clone::clone));
-        Self { config: Config::load(&key), key, screen: None, _refresh: refresh.ok(), cx }
+        Self { config: Config::load(&key), key, screen: None, pause: None, _refresh: refresh.ok(), cx }
     }
 
     fn options(&self, live: bool) -> Options {
@@ -127,6 +131,16 @@ impl ZoomIt {
         }
     }
 
+    fn take_a_break(&mut self) {
+        // The old one goes first, so the new one does not take a picture of it.
+        let area = self.pause.take().map(|p| p.area);
+        let area = area.unwrap_or_else(|| sys::monitor_rect(sys::cursor()));
+        match BreakTimer::new(area, &self.config, self.cx.timer(SECOND)) {
+            Ok(timer) => self.pause = Some(timer),
+            Err(e) => log_err("zoomit break", Err(e)),
+        }
+    }
+
     /// Does what the session asks for.
     fn act(&mut self) {
         let Some(screen) = &mut self.screen else { return };
@@ -152,6 +166,15 @@ impl ZoomIt {
 
     fn hotkey(&mut self, id: u8) {
         let now = sys::now();
+        if self.screen.is_none() {
+            match id {
+                // Again, it starts over with the settings as they are now.
+                BREAK => return self.take_a_break(),
+                ZOOM if self.pause.is_some() => return self.pause = None,
+                _ if self.pause.is_some() => return,
+                _ => {}
+            }
+        }
         match (&mut self.screen, id) {
             // Live draw again after using the programs below.
             (Some(s), LIVE_DRAW) if s.passing => s.pass_through(false),
@@ -236,6 +259,25 @@ impl Module for ZoomIt {
     fn event(&mut self, ev: &Event) {
         match *ev {
             Event::Hotkey { module, id } if module == self.cx.index => self.hotkey(id),
+            Event::Panel { hwnd, msg, wp, .. } if self.pause.as_ref().is_some_and(|p| p.hwnd == hwnd) => {
+                let Some(timer) = &mut self.pause else { return };
+                let (on, changed) = timer.message(&mut self.config, msg, wp);
+                if changed {
+                    log_err("zoomit settings", self.config.save(&self.key));
+                }
+                if !on {
+                    self.pause = None;
+                }
+            }
+            Event::Timer(id) if id == self.cx.timer(SECOND) => {
+                if let Some(timer) = &mut self.pause {
+                    let drawn = timer.tick(&self.config);
+                    if drawn.is_err() {
+                        self.pause = None;
+                    }
+                    log_err("zoomit draw", drawn);
+                }
+            }
             Event::Panel { hwnd, msg, wp, lp } => {
                 if let Some(screen) = self.screen.as_mut().filter(|s| s.hwnd == hwnd) {
                     screen.message(msg, wp, lp);
@@ -257,7 +299,9 @@ impl Module for ZoomIt {
                 self.config = Config::load(&self.key);
                 app::reload_soon();
             }
-            Event::DisplayChange | Event::SessionLock(true) => self.screen = None,
+            Event::DisplayChange => (self.screen, self.pause) = (None, None),
+            // The break goes on behind the lock screen.
+            Event::SessionLock(true) => self.screen = None,
             _ => {}
         }
     }

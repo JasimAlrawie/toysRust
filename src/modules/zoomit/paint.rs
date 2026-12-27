@@ -80,6 +80,12 @@ impl Painter {
         Self { capture, bitmap: None, blurred: [None, None], dwrite: None, font }
     }
 
+    /// An opaque or premultiplied picture as a bitmap of this device.
+    pub(super) fn bitmap(&self, ctx: &ID2D1DeviceContext, c: &Capture) -> Result<ID2D1Bitmap1> {
+        let size = D2D_SIZE_U { width: c.size.0, height: c.size.1 };
+        unsafe { ctx.CreateBitmap(size, Some(c.pixels.as_ptr() as *const _), c.size.0 * 4, &bitmap_properties(D2D1_BITMAP_OPTIONS_NONE, D2D1_ALPHA_MODE_PREMULTIPLIED)) }
+    }
+
     fn screen(&mut self, ctx: &ID2D1DeviceContext) -> Result<Option<ID2D1Bitmap1>> {
         if self.bitmap.is_none()
             && let Some(c) = &self.capture
@@ -247,7 +253,7 @@ impl Painter {
         }
     }
 
-    fn layout(&mut self, text: &str, size: f32) -> Result<IDWriteTextLayout> {
+    pub(super) fn layout(&mut self, text: &str, size: f32) -> Result<IDWriteTextLayout> {
         if self.dwrite.is_none() {
             self.dwrite = Some(dwrite()?);
         }

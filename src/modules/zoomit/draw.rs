@@ -161,7 +161,7 @@ mod tests {
     #[test]
     fn pen_colors_are_stored_as_zoomit_does() {
         assert_eq!(Ink::from_stored(0x0000_00FF), Ink::Solid(0xFF));
-        for ink in [Ink::Solid(0x0080_FF), Ink::Highlight(0x00FF_0000), Ink::Blur { strong: false }] {
+        for ink in [Ink::Solid(0x0000_80FF), Ink::Highlight(0x00FF_0000), Ink::Blur { strong: false }] {
             assert_eq!(Ink::from_stored(ink.stored()), ink);
         }
         assert_eq!(Ink::of_key(b'O', false), Some(Ink::Solid(0x0000_80FF)));
