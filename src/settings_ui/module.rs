@@ -110,6 +110,8 @@ impl Settings {
             let Some(i) = ALL.iter().position(|m| m.key == key) else { continue };
             self.reveal(ui, c, top, i, "");
             cards::group(ui, c, title());
+            // PowerToys' description of the utility, under its name.
+            c.y += ui.paragraph(catalog::about(i), CAPTION, c.x + 1., c.y - 4., c.w, ui.th.ink2) + 4.;
             self.enable_card(ui, c, i);
             self.fields(ui, c, top, i, true);
         }

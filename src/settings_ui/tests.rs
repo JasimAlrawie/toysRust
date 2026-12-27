@@ -232,6 +232,17 @@ pub(crate) mod capture {
             shot(name, (1000., height), false, move || {
                 let mut view = Settings::new(Data::new(root, true), HWND::default());
                 view.page = page;
+                // `TOYSRUST_OPEN` opens every expander; `TOYSRUST_AT=module:setting` scrolls to it.
+                for (i, m) in ALL.iter().enumerate() {
+                    for f in pages::of(m.key).map_or(&[][..], |p| p.fields) {
+                        if std::env::var_os("TOYSRUST_OPEN").is_some() {
+                            view.opened.insert((i, f.key), true);
+                        }
+                        if std::env::var("TOYSRUST_AT").is_ok_and(|at| at == format!("{}:{}", m.key, f.key)) {
+                            view.target = Some((i, f.key));
+                        }
+                    }
+                }
                 Box::new(view)
             });
         }
@@ -286,8 +297,8 @@ fn character_sets_and_appearance_have_their_own_controls() {
     let save = res("QuickAccent_CharacterSetsDialog.PrimaryButtonText");
     click(&mut ui, &mut view, &format!("{}: {manage}", res("QuickAccent_SelectedLanguage.Header")));
     click(&mut ui, &mut view, all);
-    click(&mut ui, &mut view, tr("Spanish", "Español"));
-    click(&mut ui, &mut view, tr("French", "Francés"));
+    click(&mut ui, &mut view, res("QuickAccent_SelectedLanguage_Spanish"));
+    click(&mut ui, &mut view, res("QuickAccent_SelectedLanguage_French"));
     let file = root.join("QuickAccent").join("settings.json");
     assert_eq!(Store::read(&file).unwrap(), Value::Null, "nothing is written before saving");
     click(&mut ui, &mut view, save);
@@ -299,7 +310,8 @@ fn character_sets_and_appearance_have_their_own_controls() {
     // The colors of a style of one's own only show when it is the style.
     view.page = of_module("MouseJump");
     ui.pass(&mut view);
-    let has = |ui: &Ui| ui.nodes.iter().any(|n| n.name.starts_with(tr("Bezel color", "Color del bisel")));
+    click(&mut ui, &mut view, res("MouseUtils_MouseJump_Appearance.Header"));
+    let has = |ui: &Ui| ui.nodes.iter().any(|n| n.name.starts_with(res("MouseUtils_MouseJump_BezelColor.Header")));
     assert!(!has(&ui));
     Store::write(&root.join("MouseJump").join("settings.json"), &json!({"properties": {"preview_type": {"value": "Custom"}}})).unwrap();
     view.data.reload();
