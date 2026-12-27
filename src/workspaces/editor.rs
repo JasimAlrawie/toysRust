@@ -649,7 +649,7 @@ impl Editor {
             Page::Capture(_) => (tr("Snapshot Creator", "Captura"), false),
             Page::Edit(d) if d.new => (tr("Create Workspace", "Crear espacio de trabajo"), true),
             Page::Edit(_) => (tr("Edit Workspace", "Editar espacio de trabajo"), true),
-            Page::List => ("Workspaces", false),
+            Page::List => (tr("Workspaces Editor", "Editor de Workspaces"), false),
         };
         let mut left = 16.;
         if back {
