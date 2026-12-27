@@ -3,6 +3,7 @@ use std::rc::Rc;
 
 mod always_on_top;
 mod awake;
+mod button_lock;
 mod color_picker;
 mod crosshairs;
 mod cursor_wrap;
@@ -100,6 +101,7 @@ pub const ALL: &[Info] = &[
         create: |cx| Box::new(cursor_wrap::CursorWrap::new(cx)),
         signals: &["CursorWrapTriggerEvent-1f8452b5-4e6e-45b3-8b09-13f14a5900c9"],
     },
+    Info { key: "MouseButtonLock", title: "Mouse Button Lock", default_on: false, create: |cx| Box::new(button_lock::ButtonLock::new(cx)), signals: &[] },
 ];
 
 pub fn index_of(key: &str) -> usize {

@@ -1,7 +1,7 @@
 //! Thin Win32 layer. Every callback (hooks, WinEvents, window procedures) only queues an `Event`;
 //! the main loop hands them to modules one at a time, so module code is never re-entered.
 use crate::settings::Hotkey;
-use std::{cell::{Cell, RefCell}, collections::VecDeque, ffi::c_void};
+use std::{cell::{Cell, RefCell}, collections::VecDeque, ffi::c_void, sync::{Mutex, Once}};
 use windows::{
     Win32::{
         Foundation::*,
@@ -116,6 +116,26 @@ pub fn instance() -> HINSTANCE {
     unsafe { GetModuleHandleW(None) }.unwrap_or_default().into()
 }
 
+type Undo = fn();
+static UNDO: Mutex<Vec<(usize, Undo)>> = Mutex::new(Vec::new());
+/// `undo` runs if the program crashes, when nothing gets dropped. Only for changes that would leave
+/// the user without mouse or keyboard.
+pub fn on_crash(module: usize, undo: Option<Undo>) {
+    static HANDLER: Once = Once::new();
+    HANDLER.call_once(|| {
+        let next = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            if let Ok(all) = UNDO.try_lock() {
+                all.iter().for_each(|(_, undo)| undo());
+            }
+            next(info);
+        }));
+    });
+    let mut all = UNDO.lock().unwrap();
+    all.retain(|(m, _)| *m != module);
+    all.extend(undo.map(|undo| (module, undo)));
+}
+
 // ---- keyboard hook -------------------------------------------------------
 
 pub fn is_down(vk: VIRTUAL_KEY) -> bool {
@@ -170,6 +190,12 @@ pub fn replay_key(vk: u8) {
     let extended = (VK_LEFT.0..=VK_DOWN.0).contains(&(vk as u16));
     let ki = KEYBDINPUT { wVk: VIRTUAL_KEY(vk as u16), dwFlags: if extended { KEYEVENTF_EXTENDEDKEY } else { Default::default() }, dwExtraInfo: INJECTED_TAG, ..Default::default() };
     unsafe { SendInput(&[INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki } }], size_of::<INPUT>() as i32) };
+}
+
+/// Presses and releases a key. Our own hooks ignore it.
+pub fn tap_key(vk: VIRTUAL_KEY) {
+    let key = |flags| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, dwFlags: flags, dwExtraInfo: INJECTED_TAG, ..Default::default() } } };
+    unsafe { SendInput(&[key(Default::default()), key(KEYEVENTF_KEYUP)], size_of::<INPUT>() as i32) };
 }
 
 /// Does nothing, but counts as input: that allows us to change the foreground window.
