@@ -25,7 +25,7 @@ impl Panel {
 impl View for Panel {
     fn view(&mut self, ui: &mut Ui) {
         let (w, h) = ui.size;
-        ui.icon('\u{E713}', 16., 24., HEAD / 2., ui.th.accent);
+        super::logo(ui, 20., 24., HEAD / 2.);
         ui.heading("ToysRust", HEADING, 42., HEAD / 2., w - 60.);
         ui.fill(rect(0., HEAD - 1., w, 1.), 0., ui.th.line);
         ui.scroll_area(id_of(4, "modules"), rect(0., HEAD, w, h - HEAD - FOOT), |ui, top| {

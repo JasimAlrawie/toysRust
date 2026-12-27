@@ -6,7 +6,6 @@ use windows::{
     Win32::{
         Foundation::*,
         Globalization::GetUserDefaultUILanguage,
-        Graphics::Gdi::*,
         Storage::FileSystem::*,
         System::{Com::*, RemoteDesktop::*, Threading::*},
         UI::{HiDpi::*, Shell::*, WindowsAndMessaging::*},
@@ -192,31 +191,10 @@ impl App {
     }
 }
 
-/// Orange gear, drawn in code so the binary needs no image files.
-fn make_icon(size: i32) -> Result<HICON> {
-    let mut px = vec![0u32; (size * size) as usize];
-    let (c, scale) = (size as f32 / 2., 32. / size as f32);
-    for (i, p) in px.iter_mut().enumerate() {
-        let mut hits = 0;
-        for k in 0..16 {
-            let x = ((i as i32 % size) as f32 + (k % 4) as f32 / 4. + 0.125 - c) * scale;
-            let y = ((i as i32 / size) as f32 + (k / 4) as f32 / 4. + 0.125 - c) * scale;
-            let (r, a) = (x.hypot(y), y.atan2(x));
-            let rim = if (a * 8.).cos() > 0. { 15. } else { 12. };
-            hits += (r < rim && r > 5.) as u32;
-        }
-        let a = hits * 255 / 16;
-        let ch = |v: u32| v * a / 255;
-        *p = a << 24 | ch(0xE8) << 16 | ch(0x6A) << 8 | ch(0x2C);
-    }
-    unsafe {
-        let color = CreateBitmap(size, size, 1, 32, Some(px.as_ptr() as *const _));
-        let mask = CreateBitmap(size, size, 1, 1, None);
-        let icon = CreateIconIndirect(&ICONINFO { fIcon: true.into(), hbmColor: color, hbmMask: mask, ..Default::default() });
-        let _ = DeleteObject(color.into());
-        let _ = DeleteObject(mask.into());
-        icon
-    }
+/// The one in assets/, which build.rs puts in the program.
+pub fn load_icon(size: i32) -> Result<HICON> {
+    let icon = unsafe { LoadImageW(Some(sys::instance()), PCWSTR(1 as _), IMAGE_ICON, size, size, LR_DEFAULTCOLOR) }?;
+    Ok(HICON(icon.0))
 }
 
 fn prepare() -> Result<()> {
@@ -240,7 +218,7 @@ fn start(root: PathBuf, private: bool) -> Result<()> {
         modules: ALL.iter().map(|_| None).collect(),
         given: vec![Value::Null; ALL.len()],
         general: Value::Null,
-        icon: make_icon(icon_size())?,
+        icon: load_icon(icon_size())?,
     };
     let _ = unsafe { WTSRegisterSessionNotification(host, NOTIFY_FOR_THIS_SESSION) };
 
@@ -332,7 +310,7 @@ pub fn run() {
     let is_private = private.is_some();
     let root = private.unwrap_or_else(|| local.join("Microsoft").join("PowerToys"));
     let result = if let Some(which) = window {
-        prepare().and_then(|_| settings_ui::run(which, root, is_private, make_icon(icon_size())?, host))
+        prepare().and_then(|_| settings_ui::run(which, root, is_private, load_icon(icon_size())?, host))
     } else {
         if !is_private {
             // PowerToys' own mutex: neither program starts while the other one runs.

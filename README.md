@@ -1,4 +1,6 @@
-# toysRust
+<img src="assets/logo.svg" alt="" width="96">
+
+# ToysRust
 
 Reimplementación de [Microsoft PowerToys](https://github.com/microsoft/PowerToys) en Rust, con un objetivo: hacer lo mismo gastando mucho menos.
 

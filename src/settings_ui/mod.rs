@@ -9,7 +9,8 @@ mod perf;
 mod tests;
 
 use crate::{
-    app::{log_err, tr},
+    app::{self, log_err, tr},
+    gdi::Canvas,
     modules::ALL,
     settings::{Argb, Hotkey, Props, Store, is_enabled},
     sys,
@@ -374,7 +375,7 @@ impl View for Settings {
     fn view(&mut self, ui: &mut Ui) {
         let (w, h) = ui.size;
         let side = if w < NARROW { 56. } else { SIDE };
-        ui.icon('\u{E713}', 16., 24., window::CAPTION / 2., ui.th.accent);
+        logo(ui, 20., 24., window::CAPTION / 2.);
         ui.say("ToysRust", STRONG, 42., window::CAPTION / 2., 200., ui.th.ink);
         self.navigation(ui, side);
         let panel = rect(side, window::CAPTION, w - side - 8., h - window::CAPTION - 8.);
@@ -488,4 +489,24 @@ pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND)
         Window::Panel(at) => (window::Options { size: panel::size(), min: panel::size(), flyout: Some(at), ..options }, Box::new(panel::Panel::new(data, host))),
     };
     window::run(options, Theme::load(Mode::System), view)
+}
+
+/// Our icon, `size` wide.
+pub fn logo(ui: &mut Ui, size: f32, cx: f32, cy: f32) {
+    const PIXELS: i32 = 64;
+    thread_local!(static LOGO: std::cell::OnceCell<Option<Image>> = const { std::cell::OnceCell::new() });
+    let image = LOGO.with(|l| {
+        l.get_or_init(|| {
+            let icon = app::load_icon(PIXELS).ok()?;
+            let canvas = Canvas::new(PIXELS, PIXELS).ok()?;
+            let drawn = unsafe { DrawIconEx(canvas.dc, 0, 0, icon, PIXELS, PIXELS, 0, None, DI_NORMAL) };
+            let _ = unsafe { DestroyIcon(icon) };
+            drawn.ok()?;
+            Some(Image { size: PIXELS as u32, pixels: std::rc::Rc::new(canvas.pixels().to_vec()) })
+        })
+        .clone()
+    });
+    if let Some(image) = image {
+        ui.image(rect(cx - size / 2., cy - size / 2., size, size), &image);
+    }
 }
