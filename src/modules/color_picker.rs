@@ -17,13 +17,13 @@ const CAPTURE: i32 = 50;
 const MAX_ZOOM: i32 = 4;
 
 /// Memory bitmap that frees itself.
-struct Canvas {
-    dc: HDC,
+pub(super) struct Canvas {
+    pub(super) dc: HDC,
     bmp: HBITMAP,
     old: HGDIOBJ,
 }
 impl Canvas {
-    fn new(w: i32, h: i32) -> Self {
+    pub(super) fn new(w: i32, h: i32) -> Self {
         unsafe {
             let screen = GetDC(None);
             let dc = CreateCompatibleDC(Some(screen));

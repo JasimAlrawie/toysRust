@@ -18,6 +18,8 @@ mod mouse_jump;
 mod window_cycle;
 mod light_switch;
 mod text_extractor;
+mod keyboard_manager;
+mod quick_accent;
 
 /// What a module gets at creation. Timer ids and hook bits are derived from `index`.
 #[derive(Clone)]
@@ -155,6 +157,8 @@ pub const ALL: &[Info] = &[
         create: |_| Box::new(advanced_paste::AdvancedPaste::default()),
         signals: &[],
     },
+    Info { key: keyboard_manager::KEY, title: "Keyboard Manager", default_on: false, create: |cx| Box::new(keyboard_manager::KeyboardManager::new(cx)), signals: &[] },
+    Info { key: quick_accent::KEY, title: "Quick Accent", default_on: false, create: |cx| Box::new(quick_accent::QuickAccent::new(cx)), signals: &[] },
 ];
 
 pub fn index_of(key: &str) -> usize {
