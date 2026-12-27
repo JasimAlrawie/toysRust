@@ -14,3 +14,5 @@ pub mod comp;
 pub mod modules;
 #[cfg(windows)]
 pub mod sys;
+#[cfg(windows)]
+pub mod ui;
