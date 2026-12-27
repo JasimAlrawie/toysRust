@@ -17,7 +17,7 @@ use std::{io, path::Path};
 use windows::Win32::{
     Graphics::Gdi::{MONITOR_DEFAULTTOPRIMARY, MonitorFromPoint, MonitorFromWindow},
     System::Com::CoCreateGuid,
-    UI::WindowsAndMessaging::GetForegroundWindow,
+    UI::{Input::KeyboardAndMouse::VK_ESCAPE, WindowsAndMessaging::GetForegroundWindow},
 };
 
 pub const SIZE: (f32, f32) = (980., 660.);
@@ -455,6 +455,7 @@ impl Editor {
 
     fn picker(&mut self, ui: &mut Ui) {
         let (w, h) = ui.size;
+        ui.close |= ui.shortcut(VK_ESCAPE, false);
         ui.heading(tr("FancyZones layouts", "Diseños de FancyZones"), Style { size: 18., ..TITLE }, 16., 24., w - 170.);
         ui.caption_buttons();
         let names: Vec<String> = self.monitors.iter().enumerate().map(|(i, m)| format!("{} · {}×{}", i + 1, m.rect.width(), m.rect.height())).collect();

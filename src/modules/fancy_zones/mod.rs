@@ -1,13 +1,14 @@
 //! FancyZones: snapping windows to zones with the mouse or the keyboard.
 mod areas;
 mod place;
+mod rotate;
 mod view;
 pub mod editor;
 
 use super::*;
 use crate::{
-    app::log_err,
-    settings::Argb,
+    app::{log_err, tr},
+    settings::{Argb, Store},
     settings_ui,
     sys::{self, Event, WinEventHook},
     win::{self, Opacity},
@@ -25,6 +26,7 @@ use windows::{
 const EDITOR: u8 = 0;
 const NEXT: u8 = 1;
 const PREVIOUS: u8 = 2;
+const ROTATE: u8 = 3;
 /// Plus the arrow (as in `ARROWS`), plus 4 with Alt.
 const ARROW: u8 = 16;
 /// Plus the digit, plus 10 for the numeric keypad, plus 20 with Shift.
@@ -35,6 +37,9 @@ const ARROWS: [(u8, Arrow); 4] = [(0x25, Arrow::Left), (0x26, Arrow::Up), (0x27,
 const T_DISPLAY: usize = 0;
 const T_FLASH: usize = 1;
 const T_LABEL: usize = 2;
+const T_HOLD: usize = 3;
+const T_ROTATE: usize = 4;
+const ROTATE_DELAY: u32 = 760;
 const FLASH_MS: u32 = 700;
 
 struct Area {
@@ -77,6 +82,16 @@ struct Drag {
     _gone: Option<WinEventHook>,
 }
 
+/// The shortcut that rotates the windows across monitors is being held.
+#[derive(Default)]
+struct Rotation {
+    /// Left or Right was pressed: backwards if true.
+    pending: Option<bool>,
+    /// Places the monitor numbers have moved.
+    turned: usize,
+    views: Vec<View>,
+}
+
 /// Growing a window over several zones with the keyboard.
 struct Extend {
     w: HWND,
@@ -107,6 +122,7 @@ struct Options {
     square_corners: bool,
     cycle: bool,
     label: bool,
+    rotation: bool,
 }
 
 pub struct FancyZones {
@@ -130,6 +146,10 @@ pub struct FancyZones {
     desktop: Guid,
     drag: Option<Drag>,
     extend: Option<Extend>,
+    rotate: Hotkey,
+    rotation: Option<Rotation>,
+    /// The user was told that administrator windows cannot be dragged.
+    warned: bool,
     retries: u32,
     started: bool,
     _moves: Vec<WinEventHook>,
@@ -168,6 +188,9 @@ impl FancyZones {
             desktop: Guid::default(),
             drag: None,
             extend: None,
+            rotate: k,
+            rotation: None,
+            warned: false,
             retries: 0,
             started: false,
             _moves: [EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND].iter().filter_map(|e| WinEventHook::new(*e, 0)).collect(),
@@ -311,11 +334,104 @@ impl FancyZones {
         self.marks.set_order(w, None);
     }
 
+    // ---- rotating across monitors ----------------------------------------
+
+    fn work_areas() -> Vec<Rect> {
+        let work = |m| areas::info(m).map(|i| { let r = i.monitorInfo.rcWork; Rect::new(r.left, r.top, r.right, r.bottom) });
+        let all: Vec<Rect> = areas::monitors().into_iter().filter_map(work).collect();
+        order_monitors(&all).into_iter().map(|i| all[i]).collect()
+    }
+    /// Windows that can be snapped, with the position of their monitor in `areas`.
+    fn windows_by_monitor(&self, areas: &[Rect]) -> Vec<(HWND, Rect, usize)> {
+        let place = |w: HWND| {
+            let r = win::rect(w).map(|r| Rect::new(r.left, r.top, r.right, r.bottom)).filter(|r| r.width() > 0 && r.height() > 0)?;
+            let on = areas::info(unsafe { MonitorFromWindow(w, MONITOR_DEFAULTTONULL) })?.monitorInfo.rcWork;
+            Some((w, r, areas.iter().position(|a| (a.left, a.top) == (on.left, on.top))?))
+        };
+        win::visible_windows().into_iter().filter(|w| self.can_snap(*w)).filter_map(place).collect()
+    }
+    fn preview(&mut self) {
+        let Some(turned) = self.rotation.as_ref().map(|r| r.turned) else { return };
+        let areas = Self::work_areas();
+        let windows = self.windows_by_monitor(&areas);
+        let (n, look) = (areas.len(), self.look());
+        let views = areas.iter().enumerate().filter_map(|(i, a)| {
+            let on: Vec<Rect> = windows.iter().filter(|w| w.2 == i).map(|w| w.1).collect();
+            rotate::preview(*a, &on, (i + n - turned % n) % n + 1, look)
+        });
+        let views: Vec<View> = views.collect();
+        if let Some(r) = &mut self.rotation {
+            r.views = views;
+        }
+    }
+    fn start_rotation(&mut self) {
+        if self.rotation.is_some() || self.drag.is_some() {
+            return;
+        }
+        self.sync();
+        self.hide_all();
+        self.rotation = Some(Rotation::default());
+        let activator = self.rotate.key as u32;
+        sys::filter_keys(self.cx.index, Some(Box::new(move |k, down| {
+            let arrow = [VK_LEFT, VK_RIGHT].iter().any(|a| a.0 as u32 == k.vkCode);
+            if arrow || k.vkCode == activator {
+                sys::push(Event::Key { vk: k.vkCode, down });
+            }
+            // Kept from the other programs while the preview is up.
+            arrow || k.vkCode == activator
+        })));
+        sys::set_timer(self.cx.timer(T_HOLD), 100);
+        self.preview();
+    }
+    fn stop_rotation(&mut self) {
+        if self.rotation.take().is_some() {
+            sys::filter_keys(self.cx.index, None);
+            sys::kill_timer(self.cx.timer(T_HOLD));
+        }
+    }
+    fn rotation_key(&mut self, vk: u32, down: bool) {
+        let back = vk == VK_LEFT.0 as u32;
+        if down && (back || vk == VK_RIGHT.0 as u32) {
+            if let Some(r) = self.rotation.as_mut().filter(|r| r.pending.is_none()) {
+                r.pending = Some(back);
+                sys::set_timer(self.cx.timer(T_ROTATE), ROTATE_DELAY);
+            }
+        } else if !down && vk == self.rotate.key as u32 {
+            self.stop_rotation();
+        }
+    }
+    fn modifiers_held(&self) -> bool {
+        let k = self.rotate;
+        (!k.win || sys::is_down(VK_LWIN) || sys::is_down(VK_RWIN)) && (!k.ctrl || sys::is_down(VK_CONTROL)) && (!k.alt || sys::is_down(VK_MENU)) && (!k.shift || sys::is_down(VK_SHIFT))
+    }
+    /// Moves every window to the next monitor, or the previous one.
+    fn rotate_windows(&mut self, back: bool) {
+        let areas = Self::work_areas();
+        let n = areas.len();
+        if n < 2 {
+            return;
+        }
+        for (w, r, from) in self.windows_by_monitor(&areas) {
+            if !self.marks.zones(w).is_empty() {
+                self.unsnap(w, self.area_of(w));
+            }
+            place::move_to(w, rotate::map(r, areas[from], areas[rotate::target(from, n, back)]), false);
+        }
+        if let Some(r) = &mut self.rotation {
+            r.turned += if back { n - 1 } else { 1 };
+        }
+        self.preview();
+    }
+
     // ---- dragging --------------------------------------------------------
 
     fn start_drag(&mut self, w: HWND) {
         self.stop_drag();
-        if place::is_sizing() || !self.can_snap(w) || win::out_of_reach(w) {
+        if place::is_sizing() || !self.can_snap(w) {
+            return;
+        }
+        if win::out_of_reach(w) {
+            self.warn_elevated();
             return;
         }
         self.sync();
@@ -340,6 +456,16 @@ impl FancyZones {
             _gone: WinEventHook::new(EVENT_OBJECT_DESTROY, win::thread_and_process(w).0),
         });
         self.drag_to(pt);
+    }
+    /// Said once, unless the general settings turn these warnings off.
+    fn warn_elevated(&mut self) {
+        let general = Store::read(&self.cx.store.general_path()).unwrap_or_default();
+        if !std::mem::replace(&mut self.warned, true) && general["enable_warnings_elevated_apps"].as_bool().unwrap_or(true) {
+            sys::notify(sys::host(), "FancyZones", tr(
+                "Windows of programs run as administrator cannot be snapped unless ToysRust also runs as administrator.",
+                "Las ventanas de programas ejecutados como administrador no se pueden ajustar si ToysRust no se ejecuta también como administrador.",
+            ));
+        }
     }
     fn drag_to(&mut self, pt: POINT) {
         let Some(mut d) = self.drag.take() else { return };
@@ -708,6 +834,7 @@ impl Module for FancyZones {
             square_corners: on("disableRoundCornersOnSnap", false),
             cycle: on("windowSwitching", true),
             label: on("layoutNameLabelEnabled", true),
+            rotation: on("monitorRotation", false),
         };
         self.overlap = Overlap::from_index(p.int("fancyzones_overlappingZonesAlgorithm", 0, 0..=3));
         self.opacity = (p.int("fancyzones_highlight_opacity", 50, 0..=100) * 255 / 100) as u8;
@@ -730,7 +857,11 @@ impl Module for FancyZones {
         self.editor = p.hotkey("fancyzones_editor_hotkey", keys(true, false, true, false, 0xC0));
         self.next = p.hotkey("fancyzones_nextTab_hotkey", keys(true, false, false, false, 0x22));
         self.previous = p.hotkey("fancyzones_prevTab_hotkey", keys(true, false, false, false, 0x21));
+        self.rotate = p.hotkey("fancyzones_monitorRotation_hotkey", keys(false, false, false, true, b'X'));
         self.excluded = p.excluded_apps();
+        if !self.o.rotation {
+            self.stop_rotation();
+        }
         let watch = self.o.reopen_in_zone || self.o.open_on_active;
         if watch == self.opens.is_empty() {
             self.opens = if watch { [EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED].iter().filter_map(|e| WinEventHook::new(*e, 0)).collect() } else { vec![] };
@@ -743,6 +874,9 @@ impl Module for FancyZones {
         let mut all = vec![(EDITOR, self.editor, false)];
         if self.o.cycle {
             all.extend([(NEXT, self.next, true), (PREVIOUS, self.previous, true)]);
+        }
+        if self.o.rotation {
+            all.push((ROTATE, self.rotate, false));
         }
         if self.o.arrows {
             for (i, (vk, arrow)) in ARROWS.iter().enumerate() {
@@ -771,6 +905,20 @@ impl Module for FancyZones {
             Event::Hotkey { id: EDITOR, .. } => settings_ui::toggle_zones(&self.cx.store.root, self.cx.private, sys::host()),
             Event::Hotkey { id: NEXT, .. } => self.cycle_windows(false),
             Event::Hotkey { id: PREVIOUS, .. } => self.cycle_windows(true),
+            Event::Hotkey { id: ROTATE, .. } => self.start_rotation(),
+            Event::Key { vk, down } if self.rotation.is_some() => self.rotation_key(vk, down),
+            Event::Timer(t) if t == self.cx.timer(T_HOLD) => {
+                // Released modifiers are not reported otherwise.
+                if !self.modifiers_held() {
+                    self.stop_rotation();
+                }
+            }
+            Event::Timer(t) if t == self.cx.timer(T_ROTATE) => {
+                sys::kill_timer(t);
+                if let Some(back) = self.rotation.as_mut().and_then(|r| r.pending.take()) {
+                    self.rotate_windows(back);
+                }
+            }
             Event::Hotkey { id, .. } if id >= DIGIT => {
                 let id = id - DIGIT;
                 // With Shift only while it is held to show the zones.
@@ -818,6 +966,7 @@ impl Module for FancyZones {
 
 impl Drop for FancyZones {
     fn drop(&mut self) {
+        self.stop_rotation();
         self.stop_drag();
         self.hide_all();
     }

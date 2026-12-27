@@ -1,5 +1,5 @@
 //! Shortcuts that open a program or an address. Everything here runs on a thread of its own that ends when done.
-use crate::{app::{log_err, tr}, sys::wide};
+use crate::{app::{log_err, tr}, sys::{self, wide}};
 use serde_json::Value;
 use std::{
     os::windows::ffi::OsStrExt, path::{Path, PathBuf}, sync::{Arc, atomic::{AtomicU8, Ordering::SeqCst}}, thread::sleep, time::{Duration, Instant},
@@ -276,21 +276,12 @@ pub fn start(what: Arc<Launch>, host: HWND) {
             Launch::Uri(uri) => open(uri),
         };
         if let Err((title, text)) = result {
-            notify(HWND(host as _), &title, text);
+            sys::notify(HWND(host as _), &title, text);
         }
         if com.is_ok() {
             unsafe { CoUninitialize() };
         }
     });
-}
-
-fn notify(host: HWND, title: &str, text: &str) {
-    let mut data = NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: host, uID: 1, uFlags: NIF_INFO, dwInfoFlags: NIIF_WARNING, ..Default::default() };
-    // One less, for the final zero.
-    let copy = |to: &mut [u16], from: &str| to.iter_mut().rev().skip(1).rev().zip(from.encode_utf16()).for_each(|(to, from)| *to = from);
-    copy(&mut data.szInfoTitle, title);
-    copy(&mut data.szInfo, text);
-    let _ = unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) };
 }
 
 // ---- the real thing ---------------------------------------------------------
