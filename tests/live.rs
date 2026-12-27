@@ -788,18 +788,25 @@ fn other_modules() {
     // The editors and the file tools, each in its own process too.
     let sample = dir.join("sample.txt");
     std::fs::write(&sample, "x").unwrap();
-    for flag in ["--zones", "--keyboard-editor", "--color-editor", "--rename", "--locksmith"] {
+    let keys = dir.join("sample.reg");
+    std::fs::write(&keys, "Windows Registry Editor Version 5.00\r\n\r\n[HKEY_CURRENT_USER\\Software\\Sample]\r\n\"Name\"=\"value\"\r\n").unwrap();
+    for flag in ["--zones", "--keyboard-editor", "--color-editor", "--rename", "--locksmith", "--registry", "--cmd-not-found", "--hosts", "--environment", "--advanced-paste"] {
         let mut c = Command::new(env!("CARGO_BIN_EXE_toysrust"));
         c.arg("--settings-dir").arg(&dir).arg(flag);
         if ["--rename", "--locksmith"].contains(&flag) {
             c.arg(&sample);
+        } else if flag == "--registry" {
+            c.arg(&keys);
         }
         let mut ui = c.spawn().unwrap();
         let find = || visible(ui.id()).into_iter().find(|(_, c)| c.starts_with("ToysRust."));
         check(&format!("{flag} opens"), soon(|| find().is_some()));
         pump(800);
         if let Some((h, _)) = find() {
-            let _ = shot(rect(h), flag.trim_start_matches('-'));
+            // These show what the user has: they are not photographed.
+            if !["--hosts", "--environment", "--advanced-paste"].contains(&flag) {
+                let _ = shot(rect(h), flag.trim_start_matches('-'));
+            }
             unsafe { PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0)).unwrap() };
         }
         check(&format!("{flag} closes"), soon(|| ui.try_wait().unwrap().is_some_and(|s| s.success())));

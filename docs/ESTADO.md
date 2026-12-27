@@ -7,7 +7,7 @@ Referencia: PowerToys, commit `bc4e1883` (26-12-2026).
 | Módulo | Diferencias con el original |
 |---|---|
 | Always On Top | Falta el aviso al fijar ventanas de administrador. |
-| Awake | Se maneja desde un submenú del icono común. Faltan la vinculación a un proceso y la línea de comandos. |
+| Awake | Se maneja desde un submenú del icono común. La línea de comandos es `toysrust --awake`. |
 | Color Picker | Falta exportar el historial. |
 | FancyZones | El editor guarda cada cambio al momento y solo edita el diseño aplicado en el monitor. El cambio de escritorio virtual se comprueba al usarlo, no se vigila. |
 | Find My Mouse | – |
@@ -20,13 +20,17 @@ Referencia: PowerToys, commit `bc4e1883` (26-12-2026).
 | Quick Accent | Sin transparencias ni animaciones. |
 | Light Switch, Text Extractor | – |
 | Crop And Lock | – |
-| Advanced Paste | Solo pegar como texto sin formato. |
+| Advanced Paste | Faltan la IA, las acciones propias, la conversión de audio y vídeo y el historial del portapapeles. El Markdown sale de un conversor propio y puede variar. |
+| Hosts | Sin ping. Se reordena con botones, no arrastrando. |
+| Variables de entorno | Se vuelve a leer al activar la ventana. Las variables existentes se copian a un perfil de una en una. |
+| Registry Preview | Sin colores de sintaxis ni arrastrar archivos; límite de 1 MB (10 MB en el original). No se ofrece como programa predeterminado para `.reg`. |
+| Command Not Found | No busca `pwsh-preview`. |
 | Screen Ruler | – |
 | Shortcut Guide | Sin transparencias ni animaciones. Toma las listas de atajos de un PowerToys instalado o de `Assets\ShortcutGuide\Manifests` junto al `.exe`; sin ellas sale vacía. |
 | PowerRename, Image Resizer, File Locksmith, New+ | En Windows 11 sus menús salen en "Mostrar más opciones". Faltan "Cambiar tamaño aquí" al arrastrar, el editor de tamaños y el escalado con IA. New+ muestra 15 plantillas como mucho. |
-| Anfitrión | Ventana de ajustes, panel de la bandeja, página de consumo e inicio con Windows. Faltan las directivas de grupo y las actualizaciones. |
+| Anfitrión | Ventana de ajustes, panel de la bandeja, página de consumo, inicio con Windows, copia de seguridad, modo administrador y directivas de grupo de los módulos y del inicio. "Ejecutar siempre como administrador" pide permiso en cada arranque. Faltan las actualizaciones y las demás directivas. |
 
-**Comprobado en el escritorio real** (`tests/live.rs`): todos los módulos menos Grab And Move (ignora el ratón simulado, como el original), Light Switch, Advanced Paste y Keyboard Manager. De Text Extractor, Screen Ruler, Crop And Lock, Mouse Jump y Shortcut Guide solo se comprueba que abren y se cierran. También abren y se cierran la ventana de ajustes, los editores y las ventanas de PowerRename y File Locksmith. Sin probar: Image Resizer, New+, los menús del Explorador, el panel de la bandeja y el inicio con Windows.
+**Comprobado en el escritorio real** (`tests/live.rs`): todos los módulos menos Grab And Move (ignora el ratón simulado, como el original), Light Switch, Advanced Paste y Keyboard Manager. De Text Extractor, Screen Ruler, Crop And Lock, Mouse Jump y Shortcut Guide solo se comprueba que abren y se cierran. También abren y se cierran la ventana de ajustes, todos los editores y las ventanas de Advanced Paste, PowerRename y File Locksmith. Sin probar: pegar de verdad con Advanced Paste, escribir en hosts, el entorno, el Registro o el perfil de PowerShell, `--awake`, el reinicio como administrador, Image Resizer, New+, los menús del Explorador, el panel de la bandeja y el inicio con Windows.
 
 ## Pendiente
 
@@ -34,11 +38,7 @@ Comparación con los 36 interruptores de módulos de PowerToys (`EnabledModules.
 
 | Lo que falta | Líneas | Estado |
 |---|---:|---|
-| Command Not Found | 300 | En marcha |
-| Hosts | 3.900 | En marcha |
-| Variables de entorno | 5.100 | En marcha |
-| Registry Preview | 8.300 | En marcha |
-| Resto de Advanced Paste (Markdown, JSON, archivos, OCR; IA aparte) | 14.000 | En marcha |
+| Advanced Paste: IA, acciones propias y conversión de audio y vídeo | – | Sin empezar |
 | Peek | 12.900 | En marcha |
 | Vistas previas y miniaturas del Explorador | 8.700 | Mediano; exige una DLL COM |
 | Workspaces | 22.600 | Mediano |
@@ -47,7 +47,7 @@ Comparación con los 36 interruptores de módulos de PowerToys (`EnabledModules.
 | PowerToys Run | 48.100 | Grande |
 | ZoomIt | 75.800 | Grande |
 | Command Palette | 208.600 | El mayor; con extensiones de terceros |
-| Anfitrión: directivas de grupo, actualizaciones, copia de seguridad de ajustes, instalador, ejecutar como administrador | – | En marcha las directivas, la copia y el modo administrador |
+| Anfitrión: actualizaciones e instalador | – | Sin empezar |
 
 ## Mejoras que pide la comunidad
 
