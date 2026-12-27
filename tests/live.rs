@@ -56,8 +56,10 @@ fn wait_for_idle() {
 fn focus(w: HWND) {
     unsafe {
         // Windows may refuse the focus, but this always puts it in front.
-        for place in [HWND_TOPMOST, HWND_NOTOPMOST] {
-            let _ = SetWindowPos(w, Some(place), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        if !ex(w, WS_EX_TOPMOST) {
+            for place in [HWND_TOPMOST, HWND_NOTOPMOST] {
+                let _ = SetWindowPos(w, Some(place), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
         }
         let other = GetWindowThreadProcessId(GetForegroundWindow(), None);
         let me = GetCurrentThreadId();
