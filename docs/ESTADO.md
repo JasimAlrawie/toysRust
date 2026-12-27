@@ -13,18 +13,30 @@ Referencia: PowerToys, commit `bc4e1883` (26-12-2026).
 | Find My Mouse | – |
 | Mouse Highlighter | – |
 | Mouse Pointer Crosshairs | El cursor deslizante recorre toda la pantalla virtual; el original empieza en la coordenada 0 y no llega a monitores situados a la izquierda o encima del principal. |
-| Anfitrión | Faltan la ventana de configuración, el inicio con Windows, las directivas de grupo, las actualizaciones y el icono y manifiesto del `.exe`. Mientras tanto se configura editando los `settings.json`. |
+| Cursor Wrap, Mouse Button Lock, Auto Hide Cursor, Alt Window Cycle | – |
+| Grab And Move | Faltan los gestos de panel táctil. |
+| Mouse Jump | Faltan los diseños de varios equipos y parte de los colores con nombre. Solo el atajo se puede cambiar en la ventana de ajustes. |
+| Keyboard Manager | Aplica los cambios ya creados en PowerToys; falta el editor. |
+| Quick Accent | Sin transparencias ni animaciones. La lista de idiomas se cambia en el `settings.json`. |
+| Light Switch, Text Extractor | – |
+| Crop And Lock | – |
+| Advanced Paste | Solo pegar como texto sin formato. |
+| Screen Ruler | – |
+| Shortcut Guide | Sin transparencias ni animaciones. Toma las listas de atajos de un PowerToys instalado o de `Assets\ShortcutGuide\Manifests` junto al `.exe`; sin ellas sale vacía. |
+| PowerRename, Image Resizer, File Locksmith | Solo los motores, con pruebas: faltan las ventanas y el menú del Explorador, así que aún no se pueden usar. |
+| Anfitrión | Ventana de ajustes, panel de la bandeja, página de consumo e inicio con Windows. Faltan las directivas de grupo, las actualizaciones y el icono y manifiesto del `.exe`. |
+
+**Comprobado en el escritorio real** (`tests/live.rs`): Always On Top, Awake, Color Picker (menos copiar el color), FancyZones, Find My Mouse y el cierre del programa. Los módulos añadidos después (de Cursor Wrap a Shortcut Guide), la ventana de ajustes, el panel y el inicio con Windows solo tienen pruebas automáticas y capturas: falta usarlos a mano.
 
 ## Pendiente
 
 Orden propuesto, por uso y por ahorro:
 
-1. **Ventana de configuración e inicio con Windows**: sin ellas no se puede sustituir PowerToys del todo.
-2. Editor gráfico de diseños de FancyZones.
-3. Keyboard Manager, Mouse Jump, Cursor Wrap, Mouse Button Lock, Auto Hide Cursor, Quick Accent, Shortcut Guide.
-4. Módulos pequeños: Text Extractor, Screen Ruler, Crop And Lock, Light Switch, Alt Window Cycle, Grab And Move, Power Display.
-5. Peek, PowerRename, Image Resizer, File Locksmith, New+, vistas previas del Explorador.
-6. PowerToys Run y Command Palette (unas 250.000 líneas en el original), Advanced Paste, Workspaces, ZoomIt, Mouse Without Borders, editores de hosts, registro y variables de entorno, Command Not Found.
+1. Probar a mano los módulos nuevos y la ventana de ajustes.
+2. Ventanas de PowerRename, Image Resizer y File Locksmith, y su entrada en el menú del Explorador.
+3. Editor gráfico de FancyZones y editor de Keyboard Manager.
+4. Peek, New+, vistas previas del Explorador, Power Display.
+5. PowerToys Run y Command Palette (unas 250.000 líneas en el original), el resto de Advanced Paste, Workspaces, ZoomIt, Mouse Without Borders, editores de hosts, registro y variables de entorno, Command Not Found.
 
 ## Mejoras que pide la comunidad
 

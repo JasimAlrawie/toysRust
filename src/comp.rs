@@ -1,7 +1,7 @@
 //! Windows.UI.Composition helpers. Visuals are animated by DWM, so overlays cost us no CPU per frame
 //! and no full-screen bitmaps. The compositor only lives while an overlay is on screen.
 use crate::{settings::Argb, sys};
-use std::{cell::RefCell, rc::{Rc, Weak}};
+use std::{cell::RefCell, mem::ManuallyDrop, rc::{Rc, Weak}};
 use windows::{
     Foundation::TimeSpan,
     Graphics::{IGeometrySource2D, IGeometrySource2D_Impl},
@@ -18,7 +18,8 @@ use windows::{
 use windows_numerics::{Vector2, Vector3};
 
 thread_local! {
-    static QUEUE: RefCell<Option<DispatcherQueueController>> = const { RefCell::new(None) };
+    /// Never released: at exit, that would happen while Windows unloads the program, and can hang.
+    static QUEUE: ManuallyDrop<RefCell<Option<DispatcherQueueController>>> = const { ManuallyDrop::new(RefCell::new(None)) };
     static SHARED: RefCell<Weak<Compositor>> = const { RefCell::new(Weak::new()) };
 }
 
@@ -26,7 +27,8 @@ pub fn compositor() -> Result<Rc<Compositor>> {
     if let Some(c) = SHARED.with_borrow(Weak::upgrade) {
         return Ok(c);
     }
-    QUEUE.with_borrow_mut(|q| -> Result<()> {
+    QUEUE.with(|q| -> Result<()> {
+        let mut q = q.borrow_mut();
         if q.is_none() {
             let options = DispatcherQueueOptions { dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA };
             *q = Some(unsafe { CreateDispatcherQueueController(options) }?);

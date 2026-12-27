@@ -4,9 +4,9 @@ Reimplementación de [Microsoft PowerToys](https://github.com/microsoft/PowerToy
 
 - **Un solo proceso, un solo hilo.** Un módulo desactivado no existe: ni memoria, ni hooks, ni ventanas.
 - **Sustituto directo.** Lee y escribe la misma configuración (`%LOCALAPPDATA%\Microsoft\PowerToys`) y responde a los mismos eventos con nombre. No arranca si PowerToys está abierto.
-- **Un `.exe` de unos 480 KB**, sin instalador ni dependencias.
+- **Un `.exe` de unos 1,4 MB**, sin instalador ni dependencias.
 
-Estado: 7 módulos portados. Lo que falta está en [docs/ESTADO.md](docs/ESTADO.md).
+Estado: 21 módulos portados, 14 de ellos aún sin probar a mano. Lo que falta está en [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Consumo en reposo
 
@@ -21,6 +21,8 @@ Medido el 27-12-2026 en el mismo PC y a la vez, durante 50 s, con PowerToys 0.10
 | PowerToys.ColorPickerUI | 130,2 MB | 42 |
 
 La comparación no es exacta: el anfitrión de PowerToys también atiende módulos que aquí aún no existen. En CPU no hubo diferencia apreciable: todos estuvieron por debajo de 20 ms en 50 s.
+
+Con los 21 módulos activos, recién abierto y en reposo, usa 2 MB de memoria privada.
 
 ## Compilar
 

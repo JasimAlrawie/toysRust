@@ -70,7 +70,8 @@ pub fn visible_windows() -> Vec<HWND> {
 
 /// True if it cannot be told.
 pub fn on_current_desktop(w: HWND) -> bool {
-    thread_local!(static MANAGER: OnceCell<Option<IVirtualDesktopManager>> = const { OnceCell::new() });
+    // Never released, like the queue in comp.rs.
+    thread_local!(static MANAGER: std::mem::ManuallyDrop<OnceCell<Option<IVirtualDesktopManager>>> = const { std::mem::ManuallyDrop::new(OnceCell::new()) });
     MANAGER.with(|m| {
         let m = m.get_or_init(|| unsafe { CoCreateInstance(&VirtualDesktopManager, None, CLSCTX_INPROC_SERVER) }.ok());
         m.as_ref().is_none_or(|m| unsafe { m.IsWindowOnCurrentVirtualDesktop(w) }.map_or(true, |b| b.as_bool()))
