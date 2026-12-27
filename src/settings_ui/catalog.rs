@@ -1,0 +1,143 @@
+//! What PowerToys' window says about each utility: its name, icon, picture, documentation and place in
+//! the navigation, in the order of `ShellPage.xaml`.
+use crate::{lang::res, modules::ALL};
+use std::{collections::HashMap, sync::Mutex};
+
+/// A text of PowerToys, asked for where it is written so that `build.rs` packs it.
+pub type Res = fn() -> &'static str;
+
+pub struct Entry {
+    pub key: &'static str,
+    name: Res,
+    about: Res,
+    pub icon: &'static str,
+    /// Picture at the top of its page.
+    pub picture: &'static str,
+    /// End of the address of its documentation, and the text of the link if PowerToys has one.
+    learn: (&'static str, Option<Res>),
+}
+
+macro_rules! entry {
+    ($key:literal, $name:expr, $about:expr, $icon:literal, $picture:literal, $page:literal, $learn:expr) => {
+        Entry { key: $key, name: $name, about: $about, icon: $icon, picture: $picture, learn: ($page, $learn) }
+    };
+}
+macro_rules! mouse {
+    ($key:literal, $name:expr, $about:expr, $icon:literal) => {
+        Entry { key: $key, name: $name, about: $about, icon: $icon, picture: "MouseUtils", learn: ("MouseUtilities", Some(|| res("LearnMore_MouseUtils.Text"))) }
+    };
+}
+
+const ENTRIES: &[Entry] = &[
+    entry!("AlwaysOnTop", || res("Shell_AlwaysOnTop.Content"), || res("AlwaysOnTop.ModuleDescription"), "AlwaysOnTop", "AlwaysOnTop", "AlwaysOnTop", Some(|| res("LearnMore_AlwaysOnTop.Text"))),
+    entry!("Awake", || res("Shell_Awake.Content"), || res("Awake.ModuleDescription"), "Awake", "Awake", "Awake", Some(|| res("LearnMore_Awake.Text"))),
+    entry!("ColorPicker", || res("Shell_ColorPicker.Content"), || res("ColorPicker.ModuleDescription"), "ColorPicker", "ColorPicker", "ColorPicker", Some(|| res("LearnMore_ColorPicker.Text"))),
+    entry!("FancyZones", || res("Shell_FancyZones.Content"), || res("FancyZones.ModuleDescription"), "FancyZones", "FancyZones", "FancyZones", Some(|| res("LearnMore_FancyZones.Text"))),
+    mouse!("FindMyMouse", || res("MouseUtils_Enable_FindMyMouse.Header"), || res("MouseUtils_FindMyMouse.Description"), "FindMyMouse"),
+    mouse!("MouseHighlighter", || res("MouseUtils_Enable_MouseHighlighter.Header"), || res("MouseUtils_MouseHighlighter.Description"), "MouseHighlighter"),
+    mouse!("MousePointerCrosshairs", || res("MouseUtils_Enable_MousePointerCrosshairs.Header"), || res("MouseUtils_MousePointerCrosshairs.Description"), "MouseCrosshairs"),
+    mouse!("CursorWrap", || res("MouseUtils_Enable_CursorWrap.Header"), || res("MouseUtils_CursorWrap.Description"), "CursorWrap"),
+    mouse!("MouseButtonLock", || res("MouseUtils_Enable_MouseButtonLock.Header"), || res("MouseUtils_MouseButtonLock.Description"), "MouseButtonLock"),
+    mouse!("AutoHideCursor", || res("MouseUtils_Enable_AutoHideCursor.Header"), || res("MouseUtils_AutoHideCursor.Description"), "CursorHide"),
+    entry!("AltWindowCycle", || res("Shell_AltWindowCycle.Content"), || res("AltWindowCycle.ModuleDescription"), "WindowHopper", "WindowHopper", "WindowHopper", None),
+    entry!("GrabAndMove", || res("Shell_GrabAndMove.Content"), || res("GrabAndMove.ModuleDescription"), "GrabAndMove", "GrabAndMove", "GrabAndMove", Some(|| res("LearnMore_GrabAndMove.Text"))),
+    mouse!("MouseJump", || res("MouseUtils_Enable_MouseJump.Header"), || res("MouseUtils_MouseJump.Description"), "MouseJump"),
+    entry!("LightSwitch", || res("Shell_LightSwitch.Content"), || res("LightSwitch.ModuleDescription"), "LightSwitch", "LightSwitch", "LightSwitch", Some(|| res("LearnMore_LightSwitch.Text"))),
+    entry!("TextExtractor", || res("Shell_TextExtractor.Content"), || res("TextExtractor.ModuleDescription"), "TextExtractor", "TextExtractor", "TextExtractor", Some(|| res("LearnMore_TextExtractor.Text"))),
+    entry!("CropAndLock", || res("Shell_CropAndLock.Content"), || res("CropAndLock.ModuleDescription"), "CropAndLock", "CropAndLock", "CropAndLock", Some(|| res("LearnMore_CropAndLock.Text"))),
+    entry!("AdvancedPaste", || res("Shell_AdvancedPaste.Content"), || res("AdvancedPaste.ModuleDescription"), "AdvancedPaste", "AdvancedPaste", "AdvancedPaste", Some(|| res("LearnMore_AdvancedPaste.Text"))),
+    entry!("Keyboard Manager", || res("Shell_KeyboardManager.Content"), || res("KeyboardManager.ModuleDescription"), "KeyboardManager", "KBM", "KeyboardManager", Some(|| res("LearnMore_KBM.Text"))),
+    entry!("QuickAccent", || res("Shell_QuickAccent.Content"), || res("QuickAccent.ModuleDescription"), "QuickAccent", "QuickAccent", "QuickAccent", Some(|| res("LearnMore_QuickAccent.Text"))),
+    entry!("Measure Tool", || res("Shell_MeasureTool.Content"), || res("MeasureTool.ModuleDescription"), "ScreenRuler", "ScreenRuler", "ScreenRuler", Some(|| res("LearnMore_MeasureTool.Text"))),
+    entry!("Shortcut Guide", || res("Shell_ShortcutGuide.Content"), || res("ShortcutGuide.ModuleDescription"), "ShortcutGuide", "ShortcutGuide", "ShortcutGuide", Some(|| res("LearnMore_ShortcutGuide.Text"))),
+    entry!("Peek", || res("Shell_Peek.Content"), || res("Peek.ModuleDescription"), "Peek", "Peek", "Peek", Some(|| res("LearnMore_Peek.Text"))),
+    entry!("PowerRename", || res("Shell_PowerRename.Content"), || res("PowerRename.ModuleDescription"), "PowerRename", "PowerRename", "PowerRename", Some(|| res("LearnMore_PowerRename.Text"))),
+    entry!("Image Resizer", || res("Shell_ImageResizer.Content"), || res("ImageResizer.ModuleDescription"), "ImageResizer", "ImageResizer", "ImageResizer", Some(|| res("LearnMore_ImageResizer.Text"))),
+    entry!("File Locksmith", || res("Shell_FileLocksmith.Content"), || res("FileLocksmith.ModuleDescription"), "FileLocksmith", "FileLocksmith", "FileLocksmith", Some(|| res("LearnMore_FileLocksmith.Text"))),
+    entry!("NewPlus", || res("NewPlus_Product_Name.Content"), || res("NewPlus.ModuleDescription"), "NewPlus", "NewPlus", "NewPlus", Some(|| res("NewPlus_Learn_More.Text"))),
+    entry!("Hosts", || res("Shell_Hosts.Content"), || res("Hosts.ModuleDescription"), "Hosts", "HostsFileEditor", "HostsFileEditor", Some(|| res("LearnMore_Hosts.Text"))),
+    entry!("EnvironmentVariables", || res("Shell_EnvironmentVariables.Content"), || res("EnvironmentVariables.ModuleDescription"), "EnvironmentVariables", "EnvironmentVariables", "EnvironmentVariables", Some(|| res("LearnMore_EnvironmentVariables.Text"))),
+    entry!("RegistryPreview", || res("Shell_RegistryPreview.Content"), || res("RegistryPreview.ModuleDescription"), "RegistryPreview", "RegistryPreview", "RegistryPreview", Some(|| res("LearnMore_RegistryPreview.Text"))),
+    entry!("CmdNotFound", || res("Shell_CmdNotFound.Content"), || res("CmdNotFound.ModuleDescription"), "CommandNotFound", "CmdNotFound", "CmdNotFound", Some(|| res("LearnMore_CmdNotFound.Text"))),
+];
+
+pub fn entry(i: usize) -> &'static Entry {
+    ENTRIES.iter().find(|e| e.key == ALL[i].key).unwrap_or(&ENTRIES[0])
+}
+
+/// The name PowerToys shows.
+pub fn name(i: usize) -> &'static str {
+    let n = (entry(i).name)();
+    if n.is_empty() { ALL[i].title } else { n }
+}
+
+pub fn about(i: usize) -> &'static str {
+    (entry(i).about)()
+}
+
+/// (text, address) of the link to PowerToys' documentation.
+pub fn learn(i: usize) -> Option<(String, String)> {
+    let (page, text) = entry(i).learn;
+    text.map(|t| (t().to_string(), format!("https://aka.ms/PowerToysOverview_{page}")))
+}
+
+/// The utilities that share the "Mouse utilities" page, in the order of `MouseUtilsPage.xaml`, with
+/// the resource of each section.
+pub const MOUSE: [(&str, Res); 7] = [
+    ("AutoHideCursor", || res("MouseUtils_AutoHideCursor.Header")),
+    ("CursorWrap", || res("MouseUtils_CursorWrap.Header")),
+    ("FindMyMouse", || res("MouseUtils_FindMyMouse.Header")),
+    ("MouseButtonLock", || res("MouseUtils_MouseButtonLock.Header")),
+    ("MouseHighlighter", || res("MouseUtils_MouseHighlighter.Header")),
+    ("MouseJump", || res("MouseUtils_MouseJump.Header")),
+    ("MousePointerCrosshairs", || res("MouseUtils_MousePointerCrosshairs.Header")),
+];
+
+pub fn is_mouse(key: &str) -> bool {
+    MOUSE.iter().any(|m| m.0 == key)
+}
+
+/// An entry of a group of the navigation.
+#[derive(Clone, Copy)]
+pub enum Item {
+    Module(&'static str),
+    Mouse,
+}
+
+/// (name, icon, entries)
+pub const GROUPS: [(Res, &str, &[Item]); 5] = {
+    use Item::{Module as M, Mouse};
+    [
+        (|| res("Shell_TopLevelSystemTools.Content"), "SystemTools", &[M("AdvancedPaste"), M("Awake"), M("ColorPicker"), M("LightSwitch"), M("Measure Tool"), M("Shortcut Guide"), M("TextExtractor")]),
+        (|| res("Shell_TopLevelWindowsAndLayouts.Content"), "WindowingAndLayouts", &[M("AlwaysOnTop"), M("CropAndLock"), M("FancyZones"), M("GrabAndMove"), M("AltWindowCycle")]),
+        (|| res("Shell_TopLevelInputOutput.Content"), "InputOutput", &[M("Keyboard Manager"), Mouse, M("QuickAccent")]),
+        (|| res("Shell_TopLevelFileManagement.Content"), "FileManagement", &[M("File Locksmith"), M("Image Resizer"), M("NewPlus"), M("Peek"), M("PowerRename")]),
+        (|| res("Shell_TopLevelAdvanced.Content"), "Advanced", &[M("CmdNotFound"), M("EnvironmentVariables"), M("Hosts"), M("RegistryPreview")]),
+    ]
+};
+
+/// A text of PowerToys that talks about the program itself, with our name in it.
+pub fn own(text: &'static str) -> &'static str {
+    static MADE: Mutex<Option<HashMap<&'static str, &'static str>>> = Mutex::new(None);
+    let mut made = MADE.lock().unwrap_or_else(|e| e.into_inner());
+    made.get_or_insert_with(HashMap::new).entry(text).or_insert_with(|| String::leak(text.replace("PowerToys", "ToysRust")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_module_has_an_entry_a_place_and_its_words() {
+        for (i, info) in ALL.iter().enumerate() {
+            assert_eq!(entry(i).key, info.key);
+            assert!(!(entry(i).name)().is_empty() && !about(i).is_empty(), "{}", info.key);
+            let placed = GROUPS.iter().flat_map(|g| g.2).filter(|it| match it {
+                Item::Module(k) => *k == info.key,
+                Item::Mouse => is_mouse(info.key),
+            });
+            assert_eq!(placed.count(), 1, "{}", info.key);
+        }
+        assert!(GROUPS.iter().all(|g| !(g.0)().is_empty()) && MOUSE.iter().all(|m| !(m.1)().is_empty()));
+    }
+}

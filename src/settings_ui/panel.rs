@@ -1,5 +1,5 @@
 //! The small panel next to the tray icon: the switch of every module and the way to the settings.
-use super::*;
+use super::{assets, *};
 use crate::ui::widgets::Kind as Button;
 
 const WIDTH: f32 = 320.;
@@ -30,11 +30,11 @@ impl View for Panel {
         ui.fill(rect(0., HEAD - 1., w, 1.), 0., ui.th.line);
         ui.scroll_area(id_of(4, "modules"), rect(0., HEAD, w, h - HEAD - FOOT), |ui, top| {
             let mut y = top + 4.;
-            for (i, info) in ALL.iter().enumerate() {
+            for i in 0..ALL.len() {
                 let on = self.data.enabled(i);
-                ui.icon(pages::of(info.key).map_or('\u{ECAA}', |p| p.icon), 16., 24., y + ITEM / 2., if on { ui.th.ink } else { ui.th.ink3 });
-                ui.say(info.title, BODY, 42., y + ITEM / 2., w - 110., ui.th.ink);
-                ui.label = (info.title.to_string(), String::new());
+                assets::icon(ui, catalog::entry(i).icon, 16., 24., y + ITEM / 2.);
+                ui.say(catalog::name(i), BODY, 42., y + ITEM / 2., w - 110., ui.th.ink);
+                ui.label = (catalog::name(i).to_string(), String::new());
                 if ui.toggle(id_of(4, i), w - 16., y + ITEM / 2., on, self.data.policies[i].is_none()) {
                     self.data.set_enabled(i, !on);
                 }

@@ -60,8 +60,6 @@ pub enum Shape {
 
 pub struct Page {
     pub key: &'static str,
-    pub icon: char,
-    pub desc: Text,
     pub shape: Shape,
     /// Version PowerToys expects in a new file.
     pub version: &'static str,
@@ -151,8 +149,6 @@ const LANGUAGES: &[(&str, Text)] = &[
 pub const PAGES: &[Page] = &[
     Page {
         key: "AlwaysOnTop",
-        icon: '\u{E718}',
-        desc: ("Keeps the active window above all others.", "Mantiene la ventana activa por encima de las demás."),
         shape: Shape::AllWrapped,
         version: "1.0",
         fields: &[
@@ -176,8 +172,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "Awake",
-        icon: '\u{E708}',
-        desc: ("Keeps the computer awake without changing the power plan.", "Mantiene el equipo despierto sin cambiar el plan de energía."),
         shape: Shape::Bare,
         version: "1.0",
         fields: &[
@@ -196,8 +190,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "ColorPicker",
-        icon: '\u{E790}',
-        desc: ("Copies the color of any pixel on screen.", "Copia el color de cualquier píxel de la pantalla."),
         shape: Shape::Bare,
         version: "2.1",
         fields: &[
@@ -220,8 +212,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "FindMyMouse",
-        icon: '\u{E962}',
-        desc: ("Puts a spotlight on the pointer.", "Ilumina la posición del puntero."),
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
@@ -248,8 +238,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "MouseHighlighter",
-        icon: '\u{E7C9}',
-        desc: ("Shows where you click.", "Muestra dónde haces clic."),
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
@@ -274,8 +262,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "MousePointerCrosshairs",
-        icon: '\u{E81D}',
-        desc: ("Draws lines that cross at the pointer.", "Dibuja líneas que se cruzan en el puntero."),
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
@@ -296,8 +282,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "FancyZones",
-        icon: '\u{F0E2}',
-        desc: ("Arranges windows in zones.", "Coloca las ventanas en zonas."),
         shape: Shape::AllWrapped,
         version: "1.0",
         fields: &[
@@ -347,8 +331,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "CursorWrap",
-        icon: '\u{E7AD}',
-        desc: ("The pointer leaves one edge of the desktop and enters by the opposite one.", "El puntero sale por un borde del escritorio y entra por el opuesto."),
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
@@ -363,8 +345,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "MouseButtonLock",
-        icon: '\u{E72E}',
-        desc: ("Hold a mouse button for a moment to keep it pressed.", "Mantén un botón del ratón un momento para dejarlo pulsado."),
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
@@ -377,8 +357,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "AutoHideCursor",
-        icon: '\u{ED1A}',
-        desc: ("Hides the pointer while you do not use it.", "Oculta el puntero mientras no lo usas."),
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
@@ -389,8 +367,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "AltWindowCycle",
-        icon: '\u{E8A7}',
-        desc: ("Switches between the windows of the same program.", "Cambia entre las ventanas de un mismo programa."),
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
@@ -400,8 +376,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "GrabAndMove",
-        icon: '\u{E7C2}',
-        desc: ("Moves and resizes windows from any point while holding a key.", "Mueve y cambia el tamaño de las ventanas desde cualquier punto con una tecla pulsada."),
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
@@ -416,8 +390,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "MouseJump",
-        icon: '\u{E8B0}',
-        desc: ("Shows a small picture of the desktop to jump anywhere with a click.", "Muestra una miniatura del escritorio para saltar a cualquier punto con un clic."),
         shape: Shape::Wrapped,
         version: "1.1",
         fields: &[
@@ -441,8 +413,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "LightSwitch",
-        icon: '\u{E793}',
-        desc: ("Changes between the light and dark themes.", "Cambia entre el tema claro y el oscuro."),
         shape: Shape::AllWrapped,
         version: "1.0",
         fields: &[
@@ -460,8 +430,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "TextExtractor",
-        icon: '\u{E8D2}',
-        desc: ("Copies the text of any part of the screen.", "Copia el texto de cualquier parte de la pantalla."),
         shape: Shape::Bare,
         version: "1",
         fields: &[
@@ -471,8 +439,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "CropAndLock",
-        icon: '\u{E7A8}',
-        desc: ("Makes a small window with part of another one.", "Crea una ventana pequeña con parte de otra."),
         shape: Shape::AllWrapped,
         version: "0.0.1",
         fields: &[
@@ -483,8 +449,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "AdvancedPaste",
-        icon: '\u{E77F}',
-        desc: ("Pastes the clipboard as plain text, Markdown, JSON or a file.", "Pega el portapapeles como texto, Markdown, JSON o un archivo."),
         shape: Shape::Wrapped,
         version: "1",
         fields: &[
@@ -514,8 +478,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "Keyboard Manager",
-        icon: '\u{E92E}',
-        desc: ("Keys and shortcuts that do something else.", "Teclas y atajos que hacen otra cosa."),
         shape: Shape::Wrapped,
         version: "1",
         fields: &[
@@ -525,8 +487,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "QuickAccent",
-        icon: '\u{E8D3}',
-        desc: ("Hold a letter and press Space or an arrow to choose its accent.", "Mantén una letra y pulsa Espacio o una flecha para elegir su acento."),
         shape: Shape::Except(&["activation_key", "do_not_activate_on_game_mode", "show_description", "sort_by_usage_frequency", "start_selection_from_the_left"]),
         version: "0.0.1",
         fields: &[
@@ -544,8 +504,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "Measure Tool",
-        icon: '\u{ECC6}',
-        desc: ("Measures distances on the screen.", "Mide distancias en la pantalla."),
         shape: Shape::Except(&["ActivationShortcut", "ContinuousCapture", "DrawFeetOnCross", "PerColorChannelEdgeDetection"]),
         version: "1",
         fields: &[
@@ -561,8 +519,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "Shortcut Guide",
-        icon: '\u{E765}',
-        desc: ("Lists the shortcuts of Windows and of the active program.", "Muestra los atajos de Windows y del programa activo."),
         shape: Shape::Wrapped,
         version: "2.0",
         fields: &[
@@ -577,8 +533,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "PowerRename",
-        icon: '\u{E8AC}',
-        desc: ("Renames many files at once, from the Explorer menu (Show more options in Windows 11).", "Cambia el nombre de muchos archivos a la vez, desde el menú del Explorador (Mostrar más opciones en Windows 11)."),
         shape: Shape::Flat("power-rename-settings.json"),
         version: "",
         fields: &[
@@ -592,8 +546,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "Peek",
-        icon: '\u{E8A7}',
-        desc: ("Previews the file selected in Explorer or on the desktop.", "Muestra una vista previa del archivo seleccionado en el Explorador o en el escritorio."),
         shape: Shape::Split("preview-settings.json", &["SourceCodeWrapText", "SourceCodeTryFormat", "SourceCodeFontSize", "SourceCodeMaxFileSize"]),
         version: "0.0.2",
         fields: &[
@@ -613,8 +565,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "Image Resizer",
-        icon: '\u{EB9F}',
-        desc: ("Resizes pictures from the Explorer menu (Show more options in Windows 11).", "Cambia el tamaño de imágenes desde el menú del Explorador (Mostrar más opciones en Windows 11)."),
         shape: Shape::Wrapped,
         version: "1",
         fields: &[
@@ -630,8 +580,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "File Locksmith",
-        icon: '\u{E72E}',
-        desc: ("Shows which processes use a file, from the Explorer menu (Show more options in Windows 11).", "Muestra qué procesos usan un archivo, desde el menú del Explorador (Mostrar más opciones en Windows 11)."),
         shape: Shape::Flat("file-locksmith-settings.json"),
         version: "",
         fields: &[
@@ -641,8 +589,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "NewPlus",
-        icon: '\u{E8F4}',
-        desc: ("New files and folders from your templates, from the menu of a folder's background (Show more options in Windows 11).", "Archivos y carpetas nuevos a partir de tus plantillas, desde el menú del fondo de una carpeta (Mostrar más opciones en Windows 11)."),
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
@@ -654,8 +600,6 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "Hosts",
-        icon: '\u{E774}',
-        desc: ("Edits the hosts file, which gives names to addresses on this computer.", "Edita el archivo hosts, que pone nombres a direcciones en este equipo."),
         shape: Shape::Except(&["AdditionalLinesPosition", "Encoding", "BackupPath", "DeleteBackupsMode", "DeleteBackupsDays", "DeleteBackupsCount"]),
         version: "1.0",
         fields: &[
@@ -677,8 +621,6 @@ pub const PAGES: &[Page] = &[
 
     Page {
         key: "EnvironmentVariables",
-        icon: '\u{E8FD}',
-        desc: ("Edits environment variables, with profiles that change several at once.", "Edita las variables de entorno, con perfiles que cambian varias a la vez."),
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
@@ -688,16 +630,12 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "RegistryPreview",
-        icon: '\u{E74C}',
-        desc: ("Shows and edits .reg files before writing them to the registry, also from the Explorer menu (Show more options in Windows 11).", "Muestra y edita archivos .reg antes de escribirlos en el Registro, también desde el menú del Explorador (Mostrar más opciones en Windows 11)."),
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[field("open", ("Registry Preview", "Vista previa del Registro"), Kind::Open(Window::Editor(Editor::Registry)))],
     },
     Page {
         key: "CmdNotFound",
-        icon: '\u{E756}',
-        desc: ("Suggests the WinGet package to install when PowerShell 7 does not find a command. Installing it adds two lines to your PowerShell profile.", "Sugiere el paquete de WinGet que instalar cuando PowerShell 7 no encuentra un comando. Al instalarlo se añaden dos líneas a tu perfil de PowerShell."),
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[field("open", ("Install or uninstall", "Instalar o desinstalar"), Kind::Open(Window::Editor(Editor::CommandNotFound)))],

@@ -1,11 +1,18 @@
 //! The settings window. It runs in a process of its own (`toysrust --settings`), so it costs nothing
 //! while closed. It only edits PowerToys' files; the resident process picks the changes up.
+mod assets;
 pub(crate) mod autostart;
+mod cards;
+mod catalog;
+mod home;
 mod host;
 mod model;
+mod module;
 mod pages;
 mod panel;
 mod perf;
+mod search;
+mod shell;
 #[cfg(test)]
 pub(crate) mod tests;
 
@@ -18,7 +25,9 @@ use crate::{
     sys,
     ui::{gfx::*, theme::{Mode, Theme}, widgets::*, window, *},
 };
-use pages::{Field, Kind, Page, Shape};
+use cards::Col;
+use crate::lang::res;
+use pages::{Field, Kind, Page as ModulePage, Shape};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use windows::{
@@ -29,10 +38,6 @@ use windows::{
     },
     core::*,
 };
-
-const SIDE: f32 = 224.;
-/// Below this width the navigation shows only icons.
-const NARROW: f32 = 780.;
 
 fn t((en, es): pages::Text) -> &'static str {
     tr(en, es)
@@ -92,7 +97,7 @@ impl Data {
         let r = self.store.set_enabled(ALL[i].key, on);
         self.done(r);
     }
-    fn save(&mut self, page: &Page, key: &str, v: Value) {
+    fn save(&mut self, page: &ModulePage, key: &str, v: Value) {
         let wrap = match page.shape {
             Shape::Bare => false,
             Shape::Wrapped => !v.is_object() && !key.contains('/'),
@@ -141,7 +146,7 @@ impl Data {
         (0..ALL.len()).filter(|i| self.enabled(*i) || *i == module).find_map(|i| {
             let fields = pages::of(ALL[i].key)?.fields;
             let hit = fields.iter().any(|f| (i, f.key) != (module, key) && self.visible(i, f) && self.keys_of(i, f) == Some(h));
-            hit.then(|| ALL[i].title.to_string())
+            hit.then(|| catalog::name(i).to_string())
         })
     }
 }
@@ -149,11 +154,18 @@ impl Data {
 /// A switch that is on, and how to flip it.
 type Startup = (bool, fn(bool) -> std::io::Result<()>);
 
-/// The column of cards being laid out; `y` is where the next one goes.
-struct Col {
-    x: f32,
-    y: f32,
-    w: f32,
+/// What the window shows.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Page {
+    Home,
+    General,
+    /// A utility, by its place in `ALL`.
+    Module(usize),
+    /// The mouse utilities, all together.
+    Mouse,
+    Performance,
+    /// What the search box found.
+    Search,
 }
 
 pub struct Settings {
@@ -164,15 +176,22 @@ pub struct Settings {
     /// Whether Windows starts us, and how to change it. None for a private instance, and in tests.
     pub startup: Option<Startup>,
     pub host_page: host::Page,
-    /// 0 is the general page; then one per module, then performance.
-    pub page: usize,
+    pub page: Page,
+    /// Groups of the navigation opened or closed by hand.
+    groups: [Option<bool>; catalog::GROUPS.len()],
+    search: search::Search,
+    /// Module and field to scroll to when its page is shown.
+    target: Option<(usize, &'static str)>,
+    /// The appearance the theme in use was made for.
+    mode: Mode,
     /// Text typed in a box and not saved yet: (module, field, text).
     pending: Option<(usize, &'static Field, String)>,
 }
 
 impl Settings {
     pub fn new(data: Data, host: HWND) -> Self {
-        Self { data, host, monitor: Default::default(), startup: None, host_page: Default::default(), page: 0, pending: None }
+        let mode = host::mode_of(&data.general);
+        Self { data, host, monitor: Default::default(), startup: None, host_page: Default::default(), page: Page::Home, groups: Default::default(), search: Default::default(), target: None, mode, pending: None }
     }
     fn flush(&mut self) {
         if let Some((i, f, text)) = self.pending.take()
@@ -182,323 +201,67 @@ impl Settings {
             self.data.save(page, f.key, json!(text));
         }
     }
-    fn go(&mut self, ui: &mut Ui, page: usize) {
+    fn go(&mut self, ui: &mut Ui, page: Page) {
         self.flush();
-        self.page = page;
+        (self.page, self.target) = (page, None);
         ui.scroll_to(id_of(1, "page"), 0.);
     }
 
-    fn navigation(&mut self, ui: &mut Ui, width: f32) {
-        let group = id_of(1, "nav");
-        let height = ui.size.1;
-        let entries = [('\u{E713}', tr("General", "General"), None)].into_iter();
-        let modules = ALL.iter().enumerate().map(|(i, m)| (pages::of(m.key).map_or('\u{ECAA}', |p| p.icon), m.title, Some(i)));
-        let entries: Vec<_> = entries.chain(modules).chain([('\u{E9D9}', tr("Performance", "Rendimiento"), None)]).collect();
-        ui.scroll_area(id_of(1, "side"), rect(0., window::CAPTION, width, height - window::CAPTION - 8.), |ui, top| {
-            for (n, (icon, title, module)) in entries.iter().enumerate() {
-                let r = rect(8., top + n as f32 * 40., width - 16., 36.);
-                if ui.nav(id_of(group, n), r, *icon, title, self.page == n, group) {
-                    self.go(ui, n);
-                }
-                // A dot on the modules that are running.
-                if module.is_some_and(|i| self.data.enabled(i)) {
-                    let x = if width > 60. { r.right() - 14. } else { r.right() - 9. };
-                    let y = if width > 60. { r.cy() } else { r.y + 8. };
-                    ui.fill(rect(x - 3., y - 3., 6., 6.), 3., ui.th.accent);
-                }
-            }
-            top + entries.len() as f32 * 40.
-        });
-    }
-
-    /// A card with a switch. Returns true when flipped.
-    fn switch_card(ui: &mut Ui, id: Id, c: &mut Col, icon: Option<char>, title: &str, desc: &str, (on, locked): (bool, bool)) -> bool {
-        let (x, w) = (c.x, c.w);
-        let managed = tr("Managed by your organization.", "Administrado por tu organización.");
-        let row = Row { icon, title, desc: if locked { managed } else { desc }, control: 40., enabled: !locked };
-        let r = rect(x, c.y, w, ui.row_height(w, &row, 52.));
-        ui.card(r);
-        let at = ui.row(r, &row);
-        c.y += r.h + 4.;
-        ui.toggle(id, at.right(), at.cy(), on, !locked)
-    }
-
-    fn general(&mut self, ui: &mut Ui, c: &mut Col) {
-        let (x, w) = (c.x, c.w);
-        self.title(ui, c, "ToysRust", tr("Small utilities for Windows, compatible with the settings of PowerToys.", "Pequeñas utilidades para Windows, compatibles con los ajustes de PowerToys."));
-        self.language(ui, c);
-        if let Some((on, set)) = self.startup {
-            let title = tr("Start with Windows", "Iniciar con Windows");
-            let desc = tr("Only for your user. PowerToys and ToysRust cannot run together, so turn off its automatic start.", "Solo para tu usuario. PowerToys y ToysRust no pueden funcionar a la vez, así que desactiva su inicio automático.");
-            if Self::switch_card(ui, id_of(2, "startup"), c, Some('\u{E7E8}'), title, desc, (on, crate::gpo::run_at_startup().is_some())) {
-                let r = set(!on);
-                self.startup = Some((if r.is_ok() { !on } else { on }, set));
-                self.data.done(r);
-            }
-        }
-        self.administrator(ui, c);
-        Self::section(ui, c, tr("Utilities", "Utilidades"));
-        for (i, info) in ALL.iter().enumerate() {
-            let page = pages::of(info.key);
-            let on = self.data.enabled(i);
-            if Self::switch_card(ui, id_of(2, i), c, page.map(|p| p.icon), info.title, page.map_or("", |p| t(p.desc)), (on, self.data.policies[i].is_some())) {
-                self.data.set_enabled(i, !on);
-            }
-        }
-        Self::section(ui, c, tr("Settings files", "Archivos de ajustes"));
-        let folder = self.data.store.root.to_string_lossy().into_owned();
-        let button = tr("Open folder", "Abrir carpeta");
-        let row = Row { icon: Some('\u{E8B7}'), title: tr("Folder", "Carpeta"), desc: &folder, control: ui.button_width(button, None), enabled: true };
-        let r = rect(x, c.y, w, ui.row_height(w, &row, 52.));
-        ui.card(r);
-        let at = ui.row(r, &row);
-        if ui.button(id_of(2, "folder"), at, button, None, crate::ui::widgets::Kind::Standard, true) {
-            let path = sys::wide(&folder);
-            unsafe { ShellExecuteW(None, w!("open"), PCWSTR(path.as_ptr()), None, None, SW_SHOWNORMAL) };
-        }
-        c.y += r.h + 4.;
-        self.backup(ui, c);
-    }
-
-    fn title(&mut self, ui: &mut Ui, c: &mut Col, title: &str, desc: &str) {
-        let (x, w) = (c.x, c.w);
-        ui.heading(title, TITLE, x, c.y + 16., w);
-        c.y += 36.;
-        if !desc.is_empty() {
-            c.y += ui.paragraph(desc, BODY, x, c.y, w, ui.th.ink2) + 4.;
-        }
-        c.y += 8.;
+    fn error(&self, ui: &mut Ui, c: &mut Col) {
         if let Some(e) = &self.data.error {
             let text = format!("{} {e}", tr("The change could not be saved:", "No se pudo guardar el cambio:"));
-            c.y += ui.info(x, c.y, w, Tone::Bad, &text) + 8.;
-        }
-    }
-    fn section(ui: &mut Ui, c: &mut Col, title: &str) {
-        let (x, w) = (c.x, c.w);
-        c.y += 10.;
-        ui.heading(title, HEADING, x, c.y + 10., w);
-        c.y += 28.;
-    }
-
-    fn module(&mut self, ui: &mut Ui, c: &mut Col, i: usize) {
-        let info = &ALL[i];
-        let page = pages::of(info.key);
-        self.title(ui, c, info.title, page.map_or("", |p| t(p.desc)));
-        let on = self.data.enabled(i);
-        let label = format!("{} {}", tr("Enable", "Activar"), info.title);
-        if Self::switch_card(ui, id_of(3, i), c, page.map(|p| p.icon), &label, "", (on, self.data.policies[i].is_some())) {
-            self.data.set_enabled(i, !on);
-        }
-        let Some(page) = page else { return };
-        for f in page.fields {
-            if !self.data.visible(i, f) {
-                continue;
-            }
-            if matches!(f.kind, Kind::Heading) {
-                Self::section(ui, c, t(f.title));
-                continue;
-            }
-            ui.scope((i, f.key), |ui| self.field(ui, c, i, page, f));
+            c.y += ui.info(c.x, c.y, c.w, Tone::Bad, &text) + 8.;
         }
     }
 
-    fn field(&mut self, ui: &mut Ui, c: &mut Col, i: usize, page: &'static Page, f: &'static Field) {
-        let (x, w) = (c.x, c.w);
-        let id = ui.id("control");
-        let doc = self.data.docs[i].clone();
-        let p = Props(&doc);
-        let (title, desc) = (t(f.title), t(f.desc));
-        if let Kind::Apps = f.kind {
-            let value = match &self.pending {
-                Some((m, g, text)) if *m == i && g.key == f.key => text.clone(),
-                _ => p.str(f.key).unwrap_or("").replace("\r\n", "\n").replace('\r', "\n"),
-            };
-            let head = 34. + ui.paragraph_height(desc, CAPTION, w - 32.);
-            let r = rect(x, c.y, w, head + 108.);
-            ui.card(r);
-            ui.say(title, BODY, r.x + PAD, r.y + 20., w - 32., ui.th.ink);
-            ui.paragraph(desc, CAPTION, r.x + PAD, r.y + 32., w - 32., ui.th.ink2);
-            ui.label = (title.to_string(), desc.to_string());
-            let at = rect(r.x + PAD, r.y + head + 4., w - 2. * PAD, 92.);
-            self.typed(ui.text_box(id, at, &value, BoxOpts { lines: true, ..Default::default() }), i, f);
-            c.y += r.h + 4.;
-            return;
-        }
-        if let Kind::Set(options) = f.kind {
-            if let Some(v) = Self::set(ui, c, title, p.str(f.key).unwrap_or("ALL"), options) {
-                self.data.save(page, f.key, json!(v));
-            }
-            return;
-        }
-        let control = match &f.kind {
-            Kind::Switch(_) => 40.,
-            Kind::Number { .. } => 110.,
-            Kind::Slider { .. } => 240.,
-            Kind::Choice { options, .. } => ui.dropdown_width(&options.iter().map(|o| t(*o)).collect::<Vec<_>>()),
-            Kind::Names { options, .. } => ui.dropdown_width(options),
-            Kind::Words { options, .. } => ui.dropdown_width(&options.iter().map(|o| t(o.1)).collect::<Vec<_>>()),
-            Kind::Size { .. } => 240.,
-            Kind::Color { alpha, .. } => Ui::color_width(*alpha),
-            Kind::Keys(default) => {
-                let h = p.hotkey(f.key, *default);
-                ui.hotkey_width(h).max(150.)
-            }
-            Kind::Text => 240.,
-            Kind::Open(_) => 120.,
-            Kind::Heading | Kind::Apps | Kind::Set(_) => 0.,
-        };
-        let row = Row { icon: None, title, desc, control, enabled: true };
-        let r = rect(x, c.y, w, ui.row_height(w, &row, 52.));
-        ui.card(r);
-        let at = ui.row(r, &row);
-        c.y += r.h + 4.;
-        let new = match &f.kind {
-            Kind::Switch(default) => {
-                let v = p.bool(f.key, *default);
-                ui.toggle(id, at.right(), at.cy(), v, true).then(|| json!(!v))
-            }
-            Kind::Number { default, min, max } => {
-                let v = p.int(f.key, *default, *min..=*max);
-                let step = if *max >= 5000 { 100. } else if *max >= 1000 { 10. } else { 1. };
-                ui.number(id, at, v as f64, Span { min: *min as f64, max: *max as f64, step }, true).map(|v| json!(v.round() as i64))
-            }
-            Kind::Slider { default, min, max, step } => {
-                let v = (p.float(f.key, *default as f32) as f64).clamp(*min, *max);
-                let v = (v * 100.).round() / 100.;
-                ui.say(&v.to_string(), CAPTION, at.x, at.cy(), 36., ui.th.ink2);
-                let rail = rect(at.x + 40., at.y, at.w - 40., at.h);
-                ui.slider(id, rail, v, Span { min: *min, max: *max, step: *step }, true).map(|v| if step.fract() == 0. { json!(v.round() as i64) } else { json!((v * 100.).round() / 100.) })
-            }
-            Kind::Choice { default, options } => {
-                let names: Vec<&str> = options.iter().map(|o| t(*o)).collect();
-                let v = p.int(f.key, *default, 0..=names.len() as i32 - 1);
-                ui.dropdown(id, at, &names, Some(v as usize), true).map(|n| json!(n))
-            }
-            Kind::Names { default, options } => {
-                let v = p.str(f.key).unwrap_or(default);
-                ui.dropdown(id, at, options, options.iter().position(|o| *o == v), true).map(|n| json!(options[n]))
-            }
-            Kind::Words { default, options } => {
-                let names: Vec<&str> = options.iter().map(|o| t(o.1)).collect();
-                let v = p.str(f.key).unwrap_or(default);
-                ui.dropdown(id, at, &names, options.iter().position(|o| o.0.eq_ignore_ascii_case(v)), true).map(|n| json!(options[n].0))
-            }
-            Kind::Size { width, height } => {
-                let side = |k: &str, d: i32| doc["properties"][f.key][k].as_i64().map_or(d, |v| v as i32);
-                let mut size = [side("width", *width), side("height", *height)];
-                let mut changed = false;
-                for (n, (v, name)) in size.iter_mut().zip([tr("Width", "Ancho"), tr("Height", "Alto")]).enumerate() {
-                    let r = rect(at.x + n as f32 * 122., at.y, 118., at.h);
-                    ui.label = (name.to_string(), title.to_string());
-                    if let Some(new) = ui.number(ui.id(name), r, *v as f64, Span { min: 160., max: 16384., step: 10. }, true) {
-                        (*v, changed) = (new.round() as i32, true);
-                    }
-                }
-                changed.then(|| json!({"width": size[0], "height": size[1]}))
-            }
-            Kind::Color { default, alpha } => {
-                let v = p.color(f.key, default);
-                ui.color(id, at, v, *alpha, true).map(|c| json!(hex(c, *alpha)))
-            }
-            Kind::Keys(default) => {
-                let v = p.hotkey(f.key, *default);
-                let data = &self.data;
-                ui.hotkey(id, at, v, *default, true, &|h| data.clash(h, i, f.key)).map(model::hotkey)
-            }
-            Kind::Text => {
-                let value = p.str(f.key).unwrap_or("").to_string();
-                let typed = ui.text_box(id, at, &value, BoxOpts { mono: true, ..Default::default() });
-                self.typed(typed, i, f);
-                None
-            }
-            Kind::Open(which) => {
-                if ui.button(id, at, tr("Open", "Abrir"), None, crate::ui::widgets::Kind::Standard, true) {
-                    open_window(*which, &self.data.store.root, self.data.private, self.host);
-                }
-                None
-            }
-            Kind::Heading | Kind::Apps | Kind::Set(_) => None,
-        };
-        if let Some(v) = new {
-            self.data.save(page, f.key, v);
+    fn heading(&self) -> &'static str {
+        match self.page {
+            Page::Home => res("DashboardTitle.Text"),
+            Page::General => res("Shell_General.Content"),
+            Page::Module(i) => catalog::name(i),
+            Page::Mouse => res("MouseUtils.ModuleTitle"),
+            Page::Performance => tr("Performance", "Rendimiento"),
+            Page::Search => res("SearchResults_Title.ModuleTitle"),
         }
     }
-
-    /// A card of options that can be on or off each. Returns the new value.
-    fn set(ui: &mut Ui, c: &mut Col, title: &str, value: &str, options: &[(&str, pages::Text)]) -> Option<String> {
-        let words: Vec<&str> = value.split(',').map(str::trim).collect();
-        let all = words.iter().any(|w| w.eq_ignore_ascii_case("ALL"));
-        let mut chosen: Vec<bool> = options.iter().map(|o| all || words.iter().any(|w| w.eq_ignore_ascii_case(o.0))).collect();
-        let (x, w) = (c.x, c.w);
-        let columns = ((w - 2. * PAD) / 190.).floor().max(1.) as usize;
-        let cell = (w - 2. * PAD - (columns - 1) as f32 * 6.) / columns as f32;
-        let r = rect(x, c.y, w, 52. + options.len().div_ceil(columns) as f32 * (ROW + 6.) + 6.);
-        ui.card(r);
-        ui.say(title, BODY, r.x + PAD, r.y + 24., w - 280., ui.th.ink);
-        ui.label = Default::default();
-        let mut changed = false;
-        for (n, (label, on)) in [(tr("All", "Todos"), true), (tr("None", "Ninguno"), false)].into_iter().enumerate() {
-            if ui.button(ui.id(label), rect(r.right() - PAD - 196. + n as f32 * 100., r.y + 8., 96., ROW), label, None, crate::ui::widgets::Kind::Standard, true) {
-                chosen.iter_mut().for_each(|c| *c = on);
-                changed = true;
-            }
-        }
-        for (i, o) in options.iter().enumerate() {
-            let at = rect(r.x + PAD + (i % columns) as f32 * (cell + 6.), r.y + 46. + (i / columns) as f32 * (ROW + 6.), cell, ROW);
-            let kind = if chosen[i] { crate::ui::widgets::Kind::Accent } else { crate::ui::widgets::Kind::Standard };
-            if ui.button(ui.id(o.0), at, t(o.1), chosen[i].then_some('\u{E73E}'), kind, true) {
-                chosen[i] = !chosen[i];
-                changed = true;
-            }
-        }
-        c.y += r.h + 4.;
-        changed.then(|| {
-            if chosen.iter().all(|c| *c) {
-                return "ALL".into();
-            }
-            options.iter().zip(&chosen).filter(|(_, on)| **on).map(|(o, _)| o.0).collect::<Vec<_>>().join(",")
-        })
-    }
-
-    /// Saved when the box is left, so half-typed text never takes effect.
-    fn typed(&mut self, typed: Typed, i: usize, f: &'static Field) {
-        match typed {
-            Typed::No => {}
-            Typed::Changed(s) => self.pending = Some((i, f, s)),
-            Typed::Done(s) => {
-                self.pending = Some((i, f, s));
-                self.flush();
-            }
-        }
-    }
-}
-
-fn hex(c: Argb, alpha: bool) -> String {
-    if alpha { format!("#{:02X}{:02X}{:02X}{:02X}", c.a, c.r, c.g, c.b) } else { format!("#{:02X}{:02X}{:02X}", c.r, c.g, c.b) }
 }
 
 impl View for Settings {
     fn view(&mut self, ui: &mut Ui) {
+        let mode = host::mode_of(&self.data.general);
+        if mode != self.mode {
+            (self.mode, ui.th) = (mode, Theme::load(mode));
+        }
         let (w, h) = ui.size;
-        let side = if w < NARROW { 56. } else { SIDE };
-        logo(ui, 20., 24., window::CAPTION / 2.);
-        ui.say("ToysRust", STRONG, 42., window::CAPTION / 2., 200., ui.th.ink);
-        self.navigation(ui, side);
-        let panel = rect(side, window::CAPTION, w - side - 8., h - window::CAPTION - 8.);
-        ui.card(panel);
-        ui.scroll_area(id_of(1, "page"), panel.inset(1., 1.), |ui, top| {
-            let cw = (panel.w - 48.).min(760.);
-            let mut c = Col { x: panel.x + 24., y: top + 16., w: cw };
+        let narrow = w < shell::NARROW;
+        let side = if narrow { 0. } else { shell::PANE };
+        if !narrow {
+            self.navigation(ui, rect(0., window::CAPTION, side, h - window::CAPTION - 4.));
+        }
+        let title = self.heading();
+        ui.label = Default::default();
+        let area = rect(side, window::CAPTION + 56., w - side, h - window::CAPTION - 56.);
+        let cw = (area.w - 40.).min(1000.);
+        let x = area.x + (area.w - cw) / 2.;
+        ui.heading(title, Style { size: 28., ..TITLE }, x, window::CAPTION + 26., cw);
+        // Pages keep their own state, such as which popups are open.
+        ui.scroll_area(id_of(1, "page"), area, |ui, top| {
+            let mut c = Col { x, y: top + 4., w: cw, inside: false };
             match self.page {
-                0 => self.general(ui, &mut c),
-                n if n <= ALL.len() => self.module(ui, &mut c, n - 1),
-                _ => {
-                    self.title(ui, &mut c, tr("Performance", "Rendimiento"), tr("What the resident part of ToysRust is using right now.", "Lo que está usando ahora mismo la parte residente de ToysRust."));
+                Page::Home => self.home(ui, &mut c),
+                Page::General => self.general(ui, &mut c),
+                Page::Module(i) => self.module(ui, &mut c, top, i),
+                Page::Mouse => self.mouse(ui, &mut c, top),
+                Page::Performance => {
+                    let desc = tr("What the resident part of ToysRust is using right now.", "Lo que está usando ahora mismo la parte residente de ToysRust.");
+                    cards::intro(ui, &mut c, None, desc, &[]);
                     c.y = self.monitor.page(ui, self.host, c.x, c.y, c.w);
                 }
+                Page::Search => self.results(ui, &mut c),
             }
             c.y + 24.
         });
+        self.title_bar(ui, narrow);
         ui.caption_buttons();
     }
 
@@ -509,7 +272,7 @@ impl View for Settings {
                 self.data.reload();
                 self.host_page.picked();
             }
-            Notice::SystemColors => ui.th = Theme::load(Mode::System),
+            Notice::SystemColors => ui.th = Theme::load(self.mode),
             Notice::Message(_) | Notice::Moved => {}
         }
     }
@@ -628,8 +391,8 @@ pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND)
     let options = window::Options {
         class: class_of(which, private),
         title: tr("ToysRust settings", "Ajustes de ToysRust").into(),
-        size: (1000., 680.),
-        min: (560., 420.),
+        size: (1200., 800.),
+        min: (480., 480.),
         icon,
         flyout: None::<RECT>,
         hidden: false,
@@ -638,6 +401,7 @@ pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND)
     };
     let zones = matches!(which, Window::Zones).then(|| crate::modules::fancy_zones::editor::Editor::new(&root));
     let data = Data::new(root, private);
+    let mode = if let Window::Settings = which { host::mode_of(&data.general) } else { Mode::System };
     let (options, view): (_, Box<dyn View>) = match which {
         Window::Settings => {
             let mut view = Settings::new(data, host);
@@ -661,7 +425,7 @@ pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND)
             (window::Options { title, size: SIZE, min: MIN_SIZE, ..options }, Box::new(zones.unwrap()))
         }
     };
-    window::run(options, Theme::load(Mode::System), view)
+    window::run(options, Theme::load(mode), view)
 }
 
 /// Our icon, `size` wide.
@@ -675,7 +439,7 @@ pub fn logo(ui: &mut Ui, size: f32, cx: f32, cy: f32) {
             let drawn = unsafe { DrawIconEx(canvas.dc, 0, 0, icon, PIXELS, PIXELS, 0, None, DI_NORMAL) };
             let _ = unsafe { DestroyIcon(icon) };
             drawn.ok()?;
-            Some(Image { size: PIXELS as u32, pixels: std::rc::Rc::new(canvas.pixels().to_vec()) })
+            Some(Image { size: (PIXELS as u32, PIXELS as u32), pixels: std::rc::Rc::new(canvas.pixels().to_vec()) })
         })
         .clone()
     });

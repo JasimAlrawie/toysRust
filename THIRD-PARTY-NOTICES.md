@@ -32,3 +32,9 @@ The texts in `assets/strings` are those of Microsoft PowerToys and its official 
 from its repository (English) and from the resource files of PowerToys 0.103 (the other languages,
 and the texts of its windows). Copyright (c) Microsoft Corporation. They are part of PowerToys and
 are used under the MIT License above.
+
+## PowerToys' pictures
+
+The icons in `assets/icons` are those of the settings window of Microsoft PowerToys, and the ones in
+`assets/modules` are its pictures of the utilities, made smaller. Copyright (c) Microsoft
+Corporation, used under the MIT License above.

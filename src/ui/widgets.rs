@@ -736,8 +736,23 @@ impl Ui {
         self.say(s, st, x, cy, max_w, self.th.ink);
     }
     pub fn card(&mut self, r: Rect) {
-        self.fill(r, 7., self.th.card);
-        self.stroke(r, 7., self.th.line, 1.);
+        self.fill(r, 4., self.th.card);
+        self.stroke(r, 4., self.th.card_line, 1.);
+    }
+    /// A box to tick with its text at the right. Returns true when the user flips it.
+    pub fn checkbox(&mut self, id: Id, x: f32, cy: f32, on: bool, enabled: bool) -> bool {
+        let r = rect(x, cy - 10., 20., 20.);
+        let st = self.node(id, r.inset(-4., -6.), Role::Toggle(on), "", enabled, 0);
+        let (dim, th) = (self.dim(enabled), self.th.clone());
+        if on {
+            self.fill(r, 4., th.accent.alpha(if st.hover { 0.9 * dim } else { dim }));
+            self.icon('\u{E73E}', 12., r.cx(), r.cy(), th.on_accent.alpha(dim));
+        } else {
+            self.fill(r, 4., if st.hover { th.control_hover } else { th.control }.alpha(dim));
+            self.stroke(r, 4., th.strong_line.alpha(dim), 1.);
+        }
+        self.ring(st, r, 4.);
+        self.clicked(id)
     }
     fn row_text_width(w: f32, row: &Row) -> (f32, bool) {
         let beside = w - TEXT_X - PAD - row.control - if row.control > 0. { 16. } else { 0. };
