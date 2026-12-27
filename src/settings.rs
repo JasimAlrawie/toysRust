@@ -69,7 +69,7 @@ impl Props<'_> {
     }
     /// One application per line, upper-cased as the matcher expects.
     pub fn excluded_apps(&self) -> Vec<String> {
-        self.apps(&["excluded_apps", "excluded-apps", "fancyzones_excluded_apps"])
+        self.apps(&["excluded_apps", "excluded-apps", "fancyzones_excluded_apps", "disabled_apps"])
     }
     pub fn apps(&self, keys: &[&str]) -> Vec<String> {
         let raw = keys.iter().find_map(|k| self.str(k)).unwrap_or("");

@@ -20,6 +20,8 @@ mod light_switch;
 mod text_extractor;
 mod keyboard_manager;
 mod quick_accent;
+mod ruler;
+mod shortcut_guide;
 
 /// What a module gets at creation. Timer ids and hook bits are derived from `index`.
 #[derive(Clone)]
@@ -159,6 +161,20 @@ pub const ALL: &[Info] = &[
     },
     Info { key: keyboard_manager::KEY, title: "Keyboard Manager", default_on: false, create: |cx| Box::new(keyboard_manager::KeyboardManager::new(cx)), signals: &[] },
     Info { key: quick_accent::KEY, title: "Quick Accent", default_on: false, create: |cx| Box::new(quick_accent::QuickAccent::new(cx)), signals: &[] },
+    Info {
+        key: "Measure Tool",
+        title: "Screen Ruler",
+        default_on: true,
+        create: |cx| Box::new(ruler::Ruler::new(cx)),
+        signals: &["MeasureToolEvent-3d46745f-09b3-4671-a577-236be7abd199"],
+    },
+    Info {
+        key: "Shortcut Guide",
+        title: "Shortcut Guide",
+        default_on: true,
+        create: |cx| Box::new(shortcut_guide::ShortcutGuide::new(cx)),
+        signals: &["ShortcutGuide-TriggerEvent-d4275ad3-2531-4d19-9252-c0becbd9b496", "ShortcutGuide-WinKeyHoldEvent-b5eb7614-d1c4-49d7-9813-ab277aabdd80"],
+    },
 ];
 
 pub fn index_of(key: &str) -> usize {

@@ -7,7 +7,7 @@ use windows::{
         Foundation::*,
         Graphics::Gdi::*,
         System::{DataExchange::*, LibraryLoader::GetModuleHandleW, Memory::*, SystemInformation::GetTickCount64, Threading::*},
-        UI::{Accessibility::*, Input::{KeyboardAndMouse::*, *}, Shell::*, WindowsAndMessaging::*},
+        UI::{Accessibility::*, Controls::WM_MOUSELEAVE, HiDpi::*, Input::{KeyboardAndMouse::*, *}, Shell::*, WindowsAndMessaging::*},
     },
     core::*,
 };
@@ -15,6 +15,7 @@ use windows::{
 pub const WM_TRAY: u32 = WM_APP + 1;
 pub const CLASS_HOST: PCWSTR = w!("ToysRust.Host");
 pub const CLASS_OVERLAY: PCWSTR = w!("ToysRust.Overlay");
+pub const CLASS_PANEL: PCWSTR = w!("ToysRust.Panel");
 /// Marks input we inject, so our own hook ignores it (same value PowerToys uses).
 pub const INJECTED_TAG: usize = 0x110;
 
@@ -28,6 +29,8 @@ pub enum Event {
     Win { event: u32, hwnd: HWND, object: i32, child: i32 },
     Timer(usize),
     Repaint(HWND),
+    /// Mouse, keyboard, focus and close messages of a window made with `create_panel`.
+    Panel { hwnd: HWND, msg: u32, wp: usize, lp: isize },
     SessionLock(bool),
     PowerResume,
     /// The light or dark theme changed.
@@ -125,6 +128,9 @@ pub fn set_remap(module: usize, filter: Option<Rc<dyn KeyRemap>>) {
 /// Not borrowed while they run, so they can send keys.
 fn any_remap(mut hides: impl FnMut(&dyn KeyRemap) -> bool) -> bool {
     (0..).map_while(|i| REMAPS.with_borrow(|f| f.get(i).map(|(_, f)| f.clone()))).any(|f| hides(&*f))
+}
+pub fn binds() -> Vec<Bind> {
+    BINDS.with_borrow(Clone::clone)
 }
 pub fn watch_keys(on: bool) {
     WATCH_KEYS.set(on);
@@ -237,12 +243,11 @@ unsafe extern "system" fn keyboard_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LR
             if !repeated || b.repeat {
                 push(Event::Hotkey { module: b.module, id: b.id });
             }
-            // Without another key between Win down and Win up, Windows would open Start.
-            let dummy = INPUT {
-                r#type: INPUT_KEYBOARD,
-                Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(0xFF), dwFlags: KEYEVENTF_KEYUP, dwExtraInfo: INJECTED_TAG, ..Default::default() } },
-            };
-            unsafe { SendInput(&[dummy], size_of::<INPUT>() as i32) };
+            if WATCH_KEYS.get() || KEY_WATCHERS.get() != 0 {
+                // A shortcut was typed: whoever waits for a lone key must know.
+                push(Event::Key { vk, down });
+            }
+            mask_win_key();
             return LRESULT(1);
         }
     }
@@ -261,6 +266,11 @@ pub fn send_tagged(keys: &[KEYBDINPUT]) {
     if !inputs.is_empty() {
         unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) };
     }
+}
+/// Without another key between Win down and Win up, Windows would open Start.
+pub fn mask_win_key() {
+    let ki = KEYBDINPUT { wVk: VIRTUAL_KEY(0xFF), dwFlags: KEYEVENTF_KEYUP, dwExtraInfo: INJECTED_TAG, ..Default::default() };
+    unsafe { SendInput(&[INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki } }], size_of::<INPUT>() as i32) };
 }
 
 /// Hands a swallowed arrow or digit back to Windows. The modifiers are still held by the user.
@@ -463,11 +473,34 @@ unsafe extern "system" fn overlay_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPA
     }
 }
 
+unsafe extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    match msg {
+        WM_ERASEBKGND => return LRESULT(1),
+        WM_PAINT => {
+            let _ = unsafe { ValidateRect(Some(hwnd), None) };
+            push(Event::Repaint(hwnd));
+        }
+        WM_SETCURSOR if lp.0 as u32 & 0xFFFF == HTCLIENT => {
+            unsafe { SetCursor(Some(HCURSOR(GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut c_void))) };
+            return LRESULT(1);
+        }
+        WM_MOUSEFIRST..=WM_MOUSELAST | WM_MOUSELEAVE | WM_KEYDOWN | WM_CHAR | WM_ACTIVATE | WM_CAPTURECHANGED | WM_CLOSE => {
+            if msg == WM_MOUSEMOVE {
+                let mut ask = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: hwnd, dwHoverTime: 0 };
+                let _ = unsafe { TrackMouseEvent(&mut ask) };
+            }
+            push(Event::Panel { hwnd, msg, wp: wp.0, lp: lp.0 });
+        }
+        _ => return unsafe { DefWindowProcW(hwnd, msg, wp, lp) },
+    }
+    LRESULT(0)
+}
+
 /// Registers the classes and creates the hidden host window. It is a normal top-level window, not a
 /// message-only one, because those do not get the taskbar and power broadcasts.
 pub fn create_host() -> Result<HWND> {
     unsafe {
-        for (name, proc) in [(CLASS_HOST, host_proc as unsafe extern "system" fn(_, _, _, _) -> _), (CLASS_OVERLAY, overlay_proc)] {
+        for (name, proc) in [(CLASS_HOST, host_proc as unsafe extern "system" fn(_, _, _, _) -> _), (CLASS_OVERLAY, overlay_proc), (CLASS_PANEL, panel_proc)] {
             let wc = WNDCLASSW { lpfnWndProc: Some(proc), hInstance: instance(), lpszClassName: name, hCursor: LoadCursorW(None, IDC_ARROW)?, ..Default::default() };
             if RegisterClassW(&wc) == 0 {
                 return Err(Error::from_thread());
@@ -496,13 +529,27 @@ pub fn create_overlay(ex: WINDOW_EX_STYLE, r: RECT) -> Result<HWND> {
     unsafe { CreateWindowExW(ex, CLASS_OVERLAY, w!(""), WS_POPUP, r.left, r.top, r.right - r.left, r.bottom - r.top, None, None, Some(instance()), None) }
 }
 
+/// Popup that takes mouse and keyboard and reports them as `Event::Panel`. The pointer is hidden over it
+/// until `panel_cursor` chooses one.
+pub fn create_panel(ex: WINDOW_EX_STYLE, r: RECT) -> Result<HWND> {
+    unsafe { CreateWindowExW(ex | WS_EX_TOOLWINDOW, CLASS_PANEL, w!(""), WS_POPUP, r.left, r.top, r.right - r.left, r.bottom - r.top, None, None, Some(instance()), None) }
+}
+/// Such as `IDC_ARROW`, or None to hide the pointer.
+pub fn panel_cursor(hwnd: HWND, name: Option<PCWSTR>) {
+    unsafe {
+        let cursor = name.and_then(|n| LoadCursorW(None, n).ok());
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, cursor.map_or(0, |c| c.0 as isize));
+        SetCursor(cursor);
+    }
+}
+
 pub fn window_text(hwnd: HWND) -> String {
     let mut buf = [0u16; 255];
     let n = unsafe { GetWindowTextW(hwnd, &mut buf) };
     String::from_utf16_lossy(&buf[..n.max(0) as usize])
 }
 
-fn path_of_pid(pid: u32) -> String {
+pub fn path_of_pid(pid: u32) -> String {
     unsafe {
         let Ok(process) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return String::new() };
         let mut buf = [0u16; 1024];
@@ -561,6 +608,45 @@ pub fn monitors() -> Vec<(HMONITOR, MONITORINFO)> {
     let mut found: Vec<(HMONITOR, MONITORINFO)> = vec![];
     let _ = unsafe { EnumDisplayMonitors(None, None, Some(collect), LPARAM(&mut found as *mut _ as isize)) };
     found
+}
+#[derive(Clone, Copy)]
+pub struct Monitor {
+    pub handle: HMONITOR,
+    pub area: RECT,
+    /// Without the taskbar.
+    pub work: RECT,
+    pub primary: bool,
+    /// 1.0 at 96 dpi.
+    pub scale: f32,
+    pub device: [u16; 32],
+}
+impl Monitor {
+    pub fn new(handle: HMONITOR) -> Self {
+        let mut mi = MONITORINFOEXW::default();
+        mi.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+        let (mut dpi, mut same) = (96, 96);
+        unsafe {
+            let _ = GetMonitorInfoW(handle, &mut mi as *mut _ as *mut MONITORINFO);
+            let _ = GetDpiForMonitor(handle, MDT_EFFECTIVE_DPI, &mut dpi, &mut same);
+        }
+        let i = mi.monitorInfo;
+        Self { handle, area: i.rcMonitor, work: i.rcWork, primary: i.dwFlags & MONITORINFOF_PRIMARY != 0, scale: dpi as f32 / 96., device: mi.szDevice }
+    }
+    pub fn at(pt: POINT) -> Self {
+        Self::new(unsafe { MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST) })
+    }
+    pub fn all() -> Vec<Self> {
+        unsafe extern "system" fn collect(m: HMONITOR, _: HDC, _: *mut RECT, lp: LPARAM) -> BOOL {
+            unsafe { &mut *(lp.0 as *mut Vec<Monitor>) }.push(Monitor::new(m));
+            BOOL(1)
+        }
+        let mut found: Vec<Self> = vec![];
+        let _ = unsafe { EnumDisplayMonitors(None, None, Some(collect), LPARAM(&mut found as *mut _ as isize)) };
+        found
+    }
+}
+pub fn inside(r: &RECT, p: POINT) -> bool {
+    (r.left..r.right).contains(&p.x) && (r.top..r.bottom).contains(&p.y)
 }
 
 pub fn monitor_rect(pt: POINT) -> RECT {
