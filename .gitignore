@@ -3,3 +3,5 @@
 /oracle/obj
 # Reference clone of microsoft/PowerToys (see README)
 /PowerToys
+# Copies used while several branches are developed at once
+/.worktrees
