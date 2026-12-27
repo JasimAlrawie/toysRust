@@ -17,11 +17,11 @@ thread_local!(static WINDOWS: RefCell<Vec<Entry>> = const { RefCell::new(Vec::ne
 
 unsafe extern "system" fn window_proc(w: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if msg == WM_NCDESTROY {
-        let left = WINDOWS.with_borrow_mut(|list| {
+        let last = WINDOWS.with_borrow_mut(|list| {
             let gone = list.extract_if(.., |e| e.0 == w).next();
-            (gone, list.is_empty())
+            gone.is_some() && list.is_empty()
         });
-        if left.1 {
+        if last {
             unsafe { PostQuitMessage(0) };
         }
     }
@@ -30,8 +30,8 @@ unsafe extern "system" fn window_proc(w: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
     handled.map_or_else(|| unsafe { DefWindowProcW(w, msg, wp, lp) }, LRESULT)
 }
 
-/// Creates a hidden window. `r` is the whole window, in screen pixels.
-pub fn create(title: &str, style: WINDOW_STYLE, ex: WINDOW_EX_STYLE, r: RECT) -> Result<HWND> {
+/// Creates a hidden window. `at` and `size` are those of the whole window, in screen pixels.
+pub fn create(title: &str, style: WINDOW_STYLE, ex: WINDOW_EX_STYLE, at: (i32, i32), size: (i32, i32)) -> Result<HWND> {
     const CLASS: PCWSTR = w!("ToysRust.Window");
     static REGISTER: Once = Once::new();
     REGISTER.call_once(|| unsafe {
@@ -47,7 +47,7 @@ pub fn create(title: &str, style: WINDOW_STYLE, ex: WINDOW_EX_STYLE, r: RECT) ->
         });
     });
     let title = sys::wide(title);
-    unsafe { CreateWindowExW(ex, CLASS, PCWSTR(title.as_ptr()), style, r.left, r.top, r.right - r.left, r.bottom - r.top, None, None, Some(sys::instance()), None) }
+    unsafe { CreateWindowExW(ex, CLASS, PCWSTR(title.as_ptr()), style, at.0, at.1, size.0, size.1, None, None, Some(sys::instance()), None) }
 }
 pub fn handle(w: HWND, h: impl Handler + 'static) {
     WINDOWS.with_borrow_mut(|list| list.push((w, Rc::new(RefCell::new(h)))));
@@ -99,9 +99,8 @@ impl Worker {
         }
     }
     /// Gives the thread a moment to undo what it did to other programs.
-    pub fn wait(&self) {
-        let start = Instant::now();
-        while self.alive() && start.elapsed() < Duration::from_secs(2) {
+    pub fn wait(&self, end: Instant) {
+        while self.alive() && Instant::now() < end {
             std::thread::sleep(Duration::from_millis(5));
         }
     }

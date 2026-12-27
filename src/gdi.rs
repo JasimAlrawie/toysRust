@@ -46,6 +46,12 @@ impl Canvas {
             std::slice::from_raw_parts(self.bits, (self.w * self.h) as usize)
         }
     }
+    pub fn pixels_mut(&mut self) -> &mut [u32] {
+        unsafe {
+            let _ = GdiFlush();
+            std::slice::from_raw_parts_mut(self.bits, (self.w * self.h) as usize)
+        }
+    }
     pub fn copy_to(&self, dc: HDC, x: i32, y: i32) {
         let _ = unsafe { BitBlt(dc, x, y, self.w, self.h, Some(self.dc), 0, 0, SRCCOPY) };
     }

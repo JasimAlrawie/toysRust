@@ -183,7 +183,8 @@ impl Overlay {
         }
         self.redraw();
     }
-    fn close(&self) {
+    fn close(&mut self) {
+        self.end_drag();
         let _ = unsafe { DestroyWindow(self.w) };
     }
     fn cursor(&self) -> POINT {
@@ -351,9 +352,6 @@ impl window::Handler for Overlay {
                 }
             }
             WM_CLOSE | WM_DISPLAYCHANGE => self.close(),
-            WM_DESTROY => {
-                self.end_drag();
-            }
             // Always as big as the screens, whatever their scales are.
             WM_DPICHANGED => {}
             _ => return None,
@@ -376,7 +374,7 @@ fn show(link: window::Link, o: Options) -> Result<()> {
     monitors.iter_mut().for_each(|r| *r = RECT { left: r.left - x, top: r.top - y, right: r.right - x, bottom: r.bottom - y });
     let screen = Canvas::new(width, height)?;
     let captured = screen.grab(x, y);
-    let w = window::create("Text Extractor", WS_POPUP, WS_EX_TOPMOST | WS_EX_TOOLWINDOW, RECT { left: x, top: y, right: x + width, bottom: y + height })?;
+    let w = window::create("Text Extractor", WS_POPUP, WS_EX_TOPMOST | WS_EX_TOOLWINDOW, (x, y), (width, height))?;
     let mut overlay = Overlay::new(w, screen, monitors, o)?;
     if !captured {
         overlay.message = Some(tr("Text Extractor could not capture this display.", "No se ha podido capturar la pantalla."));
