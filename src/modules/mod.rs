@@ -5,6 +5,7 @@ mod always_on_top;
 mod awake;
 mod color_picker;
 mod crosshairs;
+mod fancy_zones;
 mod find_my_mouse;
 mod highlighter;
 
@@ -70,6 +71,13 @@ pub const ALL: &[Info] = &[
         default_on: true,
         create: |cx| Box::new(color_picker::ColorPicker::new(cx)),
         signals: &["ShowColorPickerEvent-8c46be2a-3e05-4186-b56b-4ae986ef2525"],
+    },
+    Info {
+        key: "FancyZones",
+        title: "FancyZones",
+        default_on: true,
+        create: |cx| Box::new(fancy_zones::FancyZones::new(cx)),
+        signals: &["FancyZones-ToggleEditorEvent-1e174338-06a3-472b-874d-073b21c62f14"],
     },
     Info {
         key: "FindMyMouse",
