@@ -13,4 +13,6 @@ pub mod comp;
 #[cfg(windows)]
 pub mod modules;
 #[cfg(windows)]
+pub mod rename;
+#[cfg(windows)]
 pub mod sys;
