@@ -1,0 +1,168 @@
+use super::*;
+use crate::ui::hotkey::describe;
+use std::fs;
+
+fn temp(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("toysrust-ui-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn start(view: &mut Settings, size: (f32, f32)) -> Ui {
+    let mut ui = Ui::new(Theme::plain(true, Argb::rgb(0x4CC2FF))).unwrap();
+    (ui.size, ui.motion, ui.now, ui.clipboard) = (size, false, 1000., Clipboard::Local(String::new()));
+    ui.pass(view);
+    ui
+}
+
+fn click(ui: &mut Ui, view: &mut Settings, name: &str) {
+    let found = ui.nodes.iter().find(|n| n.name == name);
+    let id = found.unwrap_or_else(|| panic!("{name}: {:?}", ui.nodes.iter().map(|n| &n.name).collect::<Vec<_>>())).id;
+    ui.click(view, id);
+    ui.pass(view);
+}
+
+#[test]
+fn switches_write_powertoys_files_and_keep_what_they_do_not_know() {
+    let root = temp("write");
+    fs::write(root.join("settings.json"), r#"{"theme":"dark","enabled":{"Peek":true}}"#).unwrap();
+    fs::create_dir_all(root.join("AlwaysOnTop")).unwrap();
+    let module = root.join("AlwaysOnTop").join("settings.json");
+    fs::write(&module, r#"{"name":"AlwaysOnTop","version":"9","properties":{"frame-enabled":{"value":true},"other":1}}"#).unwrap();
+    let mut view = Settings::new(Data::new(root.clone()));
+    view.page = 1;
+    // Tall enough for every row to be on screen.
+    let mut ui = start(&mut view, (1000., 4000.));
+    click(&mut ui, &mut view, &format!("{} Always On Top", tr("Enable", "Activar")));
+    click(&mut ui, &mut view, tr("Frame around pinned windows", "Marco alrededor de las ventanas fijadas"));
+    click(&mut ui, &mut view, tr("Play a sound", "Reproducir un sonido"));
+    let general = Store::read(&root.join("settings.json")).unwrap();
+    assert_eq!(general, json!({"theme": "dark", "enabled": {"Peek": true, "AlwaysOnTop": false}}));
+    let doc = Store::read(&module).unwrap();
+    assert_eq!(doc, json!({"name": "AlwaysOnTop", "version": "9", "properties": {"frame-enabled": {"value": false}, "other": 1, "sound-enabled": {"value": false}}}));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn every_page_lays_out_without_cut_texts() {
+    let root = temp("layout");
+    let mut view = Settings::new(Data::new(root.clone()));
+    for page in 0..=ALL.len() {
+        view.page = page;
+        for size in [(1000., 4000.), (600., 4000.)] {
+            let ui = start(&mut view, size);
+            assert!(ui.cut.is_empty(), "page {page} at {size:?}: {:?}", ui.cut);
+        }
+    }
+    assert!(!root.join("settings.json").exists(), "looking writes nothing");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn pages_belong_to_modules_and_their_fields_are_unique() {
+    for p in pages::PAGES {
+        assert!(ALL.iter().any(|m| m.key == p.key), "{}", p.key);
+        let mut keys: Vec<_> = p.fields.iter().map(|f| f.key).filter(|k| !k.is_empty()).collect();
+        let n = keys.len();
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(keys.len(), n, "{}", p.key);
+    }
+}
+
+#[test]
+fn default_shortcuts_do_not_clash() {
+    let root = temp("clash");
+    let data = Data::new(root.clone());
+    for (i, info) in ALL.iter().enumerate() {
+        for f in pages::of(info.key).map_or(&[][..], |p| p.fields) {
+            if let Some(h) = data.keys_of(i, f) {
+                assert_eq!(data.clash(h, i, f.key), None, "{} {}", info.key, describe(h));
+            }
+        }
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// `cargo test capture -- --ignored` draws each page in a window off screen and saves what it looks
+/// like under the target folder.
+mod capture {
+    use super::*;
+    use windows::Win32::{Graphics::Gdi::*, Storage::Xps::*, System::Com::*, UI::HiDpi::*};
+
+    /// Runs the window on its own thread, takes its picture as a BMP and closes it.
+    pub fn shot(name: &str, size: (f32, f32), flyout: bool, view: impl FnOnce() -> Box<dyn View> + Send + 'static) {
+        let class: &'static [u16] = sys::wide(&format!("ToysRust.Capture.{name}")).leak();
+        let thread = std::thread::spawn(move || unsafe {
+            let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+            CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok().unwrap();
+            let options = window::Options {
+                class: PCWSTR(class.as_ptr()),
+                title: "capture".into(),
+                size,
+                min: (100., 100.),
+                icon: HICON::default(),
+                flyout: flyout.then_some(RECT::default()),
+                hidden: true,
+                signal: None,
+                on_signal: |_| {},
+            };
+            window::run(options, Theme::plain(true, Argb::rgb(0x4CC2FF)), view()).unwrap();
+        });
+        unsafe {
+            let w = loop {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                if let Ok(w) = FindWindowW(PCWSTR(class.as_ptr()), None) {
+                    break w;
+                }
+                assert!(!thread.is_finished(), "no window");
+            };
+            std::thread::sleep(std::time::Duration::from_millis(1500));
+            let mut r = RECT::default();
+            GetClientRect(w, &mut r).unwrap();
+            let (width, height) = (r.right, r.bottom);
+            let header = BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: width, biHeight: -height, biPlanes: 1, biBitCount: 32, ..Default::default() };
+            let dc = CreateCompatibleDC(None);
+            let mut bits = std::ptr::null_mut();
+            let bmp = CreateDIBSection(Some(dc), &BITMAPINFO { bmiHeader: header, ..Default::default() }, DIB_RGB_COLORS, &mut bits, None, 0).unwrap();
+            SelectObject(dc, bmp.into());
+            assert!(PrintWindow(w, dc, PRINT_WINDOW_FLAGS(PW_CLIENTONLY.0 | 2)).as_bool());
+            let _ = GdiFlush();
+            let mut px = std::slice::from_raw_parts(bits as *const u8, (width * height * 4) as usize).to_vec();
+            // What is transparent shows Windows' backdrop: a plain dark gray here.
+            for p in px.chunks_mut(4) {
+                let under = 255 - p[3] as u32;
+                p[..3].iter_mut().for_each(|c| *c = (*c as u32 + under * 0x20 / 255).min(255) as u8);
+                p[3] = 255;
+            }
+            let mut file = b"BM".to_vec();
+            for v in [54 + px.len() as u32, 0, 54] {
+                file.extend(v.to_le_bytes());
+            }
+            file.extend(std::slice::from_raw_parts(&header as *const _ as *const u8, 40));
+            file.extend(px);
+            let target = std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/target")), PathBuf::from);
+            fs::write(target.join(format!("capture-{name}.bmp")), file).unwrap();
+            let _ = DeleteDC(dc);
+            let _ = DeleteObject(bmp.into());
+            PostMessageW(Some(w), WM_CLOSE, WPARAM(0), LPARAM(0)).unwrap();
+        }
+        thread.join().unwrap();
+    }
+
+    #[test]
+    #[ignore = "needs a desktop: opens windows off screen"]
+    fn windows() {
+        let root = temp("capture");
+        for (name, page, size) in [("general", 0, (1000., 680.)), ("module", 1, (1000., 680.)), ("narrow", 4, (620., 560.))] {
+            let root = root.clone();
+            shot(name, size, false, move || {
+                let mut view = Settings::new(Data::new(root));
+                view.page = page;
+                Box::new(view)
+            });
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+}
