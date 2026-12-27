@@ -7,6 +7,7 @@ mod color_picker;
 mod crosshairs;
 mod find_my_mouse;
 mod highlighter;
+mod ruler;
 
 /// What a module gets at creation. Timer ids and hook bits are derived from `index`.
 #[derive(Clone)]
@@ -91,6 +92,13 @@ pub const ALL: &[Info] = &[
         default_on: false,
         create: |cx| Box::new(crosshairs::Crosshairs::new(cx)),
         signals: &["MouseCrosshairsTriggerEvent-0d4c7f92-0a5c-4f5c-b64b-8a2a2f7e0b21"],
+    },
+    Info {
+        key: "Measure Tool",
+        title: "Screen Ruler",
+        default_on: true,
+        create: |cx| Box::new(ruler::Ruler::new(cx)),
+        signals: &["MeasureToolEvent-3d46745f-09b3-4671-a577-236be7abd199"],
     },
 ];
 

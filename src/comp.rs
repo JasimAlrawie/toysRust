@@ -46,6 +46,10 @@ pub fn ui_color(which: UIColorType) -> Option<Argb> {
     let c = UISettings::new().and_then(|s| s.GetColorValue(which)).ok()?;
     Some(Argb { a: 255, r: c.R, g: c.G, b: c.B })
 }
+/// Whether the user chose dark apps in Windows.
+pub fn dark() -> bool {
+    ui_color(UIColorType::Background).is_some_and(|c| c.r < 128)
+}
 /// Whether the user wants animations in Windows.
 pub fn animations() -> bool {
     let mut on = BOOL(1);
@@ -69,17 +73,23 @@ pub struct Overlay {
 
 impl Overlay {
     pub fn new(r: RECT) -> Result<Self> {
-        let c = compositor()?;
-        let hwnd = sys::create_overlay(WS_EX_LAYERED | WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOPMOST, r)?;
+        Self::on(sys::create_overlay(WS_EX_LAYERED | WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOPMOST, r)?)
+    }
+    /// The same over a window that takes mouse and keyboard, see `sys::create_panel`.
+    pub fn panel(ex: WINDOW_EX_STYLE, r: RECT) -> Result<Self> {
+        Self::on(sys::create_panel(ex | WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOPMOST, r)?)
+    }
+    fn on(hwnd: HWND) -> Result<Self> {
         let build = || -> Result<_> {
+            let c = compositor()?;
             let target = unsafe { c.cast::<ICompositorDesktopInterop>()?.CreateDesktopWindowTarget(hwnd, false) }?;
             let root = c.CreateContainerVisual()?;
             root.SetRelativeSizeAdjustment(v2(1., 1.))?;
             target.SetRoot(&root)?;
-            Ok((target, root))
+            Ok((target, root, c))
         };
         match build() {
-            Ok((target, root)) => Ok(Self { hwnd, root, c, target }),
+            Ok((target, root, c)) => Ok(Self { hwnd, root, c, target }),
             Err(e) => {
                 let _ = unsafe { DestroyWindow(hwnd) };
                 Err(e)
@@ -133,6 +143,32 @@ impl Drop for Overlay {
     fn drop(&mut self) {
         let _ = self.target.SetRoot(None);
         let _ = unsafe { DestroyWindow(self.hwnd) };
+    }
+}
+
+/// Rounded box. The border, if any, is drawn inside.
+pub struct Panel {
+    pub visual: ShapeVisual,
+    pub fill: CompositionColorBrush,
+}
+impl Panel {
+    pub fn new(c: &Compositor, (w, h): (f32, f32), radius: f32, fill: Argb, border: Option<(Argb, f32)>) -> Result<Self> {
+        let edge = border.map_or(0., |b| b.1);
+        let rect = c.CreateRoundedRectangleGeometry()?;
+        rect.SetOffset(v2(edge / 2., edge / 2.))?;
+        rect.SetSize(v2(w - edge, h - edge))?;
+        rect.SetCornerRadius(v2(radius, radius))?;
+        let shape = c.CreateSpriteShapeWithGeometry(&rect)?;
+        let fill = c.CreateColorBrushWithColor(color(fill))?;
+        shape.SetFillBrush(&fill)?;
+        if let Some((ink, width)) = border {
+            shape.SetStrokeBrush(&c.CreateColorBrushWithColor(color(ink))?)?;
+            shape.SetStrokeThickness(width)?;
+        }
+        let visual = c.CreateShapeVisual()?;
+        visual.SetSize(v2(w, h))?;
+        visual.Shapes()?.Append(&shape)?;
+        Ok(Self { visual, fill })
     }
 }
 
@@ -195,6 +231,13 @@ pub struct Text {
 impl Text {
     /// `size` in pixels, `weight` as in fonts (400 normal, 600 semibold). Longer texts end in "…".
     pub fn new(c: &Compositor, text: &str, size: f32, weight: i32, ink: Argb, max_width: f32) -> Result<Self> {
+        Self::with_font(c, w!("Segoe UI"), text, size, weight, ink, max_width)
+    }
+    /// Symbol of Windows' icon font.
+    pub fn icon(c: &Compositor, symbol: char, size: f32, ink: Argb) -> Result<Self> {
+        Self::with_font(c, w!("Segoe Fluent Icons"), symbol.encode_utf8(&mut [0; 4]), size, 400, ink, f32::MAX)
+    }
+    fn with_font(c: &Compositor, font: PCWSTR, text: &str, size: f32, weight: i32, ink: Argb, max_width: f32) -> Result<Self> {
         // Outlines have whole coordinates, so take them from a larger font.
         const K: f32 = 8.;
         const MOVE: u8 = 6;
@@ -202,7 +245,7 @@ impl Text {
         let mut text: Vec<u16> = text.encode_utf16().collect();
         let (points, kinds, extent) = unsafe {
             let dc = CreateCompatibleDC(None);
-            let font = CreateFontW(-(size * K) as i32, 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, 0, w!("Segoe UI"));
+            let font = CreateFontW(-(size * K) as i32, 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, 0, font);
             let old = SelectObject(dc, font.into());
             SetBkMode(dc, TRANSPARENT);
             let mut extent = SIZE::default();
