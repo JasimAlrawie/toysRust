@@ -36,6 +36,17 @@ pub fn formats(p: &Props) -> Vec<Format> {
     }
 }
 
+pub fn save_formats(store: &Store, formats: &[Format], copied: &str) -> std::io::Result<()> {
+    Store::update(&store.module_path(KEY), |d| {
+        if d.as_object().is_some_and(|o| o.is_empty()) {
+            *d = json!({"properties": {}, "name": KEY, "version": "2.1"});
+        }
+        let map = formats.iter().map(|f| (f.name.clone(), json!({"Key": f.shown, "Value": f.text}))).collect();
+        d["properties"]["visiblecolorformats"] = Value::Object(map);
+        d["properties"]["copiedcolorrepresentation"] = json!(copied);
+    })
+}
+
 fn parse_history(v: &Value) -> Vec<Rgb> {
     let parse = |s: &str| {
         let mut p = s.split('|').skip(1).map(str::parse::<u8>);
@@ -132,14 +143,7 @@ impl Editor {
     }
     /// Writes the list of formats, and which one is copied.
     fn save_formats(&mut self, formats: Vec<Format>, copied: String) {
-        let r = Store::update(&self.store.module_path(KEY), |d| {
-            if d.as_object().is_some_and(|o| o.is_empty()) {
-                *d = json!({"properties": {}, "name": KEY, "version": "2.1"});
-            }
-            let map = formats.iter().map(|f| (f.name.clone(), json!({"Key": f.shown, "Value": f.text}))).collect();
-            d["properties"]["visiblecolorformats"] = Value::Object(map);
-            d["properties"]["copiedcolorrepresentation"] = json!(copied);
-        });
+        let r = save_formats(&self.store, &formats, &copied);
         self.done(r);
     }
     /// Returns why it cannot be accepted.

@@ -235,5 +235,5 @@ const fn keys(win: bool, ctrl: bool, shift: bool, alt: bool, key: u8) -> Hotkey 
 
 pub use awake::{set_mode as awake_set_mode, toggle_display as awake_toggle_display};
 pub use awake::menu as awake_menu;
-pub use color_picker_editor::Editor as ColorEditor;
+pub use color_picker_editor::{Editor as ColorEditor, Format as ColorFormat, formats as color_formats, save_formats as save_color_formats};
 pub use keyboard_manager::{EDITOR_SHORTCUT as KEYBOARD_EDITOR_SHORTCUT, Editor as KeyboardEditor};

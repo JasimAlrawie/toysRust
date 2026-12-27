@@ -2,23 +2,43 @@
 //! so adding one is: an entry in `PAGES` with the property names and defaults of PowerToys.
 use super::Window;
 use crate::editors::Editor;
-use crate::settings::Hotkey;
+use crate::{settings::Hotkey, ui::widgets::Tone};
 
 pub type Text = (&'static str, &'static str);
 
 pub enum Kind {
-    Heading,
+    /// The title of a group of cards.
+    Group,
+    /// Nothing to set: a card that only heads an expander.
+    None,
     Switch(bool),
+    /// A tick box in a row of an expander.
+    Check(bool),
+    /// A tick box that is ticked while the property is off.
+    Unticks(bool),
+    /// A shortcut, and a switch saved in this other property that shows the action.
+    Action(&'static str),
+    /// A switch saved as a combo box: `first` is what the first option saves.
+    Flag { default: bool, first: bool, options: &'static [Text; 2] },
+    /// Shown in seconds, saved in milliseconds.
+    Seconds { default: i32, min: i32, max: i32 },
+    /// Two numbers in one card, each with its own property.
+    Pair(&'static [Field; 2]),
+    /// Minutes after midnight, typed as HH:MM.
+    Clock(i32),
+    /// The day or the time of a moment saved as `2030-01-31T18:00:00+00:00`, shown in local time.
+    Date,
+    Time,
+    /// A strip with something to know, and perhaps a link.
+    Info(Tone, Option<(Text, &'static str)>),
+    /// A link in a row of its own.
+    Link(&'static str),
     Number { default: i32, min: i32, max: i32 },
     Slider { default: f64, min: f64, max: f64, step: f64 },
     /// Saved as the position of the chosen option.
     Choice { default: i32, options: &'static [Text] },
-    /// Saved as the chosen word.
-    Names { default: &'static str, options: &'static [&'static str] },
     /// Saved as the word of the chosen option, shown with its text.
     Words { default: &'static str, options: &'static [(&'static str, Text)] },
-    /// Any number of options: their words joined with commas, or `ALL`.
-    Set(&'static [(&'static str, Text)]),
     /// `{"width": x, "height": y}`
     Size { width: i32, height: i32 },
     Color { default: &'static str, alpha: bool },
@@ -26,19 +46,52 @@ pub enum Kind {
     Text,
     /// Excluded applications, one per line.
     Apps,
-    /// A button that opens a window of the module.
-    Open(Window),
+    /// Opens a window of the module: a button with this text, or the whole card if it is empty.
+    Open(Window, Text),
+    /// A folder, chosen with a button of this text.
+    Folder(Text),
+    /// Quick Accent's character sets, chosen in a dialog.
+    Sets(&'static [(&'static str, Text)]),
+    /// Mouse Highlighter's mode, saved as `spotlight_mode` and `ripple_mode`.
+    Highlight,
+    /// A button that chooses a file; the card says which one it is.
+    File(Text),
+    /// A button that opens the font dialog.
+    Font(Text),
+    /// PowerToys' instructions, as text. With a shortcut's key and default, `{0}` is it with Shift toggled.
+    Faq(Option<(&'static str, Hotkey)>),
+    /// ZoomIt's break background: none, the faded desktop or a picture, saved as two switches.
+    Background(&'static [Text]),
+    /// An info bar that lists what may be typed in a box, and what each stands for.
+    Legend(&'static [(&'static str, Text)]),
+    /// Color Picker's copied format, among the ones shown.
+    CopiedFormat,
+    /// Color Picker's list of formats.
+    ColorFormats,
+    /// Image Resizer's presets.
+    Sizes,
+    /// The OCR languages of Windows.
+    OcrLanguage,
 }
+
+/// A condition on a whole number (switches count as 0 or 1): (property, default, bit per value).
+pub type When = (&'static str, i64, u32);
 
 pub struct Field {
     pub key: &'static str,
     pub title: Text,
     pub desc: Text,
     pub kind: Kind,
-    /// Shown only while this property (and its default) has this value; switches count as 0 or 1.
-    pub when: Option<(&'static str, i64, i64)>,
+    /// Shown only while this holds.
+    pub when: Option<When>,
+    /// Usable only while this holds.
+    pub gray: Option<When>,
     /// The same for a property that holds a word: (key, default, word).
     pub word: Option<(&'static str, &'static str, &'static str)>,
+    /// A row of the expander that the field before it heads.
+    pub sub: bool,
+    /// The expander this field heads starts open.
+    pub open: bool,
 }
 
 /// How PowerToys writes a property that is not in the file yet.
@@ -73,28 +126,31 @@ pub fn of(key: &str) -> Option<&'static Page> {
 }
 
 const fn field(key: &'static str, title: Text, kind: Kind) -> Field {
-    Field { key, title, desc: ("", ""), kind, when: None, word: None }
+    Field { key, title, desc: ("", ""), kind, when: None, gray: None, word: None, sub: false, open: false }
 }
-const fn heading(en: &'static str, es: &'static str) -> Field {
-    field("", (en, es), Kind::Heading)
+/// A card with PowerToys' title and description.
+const fn card(key: &'static str, title: Text, desc: Text, kind: Kind) -> Field {
+    Field { desc, ..field(key, title, kind) }
+}
+/// One of PowerToys' texts, by the name of its resource: written as `res("…")` so `build.rs` packs it.
+const fn res(key: &'static str) -> Text {
+    (key, "")
+}
+const NONE: Text = ("", "");
+const fn group(title: Text) -> Field {
+    field("", title, Kind::Group)
+}
+const fn sub(f: Field) -> Field {
+    Field { sub: true, ..f }
+}
+const fn open(f: Field) -> Field {
+    Field { open: true, ..f }
 }
 const fn switch(key: &'static str, default: bool, en: &'static str, es: &'static str) -> Field {
     field(key, (en, es), Kind::Switch(default))
 }
 const fn number(key: &'static str, (default, min, max): (i32, i32, i32), en: &'static str, es: &'static str) -> Field {
     field(key, (en, es), Kind::Number { default, min, max })
-}
-const fn percent(key: &'static str, default: i32, en: &'static str, es: &'static str) -> Field {
-    field(key, (en, es), Kind::Slider { default: default as f64, min: 0., max: 100., step: 1. })
-}
-const fn color(key: &'static str, default: &'static str, alpha: bool, en: &'static str, es: &'static str) -> Field {
-    field(key, (en, es), Kind::Color { default, alpha })
-}
-const fn shortcut(key: &'static str, keys: Hotkey, en: &'static str, es: &'static str) -> Field {
-    field(key, (en, es), Kind::Keys(keys))
-}
-const fn activation(key: &'static str, keys: Hotkey) -> Field {
-    shortcut(key, keys, "Activation shortcut", "Atajo de activación")
 }
 const fn win(ctrl: bool, shift: bool, alt: bool, key: u8) -> Hotkey {
     Hotkey { win: true, ctrl, shift, alt, key }
@@ -103,52 +159,61 @@ const fn ctrl(key: u8) -> Hotkey {
     Hotkey { win: false, ctrl: true, shift: false, alt: false, key }
 }
 const fn apps(key: &'static str) -> Field {
-    Field { key, title: ("Excluded apps", "Aplicaciones excluidas"), desc: ("One program name or window title per line.", "Un nombre de programa o título de ventana por línea."), kind: Kind::Apps, when: None, word: None }
+    sub(field(key, res("AlwaysOnTop_ExcludedApps_TextBoxControl.PlaceholderText"), Kind::Apps))
 }
 const fn only(f: Field, key: &'static str, default: i64, value: i64) -> Field {
-    Field { when: Some((key, default, value)), ..f }
+    Field { when: Some((key, default, 1 << value)), ..f }
+}
+/// Shown while the value is one of those in `mask`.
+const fn any(f: Field, key: &'static str, default: i64, mask: u32) -> Field {
+    Field { when: Some((key, default, mask)), ..f }
+}
+/// Usable while the value is one of those in `mask`.
+const fn gray(f: Field, key: &'static str, default: i64, mask: u32) -> Field {
+    Field { gray: Some((key, default, mask)), ..f }
+}
+/// Usable while this switch is on.
+const fn with(f: Field, key: &'static str, default: bool) -> Field {
+    gray(f, key, default as i64, 2)
 }
 const fn only_word(f: Field, key: &'static str, default: &'static str, want: &'static str) -> Field {
     Field { word: Some((key, default, want)), ..f }
 }
-const fn note(f: Field, en: &'static str, es: &'static str) -> Field {
-    Field { desc: (en, es), ..f }
-}
 const NO_KEYS: Hotkey = Hotkey { win: false, ctrl: false, shift: false, alt: false, key: 0 };
-/// The rows of one of Advanced Paste's file actions, hidden with their group.
-const fn file_action(key: &'static str, en: &'static str, es: &'static str) -> Field {
-    only(switch(key, false, en, es), "additional-actions/paste-as-file/isShown", 1, 1)
+/// One of Advanced Paste's actions: its shortcut and whether it is shown.
+const fn action(key: &'static str, shown: &'static str, title: Text) -> Field {
+    field(key, title, Kind::Action(shown))
 }
-const fn file_keys(key: &'static str, shown: &'static str, en: &'static str, es: &'static str) -> Field {
-    only(shortcut(key, NO_KEYS, en, es), shown, 0, 1)
+const fn paste_file(f: Field) -> Field {
+    with(f, "additional-actions/paste-as-file/isShown", true)
 }
-const GAME: (&str, &str) = ("Do not activate in game mode", "No activar en modo juego");
-const AUTO: (&str, &str) = ("Turn on when ToysRust starts", "Activar al iniciar ToysRust");
-const CLICK: &[Text] = &[("Copy and open the editor", "Copiar y abrir el editor"), ("Copy and close", "Copiar y cerrar"), ("Close", "Cerrar")];
-const ACTIVATE: &[Text] = &[("Open the editor", "Abrir el editor"), ("Pick a color", "Elegir un color")];
-
-const SCHEDULES: &[(&str, Text)] = &[
-    ("Off", ("Off", "Desactivado")),
-    ("FixedHours", ("Fixed hours", "Horas fijas")),
-    ("SunsetToSunrise", ("Sunset to sunrise", "Del anochecer al amanecer")),
-    ("FollowNightLight", ("Follow Night light", "Seguir la luz nocturna")),
-];
+/// Shown while Quick Accent has no character set.
+const fn no_sets(f: Field) -> Field {
+    let none = "";
+    only_word(f, "selected_lang", "ALL", none)
+}
+/// Shown with this schedule of Light Switch.
+const fn scheduled(f: Field, mode: &'static str) -> Field {
+    only_word(f, "scheduleMode", "Off", mode)
+}
+const CLICK: &[Text] = &[res("ColorPicker_PickColorThenEditor.Content"), res("ColorPicker_PickColorAndClose.Content"), res("ColorPicker_Close.Content")];
+const HIGHLIGHT: &str = super::HIGHLIGHT;
 const fn custom(f: Field) -> Field {
     only_word(f, "preview_type", "Bezelled", "Custom")
 }
 /// Quick Accent's character sets, with the codes and names of PowerToys.
 const LANGUAGES: &[(&str, Text)] = &[
-    ("BE_CYRL", ("Belarusian Cyrillic", "Bielorruso cirílico")), ("BE", ("Belarusian Latin", "Bielorruso latino")), ("BG", ("Bulgarian", "Búlgaro")),
-    ("CA", ("Catalan", "Catalán")), ("CRH", ("Crimean Tatar", "Tártaro de Crimea")), ("HR", ("Croatian", "Croata")), ("CUR", ("Currency", "Monedas")),
-    ("CZ", ("Czech", "Checo")), ("DK", ("Danish", "Danés")), ("NL", ("Dutch", "Neerlandés")), ("EPO", ("Esperanto", "Esperanto")), ("EST", ("Estonian", "Estonio")),
-    ("FI", ("Finnish", "Finés")), ("FR", ("French", "Francés")), ("GA", ("Gaeilge", "Irlandés")), ("GD", ("Gàidhlig", "Gaélico escocés")), ("DE", ("German", "Alemán")),
-    ("EL", ("Greek", "Griego")), ("GRC", ("Greek Polytonic", "Griego politónico")), ("HE", ("Hebrew", "Hebreo")), ("HU", ("Hungarian", "Húngaro")),
-    ("IS", ("Icelandic", "Islandés")), ("IPA", ("IPA", "AFI")), ("IT", ("Italian", "Italiano")), ("KU", ("Kurdish", "Kurdo")), ("LT", ("Lithuanian", "Lituano")),
-    ("MK", ("Macedonian", "Macedonio")), ("MT", ("Maltese", "Maltés")), ("MI", ("Maori", "Maorí")), ("ROM", ("Middle Eastern Romanization", "Romanización (O. Próximo)")),
-    ("NO", ("Norwegian", "Noruego")), ("PI", ("Pinyin", "Pinyin")), ("PJT", ("Pitjantjatjara", "Pitjantjatjara")), ("PL", ("Polish", "Polaco")), ("PT", ("Portuguese", "Portugués")),
-    ("PIE", ("Proto Indo European", "Protoindoeuropeo")), ("RO", ("Romanian", "Rumano")), ("SR", ("Serbian", "Serbio")), ("SR_CYRL", ("Serbian Cyrillic", "Serbio cirílico")),
-    ("SK", ("Slovak", "Eslovaco")), ("SL", ("Slovenian", "Esloveno")), ("SP", ("Spanish", "Español")), ("SPECIAL", ("Special Characters", "Caracteres especiales")),
-    ("SV", ("Swedish", "Sueco")), ("TK", ("Turkish", "Turco")), ("VI", ("Vietnamese", "Vietnamita")), ("CY", ("Welsh", "Galés")),
+    ("BE_CYRL", res("QuickAccent_SelectedLanguage_Belarusian_Cyrillic")), ("BE", res("QuickAccent_SelectedLanguage_Belarusian")), ("BG", res("QuickAccent_SelectedLanguage_Bulgarian")),
+    ("CA", res("QuickAccent_SelectedLanguage_Catalan")), ("CRH", res("QuickAccent_SelectedLanguage_Crimean")), ("HR", res("QuickAccent_SelectedLanguage_Croatian")), ("CUR", res("QuickAccent_SelectedLanguage_Currency")),
+    ("CZ", res("QuickAccent_SelectedLanguage_Czech")), ("DK", res("QuickAccent_SelectedLanguage_Danish")), ("NL", res("QuickAccent_SelectedLanguage_Dutch")), ("EPO", res("QuickAccent_SelectedLanguage_Esperanto")), ("EST", res("QuickAccent_SelectedLanguage_Estonian")),
+    ("FI", res("QuickAccent_SelectedLanguage_Finnish")), ("FR", res("QuickAccent_SelectedLanguage_French")), ("GA", res("QuickAccent_SelectedLanguage_Gaeilge")), ("GD", res("QuickAccent_SelectedLanguage_Gaidhlig")), ("DE", res("QuickAccent_SelectedLanguage_German")),
+    ("EL", res("QuickAccent_SelectedLanguage_Greek")), ("GRC", res("QuickAccent_SelectedLanguage_Greek_Polytonic")), ("HE", res("QuickAccent_SelectedLanguage_Hebrew")), ("HU", res("QuickAccent_SelectedLanguage_Hungarian")),
+    ("IS", res("QuickAccent_SelectedLanguage_Icelandic")), ("IPA", res("QuickAccent_SelectedLanguage_IPA")), ("IT", res("QuickAccent_SelectedLanguage_Italian")), ("KU", res("QuickAccent_SelectedLanguage_Kurdish")), ("LT", res("QuickAccent_SelectedLanguage_Lithuanian")),
+    ("MK", res("QuickAccent_SelectedLanguage_Macedonian")), ("MT", res("QuickAccent_SelectedLanguage_Maltese")), ("MI", res("QuickAccent_SelectedLanguage_Maori")), ("ROM", res("QuickAccent_SelectedLanguage_Romanization")),
+    ("NO", res("QuickAccent_SelectedLanguage_Norwegian")), ("PI", res("QuickAccent_SelectedLanguage_Pinyin")), ("PJT", res("QuickAccent_SelectedLanguage_Pitjantjatjara")), ("PL", res("QuickAccent_SelectedLanguage_Polish")), ("PT", res("QuickAccent_SelectedLanguage_Portuguese")),
+    ("PIE", res("QuickAccent_SelectedLanguage_Proto_Indo_European")), ("RO", res("QuickAccent_SelectedLanguage_Romanian")), ("SR", res("QuickAccent_SelectedLanguage_Serbian")), ("SR_CYRL", res("QuickAccent_SelectedLanguage_Serbian_Cyrillic")),
+    ("SK", res("QuickAccent_SelectedLanguage_Slovak")), ("SL", res("QuickAccent_SelectedLanguage_Slovenian")), ("SP", res("QuickAccent_SelectedLanguage_Spanish")), ("SPECIAL", res("QuickAccent_SelectedLanguage_Special")),
+    ("SV", res("QuickAccent_SelectedLanguage_Swedish")), ("TK", res("QuickAccent_SelectedLanguage_Turkish")), ("VI", res("QuickAccent_SelectedLanguage_Vietnamese")), ("CY", res("QuickAccent_SelectedLanguage_Welsh")),
 ];
 
 pub const PAGES: &[Page] = &[
@@ -157,21 +222,22 @@ pub const PAGES: &[Page] = &[
         shape: Shape::AllWrapped,
         version: "1.0",
         fields: &[
-            heading("Shortcuts", "Atajos"),
-            shortcut("hotkey", win(true, false, false, b'T'), "Pin or unpin the window", "Fijar o soltar la ventana"),
-            shortcut("increase-opacity-hotkey", win(true, false, false, 0xBB), "More opaque", "Más opaca"),
-            shortcut("decrease-opacity-hotkey", win(true, false, false, 0xBD), "More transparent", "Más transparente"),
-            heading("Frame", "Marco"),
-            switch("frame-enabled", true, "Frame around pinned windows", "Marco alrededor de las ventanas fijadas"),
-            switch("frame-accent-color", true, "Use the accent color of Windows", "Usar el color de énfasis de Windows"),
-            only(color("frame-color", "#0099cc", false, "Frame color", "Color del marco"), "frame-accent-color", 1, 0),
-            number("frame-thickness", (4, 1, 100), "Thickness", "Grosor"),
-            percent("frame-opacity", 100, "Frame opacity (%)", "Opacidad del marco (%)"),
-            switch("round-corners-enabled", true, "Round corners", "Esquinas redondeadas"),
-            heading("Behavior", "Comportamiento"),
-            switch("sound-enabled", true, "Play a sound", "Reproducir un sonido"),
-            switch("do-not-activate-on-game-mode", true, GAME.0, GAME.1),
-            switch("show-in-system-menu", false, "Add to the window menu", "Añadir al menú de la ventana"),
+            group(res("AlwaysOnTop_Activation_GroupSettings.Header")),
+            open(card("hotkey", res("AlwaysOnTop_ActivationShortcut.Header"), res("AlwaysOnTop_ActivationShortcut.Description"), Kind::Keys(win(true, false, false, b'T')))),
+            sub(card("increase-opacity-hotkey", res("AlwaysOnTop_IncreaseOpacityShortcut.Header"), res("AlwaysOnTop_IncreaseOpacityShortcut.Description"), Kind::Keys(win(true, false, false, 0xBB)))),
+            sub(card("decrease-opacity-hotkey", res("AlwaysOnTop_DecreaseOpacityShortcut.Header"), res("AlwaysOnTop_DecreaseOpacityShortcut.Description"), Kind::Keys(win(true, false, false, 0xBD)))),
+            sub(field("do-not-activate-on-game-mode", res("AlwaysOnTop_GameMode.Content"), Kind::Check(true))),
+            sub(card("show-in-system-menu", res("AlwaysOnTop_ContextMenuEnabled.Header"), res("AlwaysOnTop_ContextMenuEnabled.Description"), Kind::Check(false))),
+            group(res("AlwaysOnTop_Behavior_GroupSettings.Header")),
+            open(field("frame-enabled", res("AlwaysOnTop_FrameEnabled.Header"), Kind::Switch(true))),
+            sub(with(field("frame-accent-color", res("AlwaysOnTop_FrameColor_Mode.Header"), Kind::Flag { default: true, first: false, options: &[res("AlwaysOnTop_Radio_Custom_Color.Content"), res("AlwaysOnTop_Radio_Windows_Default.Content")] }), "frame-enabled", true)),
+            sub(with(only(field("frame-color", res("AlwaysOnTop_FrameColor.Header"), Kind::Color { default: "#0099cc", alpha: false }), "frame-accent-color", 1, 0), "frame-enabled", true)),
+            sub(with(field("frame-opacity", res("AlwaysOnTop_FrameOpacity.Header"), Kind::Slider { default: 100., min: 0., max: 100., step: 1. }), "frame-enabled", true)),
+            sub(with(field("frame-thickness", res("AlwaysOnTop_FrameThickness.Header"), Kind::Slider { default: 4., min: 1., max: 30., step: 1. }), "frame-enabled", true)),
+            sub(field("round-corners-enabled", res("AlwaysOnTop_RoundCorners.Content"), Kind::Check(true))),
+            field("sound-enabled", res("AlwaysOnTop_Sound.Header"), Kind::Switch(true)),
+            group(res("ExcludedApps.Header")),
+            open(card("excluded", res("AlwaysOnTop_ExcludedApps.Header"), res("AlwaysOnTop_ExcludedApps.Description"), Kind::None)),
             apps("excluded-apps"),
         ],
     },
@@ -180,17 +246,22 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Bare,
         version: "1.0",
         fields: &[
-            field("mode", ("Mode", "Modo"), Kind::Choice { default: 0, options: &[
-                ("Use the power plan", "Según el plan de energía"),
-                ("Indefinitely", "Indefinidamente"),
-                ("For a while", "Durante un tiempo"),
-                ("Until a date", "Hasta una fecha"),
+            group(res("Awake_BehaviorSettingsGroup.Header")),
+            card("mode", res("Awake_ModeSettingsCard.Header"), res("Awake_ModeSettingsCard.Description"), Kind::Choice { default: 0, options: &[
+                res("Awake_NoKeepAwakeSelector.Content"),
+                res("Awake_IndefiniteKeepAwakeSelector.Content"),
+                res("Awake_TemporaryKeepAwakeSelector.Content"),
+                res("Awake_ExpirableKeepAwakeSelector.Content"),
             ] }),
-            only(number("intervalHours", (0, 0, 100_000), "Hours", "Horas"), "mode", 0, 2),
-            only(number("intervalMinutes", (1, 0, 100_000), "Minutes", "Minutos"), "mode", 0, 2),
-            only(note(field("expirationDateTime", ("Until", "Hasta"), Kind::Text), "Date and time, such as 2030-01-31T18:00:00+01:00.", "Fecha y hora, como 2030-01-31T18:00:00+01:00."), "mode", 0, 3),
-            switch("keepDisplayOn", false, "Keep the screen on", "Mantener la pantalla encendida"),
-            switch("allowDisplayOffWhileLocked", true, "Let the screen turn off while locked", "Permitir que se apague la pantalla si está bloqueado"),
+            open(only(card("expiration", res("Awake_ExpirationSettingsExpander.Header"), res("Awake_ExpirationSettingsExpander.Description"), Kind::None), "mode", 0, 3)),
+            sub(field("expirationDateTime", res("Awake_ExpirationSettingsExpander_Date.Header"), Kind::Date)),
+            sub(field("expirationDateTime#time", res("Awake_ExpirationSettingsExpander_Time.Header"), Kind::Time)),
+            only(field("interval", res("Awake_IntervalSettingsCard.Header"), Kind::Pair(&[
+                field("intervalHours", res("Awake_IntervalHoursInput.Header"), Kind::Number { default: 0, min: 0, max: 100_000 }),
+                field("intervalMinutes", res("Awake_IntervalMinutesInput.Header"), Kind::Number { default: 1, min: 0, max: 60 }),
+            ])), "mode", 0, 2),
+            gray(card("keepDisplayOn", res("Awake_DisplaySettingsCard.Header"), res("Awake_DisplaySettingsCard.Description"), Kind::Switch(false)), "mode", 0, 0b1110),
+            gray(card("allowDisplayOffWhileLocked", res("Awake_AllowDisplayOffWhileLockedSettingsCard.Header"), res("Awake_AllowDisplayOffWhileLockedSettingsCard.Description"), Kind::Switch(true)), "mode", 0, 0b1110),
         ],
     },
     Page {
@@ -198,21 +269,21 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Bare,
         version: "2.1",
         fields: &[
-            activation("ActivationShortcut", win(false, true, false, b'C')),
-            field("activationaction", ("The shortcut", "El atajo"), Kind::Choice { default: 1, options: ACTIVATE }),
-            field("editor", ("Colors and formats", "Colores y formatos"), Kind::Open(Window::Colors)),
-            field("copiedcolorrepresentation", ("Copied format", "Formato copiado"), Kind::Names { default: "HEX", options: &[
-                "HEX", "RGB", "HSL", "HSV", "CMYK", "HSB", "HSI", "HWB", "NCol", "CIEXYZ", "CIELAB", "Oklab", "Oklch", "VEC4", "Decimal", "HEX Int",
-            ] }),
-            heading("Mouse buttons", "Botones del ratón"),
-            field("primaryclickaction", ("Main button", "Botón principal"), Kind::Choice { default: 0, options: CLICK }),
-            field("middleclickaction", ("Middle button", "Botón central"), Kind::Choice { default: 1, options: CLICK }),
-            field("secondaryclickaction", ("Secondary button", "Botón secundario"), Kind::Choice { default: 2, options: CLICK }),
-            number("colorhistorylimit", (20, 0, 1000), "Colors to remember", "Colores que se recuerdan"),
-            heading("Appearance", "Apariencia"),
+            group(res("Shortcut.Header")),
+            card("ActivationShortcut", res("Activation_Shortcut.Header"), res("Activation_Shortcut.Description"), Kind::Keys(win(false, true, false, b'C'))),
+            field("activationaction", res("ColorPicker_ActivationAction.Header"), Kind::Choice { default: 1, options: &[res("ColorPicker_OpenEditor.Content"), res("ColorPicker_PickColor.Content")] }),
+            card("mouse-actions", res("ColorPicker_MouseActions.Header"), res("ColorPicker_MouseActions.Description"), Kind::None),
+            sub(field("primaryclickaction", res("ColorPicker_PrimaryClick.Header"), Kind::Choice { default: 0, options: CLICK })),
+            sub(field("middleclickaction", res("ColorPicker_MiddleClick.Header"), Kind::Choice { default: 1, options: CLICK })),
+            sub(field("secondaryclickaction", res("ColorPicker_SecondaryClick.Header"), Kind::Choice { default: 2, options: CLICK })),
+            group(res("ColorFormats.Header")),
+            card("copiedcolorrepresentation", res("ColorPicker_CopiedColorRepresentation.Header"), res("ColorPicker_CopiedColorRepresentation.Description"), Kind::CopiedFormat),
+            card("showcolorname", res("ColorPicker_ShowColorName.Header"), res("ColorPicker_ShowColorName.Description"), Kind::Switch(false)),
+            card("editoralwaysontop", res("ColorPicker_EditorAlwaysOnTop.Header"), res("ColorPicker_EditorAlwaysOnTop.Description"), Kind::Switch(true)),
             switch("changecursor", false, "Cross pointer while picking", "Puntero en cruz al elegir"),
-            switch("showcolorname", false, "Show the name of the color", "Mostrar el nombre del color"),
-            switch("editoralwaysontop", true, "Keep the editor on top", "Mantener el editor siempre visible"),
+            number("colorhistorylimit", (20, 0, 1000), "Colors to remember", "Colores que se recuerdan"),
+            group(res("ColorPicker_Editor.Header")),
+            field("formats", res("ColorPicker_ColorFormats.Header"), Kind::ColorFormats),
         ],
     },
     Page {
@@ -220,24 +291,20 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
-            field("activation_method", ("Activate with", "Activar con"), Kind::Choice { default: 0, options: &[
-                ("Left Ctrl twice", "Ctrl izquierdo dos veces"),
-                ("Right Ctrl twice", "Ctrl derecho dos veces"),
-                ("Shaking the mouse", "Agitando el ratón"),
-                ("A shortcut", "Un atajo"),
-            ] }),
-            only(activation("activation_shortcut", win(false, true, false, b'F')), "activation_method", 0, 3),
-            switch("include_win_key", false, "Require the Windows key too", "Exigir también la tecla Windows"),
-            switch("do_not_activate_on_game_mode", true, GAME.0, GAME.1),
-            only(number("shaking_minimum_distance", (1000, 1, 100_000), "Minimum distance to shake", "Distancia mínima al agitar"), "activation_method", 0, 2),
-            only(number("shaking_interval_ms", (1000, 1, 60_000), "Shake interval (ms)", "Intervalo del agitado (ms)"), "activation_method", 0, 2),
-            only(number("shaking_factor", (400, 1, 100_000), "Shake factor (%)", "Factor de agitado (%)"), "activation_method", 0, 2),
-            heading("Appearance", "Apariencia"),
-            color("background_color", "#80000000", true, "Background color", "Color de fondo"),
-            color("spotlight_color", "#80FFFFFF", true, "Spotlight color", "Color del foco"),
-            number("spotlight_radius", (100, 1, 2000), "Spotlight radius", "Radio del foco"),
-            number("spotlight_initial_zoom", (9, 1, 50), "Initial zoom", "Ampliación inicial"),
-            number("animation_duration_ms", (500, 1, 10_000), "Animation (ms)", "Animación (ms)"),
+            field("activation_method", res("MouseUtils_FindMyMouse_ActivationMethod.Header"), Kind::Choice { default: 0, options: &[res("MouseUtils_FindMyMouse_ActivationDoubleControlPress.Content"), res("MouseUtils_FindMyMouse_ActivationDoubleRightControlPress.Content"), res("MouseUtils_FindMyMouse_ActivationShakeMouse.Content"), res("MouseUtils_FindMyMouse_ActivationCustomizedShortcut.Content")] }),
+            sub(any(field("include_win_key", res("MouseUtils_Include_Win_Key.Content"), Kind::Check(false)), "activation_method", 0, 0b0011)),
+            sub(only(card("shaking_minimum_distance", res("MouseUtils_FindMyMouse_ShakingMinimumDistance.Header"), res("MouseUtils_FindMyMouse_ShakingMinimumDistance.Description"), Kind::Number { default: 1000, min: 0, max: 1000000 }), "activation_method", 0, 2)),
+            sub(only(card("shaking_interval_ms", res("MouseUtils_FindMyMouse_ShakingIntervalMs.Header"), res("MouseUtils_FindMyMouse_ShakingIntervalMs.Description"), Kind::Number { default: 1000, min: 100, max: 10000 }), "activation_method", 0, 2)),
+            sub(only(card("shaking_factor", res("MouseUtils_FindMyMouse_ShakingFactor.Header"), res("MouseUtils_FindMyMouse_ShakingFactor.Description"), Kind::Number { default: 400, min: 150, max: 10000 }), "activation_method", 0, 2)),
+            sub(only(card("activation_shortcut", res("MouseUtils_FindMyMouse_ActivationShortcut.Header"), res("MouseUtils_FindMyMouse_ActivationShortcut.Description"), Kind::Keys(win(false, true, false, b'F'))), "activation_method", 0, 3)),
+            sub(field("do_not_activate_on_game_mode", res("MouseUtils_Prevent_Activation_On_Game_Mode.Content"), Kind::Check(true))),
+            card("appearance", res("Appearance_Behavior.Header"), NONE, Kind::None),
+            sub(field("background_color", res("MouseUtils_FindMyMouse_BackgroundColor.Header"), Kind::Color { default: "#80000000", alpha: true })),
+            sub(field("spotlight_color", res("MouseUtils_FindMyMouse_SpotlightColor.Header"), Kind::Color { default: "#80FFFFFF", alpha: true })),
+            sub(field("spotlight_radius", res("MouseUtils_FindMyMouse_SpotlightRadius.Header"), Kind::Number { default: 100, min: 5, max: 2000 })),
+            sub(card("spotlight_initial_zoom", res("MouseUtils_FindMyMouse_SpotlightInitialZoom.Header"), res("MouseUtils_FindMyMouse_SpotlightInitialZoom.Description"), Kind::Slider { default: 9., min: 1., max: 40., step: 1. })),
+            sub(card("animation_duration_ms", res("MouseUtils_FindMyMouse_AnimationDurationMs.Header"), res("MouseUtils_FindMyMouse_AnimationDurationMs.Description"), Kind::Number { default: 500, min: 0, max: 10000 })),
+            card("excluded", res("MouseUtils_FindMyMouse_ExcludedApps.Header"), res("MouseUtils_FindMyMouse_ExcludedApps.Description"), Kind::None),
             apps("excluded_apps"),
         ],
     },
@@ -246,23 +313,20 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
-            activation("activation_shortcut", win(false, true, false, b'H')),
-            field("auto_activate", AUTO, Kind::Switch(false)),
-            heading("Colors", "Colores"),
-            color("left_button_click_color", "#a6BFFF00", true, "Left button", "Botón izquierdo"),
-            color("right_button_click_color", "#a600BFFF", true, "Right button", "Botón derecho"),
-            color("always_color", "#00FF0000", true, "Always shown around the pointer", "Siempre visible junto al puntero"),
-            switch("spotlight_mode", false, "Spotlight mode", "Modo foco"),
-            heading("Ripples and circles", "Ondas y círculos"),
-            switch("ripple_mode", true, "Ripples", "Ondas"),
-            only(number("ripple_size", (60, 1, 2000), "Ripple size", "Tamaño de la onda"), "ripple_mode", 1, 1),
-            only(field("ripple_intensity", ("Ripple intensity", "Intensidad de la onda"), Kind::Slider { default: 0.7, min: 0.15, max: 1.35, step: 0.05 }), "ripple_mode", 1, 1),
-            only(number("ripple_duration_ms", (480, 60, 2000), "Ripple duration (ms)", "Duración de la onda (ms)"), "ripple_mode", 1, 1),
-            only(switch("ripple_show_drag_trail", true, "Trail while dragging", "Estela al arrastrar"), "ripple_mode", 1, 1),
-            only(switch("ripple_show_release_pulse", true, "Pulse on release", "Pulso al soltar"), "ripple_mode", 1, 1),
-            number("highlight_radius", (30, 1, 2000), "Circle radius", "Radio del círculo"),
-            number("highlight_fade_delay_ms", (400, 1, 60_000), "Fade delay (ms)", "Espera antes de desvanecerse (ms)"),
-            number("highlight_fade_duration_ms", (400, 1, 60_000), "Fade duration (ms)", "Duración del desvanecido (ms)"),
+            card("activation_shortcut", res("MouseUtils_MouseHighlighter_ActivationShortcut.Header"), res("MouseUtils_MouseHighlighter_ActivationShortcut.Description"), Kind::Keys(win(false, true, false, b'H'))),
+            sub(field("auto_activate", res("MouseUtils_AutoActivate.Content"), Kind::Check(false))),
+            card("highlight_mode", res("MouseUtils_MouseHighlighter_Appearance.Header"), res("MouseUtils_MouseHighlighter_Appearance.Description"), Kind::Highlight),
+            sub(any(field("left_button_click_color", res("MouseUtils_MouseHighlighter_PrimaryButtonClickColor.Header"), Kind::Color { default: "#a6BFFF00", alpha: true }), HIGHLIGHT, 0, 0b110)),
+            sub(any(field("right_button_click_color", res("MouseUtils_MouseHighlighter_SecondaryButtonClickColor.Header"), Kind::Color { default: "#a600BFFF", alpha: true }), HIGHLIGHT, 0, 0b110)),
+            sub(any(field("always_color", res("MouseUtils_MouseHighlighter_AlwaysColor.Header"), Kind::Color { default: "#00FF0000", alpha: true }), HIGHLIGHT, 0, 0b011)),
+            sub(any(field("highlight_radius", res("MouseUtils_MouseHighlighter_HighlightRadius.Header"), Kind::Number { default: 30, min: 5, max: 2000 }), HIGHLIGHT, 0, 0b011)),
+            sub(any(field("highlight_fade_delay_ms", res("MouseUtils_MouseHighlighter_FadeDelayMs.Header"), Kind::Number { default: 400, min: 0, max: 60000 }), HIGHLIGHT, 0, 0b011)),
+            sub(any(field("highlight_fade_duration_ms", res("MouseUtils_MouseHighlighter_FadeDurationMs.Header"), Kind::Number { default: 400, min: 0, max: 60000 }), HIGHLIGHT, 0, 0b011)),
+            sub(any(field("ripple_size", res("MouseUtils_MouseHighlighter_RippleSize.Header"), Kind::Number { default: 60, min: 10, max: 300 }), HIGHLIGHT, 0, 0b100)),
+            sub(any(field("ripple_intensity", res("MouseUtils_MouseHighlighter_RippleIntensity.Header"), Kind::Slider { default: 0.7, min: 0.15, max: 1.35, step: 0.05 }), HIGHLIGHT, 0, 0b100)),
+            sub(any(field("ripple_duration_ms", res("MouseUtils_MouseHighlighter_RippleDurationMs.Header"), Kind::Number { default: 480, min: 60, max: 2000 }), HIGHLIGHT, 0, 0b100)),
+            sub(any(field("ripple_show_drag_trail", res("MouseUtils_MouseHighlighter_RippleShowDragTrail.Header"), Kind::Check(true)), HIGHLIGHT, 0, 0b100)),
+            sub(any(field("ripple_show_release_pulse", res("MouseUtils_MouseHighlighter_RippleShowReleasePulse.Header"), Kind::Check(true)), HIGHLIGHT, 0, 0b100)),
         ],
     },
     Page {
@@ -270,19 +334,22 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
-            activation("activation_shortcut", win(false, false, true, b'P')),
-            field("auto_activate", AUTO, Kind::Switch(false)),
-            heading("Appearance", "Apariencia"),
-            color("crosshairs_color", "#FF0000", false, "Color", "Color"),
-            color("crosshairs_border_color", "#FFFFFF", false, "Border color", "Color del borde"),
-            percent("crosshairs_opacity", 75, "Opacity (%)", "Opacidad (%)"),
-            number("crosshairs_radius", (20, 0, 500), "Gap around the pointer", "Hueco alrededor del puntero"),
-            number("crosshairs_thickness", (5, 1, 50), "Thickness", "Grosor"),
-            number("crosshairs_border_size", (1, 0, 50), "Border size", "Grosor del borde"),
-            field("crosshairs_orientation", ("Lines", "Líneas"), Kind::Choice { default: 0, options: &[("Both", "Ambas"), ("Vertical only", "Solo vertical"), ("Horizontal only", "Solo horizontal")] }),
-            switch("crosshairs_auto_hide", false, "Hide together with the pointer", "Ocultar junto con el puntero"),
-            switch("crosshairs_is_fixed_length_enabled", false, "Fixed length", "Longitud fija"),
-            only(number("crosshairs_fixed_length", (1, 1, 10_000), "Length", "Longitud"), "crosshairs_is_fixed_length_enabled", 0, 1),
+            card("activation_shortcut", res("MouseUtils_MousePointerCrosshairs_ActivationShortcut.Header"), res("MouseUtils_MousePointerCrosshairs_ActivationShortcut.Description"), Kind::Keys(win(false, false, true, b'P'))),
+            sub(field("auto_activate", res("MouseUtils_AutoActivate.Content"), Kind::Check(false))),
+            card("appearance", res("Appearance_Behavior.Header"), NONE, Kind::None),
+            sub(field("crosshairs_color", res("MouseUtils_MousePointerCrosshairs_CrosshairsColor.Header"), Kind::Color { default: "#FF0000", alpha: false })),
+            sub(field("crosshairs_opacity", res("MouseUtils_MousePointerCrosshairs_CrosshairsOpacity.Header"), Kind::Slider { default: 75., min: 1., max: 100., step: 1. })),
+            sub(field("crosshairs_radius", res("MouseUtils_MousePointerCrosshairs_CrosshairsRadius.Header"), Kind::Number { default: 20, min: 0, max: 500 })),
+            sub(field("crosshairs_thickness", res("MouseUtils_MousePointerCrosshairs_CrosshairsThickness.Header"), Kind::Number { default: 5, min: 1, max: 50 })),
+            sub(field("crosshairs_border_color", res("MouseUtils_MousePointerCrosshairs_CrosshairsBorderColor.Header"), Kind::Color { default: "#FFFFFF", alpha: false })),
+            sub(field("crosshairs_border_size", res("MouseUtils_MousePointerCrosshairs_CrosshairsBorderSize.Header"), Kind::Number { default: 1, min: 0, max: 50 })),
+            sub(field("crosshairs_orientation", res("MouseUtils_MousePointerCrosshairs_CrosshairsOrientation.Header"), Kind::Choice { default: 0, options: &[res("MouseUtils_MousePointerCrosshairs_CrosshairsOrientation_Both.Content"), res("MouseUtils_MousePointerCrosshairs_CrosshairsOrientation_Vertical.Content"), res("MouseUtils_MousePointerCrosshairs_CrosshairsOrientation_Horizontal.Content")] })),
+            sub(field("crosshairs_auto_hide", res("MouseUtils_MousePointerCrosshairs_CrosshairsAutoHide.Content"), Kind::Check(false))),
+            sub(field("crosshairs_is_fixed_length_enabled", res("MouseUtils_MousePointerCrosshairs_IsCrosshairsFixedLengthEnabled.Header"), Kind::Switch(false))),
+            sub(with(field("crosshairs_fixed_length", res("MouseUtils_MousePointerCrosshairs_CrosshairsFixedLength.Header"), Kind::Number { default: 1, min: 1, max: 10000 }), "crosshairs_is_fixed_length_enabled", false)),
+            card("gliding_cursor_activation_shortcut", res("MouseUtils_GlidingCursor.Header"), res("MouseUtils_GlidingCursor.Description"), Kind::Keys(win(false, false, true, 0xBE))),
+            sub(card("gliding_travel_speed", res("MouseUtils_GlidingCursor_InitialSpeed.Header"), res("MouseUtils_GlidingCursor_InitialSpeed.Description"), Kind::Slider { default: 25., min: 5., max: 60., step: 1. })),
+            sub(card("gliding_delay_speed", res("MouseUtils_GlidingCursor_DelaySpeed.Header"), res("MouseUtils_GlidingCursor_DelaySpeed.Description"), Kind::Slider { default: 5., min: 5., max: 60., step: 1. })),
         ],
     },
     Page {
@@ -290,47 +357,69 @@ pub const PAGES: &[Page] = &[
         shape: Shape::AllWrapped,
         version: "1.0",
         fields: &[
-            heading("Dragging", "Al arrastrar"),
-            switch("fancyzones_shiftDrag", true, "Hold Shift to show the zones", "Mantener Mayús para mostrar las zonas"),
-            switch("fancyzones_mouseSwitch", false, "Another mouse button shows or hides them", "Otro botón del ratón las muestra u oculta"),
-            switch("fancyzones_mouseMiddleClickSpanningMultipleZones", false, "Middle button selects several zones", "El botón central elige varias zonas"),
-            switch("fancyzones_mouseWheelLayoutSwitch", false, "Mouse wheel changes the layout", "La rueda del ratón cambia el diseño"),
-            switch("fancyzones_show_on_all_monitors", false, "Show the zones on all screens", "Mostrar las zonas en todas las pantallas"),
-            switch("fancyzones_span_zones_across_monitors", false, "Let zones span several screens", "Permitir zonas que ocupen varias pantallas"),
-            switch("fancyzones_makeDraggedWindowTransparent", true, "Make the dragged window transparent", "Hacer transparente la ventana arrastrada"),
-            field("fancyzones_overlappingZonesAlgorithm", ("Where zones overlap", "Donde se solapan las zonas"), Kind::Choice { default: 0, options: &[
-                ("Smallest zone", "La zona más pequeña"), ("Largest zone", "La zona más grande"), ("Split by position", "Según la posición"), ("Closest center", "El centro más cercano"),
-            ] }),
-            heading("Keyboard", "Teclado"),
-            shortcut("fancyzones_editor_hotkey", win(false, true, false, 0xC0), "Open the layout editor", "Abrir el editor de diseños"),
-            switch("use_cursorpos_editor_startupscreen", true, "Open the editor on the screen of the pointer", "Abrir el editor en la pantalla del puntero"),
-            switch("fancyzones_monitorRotation", false, "Rotate windows across screens", "Rotar las ventanas entre pantallas"),
-            only(shortcut("fancyzones_monitorRotation_hotkey", Hotkey { win: false, ctrl: false, shift: false, alt: true, key: b'X' }, "Hold it, then Left or Right", "Mantenerlo y pulsar Izquierda o Derecha"), "fancyzones_monitorRotation", 1, 1),
-            switch("fancyzones_overrideSnapHotkeys", false, "Win + arrows move windows between zones", "Win + flechas mueven las ventanas entre zonas"),
-            only(switch("fancyzones_moveWindowAcrossMonitors", false, "Also between screens", "También entre pantallas"), "fancyzones_overrideSnapHotkeys", 0, 1),
-            only(switch("fancyzones_moveWindowsBasedOnPosition", false, "By position instead of zone number", "Según la posición y no el número de zona"), "fancyzones_overrideSnapHotkeys", 0, 1),
-            switch("fancyzones_quickLayoutSwitch", true, "Quick layout shortcuts", "Atajos rápidos de diseños"),
-            only(switch("fancyzones_flashZonesOnQuickSwitch", true, "Flash the zones on change", "Mostrar un momento las zonas al cambiar"), "fancyzones_quickLayoutSwitch", 1, 1),
-            switch("fancyzones_windowSwitching", true, "Switch between windows of a zone", "Cambiar entre las ventanas de una zona"),
-            only(shortcut("fancyzones_nextTab_hotkey", win(false, false, false, 0x22), "Next window", "Ventana siguiente"), "fancyzones_windowSwitching", 1, 1),
-            only(shortcut("fancyzones_prevTab_hotkey", win(false, false, false, 0x21), "Previous window", "Ventana anterior"), "fancyzones_windowSwitching", 1, 1),
-            heading("Window behavior", "Ventanas"),
-            switch("fancyzones_displayOrWorkAreaChange_moveWindows", true, "Keep windows in their zones when the screens change", "Mantener las ventanas en su zona si cambian las pantallas"),
-            switch("fancyzones_zoneSetChange_moveWindows", false, "Move windows when the layout changes", "Mover las ventanas al cambiar el diseño"),
-            switch("fancyzones_appLastZone_moveWindows", false, "Open windows in their last zone", "Abrir las ventanas en su última zona"),
-            switch("fancyzones_openWindowOnActiveMonitor", false, "Open windows on the active screen", "Abrir las ventanas en la pantalla activa"),
-            switch("fancyzones_restoreSize", false, "Restore the size when leaving a zone", "Recuperar el tamaño al salir de una zona"),
-            switch("fancyzones_allowChildWindowSnap", false, "Allow child windows", "Permitir ventanas secundarias"),
-            switch("fancyzones_disableRoundCornersOnSnap", false, "Square corners inside zones", "Esquinas rectas dentro de las zonas"),
-            heading("Appearance", "Apariencia"),
-            percent("fancyzones_highlight_opacity", 50, "Opacity (%)", "Opacidad (%)"),
-            switch("fancyzones_systemTheme", true, "Use the colors of Windows", "Usar los colores de Windows"),
-            only(color("fancyzones_zoneColor", "#AACDFF", false, "Zone color", "Color de las zonas"), "fancyzones_systemTheme", 1, 0),
-            only(color("fancyzones_zoneBorderColor", "#FFFFFF", false, "Border color", "Color del borde"), "fancyzones_systemTheme", 1, 0),
-            only(color("fancyzones_zoneHighlightColor", "#008CFF", false, "Chosen zone color", "Color de la zona elegida"), "fancyzones_systemTheme", 1, 0),
-            only(color("fancyzones_zoneNumberColor", "#000000", false, "Number color", "Color de los números"), "fancyzones_systemTheme", 1, 0),
-            switch("fancyzones_showZoneNumber", true, "Show zone numbers", "Mostrar los números de zona"),
-            switch("fancyzones_layoutNameLabelEnabled", true, "Show the layout name", "Mostrar el nombre del diseño"),
+            group(res("FancyZones_Editor_GroupSettings.Header")),
+            card("editor", res("FancyZones_LaunchEditorButtonControl.Header"), res("FancyZones_LaunchEditorButtonControl.Description"), Kind::Open(Window::Zones, NONE)),
+            card("fancyzones_editor_hotkey", res("Activation_Shortcut.Header"), res("Activation_Shortcut.Description"), Kind::Keys(win(false, true, false, 0xC0))),
+            card("use_cursorpos_editor_startupscreen", res("FancyZones_UseCursorPosEditorStartupScreen.Header"), res("FancyZones_UseCursorPosEditorStartupScreen.Description"), Kind::Flag { default: true, first: false, options: &[res("FancyZones_LaunchPositionScreen.Content"), res("FancyZones_LaunchPositionMouse.Content")] }),
+            group(res("FancyZones_Zones.Header")),
+            open(card("zone-behavior", res("FancyZones_ZoneBehavior_GroupSettings.Header"), res("FancyZones_ZoneBehavior_GroupSettings.Description"), Kind::None)),
+            sub(field("fancyzones_shiftDrag", res("FancyZones_ShiftDragCheckBoxControl_Header.Content"), Kind::Check(true))),
+            sub(field("fancyzones_mouseSwitch", res("FancyZones_MouseDragCheckBoxControl_Header.Content"), Kind::Check(false))),
+            sub(field("fancyzones_mouseMiddleClickSpanningMultipleZones", res("FancyZones_MouseMiddleClickSpanningMultipleZonesCheckBoxControl_Header.Content"), Kind::Check(false))),
+            sub(field("fancyzones_mouseWheelLayoutSwitch", res("FancyZones_MouseWheelLayoutSwitchCheckBoxControl_Header.Content"), Kind::Check(false))),
+            sub(field("fancyzones_show_on_all_monitors", res("FancyZones_ShowZonesOnAllMonitorsCheckBoxControl.Content"), Kind::Check(false))),
+            sub(card("fancyzones_span_zones_across_monitors", res("FancyZones_SpanZonesAcrossMonitors.Header"), res("FancyZones_SpanZonesAcrossMonitors.Description"), Kind::Check(false))),
+            sub(field("fancyzones_overlappingZonesAlgorithm", res("FancyZones_OverlappingZones.Header"), Kind::Choice { default: 0, options: &[
+                res("FancyZones_OverlappingZonesSmallest.Content"),
+                res("FancyZones_OverlappingZonesLargest.Content"),
+                res("FancyZones_OverlappingZonesPositional.Content"),
+                res("FancyZones_OverlappingZonesClosestCenter.Content"),
+            ] })),
+            open(card("fancyzones_systemTheme", res("FancyZones_Zone_Appearance.Header"), res("FancyZones_Zone_Appearance.Description"), Kind::Flag { default: true, first: false, options: &[res("FancyZones_Radio_Custom_Colors.Content"), res("FancyZones_Radio_Default_Theme.Content")] })),
+            sub(field("fancyzones_showZoneNumber", res("FancyZones_ShowZoneNumberCheckBoxControl.Content"), Kind::Check(true))),
+            sub(field("fancyzones_highlight_opacity", res("FancyZones_HighlightOpacity.Header"), Kind::Slider { default: 50., min: 0., max: 100., step: 1. })),
+            sub(only(field("fancyzones_zoneHighlightColor", res("FancyZones_ZoneHighlightColor.Header"), Kind::Color { default: "#008CFF", alpha: false }), "fancyzones_systemTheme", 1, 0)),
+            sub(only(field("fancyzones_zoneColor", res("FancyZones_InActiveColor.Header"), Kind::Color { default: "#AACDFF", alpha: false }), "fancyzones_systemTheme", 1, 0)),
+            sub(only(field("fancyzones_zoneBorderColor", res("FancyZones_BorderColor.Header"), Kind::Color { default: "#FFFFFF", alpha: false }), "fancyzones_systemTheme", 1, 0)),
+            sub(only(field("fancyzones_zoneNumberColor", res("FancyZones_NumberColor.Header"), Kind::Color { default: "#000000", alpha: false }), "fancyzones_systemTheme", 1, 0)),
+            card("fancyzones_layoutNameLabelEnabled", res("FancyZones_LayoutNameLabel_GroupSettings.Header"), res("FancyZones_LayoutNameLabel_GroupSettings.Description"), Kind::Switch(true)),
+            sub(with(field("fancyzones_layoutNameLabelPlacement", res("FancyZones_LayoutNameLabelPlacement.Header"), Kind::Choice { default: 1, options: &[
+                res("FancyZones_LayoutNameLabelPlacementTopLeft.Content"),
+                res("FancyZones_LayoutNameLabelPlacementTopCenter.Content"),
+                res("FancyZones_LayoutNameLabelPlacementTopRight.Content"),
+                res("FancyZones_LayoutNameLabelPlacementCenter.Content"),
+                res("FancyZones_LayoutNameLabelPlacementBottomLeft.Content"),
+                res("FancyZones_LayoutNameLabelPlacementBottomCenter.Content"),
+                res("FancyZones_LayoutNameLabelPlacementBottomRight.Content"),
+            ] }), "fancyzones_layoutNameLabelEnabled", true)),
+            sub(with(field("fancyzones_layoutNameLabelTextColor", res("FancyZones_LayoutNameLabelTextColor.Header"), Kind::Color { default: "#FFFFFF", alpha: false }), "fancyzones_layoutNameLabelEnabled", true)),
+            sub(with(field("fancyzones_layoutNameLabelBackgroundColor", res("FancyZones_LayoutNameLabelBackgroundColor.Header"), Kind::Color { default: "#262626", alpha: false }), "fancyzones_layoutNameLabelEnabled", true)),
+            sub(with(field("fancyzones_layoutNameLabelFontSize", res("FancyZones_LayoutNameLabelFontSize.Header"), Kind::Number { default: 36, min: 8, max: 128 }), "fancyzones_layoutNameLabelEnabled", true)),
+            sub(with(field("fancyzones_layoutNameLabelPadding", res("FancyZones_LayoutNameLabelPadding.Header"), Kind::Number { default: 12, min: 0, max: 64 }), "fancyzones_layoutNameLabelEnabled", true)),
+            sub(with(field("fancyzones_layoutNameLabelDuration", res("FancyZones_LayoutNameLabelDuration.Header"), Kind::Number { default: 1500, min: 300, max: 10_000 }), "fancyzones_layoutNameLabelEnabled", true)),
+            group(res("FancyZones_Windows.Header")),
+            open(card("window-behavior", res("FancyZones_WindowBehavior_GroupSettings.Header"), res("FancyZones_WindowBehavior_GroupSettings.Description"), Kind::None)),
+            sub(field("fancyzones_displayOrWorkAreaChange_moveWindows", res("FancyZones_DisplayOrWorkAreaChangeMoveWindowsCheckBoxControl.Content"), Kind::Check(true))),
+            sub(field("fancyzones_zoneSetChange_moveWindows", res("FancyZones_ZoneSetChangeMoveWindows.Content"), Kind::Check(false))),
+            sub(field("fancyzones_appLastZone_moveWindows", res("FancyZones_AppLastZoneMoveWindows.Content"), Kind::Check(false))),
+            sub(field("fancyzones_openWindowOnActiveMonitor", res("FancyZones_OpenWindowOnActiveMonitor.Content"), Kind::Check(false))),
+            sub(field("fancyzones_restoreSize", res("FancyZones_RestoreSize.Content"), Kind::Check(false))),
+            sub(field("fancyzones_makeDraggedWindowTransparent", res("FancyZones_MakeDraggedWindowTransparentCheckBoxControl.Content"), Kind::Check(true))),
+            sub(field("fancyzones_allowChildWindowSnap", res("FancyZones_AllowChildWindowSnap.Content"), Kind::Check(false))),
+            sub(field("fancyzones_disableRoundCornersOnSnap", res("FancyZones_DisableRoundCornersOnWindowSnap.Content"), Kind::Check(false))),
+            open(field("fancyzones_windowSwitching", res("FancyZones_WindowSwitching_GroupSettings.Header"), Kind::Switch(true))),
+            sub(with(field("fancyzones_nextTab_hotkey", res("FancyZones_HotkeyNextTabControl.Header"), Kind::Keys(win(false, false, false, 0x22))), "fancyzones_windowSwitching", true)),
+            sub(with(field("fancyzones_prevTab_hotkey", res("FancyZones_HotkeyPrevTabControl.Header"), Kind::Keys(win(false, false, false, 0x21))), "fancyzones_windowSwitching", true)),
+            open(card("fancyzones_monitorRotation", res("FancyZones_MonitorRotation.Header"), res("FancyZones_MonitorRotation.Description"), Kind::Switch(false))),
+            sub(with(card("fancyzones_monitorRotation_hotkey", res("FancyZones_MonitorRotationHotkeyControl.Header"), res("FancyZones_MonitorRotationHotkeyControl.Description"), Kind::Keys(Hotkey { win: false, ctrl: false, shift: false, alt: true, key: b'X' })), "fancyzones_monitorRotation", false)),
+            open(card("fancyzones_overrideSnapHotkeys", res("FancyZones_OverrideSnapHotkeys.Header"), res("FancyZones_OverrideSnapHotkeys.Description"), Kind::Switch(false))),
+            sub(with(field("fancyzones_moveWindowsBasedOnPosition", res("FancyZones_MoveWindow.Header"), Kind::Flag { default: false, first: false, options: &[res("FancyZones_MoveWindowLeftRightBasedOnZoneIndex.Text"), res("FancyZones_MoveWindowBasedOnRelativePosition.Text")] }), "fancyzones_overrideSnapHotkeys", false)),
+            sub(with(field("fancyzones_moveWindowAcrossMonitors", res("FancyZones_MoveWindowsAcrossAllMonitorsCheckBoxControl.Content"), Kind::Check(false)), "fancyzones_overrideSnapHotkeys", false)),
+            group(res("FancyZones_Layouts.Header")),
+            card("fancyzones_quickLayoutSwitch", res("FancyZones_QuickLayoutSwitch.Header"), res("FancyZones_QuickLayoutSwitch.Description"), Kind::Switch(true)),
+            sub(with(field("fancyzones_flashZonesOnQuickSwitch", res("FancyZones_FlashZonesOnQuickSwitch.Content"), Kind::Check(true)), "fancyzones_quickLayoutSwitch", true)),
+            group(res("ExcludedApps.Header")),
+            open(card("excluded", res("FancyZones_ExcludeApps.Header"), res("FancyZones_ExcludeApps.Description"), Kind::None)),
             apps("fancyzones_excluded_apps"),
         ],
     },
@@ -339,13 +428,13 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
-            activation("activation_shortcut", win(false, false, true, b'U')),
-            field("auto_activate", AUTO, Kind::Switch(false)),
-            field("wrap_mode", ("Edges", "Bordes"), Kind::Choice { default: 0, options: &[("All", "Todos"), ("Top and bottom", "Arriba y abajo"), ("Left and right", "Izquierda y derecha")] }),
-            field("activation_mode", ("Wrap", "Saltar"), Kind::Choice { default: 0, options: &[("Always", "Siempre"), ("While holding Ctrl", "Con Ctrl pulsado"), ("While holding Shift", "Con Mayús pulsado")] }),
-            switch("disable_wrap_during_drag", true, "Not while dragging", "No saltar al arrastrar"),
-            switch("disable_cursor_wrap_on_single_monitor", false, "Not with a single screen", "No saltar con una sola pantalla"),
-            switch("disable_cursor_wrap_in_game_mode", false, GAME.0, GAME.1),
+            field("activation_shortcut", res("MouseUtils_CursorWrap_ActivationShortcut.Header"), Kind::Keys(win(false, false, true, b'U'))),
+            sub(field("auto_activate", res("MouseUtils_AutoActivate.Content"), Kind::Check(false))),
+            sub(field("disable_wrap_during_drag", res("MouseUtils_CursorWrap_DisableWrapDuringDrag.Content"), Kind::Check(true))),
+            sub(field("wrap_mode", res("MouseUtils_CursorWrap_WrapMode.Header"), Kind::Choice { default: 0, options: &[res("MouseUtils_CursorWrap_WrapMode_Both.Content"), res("MouseUtils_CursorWrap_WrapMode_VerticalOnly.Content"), res("MouseUtils_CursorWrap_WrapMode_HorizontalOnly.Content")] })),
+            sub(card("activation_mode", res("MouseUtils_CursorWrap_ActivationMode.Header"), res("MouseUtils_CursorWrap_ActivationMode.Description"), Kind::Choice { default: 0, options: &[res("MouseUtils_CursorWrap_ActivationMode_Always.Content"), res("MouseUtils_CursorWrap_ActivationMode_HoldingCtrl.Content"), res("MouseUtils_CursorWrap_ActivationMode_HoldingShift.Content")] })),
+            sub(field("disable_cursor_wrap_on_single_monitor", res("MouseUtils_CursorWrap_DisableOnSingleMonitor.Content"), Kind::Check(false))),
+            sub(field("disable_cursor_wrap_in_game_mode", res("MouseUtils_CursorWrap_DisableInGameMode.Content"), Kind::Check(false))),
         ],
     },
     Page {
@@ -353,11 +442,13 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
-            switch("lmb_lock_enabled", false, "Left button", "Botón izquierdo"),
-            switch("rmb_lock_enabled", true, "Right button", "Botón derecho"),
-            switch("mmb_lock_enabled", false, "Middle button", "Botón central"),
-            number("hold_duration_ms", (1200, 200, 60_000), "Hold time (ms)", "Tiempo de pulsación (ms)"),
-            number("move_cancel_pixels", (5, 0, 10_000), "Movement that cancels it (pixels)", "Movimiento que lo cancela (píxeles)"),
+            card("options", res("MouseUtils_MouseButtonLock_Options.Header"), res("MouseUtils_MouseButtonLock_Options.Description"), Kind::None),
+            sub(card("lmb_lock_enabled", res("MouseUtils_MouseButtonLock_LmbLock_Header.Text"), res("MouseUtils_MouseButtonLock_LmbLock_Description.Text"), Kind::Check(false))),
+            sub(field("mouse-settings", res("MouseUtils_MouseButtonLock_LmbLock_Link.Text"), Kind::Link("ms-settings:mousetouchpad"))),
+            sub(field("rmb_lock_enabled", res("MouseUtils_MouseButtonLock_RmbLock.Content"), Kind::Check(true))),
+            sub(field("mmb_lock_enabled", res("MouseUtils_MouseButtonLock_MmbLock.Content"), Kind::Check(false))),
+            sub(card("hold_duration_ms", res("MouseUtils_MouseButtonLock_HoldDuration.Header"), res("MouseUtils_MouseButtonLock_HoldDuration.Description"), Kind::Slider { default: 1200., min: 200., max: 2200., step: 100. })),
+            sub(card("move_cancel_pixels", res("MouseUtils_MouseButtonLock_MoveCancelPixels.Header"), res("MouseUtils_MouseButtonLock_MoveCancelPixels.Description"), Kind::Number { default: 5, min: 0, max: 100 })),
         ],
     },
     Page {
@@ -365,9 +456,10 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
-            switch("hide_on_typing", true, "Hide while typing", "Ocultar al escribir"),
-            switch("hide_on_idle", false, "Hide when idle", "Ocultar si no se mueve"),
-            only(number("idle_delay_ms", (5000, 1000, 60_000), "Idle time (ms)", "Tiempo sin moverse (ms)"), "hide_on_idle", 0, 1),
+            card("behavior", res("MouseUtils_AutoHideCursor_Behavior.Header"), res("MouseUtils_AutoHideCursor_Behavior.Description"), Kind::None),
+            sub(card("hide_on_typing", res("MouseUtils_AutoHideCursor_HideOnTyping.Header"), res("MouseUtils_AutoHideCursor_HideOnTyping.Description"), Kind::Check(true))),
+            sub(card("hide_on_idle", res("MouseUtils_AutoHideCursor_HideOnIdle.Header"), res("MouseUtils_AutoHideCursor_HideOnIdle.Description"), Kind::Check(false))),
+            sub(with(card("idle_delay_ms", res("MouseUtils_AutoHideCursor_IdleDelay.Header"), res("MouseUtils_AutoHideCursor_IdleDelay.Description"), Kind::Seconds { default: 5, min: 1, max: 60 }), "hide_on_idle", false)),
         ],
     },
     Page {
@@ -375,8 +467,9 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
-            shortcut("next_window_shortcut", Hotkey { win: false, ctrl: false, shift: false, alt: true, key: 0xC0 }, "Next window", "Ventana siguiente"),
-            shortcut("previous_window_shortcut", Hotkey { win: false, ctrl: false, shift: true, alt: true, key: 0xC0 }, "Previous window", "Ventana anterior"),
+            group(res("AltWindowCycle_Activation_GroupSettings.Header")),
+            card("next_window_shortcut", res("AltWindowCycle_NextWindowShortcut.Header"), res("AltWindowCycle_NextWindowShortcut.Description"), Kind::Keys(Hotkey { win: false, ctrl: false, shift: false, alt: true, key: 0xC0 })),
+            card("previous_window_shortcut", res("AltWindowCycle_PreviousWindowShortcut.Header"), res("AltWindowCycle_PreviousWindowShortcut.Description"), Kind::Keys(Hotkey { win: false, ctrl: false, shift: true, alt: true, key: 0xC0 })),
         ],
     },
     Page {
@@ -384,13 +477,23 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
-            field("modifierKey", ("Key to hold", "Tecla que se mantiene"), Kind::Choice { default: 0, options: &[("Alt", "Alt"), ("Windows", "Windows")] }),
-            switch("useAltResize", true, "Resize with the right button", "Cambiar el tamaño con el botón derecho"),
-            field("oppositeResizeModifier", ("Resize the opposite side too with", "Cambiar también el lado opuesto con"), Kind::Choice { default: 0, options: &[("Ctrl", "Ctrl"), ("Shift", "Mayús"), ("Never", "Nunca")] }),
-            switch("shouldAbsorbAlt", true, "Do not open menus with that Alt", "Que ese Alt no abra menús"),
-            switch("showGeometry", false, "Show position and size", "Mostrar posición y tamaño"),
-            switch("doNotActivateOnGameMode", true, GAME.0, GAME.1),
+            card("touchpad", res("GrabAndMove_TouchpadInfoBar.Title"), res("GrabAndMove_TouchpadInfoBar.Message"), Kind::Info(Tone::Info, None)),
+            group(res("GrabAndMove_BehaviorSettingsGroup.Header")),
+            open(field("modifierKey", res("GrabAndMove_ModifierKey.Header"), Kind::Choice { default: 0, options: &[res("GrabAndMove_ModifierKey_Alt.Content"), res("GrabAndMove_ModifierKey_Win.Content")] })),
+            sub(only(field("shouldAbsorbAlt", res("GrabAndMove_ShouldAbsorbAlt.Content"), Kind::Check(true)), "modifierKey", 0, 0)),
+            sub(card("useAltResize", res("GrabAndMove_UseAltResize.Header"), res("GrabAndMove_UseAltResize.Description"), Kind::Check(true))),
+            sub(with(card("oppositeResizeModifier", res("GrabAndMove_OppositeResizeModifier.Header"), res("GrabAndMove_OppositeResizeModifier.Description"), Kind::Choice { default: 0, options: &[
+                res("GrabAndMove_OppositeResizeModifier_Ctrl.Content"),
+                res("GrabAndMove_OppositeResizeModifier_Shift.Content"),
+                res("GrabAndMove_OppositeResizeModifier_Disabled.Content"),
+            ] }), "useAltResize", true)),
+            field("doNotActivateOnGameMode", res("GrabAndMove_DoNotActivateOnGameMode.Header"), Kind::Switch(true)),
+            card("showGeometry", res("GrabAndMove_ShowGeometry.Header"), res("GrabAndMove_ShowGeometry.Description"), Kind::Switch(false)),
+            group(res("ExcludedApps.Header")),
+            open(card("excluded", res("GrabAndMove_ExcludeApps.Header"), res("GrabAndMove_ExcludeApps.Description"), Kind::None)),
             apps("excluded_apps"),
+            open(card("excluded-for-modifier", res("GrabAndMove_ExcludeAppsForModifier.Header"), res("GrabAndMove_ExcludeAppsForModifier.Description"), Kind::None)),
+            sub(field("excluded_apps_for_modifier", res("GrabAndMove_ExcludeAppsForModifier_TextBoxControl.PlaceholderText"), Kind::Apps)),
         ],
     },
     Page {
@@ -398,22 +501,22 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Wrapped,
         version: "1.1",
         fields: &[
-            activation("activation_shortcut", win(false, true, false, b'D')),
-            field("thumbnail_size", ("Largest size of the preview", "Tamaño máximo de la vista previa"), Kind::Size { width: 1600, height: 1200 }),
-            heading("Appearance", "Apariencia"),
-            field("preview_type", ("Style", "Estilo"), Kind::Words { default: "Bezelled", options: &[("Compact", ("Compact", "Compacto")), ("Bezelled", ("Bezelled", "Con bisel")), ("Custom", ("Custom", "Personalizado"))] }),
-            custom(color("background_color_1", "#0D57D2", false, "Background, first color", "Fondo, primer color")),
-            custom(color("background_color_2", "#0344C0", false, "Background, second color", "Fondo, segundo color")),
-            custom(number("border_thickness", (6, 0, 25), "Border thickness", "Grosor del borde")),
-            custom(color("border_color", "#0078D4", false, "Border color", "Color del borde")),
-            custom(number("border_3d_depth", (0, 0, 25), "Border depth", "Relieve del borde")),
-            custom(number("border_padding", (4, 0, 25), "Padding", "Espacio interior")),
-            custom(number("bezel_thickness", (15, 0, 25), "Bezel thickness", "Grosor del bisel")),
-            custom(color("bezel_color", "#222222", false, "Bezel color", "Color del bisel")),
-            custom(number("bezel_3d_depth", (3, 0, 25), "Bezel depth", "Relieve del bisel")),
-            custom(number("screen_margin", (4, 0, 25), "Space between screens", "Espacio entre pantallas")),
-            custom(color("screen_color_1", "#191970", false, "Screen, first color", "Pantalla, primer color")),
-            custom(color("screen_color_2", "#191970", false, "Screen, second color", "Pantalla, segundo color")),
+            card("activation_shortcut", res("MouseUtils_MouseJump_ActivationShortcut.Header"), res("MouseUtils_MouseJump_ActivationShortcut.Description"), Kind::Keys(win(false, true, false, b'D'))),
+            field("thumbnail_size", res("MouseUtils_MouseJump_ThumbnailSize.Header"), Kind::Size { width: 1600, height: 1200 }),
+            card("appearance", res("MouseUtils_MouseJump_Appearance.Header"), NONE, Kind::None),
+            sub(card("preview_type", res("MouseUtils_MouseJump_PreviewType.Header"), res("MouseUtils_MouseJump_PreviewType.Description"), Kind::Words { default: "Bezelled", options: &[("Compact", res("MouseUtils_MouseJump_PreviewType_Compact.Text")), ("Bezelled", res("MouseUtils_MouseJump_PreviewType_Bezelled.Text")), ("Custom", res("MouseUtils_MouseJump_PreviewType_Custom.Text"))] })),
+            sub(custom(card("background_color_1", res("MouseUtils_MouseJump_BackgroundColor1.Header"), res("MouseUtils_MouseJump_BackgroundColor1.Description"), Kind::Color { default: "#0D57D2", alpha: false }))),
+            sub(custom(card("background_color_2", res("MouseUtils_MouseJump_BackgroundColor2.Header"), res("MouseUtils_MouseJump_BackgroundColor2.Description"), Kind::Color { default: "#0344C0", alpha: false }))),
+            sub(custom(card("border_thickness", res("MouseUtils_MouseJump_BorderThickness.Header"), res("MouseUtils_MouseJump_BorderThickness.Description"), Kind::Number { default: 6, min: 0, max: 25 }))),
+            sub(custom(card("border_color", res("MouseUtils_MouseJump_BorderColor.Header"), res("MouseUtils_MouseJump_BorderColor.Description"), Kind::Color { default: "#0078D4", alpha: false }))),
+            sub(custom(card("border_3d_depth", res("MouseUtils_MouseJump_Border3dDepth.Header"), res("MouseUtils_MouseJump_Border3dDepth.Description"), Kind::Number { default: 0, min: 0, max: 25 }))),
+            sub(custom(card("border_padding", res("MouseUtils_MouseJump_BorderPadding.Header"), res("MouseUtils_MouseJump_BorderPadding.Description"), Kind::Number { default: 4, min: 0, max: 25 }))),
+            sub(custom(card("bezel_thickness", res("MouseUtils_MouseJump_BezelThickness.Header"), res("MouseUtils_MouseJump_BezelThickness.Description"), Kind::Number { default: 15, min: 0, max: 25 }))),
+            sub(custom(card("bezel_color", res("MouseUtils_MouseJump_BezelColor.Header"), res("MouseUtils_MouseJump_BezelColor.Description"), Kind::Color { default: "#222222", alpha: false }))),
+            sub(custom(card("bezel_3d_depth", res("MouseUtils_MouseJump_Bezel3dDepth.Header"), res("MouseUtils_MouseJump_Bezel3dDepth.Description"), Kind::Number { default: 3, min: 0, max: 25 }))),
+            sub(custom(card("screen_margin", res("MouseUtils_MouseJump_ScreenMargin.Header"), res("MouseUtils_MouseJump_ScreenMargin.Description"), Kind::Number { default: 4, min: 0, max: 25 }))),
+            sub(custom(card("screen_color_1", res("MouseUtils_MouseJump_ScreenColor1.Header"), res("MouseUtils_MouseJump_ScreenColor1.Description"), Kind::Color { default: "#191970", alpha: false }))),
+            sub(custom(card("screen_color_2", res("MouseUtils_MouseJump_ScreenColor2.Header"), res("MouseUtils_MouseJump_ScreenColor2.Description"), Kind::Color { default: "#191970", alpha: false }))),
         ],
     },
     Page {
@@ -421,16 +524,29 @@ pub const PAGES: &[Page] = &[
         shape: Shape::AllWrapped,
         version: "1.0",
         fields: &[
-            shortcut("toggle-theme-hotkey", win(true, true, false, b'D'), "Change the theme now", "Cambiar el tema ahora"),
-            field("scheduleMode", ("Schedule", "Horario"), Kind::Words { default: "Off", options: SCHEDULES }),
-            only_word(note(number("lightTime", (480, 0, 1439), "Light from", "Claro desde"), "Minutes after midnight.", "Minutos desde medianoche."), "scheduleMode", "Off", "FixedHours"),
-            only_word(note(number("darkTime", (1200, 0, 1439), "Dark from", "Oscuro desde"), "Minutes after midnight.", "Minutos desde medianoche."), "scheduleMode", "Off", "FixedHours"),
-            only_word(number("sunrise_offset", (0, -1439, 1439), "Minutes after sunrise", "Minutos después del amanecer"), "scheduleMode", "Off", "SunsetToSunrise"),
-            only_word(number("sunset_offset", (0, -1439, 1439), "Minutes after sunset", "Minutos después del anochecer"), "scheduleMode", "Off", "SunsetToSunrise"),
-            only_word(field("latitude", ("Latitude", "Latitud"), Kind::Text), "scheduleMode", "Off", "SunsetToSunrise"),
-            only_word(field("longitude", ("Longitude", "Longitud"), Kind::Text), "scheduleMode", "Off", "SunsetToSunrise"),
-            switch("changeSystem", true, "Taskbar and Start", "Barra de tareas e Inicio"),
-            switch("changeApps", true, "Applications", "Aplicaciones"),
+            group(res("LightSwitch_ShortcutsSettingsGroup.Header")),
+            card("toggle-theme-hotkey", res("LightSwitch_ThemeToggle_Shortcut.Header"), res("LightSwitch_ThemeToggle_Shortcut.Description"), Kind::Keys(win(true, true, false, b'D'))),
+            group(res("LightSwitch_ScheduleSettingsGroup.Header")),
+            open(card("scheduleMode", res("LightSwitch_ModeSettingsExpander.Header"), res("LightSwitch_ModeSettingsExpander.Description"), Kind::Words { default: "Off", options: &[
+                ("Off", res("LightSwitch_ModeOff.Content")),
+                ("FixedHours", res("LightSwitch_ModeManual.Content")),
+                ("SunsetToSunrise", res("LightSwitch_ModeSunsetToSunrise.Content")),
+                ("FollowNightLight", res("LightSwitch_ModeFollowNightLight.Content")),
+            ] })),
+            sub(scheduled(field("darkTime", res("LightSwitch_TurnOnDarkMode.Header"), Kind::Clock(1200)), "FixedHours")),
+            sub(scheduled(field("lightTime", res("LightSwitch_TurnOffDarkMode.Header"), Kind::Clock(480)), "FixedHours")),
+            sub(scheduled(field("latitude", res("LightSwitch_LatitudeBox.Header"), Kind::Text), "SunsetToSunrise")),
+            sub(scheduled(field("longitude", res("LightSwitch_LongitudeBox.Header"), Kind::Text), "SunsetToSunrise")),
+            sub(scheduled(card("offsets", res("LightSwitch_OffsetSettingsCard.Header"), res("LightSwitch_OffsetSettingsCard.Description"), Kind::Pair(&[
+                field("sunrise_offset", res("LightSwitch_SunriseText.Text"), Kind::Number { default: 0, min: -1439, max: 1439 }),
+                field("sunset_offset", res("LightSwitch_SunsetText.Text"), Kind::Number { default: 0, min: -1439, max: 1439 }),
+            ])), "SunsetToSunrise")),
+            sub(scheduled(field("schedule-off", res("LightSwitch_ScheduleOffMessage.Title"), Kind::Info(Tone::Info, None)), "Off")),
+            sub(scheduled(field("night-light", res("LightSwitch_FollowNightLightCardMessage.Text"), Kind::Info(Tone::Info, Some((res("LightSwitch_NightLightSettingsButton.Content"), "ms-settings:nightlight")))), "FollowNightLight")),
+            group(res("LightSwitch_BehaviorSettingsGroup.Header")),
+            open(card("apply-to", res("LightSwitch_ApplyDarkModeExpander.Header"), res("LightSwitch_ApplyDarkModeExpander.Description"), Kind::None)),
+            sub(card("changeSystem", res("LightSwitch_SystemCheckbox.Header"), res("LightSwitch_SystemCheckbox.Description"), Kind::Check(true))),
+            sub(card("changeApps", res("LightSwitch_AppsCheckbox.Header"), res("LightSwitch_AppsCheckbox.Description"), Kind::Check(true))),
         ],
     },
     Page {
@@ -438,8 +554,16 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Bare,
         version: "1",
         fields: &[
-            activation("ActivationShortcut", win(false, true, false, b'T')),
-            note(field("PreferredLanguage", ("Language", "Idioma"), Kind::Text), "Name of a language installed in Windows. Empty: the one of the keyboard.", "Nombre de un idioma instalado en Windows. Vacío: el del teclado."),
+            field("snipping-tool", res("TextExtractor_UseSnippingToolWarning.Title"), Kind::Info(Tone::Info, None)),
+            field("ocr-languages", res("TextExtractor_SupportedLanguages.Title"), Kind::Info(Tone::Info, Some((res("TextExtractor_SupportedLanguages_Link.Content"), "https://aka.ms/PowerToysOverview_TextExtractor#supported-languages")))),
+            group(res("Shortcut.Header")),
+            card("ActivationShortcut", res("Activation_Shortcut.Header"), res("Activation_Shortcut.Description"), Kind::Keys(win(false, true, false, b'T'))),
+            field("PreferredLanguage", res("TextExtractor_Languages.Header"), Kind::OcrLanguage),
+            card("DefaultCaptureMode", res("TextExtractor_DefaultCaptureMode.Header"), res("TextExtractor_DefaultCaptureMode.Description"), Kind::Choice { default: 0, options: &[
+                res("TextExtractor_DefaultCaptureMode_Normal.Content"),
+                res("TextExtractor_DefaultCaptureMode_SingleLine.Content"),
+                res("TextExtractor_DefaultCaptureMode_Table.Content"),
+            ] }),
         ],
     },
     Page {
@@ -447,9 +571,10 @@ pub const PAGES: &[Page] = &[
         shape: Shape::AllWrapped,
         version: "0.0.1",
         fields: &[
-            shortcut("reparent-hotkey", win(true, true, false, b'R'), "Crop the window itself", "Recortar la propia ventana"),
-            shortcut("thumbnail-hotkey", win(true, true, false, b'T'), "Live copy", "Copia en directo"),
-            shortcut("screenshot-hotkey", win(true, true, false, b'S'), "Still picture", "Imagen fija"),
+            group(res("CropAndLock_Activation_GroupSettings.Header")),
+            card("thumbnail-hotkey", res("CropAndLock_ThumbnailActivation_Shortcut.Header"), res("CropAndLock_ThumbnailActivation_Shortcut.Description"), Kind::Keys(win(true, true, false, b'T'))),
+            card("reparent-hotkey", res("CropAndLock_ReparentActivation_Shortcut.Header"), res("CropAndLock_ReparentActivation_Shortcut.Description"), Kind::Keys(win(true, true, false, b'R'))),
+            card("screenshot-hotkey", res("CropAndLock_ScreenshotActivation_Shortcut.Header"), res("CropAndLock_ScreenshotActivation_Shortcut.Description"), Kind::Keys(win(true, true, false, b'S'))),
         ],
     },
     Page {
@@ -457,28 +582,22 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Wrapped,
         version: "1",
         fields: &[
-            heading("Window", "Ventana"),
-            shortcut("advanced-paste-ui-hotkey", win(false, true, false, b'V'), "Open Advanced Paste", "Abrir Advanced Paste"),
-            switch("EnableClipboardPreview", true, "Show what the clipboard holds", "Mostrar el contenido del portapapeles"),
-            switch("ShowCustomPreview", true, "Preview the text read from an image", "Ver el texto leído de una imagen antes de pegar"),
-            switch("CloseAfterLosingFocus", false, "Close when clicking elsewhere", "Cerrar al hacer clic fuera"),
-            heading("Direct shortcuts", "Atajos directos"),
-            shortcut("paste-as-plain-hotkey", win(true, false, true, b'V'), "Paste as plain text", "Pegar como texto sin formato"),
-            shortcut("paste-as-markdown-hotkey", NO_KEYS, "Paste as markdown", "Pegar como Markdown"),
-            shortcut("paste-as-json-hotkey", NO_KEYS, "Paste as JSON", "Pegar como JSON"),
-            heading("Additional actions", "Acciones adicionales"),
-            switch("additional-actions/image-to-text/isShown", false, "Image to text", "Imagen a texto"),
-            only(shortcut("additional-actions/image-to-text/shortcut", NO_KEYS, "Shortcut", "Atajo"), "additional-actions/image-to-text/isShown", 0, 1),
-            switch("additional-actions/paste-as-file/isShown", true, "Paste as file", "Pegar como archivo"),
-            file_action("additional-actions/paste-as-file/paste-as-txt-file/isShown", "Paste as .txt file", "Pegar como archivo .txt"),
-            file_keys("additional-actions/paste-as-file/paste-as-txt-file/shortcut", "additional-actions/paste-as-file/paste-as-txt-file/isShown", "Shortcut for .txt", "Atajo para .txt"),
-            file_action("additional-actions/paste-as-file/paste-as-png-file/isShown", "Paste as .png file", "Pegar como archivo .png"),
-            file_keys("additional-actions/paste-as-file/paste-as-png-file/shortcut", "additional-actions/paste-as-file/paste-as-png-file/isShown", "Shortcut for .png", "Atajo para .png"),
-            file_action("additional-actions/paste-as-file/paste-as-jpg-file/isShown", "Paste as .jpg file", "Pegar como archivo .jpg"),
-            file_keys("additional-actions/paste-as-file/paste-as-jpg-file/shortcut", "additional-actions/paste-as-file/paste-as-jpg-file/isShown", "Shortcut for .jpg", "Atajo para .jpg"),
-            percent("paste-as-jpg-quality", 90, "JPEG quality", "Calidad del JPEG"),
-            file_action("additional-actions/paste-as-file/paste-as-html-file/isShown", "Paste as .html file", "Pegar como archivo .html"),
-            file_keys("additional-actions/paste-as-file/paste-as-html-file/shortcut", "additional-actions/paste-as-file/paste-as-html-file/isShown", "Shortcut for .html", "Atajo para .html"),
+            group(res("AdvancedPaste_BehaviorSettingsGroup.Header")),
+            open(field("advanced-paste-ui-hotkey", res("AdvancedPasteUI_Shortcut.Header"), Kind::Keys(win(false, true, false, b'V')))),
+            sub(field("EnableClipboardPreview", res("AdvancedPaste_EnableClipboardPreview.Content"), Kind::Check(true))),
+            sub(field("CloseAfterLosingFocus", res("AdvancedPaste_CloseAfterLosingFocus.Content"), Kind::Check(false))),
+            sub(card("ShowCustomPreview", res("AdvancedPaste_ShowCustomPreviewSettingsCard.Header"), res("AdvancedPaste_ShowCustomPreviewSettingsCard.Description"), Kind::Check(true))),
+            group(res("AdvancedPaste_Direct_Access_Hotkeys_GroupSettings.Header")),
+            field("paste-as-plain-hotkey", res("PasteAsPlainText_Shortcut.Header"), Kind::Keys(win(true, false, true, b'V'))),
+            field("paste-as-markdown-hotkey", res("PasteAsMarkdown_Shortcut.Header"), Kind::Keys(NO_KEYS)),
+            field("paste-as-json-hotkey", res("PasteAsJson_Shortcut.Header"), Kind::Keys(NO_KEYS)),
+            action("additional-actions/image-to-text/shortcut", "additional-actions/image-to-text/isShown", res("ImageToText.Header")),
+            field("additional-actions/paste-as-file/isShown", res("PasteAsFile.Header"), Kind::Switch(true)),
+            sub(paste_file(action("additional-actions/paste-as-file/paste-as-txt-file/shortcut", "additional-actions/paste-as-file/paste-as-txt-file/isShown", res("PasteAsTxtFile.Header")))),
+            sub(paste_file(action("additional-actions/paste-as-file/paste-as-png-file/shortcut", "additional-actions/paste-as-file/paste-as-png-file/isShown", res("PasteAsPngFile.Header")))),
+            sub(paste_file(action("additional-actions/paste-as-file/paste-as-jpg-file/shortcut", "additional-actions/paste-as-file/paste-as-jpg-file/isShown", res("PasteAsJpgFile.Header")))),
+            sub(paste_file(card("paste-as-jpg-quality", res("PasteAsJpgQuality.Header"), res("PasteAsJpgQuality.Description"), Kind::Slider { default: 90., min: 1., max: 100., step: 1. }))),
+            sub(paste_file(action("additional-actions/paste-as-file/paste-as-html-file/shortcut", "additional-actions/paste-as-file/paste-as-html-file/isShown", res("PasteAsHtmlFile.Header")))),
         ],
     },
     Page {
@@ -486,8 +605,9 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Wrapped,
         version: "1",
         fields: &[
-            field("editor", ("Keys and shortcuts to remap", "Teclas y atajos reasignados"), Kind::Open(Window::Keyboard)),
-            shortcut("EditorShortcut", crate::modules::KEYBOARD_EDITOR_SHORTCUT, "Shortcut that opens the editor", "Atajo que abre el editor"),
+            group(res("KeyboardManager_Editor.Header")),
+            open(card("editor", res("KeyboardManager_OpenNewEditor.Header"), res("KeyboardManager_OpenNewEditor.Description"), Kind::Open(Window::Keyboard, res("KeyboardManager_LaunchEditor_Button.Content")))),
+            sub(card("EditorShortcut", res("KeyboardManager_Editor_Open_Shortcut.Header"), res("KeyboardManager_Editor_Open_Shortcut.Description"), Kind::Keys(crate::modules::KEYBOARD_EDITOR_SHORTCUT))),
         ],
     },
     Page {
@@ -495,15 +615,21 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Except(&["activation_key", "do_not_activate_on_game_mode", "show_description", "sort_by_usage_frequency", "start_selection_from_the_left"]),
         version: "0.0.1",
         fields: &[
-            field("selected_lang", ("Character sets", "Juegos de caracteres"), Kind::Set(LANGUAGES)),
-            field("activation_key", ("Activate with", "Activar con"), Kind::Choice { default: 2, options: &[("Arrows", "Flechas"), ("Space", "Espacio"), ("Both", "Ambas"), ("Holding the letter", "Manteniendo la letra")] }),
-            number("input_time_ms", (300, 0, 10_000), "Wait before showing it (ms)", "Espera antes de mostrarlo (ms)"),
-            only(number("hold_duration_ms", (500, 0, 10_000), "Hold time (ms)", "Tiempo de pulsación (ms)"), "activation_key", 2, 3),
-            field("toolbar_position", ("Position", "Posición"), Kind::Names { default: "Top center", options: &["Top center", "Bottom center", "Top left corner", "Top right corner", "Bottom left corner", "Bottom right corner", "Left", "Right", "Center"] }),
-            switch("show_description", false, "Show the name of the letter", "Mostrar el nombre de la letra"),
-            switch("sort_by_usage_frequency", false, "Most used first", "Primero las más usadas"),
-            switch("start_selection_from_the_left", false, "Start from the left", "Empezar por la izquierda"),
-            switch("do_not_activate_on_game_mode", true, GAME.0, GAME.1),
+            group(res("QuickAccent_Activation_GroupSettings.Header")),
+            open(card("activation_key", res("QuickAccent_Activation_Shortcut.Header"), res("QuickAccent_Activation_Shortcut.Description"), Kind::Choice { default: 2, options: &[res("QuickAccent_Activation_Key_Arrows.Content"), res("QuickAccent_Activation_Key_Space.Content"), res("QuickAccent_Activation_Key_Either.Content"), res("QuickAccent_Activation_Key_PressAndHold.Content")] })),
+            sub(only(card("hold_duration_ms", res("QuickAccent_HoldDurationMs.Header"), res("QuickAccent_HoldDurationMs.Description"), Kind::Number { default: 500, min: 100, max: 3000 }), "activation_key", 2, 3)),
+            sub(field("do_not_activate_on_game_mode", res("QuickAccent_Prevent_Activation_On_Game_Mode.Content"), Kind::Check(true))),
+            group(res("QuickAccent_Language.Header")),
+            card("selected_lang", res("QuickAccent_SelectedLanguage.Header"), res("QuickAccent_SelectedLanguage.Description"), Kind::Sets(LANGUAGES)),
+            no_sets(card("no-sets", res("QuickAccent_NoCharacterSets.Title"), res("QuickAccent_NoCharacterSets.Message"), Kind::Info(Tone::Warn, None))),
+            group(res("QuickAccent_Toolbar.Header")),
+            field("toolbar_position", res("QuickAccent_ToolbarPosition.Header"), Kind::Words { default: "Top center", options: &[("Top center", res("QuickAccent_ToolbarPosition_TopCenter.Content")), ("Bottom center", res("QuickAccent_ToolbarPosition_BottomCenter.Content")), ("Left", res("QuickAccent_ToolbarPosition_Left.Content")), ("Right", res("QuickAccent_ToolbarPosition_Right.Content")), ("Top right corner", res("QuickAccent_ToolbarPosition_TopRightCorner.Content")), ("Top left corner", res("QuickAccent_ToolbarPosition_TopLeftCorner.Content")), ("Bottom right corner", res("QuickAccent_ToolbarPosition_BottomRightCorner.Content")), ("Bottom left corner", res("QuickAccent_ToolbarPosition_BottomLeftCorner.Content")), ("Center", res("QuickAccent_ToolbarPosition_Center.Content"))] }),
+            field("show_description", res("QuickAccent_Description_Indicator.Header"), Kind::Switch(false)),
+            card("sort_by_usage_frequency", res("QuickAccent_SortByUsageFrequency_Indicator.Header"), res("QuickAccent_SortByUsageFrequency_Indicator.Description"), Kind::Switch(false)),
+            card("start_selection_from_the_left", res("QuickAccent_StartSelectionFromTheLeft_Indicator.Header"), res("QuickAccent_StartSelectionFromTheLeft_Indicator.Description"), Kind::Switch(false)),
+            group(res("QuickAccent_Behavior.Header")),
+            any(card("input_time_ms", res("QuickAccent_InputTimeMs.Header"), res("QuickAccent_InputTimeMs.Description"), Kind::Number { default: 300, min: 100, max: 10_000 }), "activation_key", 2, 0b0111),
+            card("excluded", res("QuickAccent_ExcludedApps.Header"), res("QuickAccent_ExcludedApps.Description"), Kind::None),
             apps("excluded_apps"),
         ],
     },
@@ -512,14 +638,29 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Except(&["ActivationShortcut", "ContinuousCapture", "DrawFeetOnCross", "PerColorChannelEdgeDetection"]),
         version: "1",
         fields: &[
-            activation("ActivationShortcut", win(true, true, false, b'M')),
-            field("DefaultMeasureStyle", ("Start with", "Empezar con"), Kind::Choice { default: 0, options: &[("Nothing", "Nada"), ("Bounds", "Límites"), ("Cross", "Cruz"), ("Horizontal", "Horizontal"), ("Vertical", "Vertical")] }),
-            field("UnitsOfMeasure", ("Second unit", "Segunda unidad"), Kind::Choice { default: 0, options: &[("Only pixels", "Solo píxeles"), ("Inches", "Pulgadas"), ("Centimeters", "Centímetros"), ("Millimeters", "Milímetros"), ("Scaled pixels", "Píxeles escalados")] }),
-            number("PixelTolerance", (30, 0, 255), "Tolerance", "Tolerancia"),
-            switch("PerColorChannelEdgeDetection", false, "Compare each color channel", "Comparar cada canal de color"),
-            switch("ContinuousCapture", false, "Follow changes on the screen", "Seguir los cambios de la pantalla"),
-            switch("DrawFeetOnCross", true, "Ends on the lines", "Remates en las líneas"),
-            color("MeasureCrossColor", "#FF4500", false, "Line color", "Color de las líneas"),
+            group(res("MeasureTool_ActivationSettings.Header")),
+            card("ActivationShortcut", res("MeasureTool_ActivationShortcut.Header"), res("MeasureTool_ActivationShortcut.Description"), Kind::Keys(win(true, true, false, b'M'))),
+            card("DefaultMeasureStyle", res("MeasureTool_DefaultMeasureStyle.Header"), res("MeasureTool_DefaultMeasureStyle.Description"), Kind::Choice { default: 0, options: &[
+                res("MeasureTool_DefaultMeasureStyle_None.Content"),
+                res("MeasureTool_DefaultMeasureStyle_Bounds.Content"),
+                res("MeasureTool_DefaultMeasureStyle_Spacing.Content"),
+                res("MeasureTool_DefaultMeasureStyle_Horizontal_Spacing.Content"),
+                res("MeasureTool_DefaultMeasureStyle_Vertical_Spacing.Content"),
+            ] }),
+            group(res("MeasureTool_Settings.Header")),
+            card("ContinuousCapture", res("MeasureTool_ContinuousCapture.Header"), res("MeasureTool_ContinuousCapture.Description"), Kind::Switch(false)),
+            only(field("continuous-warning", res("MeasureTool_ContinuousCapture_Information.Title"), Kind::Info(Tone::Warn, None)), "ContinuousCapture", 0, 1),
+            card("PerColorChannelEdgeDetection", res("MeasureTool_PerColorChannelEdgeDetection.Header"), res("MeasureTool_PerColorChannelEdgeDetection.Description"), Kind::Switch(false)),
+            field("PixelTolerance", res("MeasureTool_PixelTolerance.Header"), Kind::Slider { default: 30., min: 0., max: 255., step: 1. }),
+            card("UnitsOfMeasure", res("MeasureTool_UnitsOfMeasure.Header"), res("MeasureTool_UnitsOfMeasure.Description"), Kind::Choice { default: 0, options: &[
+                res("MeasureTool_UnitsOfMeasure_Pixels.Content"),
+                res("MeasureTool_UnitsOfMeasure_Inches.Content"),
+                res("MeasureTool_UnitsOfMeasure_Centimeters.Content"),
+                res("MeasureTool_UnitsOfMeasure_Millimeters.Content"),
+                res("MeasureTool_UnitsOfMeasure_DIP.Content"),
+            ] }),
+            card("DrawFeetOnCross", res("MeasureTool_DrawFeetOnCross.Header"), res("MeasureTool_DrawFeetOnCross.Description"), Kind::Switch(true)),
+            field("MeasureCrossColor", res("MeasureTool_MeasureCrossColor.Header"), Kind::Color { default: "#FF4500", alpha: false }),
         ],
     },
     Page {
@@ -527,12 +668,25 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Wrapped,
         version: "2.0",
         fields: &[
-            activation("open_shortcutguide", win(false, true, false, 0xBF)),
-            field("win_key_action", ("Holding the Windows key", "Al mantener la tecla Windows"), Kind::Choice { default: 1, options: &[("Does nothing", "No hace nada"), ("Numbers the taskbar", "Numera la barra de tareas"), ("Opens the guide", "Abre la guía")] }),
-            number("press_time", (900, 100, 5000), "Hold time (ms)", "Tiempo de pulsación (ms)"),
-            switch("close_on_windows_key_release", true, "Close on release", "Cerrar al soltarla"),
-            field("theme", ("Theme", "Tema"), Kind::Names { default: "system", options: &["system", "light", "dark"] }),
-            field("window_position", ("Side", "Lado"), Kind::Choice { default: 0, options: &[("Left", "Izquierda"), ("Right", "Derecha")] }),
+            group(res("Shortcut.Header")),
+            card("open_shortcutguide", res("Activation_Shortcut.Header"), res("Activation_Shortcut.Description"), Kind::Keys(win(false, true, false, 0xBF))),
+            card("win_key_action", res("ShortcutGuide_WindowsKeyAction.Header"), res("ShortcutGuide_WindowsKeyAction.Description"), Kind::Choice { default: 1, options: &[
+                res("ShortcutGuide_WindowsKeyAction_Off.Content"),
+                res("ShortcutGuide_WindowsKeyAction_TaskbarIndicators.Content"),
+                res("ShortcutGuide_WindowsKeyAction_OpenShortcutGuide.Content"),
+            ] }),
+            sub(gray(field("press_time", res("ShortcutGuide_PressTime.Header"), Kind::Number { default: 900, min: 100, max: 5000 }), "win_key_action", 1, 0b110)),
+            sub(only(field("close_on_windows_key_release", res("ShortcutGuide_CloseOnWindowsKeyRelease.Content"), Kind::Check(true)), "win_key_action", 1, 2)),
+            group(res("Appearance_Behavior.Header")),
+            field("theme", res("ColorModeHeader.Header"), Kind::Words { default: "system", options: &[
+                ("dark", res("Radio_Theme_Dark.Content")),
+                ("light", res("Radio_Theme_Light.Content")),
+                ("system", res("Radio_Theme_Default.Content")),
+            ] }),
+            field("colors-link", res("Windows_Color_Settings.Content"), Kind::Link("ms-settings:colors")),
+            field("window_position", res("ShortcutGuide_WindowPosition.Header"), Kind::Choice { default: 0, options: &[res("ShortcutGuide_WindowPosition_Left.Content"), res("ShortcutGuide_WindowPosition_Right.Content")] }),
+            group(res("ExcludedApps.Header")),
+            open(card("excluded", res("ShortcutGuide_DisabledApps.Header"), res("ShortcutGuide_DisabledApps.Description"), Kind::None)),
             apps("disabled_apps"),
         ],
     },
@@ -541,12 +695,16 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Flat("power-rename-settings.json"),
         version: "",
         fields: &[
-            switch("ShowIcon", true, "Icon in the menu", "Icono en el menú"),
-            switch("ExtendedContextMenuOnly", false, "Only with Shift and right click", "Solo con Mayús y clic derecho"),
-            switch("PersistState", true, "Remember the last search", "Recordar la última búsqueda"),
-            switch("MRUEnabled", true, "Suggest recent texts", "Sugerir textos recientes"),
-            number("MaxMRUSize", (10, 0, 1000), "Recent texts to keep", "Textos recientes que se guardan"),
-            switch("UseBoostLib", false, "Boost syntax for regular expressions", "Sintaxis de Boost en las expresiones regulares"),
+            group(res("PowerRename_ShellIntegration.Header")),
+            field("ExtendedContextMenuOnly", res("PowerRename_Toggle_ContextMenu.Header"), Kind::Flag { default: false, first: false, options: &[res("PowerRename_Toggle_StandardContextMenu.Content"), res("PowerRename_Toggle_ExtendedContextMenu.Content")] }),
+            sub(field("ShowIcon", res("PowerRename_Toggle_HideIcon.Content"), Kind::Unticks(true))),
+            card("extended-info", res("ExtendedContextMenuInfo.Title"), NONE, Kind::Info(Tone::Info, None)),
+            group(res("PowerRename_AutoCompleteHeader.Header")),
+            open(field("MRUEnabled", res("PowerRename_Toggle_AutoComplete.Header"), Kind::Switch(true))),
+            sub(with(field("MaxMRUSize", res("PowerRename_Toggle_MaxDispListNum.Header"), Kind::Number { default: 10, min: 0, max: 20 }), "MRUEnabled", true)),
+            field("PersistState", res("PowerRename_Toggle_RestoreFlagsOnLaunch.Header"), Kind::Switch(true)),
+            group(res("PowerRename_BehaviorHeader.Header")),
+            card("UseBoostLib", res("PowerRename_Toggle_UseBoostLib.Header"), res("PowerRename_Toggle_UseBoostLib.Description"), Kind::Switch(false)),
         ],
     },
     Page {
@@ -554,18 +712,21 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Split("preview-settings.json", &["SourceCodeWrapText", "SourceCodeTryFormat", "SourceCodeFontSize", "SourceCodeMaxFileSize"]),
         version: "0.0.2",
         fields: &[
-            switch("EnableSpaceToActivate", true, "Open with the space bar", "Abrir con la barra espaciadora"),
-            only(activation("ActivationShortcut", Hotkey { win: false, ctrl: true, shift: false, alt: false, key: 0x20 }), "EnableSpaceToActivate", 1, 0),
-            switch("AlwaysOnTop", false, "Keep the window on top", "Mantener la ventana encima"),
-            switch("ShowTaskbarIcon", true, "Show in the taskbar", "Mostrar en la barra de tareas"),
-            switch("CloseAfterLosingFocus", false, "Close when it loses the focus", "Cerrar al perder el foco"),
-            switch("ConfirmFileDelete", true, "Ask before deleting a file", "Preguntar antes de eliminar un archivo"),
-            switch("ShowFilePreviewTooltip", true, "Details when the pointer rests on the preview", "Detalles al dejar el puntero sobre la vista previa"),
-            heading("Text and source code", "Texto y código fuente"),
-            switch("SourceCodeWrapText", false, "Wrap long lines", "Ajustar las líneas largas"),
-            switch("SourceCodeTryFormat", false, "Format JSON", "Formatear JSON"),
-            number("SourceCodeFontSize", (14, 6, 72), "Font size", "Tamaño de letra"),
-            number("SourceCodeMaxFileSize", (10240, 1, 102400), "Largest text file shown, in KB", "Mayor archivo de texto que se muestra, en KB"),
+            group(res("Peek_Activation_GroupSettings.Header")),
+            card("EnableSpaceToActivate", res("Peek_ActivationMethod.Header"), res("Peek_ActivationMethod.Description"), Kind::Flag { default: true, first: false, options: &[res("Peek_ActivationMethod_CustomizedShortcut.Content"), res("Peek_ActivationMethod_SpaceBar.Content")] }),
+            only(card("ActivationShortcut", res("Activation_Shortcut.Header"), res("Activation_Shortcut.Description"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: false, alt: false, key: 0x20 })), "EnableSpaceToActivate", 1, 0),
+            group(res("Peek_BehaviorHeader.Header")),
+            field("AlwaysOnTop", res("Peek_AlwaysOnTop.Header"), Kind::Switch(false)),
+            field("ShowTaskbarIcon", res("Peek_ShowTaskbarIcon.Header"), Kind::Switch(true)),
+            field("CloseAfterLosingFocus", res("Peek_CloseAfterLosingFocus.Header"), Kind::Switch(false)),
+            card("ConfirmFileDelete", res("Peek_ConfirmFileDelete.Header"), res("Peek_ConfirmFileDelete.Description"), Kind::Switch(true)),
+            card("ShowFilePreviewTooltip", res("Peek_ShowFilePreviewTooltip.Header"), res("Peek_ShowFilePreviewTooltip.Description"), Kind::Switch(true)),
+            group(res("Peek_Preview_GroupSettings.Header")),
+            card("source-code", res("Peek_SourceCode_Header.Header"), res("Peek_SourceCode_Header.Description"), Kind::None),
+            sub(field("SourceCodeWrapText", res("Peek_SourceCode_WrapText.Content"), Kind::Check(false))),
+            sub(card("SourceCodeTryFormat", res("Peek_SourceCode_TryFormat.Header"), res("Peek_SourceCode_TryFormat.Description"), Kind::Check(false))),
+            sub(card("SourceCodeFontSize", res("Peek_SourceCode_FontSize.Header"), res("Peek_SourceCode_FontSize.Description"), Kind::Number { default: 14, min: 6, max: 72 })),
+            sub(card("SourceCodeMaxFileSize", res("Peek_SourceCode_MaxFileSize.Header"), res("Peek_SourceCode_MaxFileSize.Description"), Kind::Number { default: 10240, min: 1, max: 102400 })),
         ],
     },
     Page {
@@ -573,14 +734,17 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Wrapped,
         version: "1",
         fields: &[
-            switch("imageresizer_shrinkOnly", false, "Make pictures smaller but not larger", "Reducir las imágenes, pero no ampliarlas"),
-            switch("imageresizer_replace", false, "Resize the originals, without copies", "Cambiar los originales, sin copias"),
-            switch("imageresizer_ignoreOrientation", true, "Ignore the orientation of pictures", "Ignorar la orientación de las imágenes"),
-            switch("imageresizer_keepDateModified", false, "Keep the date of the original", "Conservar la fecha del original"),
-            number("imageresizer_jpegQualityLevel", (90, 1, 100), "JPEG quality", "Calidad JPEG"),
-            field("imageresizer_pngInterlaceOption", ("PNG interlacing", "Entrelazado PNG"), Kind::Choice { default: 0, options: &[("Default", "Predeterminado"), ("On", "Activado"), ("Off", "Desactivado")] }),
-            field("imageresizer_tiffCompressOption", ("TIFF compression", "Compresión TIFF"), Kind::Choice { default: 0, options: &[("Default", "Predeterminada"), ("None", "Ninguna"), ("CCITT3", "CCITT3"), ("CCITT4", "CCITT4"), ("LZW", "LZW"), ("RLE", "RLE"), ("Zip", "Zip")] }),
-            note(field("imageresizer_fileName", ("Name of the result", "Nombre del resultado"), Kind::Text), "%1 name, %2 size, %3 and %4 width and height of the size, %5 and %6 pixels of the result.", "%1 nombre, %2 tamaño, %3 y %4 ancho y alto del tamaño, %5 y %6 píxeles del resultado."),
+            group(res("ImageResizer_CustomSizes.Header")),
+            field("imageresizer_sizes", res("ImageResizer_Presets.Header"), Kind::Sizes),
+            group(res("Encoding.Header")),
+            card("imageresizer_fallbackEncoder", res("ImageResizer_FallBackEncoderText.Header"), res("ImageResizer_FallBackEncoderText.Description"), Kind::Words { default: "1b7cfaf4-713f-473c-bbcd-6137425faeaf", options: &[("1b7cfaf4-713f-473c-bbcd-6137425faeaf", res("ImageResizer_FallbackEncoder_PNG.Content")), ("0af1d87e-fcfe-4188-bdeb-a7906471cbe3", res("ImageResizer_FallbackEncoder_BMP.Content")), ("19e4a5aa-5662-4fc5-a0c0-1758028e1057", res("ImageResizer_FallbackEncoder_JPEG.Content")), ("163bcc30-e2e9-4f0b-961d-a3e9fdb788a3", res("ImageResizer_FallbackEncoder_TIFF.Content")), ("57a37caa-367a-4540-916b-f183c5093a4b", res("ImageResizer_FallbackEncoder_WMPhoto.Content")), ("1f8a5601-7d4d-4cbd-9c82-1bc8d4eeb9a5", res("ImageResizer_FallbackEncoder_GIF.Content"))] }),
+            field("imageresizer_jpegQualityLevel", res("ImageResizer_Encoding.Header"), Kind::Slider { default: 90., min: 1., max: 100., step: 1. }),
+            field("imageresizer_pngInterlaceOption", res("ImageResizer_PNGInterlacing.Header"), Kind::Choice { default: 0, options: &[res("Default.Content"), res("On.Content"), res("Off.Content")] }),
+            field("imageresizer_tiffCompressOption", res("ImageResizer_TIFFCompression.Header"), Kind::Choice { default: 0, options: &[res("ImageResizer_ENCODER_TIFF_Default.Content"), res("ImageResizer_ENCODER_TIFF_None.Content"), res("ImageResizer_ENCODER_TIFF_CCITT3.Content"), res("ImageResizer_ENCODER_TIFF_CCITT4.Content"), res("ImageResizer_ENCODER_TIFF_LZW.Content"), res("ImageResizer_ENCODER_TIFF_RLE.Content"), res("ImageResizer_ENCODER_TIFF_Zip.Content")] }),
+            group(res("File.Header")),
+            card("imageresizer_fileName", res("ImageResizer_FilenameFormatHeader.Header"), res("ImageResizer_FilenameFormatHeader.Description"), Kind::Text),
+            field("parameters", res("ImageResizer_FileFormatDescription.Text"), Kind::Legend(&[("%1", res("ImageResizer_Formatting_Filename.Text")), ("%2", res("ImageResizer_Formatting_Sizename.Text")), ("%3", res("ImageResizer_Formatting_SelectedWidth.Text")), ("%4", res("ImageResizer_Formatting_SelectedHeight.Text")), ("%5", res("ImageResizer_Formatting_ActualWidth.Text")), ("%6", res("ImageResizer_Formatting_ActualHeight.Text"))])),
+            card("imageresizer_keepDateModified", res("ImageResizer_FileModifiedDate.Header"), res("ImageResizer_FileModifiedDate.Description"), Kind::Flag { default: false, first: true, options: &[res("ImageResizer_UseOriginalDate.Content"), res("ImageResizer_UseResizeDate.Content")] }),
         ],
     },
     Page {
@@ -588,8 +752,11 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Flat("file-locksmith-settings.json"),
         version: "",
         fields: &[
-            switch("showInExtendedContextMenu", false, "Only with Shift and right click", "Solo con Mayús y clic derecho"),
-            switch("confirmOnlyForOthers", false, "Do not ask before ending your own processes", "No preguntar antes de finalizar tus propios procesos"),
+            group(res("FileLocksmith_ShellIntegration.Header")),
+            field("showInExtendedContextMenu", res("FileLocksmith_Toggle_ContextMenu.Header"), Kind::Flag { default: false, first: false, options: &[res("FileLocksmith_Toggle_StandardContextMenu.Content"), res("FileLocksmith_Toggle_ExtendedContextMenu.Content")] }),
+            card("extended-info", res("ExtendedContextMenuInfo.Title"), NONE, Kind::Info(Tone::Info, None)),
+            group(res("FileLocksmith_EndTaskGroup.Header")),
+            card("confirmOnlyForOthers", res("FileLocksmith_ConfirmOnlyForOthers.Header"), res("FileLocksmith_ConfirmOnlyForOthers.Description"), Kind::Switch(false)),
         ],
     },
     Page {
@@ -597,10 +764,17 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
-            note(field("TemplateLocation", ("Templates folder", "Carpeta de plantillas"), Kind::Text), "Empty uses the folder NewPlus\\Templates next to these settings.", "Vacío usa la carpeta NewPlus\\Templates junto a estos ajustes."),
-            switch("HideFileExtension", true, "Hide extensions in the menu", "Ocultar las extensiones en el menú"),
-            switch("HideStartingDigits", true, "Hide the digits that start a name", "Ocultar los números del principio del nombre"),
-            switch("ReplaceVariables", false, "Replace variables in names", "Sustituir variables en los nombres"),
+            group(res("NewPlus_Templates.Header")),
+            field("TemplateLocation", res("NewPlus_Templates_Location.Header"), Kind::Folder(res("NewPlus_Templates_Location_Change.Content"))),
+            field("template-help", res("NewPlus_Templates_Location_Learn_More.Content"), Kind::Link("https://aka.ms/PowerToysOverview_NewPlus_TemplatesLocation")),
+            card("backup-warning", res("NewPlus_TemplatesNotBackupAndRestoreWarning.Title"), NONE, Kind::Info(Tone::Info, None)),
+            group(res("NewPlus_Display_Options.Header")),
+            field("HideFileExtension", res("NewPlus_Hide_File_Extension_Toggle.Header"), Kind::Switch(true)),
+            card("HideStartingDigits", res("NewPlus_Hide_Starting_Digits_Toggle.Header"), res("NewPlus_Hide_Starting_Digits_Description.Text"), Kind::Switch(true)),
+            group(res("NewPlus_behavior.Header")),
+            field("ReplaceVariables", res("NewPlus_Behaviour_Replace_Variables_Toggle.Header"), Kind::Switch(false)),
+            field("variables", NONE, Kind::Legend(&[("$YYYY", res("NewPlus_Year_YYYY_Variable_Description.Text")), ("$MM", res("NewPlus_Month_MM_Variable_Description.Text")), ("$DD", res("NewPlus_Day_DD_Variable_Description.Text")), ("$hh", res("NewPlus_Hour_hh_Variable_Description.Text")), ("$mm", res("NewPlus_Minute_mm_Variable_Description.Text")), ("$ss", res("NewPlus_Second_ss_Variable_Description.Text"))])),
+            field("variables-help", res("NewPlus_Behaviour_Replace_Variables_Learn_More.Content"), Kind::Link("https://aka.ms/PowerToysOverview_NewPlus")),
         ],
     },
     Page {
@@ -608,19 +782,22 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Except(&["AdditionalLinesPosition", "Encoding", "BackupPath", "DeleteBackupsMode", "DeleteBackupsDays", "DeleteBackupsCount"]),
         version: "1.0",
         fields: &[
-            field("open", ("Hosts File Editor", "Editor del archivo hosts"), Kind::Open(Window::Editor(Editor::Hosts))),
-            switch("LaunchAdministrator", true, "Open as administrator", "Abrir como administrador"),
-            switch("ShowStartupWarning", true, "Warn when it opens", "Advertir al abrirlo"),
-            switch("LoopbackDuplicates", false, "Count loopback addresses as duplicates", "Contar como duplicadas las direcciones de bucle invertido"),
-            field("AdditionalLinesPosition", ("Additional lines go", "Las líneas adicionales van"), Kind::Choice { default: 0, options: &[("At the top", "Arriba"), ("At the bottom", "Abajo")] }),
-            field("Encoding", ("Encoding", "Codificación"), Kind::Choice { default: 0, options: &[("UTF-8", "UTF-8"), ("UTF-8 with BOM", "UTF-8 con BOM")] }),
-            switch("NoLeadingSpaces", false, "Do not indent the active entries", "No sangrar las entradas activas"),
-            heading("Backups", "Copias de seguridad"),
-            switch("BackupHosts", true, "Back the file up before the first change", "Copiar el archivo antes del primer cambio"),
-            note(field("BackupPath", ("Folder of the copies", "Carpeta de las copias"), Kind::Text), "Empty uses the folder of the hosts file.", "Vacío usa la carpeta del archivo hosts."),
-            field("DeleteBackupsMode", ("Delete old copies", "Borrar copias antiguas"), Kind::Choice { default: 2, options: &[("Never", "Nunca"), ("By number", "Por número"), ("By age", "Por antigüedad")] }),
-            number("DeleteBackupsDays", (15, 1, 10000), "Delete after this many days", "Borrar pasados estos días"),
-            number("DeleteBackupsCount", (5, 0, 10000), "Copies always kept", "Copias que se conservan siempre"),
+            group(res("Hosts_Activation_GroupSettings.Header")),
+            card("open", res("Hosts_LaunchButtonControl.Header"), res("Hosts_LaunchButtonControl.Description"), Kind::Open(Window::Editor(Editor::Hosts), NONE)),
+            card("LaunchAdministrator", res("Hosts_Toggle_LaunchAdministrator.Header"), res("Hosts_Toggle_LaunchAdministrator.Description"), Kind::Switch(true)),
+            field("ShowStartupWarning", res("Hosts_Toggle_ShowStartupWarning.Header"), Kind::Switch(true)),
+            group(res("Hosts_Behavior_GroupSettings.Header")),
+            card("AdditionalLinesPosition", res("Hosts_AdditionalLinesPosition.Header"), res("Hosts_AdditionalLinesPosition.Description"), Kind::Choice { default: 0, options: &[res("Hosts_AdditionalLinesPosition_Top.Content"), res("Hosts_AdditionalLinesPosition_Bottom.Content")] }),
+            card("LoopbackDuplicates", res("Hosts_Toggle_LoopbackDuplicates.Header"), res("Hosts_Toggle_LoopbackDuplicates.Description"), Kind::Switch(false)),
+            card("NoLeadingSpaces", res("Hosts_NoLeadingSpaces.Header"), res("Hosts_NoLeadingSpaces.Description"), Kind::Switch(false)),
+            card("Encoding", res("Hosts_Encoding.Header"), res("Hosts_Encoding.Description"), Kind::Choice { default: 0, options: &[res("Hosts_Encoding_Utf8.Content"), res("Hosts_Encoding_Utf8Bom.Content")] }),
+            group(res("Hosts_Backup_GroupSettings.Header")),
+            open(card("BackupHosts", res("Hosts_Backup.Header"), res("Hosts_Backup.Description"), Kind::Switch(true))),
+            sub(with(field("BackupPath", res("Hosts_Backup_Location.Header"), Kind::Folder(res("Hosts_ButtonSelectLocation.Text"))), "BackupHosts", true)),
+            sub(with(field("DeleteBackupsMode", res("Hosts_Delete_Backup.Header"), Kind::Choice { default: 2, options: &[res("Hosts_DeleteBackupMode_Never.Content"), res("Hosts_DeleteBackupMode_CountBased.Content"), res("Hosts_DeleteBackupMode_AgeAndCountBased.Content")] }), "BackupHosts", true)),
+            sub(with(only(card("DeleteBackupsCount", res("Hosts_Backup_CountInput_Header"), res("Hosts_Backup_CountInput_Description"), Kind::Number { default: 5, min: 0, max: 10000 }), "DeleteBackupsMode", 2, 1), "BackupHosts", true)),
+            sub(with(only(card("DeleteBackupsDays", res("Hosts_Backup_DaysInput.Header"), res("Hosts_Backup_DaysInput.Description"), Kind::Number { default: 15, min: 1, max: 10000 }), "DeleteBackupsMode", 2, 2), "BackupHosts", true)),
+            sub(with(only(card("DeleteBackupsCount#age", res("Hosts_Backup_CountInput_Header"), res("Hosts_Backup_CountInput_Age_Description"), Kind::Number { default: 5, min: 0, max: 10000 }), "DeleteBackupsMode", 2, 2), "BackupHosts", true)),
         ],
     },
 
@@ -629,29 +806,36 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
-            field("open", ("Environment Variables", "Variables de entorno"), Kind::Open(Window::Editor(Editor::Environment))),
-            switch("LaunchAdministrator", true, "Open as administrator", "Abrir como administrador"),
+            group(res("EnvironmentVariables_Activation_GroupSettings.Header")),
+            card("open", res("EnvironmentVariables_LaunchButtonControl.Header"), res("EnvironmentVariables_LaunchButtonControl.Description"), Kind::Open(Window::Editor(Editor::Environment), NONE)),
+            card("LaunchAdministrator", res("EnvironmentVariables_Toggle_LaunchAdministrator.Header"), res("EnvironmentVariables_Toggle_LaunchAdministrator.Description"), Kind::Switch(true)),
         ],
     },
     Page {
         key: "RegistryPreview",
         shape: Shape::Wrapped,
         version: "1.0",
-        fields: &[field("open", ("Registry Preview", "Vista previa del Registro"), Kind::Open(Window::Editor(Editor::Registry)))],
+        fields: &[
+            group(res("RegistryPreview_Launch_GroupSettings.Header")),
+            field("open", res("RegistryPreview_LaunchButtonControl.Header"), Kind::Open(Window::Editor(Editor::Registry), NONE)),
+        ],
     },
     Page {
         key: "CmdNotFound",
         shape: Shape::Wrapped,
         version: "1.0",
-        fields: &[field("open", ("Install or uninstall", "Instalar o desinstalar"), Kind::Open(Window::Editor(Editor::CommandNotFound)))],
+        fields: &[
+            card("open", res("CmdNotFound_Enable.Header"), res("CmdNotFound_Enable.Description"), Kind::Open(Window::Editor(Editor::CommandNotFound), NONE)),
+        ],
     },
     Page {
         key: "Workspaces",
         shape: Shape::AllWrapped,
         version: "0.0.1",
         fields: &[
-            shortcut("hotkey", win(true, false, false, 0xC0), "Activation shortcut", "Atajo de activación"),
-            field("open", ("Open editor", "Abrir el editor"), Kind::Open(Window::Editor(Editor::Workspaces))),
+            group(res("Workspaces_Activation_GroupSettings.Header")),
+            card("hotkey", res("Workspaces_ActivationShortcut.Header"), res("Workspaces_ActivationShortcut.Description"), Kind::Keys(win(true, false, false, 0xC0))),
+            card("open", res("Workspaces_LaunchEditorButtonControl.Header"), res("Workspaces_LaunchEditorButtonControl.Description"), Kind::Open(Window::Editor(Editor::Workspaces), NONE)),
         ],
     },
     Page {
@@ -659,42 +843,38 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Registry,
         version: "1.0",
         fields: &[
-            heading("Zoom", "Zoom"),
-            shortcut("ToggleKey", ctrl(b'1'), "Zoom activation", "Activación de zoom"),
-            switch("AnimnateZoom", true, "Animate zoom in and out", "Animar acercar y alejar"),
-            switch("SmoothImage", true, "Smooth the zoomed image", "Suavizar la imagen ampliada"),
-            field("ZoominSliderLevel", ("Initial zoom level", "Nivel de zoom inicial"), Kind::Choice { default: 3, options: &[("1.25x", "1.25x"), ("1.5x", "1.5x"), ("1.75x", "1.75x"), ("2x", "2x"), ("3x", "3x"), ("4x", "4x")] }),
-            heading("Live Zoom", "Zoom en directo"),
-            shortcut("LiveZoomToggleKey", ctrl(b'4'), "Live Zoom activation", "Activación de zoom en directo"),
-            heading("Draw", "Dibujar"),
-            shortcut("DrawToggleKey", ctrl(b'2'), "Draw without zoom hotkey", "Tecla de acceso rápido de dibujar sin zoom"),
-            heading("Break", "Descanso"),
-            shortcut("BreakTimerKey", ctrl(b'3'), "Break timer activation", "Pausar activación del temporizador"),
-            number("BreakTimeout", (10, 1, 99), "Timer (minutes)", "Temporizador (minutos)"),
-            switch("ShowExpiredTime", true, "Show time elapsed after expiration", "Mostrar tiempo transcurrido después de la expiración"),
-            switch("BreakPlaySoundFile", false, "Play sound on expiration", "Reproducir sonido al expirar"),
-            only(note(field("BreakSoundFile", ("Alarm sound file", "Archivo de sonido de alarma"), Kind::Text), "Path of a .wav file.", "Ruta de un archivo .wav."), "BreakPlaySoundFile", 0, 1),
-            field("BreakOpacity", ("Timer opacity", "Opacidad del temporizador"), Kind::Slider { default: 100., min: 1., max: 100., step: 1. }),
-            field("BreakTimerPosition", ("Timer position", "Posición del temporizador"), Kind::Choice { default: 4, options: &[
-                ("Top left corner", "Esquina superior izquierda"),
-                ("Top center", "Parte superior central"),
-                ("Top right corner", "Esquina superior derecha"),
-                ("Left", "Izquierda"),
-                ("Center", "Centro"),
-                ("Right", "Derecha"),
-                ("Bottom left corner", "Esquina inferior izquierda"),
-                ("Bottom center", "Parte inferior central"),
-                ("Bottom right corner", "Esquina inferior derecha"),
-            ] }),
-            switch("BreakShowBackgroundFile", false, "Show background bitmap", "Mostrar mapa de bits de fondo"),
-            only(switch("BreakShowDesktop", true, "Faded desktop", "Escritorio atenuado"), "BreakShowBackgroundFile", 0, 1),
-            only(field("BreakBackgroundFile", ("Background image file", "Archivo de imagen de fondo"), Kind::Text), "BreakShowBackgroundFile", 0, 1),
-            only(switch("BreakBackgroundStretch", false, "Scale to screen", "Ajustar a pantalla"), "BreakShowBackgroundFile", 0, 1),
-            heading("Snip", "Recortar"),
-            shortcut("SnipToggleKey", ctrl(b'6'), "Snip activation", "Activación de recorte"),
-            shortcut("SnipSaveToggleKey", Hotkey { win: false, ctrl: true, shift: true, alt: false, key: b'6' }, "Save snip to file", "Guardar recorte en archivo"),
-            shortcut("SnipOcrToggleKey", Hotkey { win: false, ctrl: true, shift: false, alt: true, key: b'6' }, "Text recognition and extraction", "Reconocimiento y extracción de texto"),
-            switch("SnipCopyToClipboard", false, "Copy to clipboard when saving", "Copiar en el Portapapeles al guardar"),
+            group(res("ZoomIt_ZoomGroup.Header")),
+            open(field("ToggleKey", res("ZoomIt_Zoom_Shortcut.Header"), Kind::Keys(ctrl(b'1')))),
+            sub(field("AnimnateZoom", res("ZoomIt_Toggle_AnimateZoom.Content"), Kind::Check(true))),
+            sub(field("SmoothImage", res("ZoomIt_Toggle_SmoothZoomedImage.Content"), Kind::Check(true))),
+            sub(field("ZoominSliderLevel", res("ZoomIt_Slider_InitialMagnification.Header"), Kind::Slider { default: 3., min: 0., max: 5., step: 1. })),
+            sub(field("zoom-faq", res("ZoomIt_ZoomFAQ.Text"), Kind::Faq(None))),
+            group(res("ZoomIt_LiveZoomGroup.Header")),
+            open(field("LiveZoomToggleKey", res("ZoomIt_LiveZoom_Shortcut.Header"), Kind::Keys(ctrl(b'4')))),
+            sub(field("live-faq", res("ZoomIt_LiveZoom_Shortcut_Draw"), Kind::Faq(Some(("LiveZoomToggleKey", ctrl(b'4')))))),
+            group(res("ZoomIt_DrawGroup.Header")),
+            open(field("DrawToggleKey", res("ZoomIt_Draw_Shortcut.Header"), Kind::Keys(ctrl(b'2')))),
+            sub(field("draw-faq", res("ZoomIt_DrawFAQ.Text"), Kind::Faq(None))),
+            group(res("ZoomIt_TypeGroup.Header")),
+            open(field("Font", res("ZoomIt_Type_TextFont.Header"), Kind::Font(res("ZoomIt_Type_Font_Button.Content")))),
+            sub(field("type-faq", res("ZoomIt_TypeFAQ.Text"), Kind::Faq(None))),
+            group(res("ZoomIt_BreakGroup.Header")),
+            open(field("BreakTimerKey", res("ZoomIt_Break_Shortcut.Header"), Kind::Keys(ctrl(b'3')))),
+            sub(field("BreakTimeout", res("ZoomIt_Break_Timeout.Header"), Kind::Number { default: 10, min: 1, max: 99 })),
+            sub(field("ShowExpiredTime", res("ZoomIt_Break_ShowExpiredTime.Content"), Kind::Check(true))),
+            sub(field("BreakPlaySoundFile", res("ZoomIt_Break_PlaySoundsFile.Content"), Kind::Check(false))),
+            sub(only(field("BreakSoundFile", res("ZoomIt_Break_SoundFile.Header"), Kind::File(res("ZoomIt_Break_SoundFile_BrowseButton.Content"))), "BreakPlaySoundFile", 0, 1)),
+            sub(field("BreakOpacity", res("ZoomIt_Break_TimerOpacity.Header"), Kind::Slider { default: 100., min: 1., max: 100., step: 1. })),
+            sub(field("BreakTimerPosition", res("ZoomIt_Break_TimerPosition.Header"), Kind::Choice { default: 4, options: &[res("ZoomIt_Break_TimerPosition_TopLeftCorner.Content"), res("ZoomIt_Break_TimerPosition_TopCenter.Content"), res("ZoomIt_Break_TimerPosition_TopRightCorner.Content"), res("ZoomIt_Break_TimerPosition_Left.Content"), res("ZoomIt_Break_TimerPosition_Center.Content"), res("ZoomIt_Break_TimerPosition_Right.Content"), res("ZoomIt_Break_TimerPosition_BottomLeftCorner.Content"), res("ZoomIt_Break_TimerPosition_BottomCenter.Content"), res("ZoomIt_Break_TimerPosition_BottomRightCorner.Content")] })),
+            sub(field("background", res("ZoomIt_Break_ShowBackgroundBitmap.Header"), Kind::Background(&[res("ZoomIt_Break_BackgroundImage_None.Content"), res("ZoomIt_Break_ShowFadedDesktop.Content"), res("ZoomIt_Break_ShowImageFile.Content")]))),
+            sub(only(field("BreakBackgroundFile", res("ZoomIt_Break_BackgroundFile.Header"), Kind::File(res("ZoomIt_Break_BackgroundFile_BrowseButton.Content"))), "BreakShowBackgroundFile", 0, 1)),
+            sub(only(field("BreakBackgroundStretch", res("ZoomIt_Break_BackgroundStretch.Content"), Kind::Check(false)), "BreakShowBackgroundFile", 0, 1)),
+            sub(field("break-faq", res("ZoomIt_BreakFAQ.Text"), Kind::Faq(None))),
+            group(res("ZoomIt_SnipGroup.Header")),
+            field("SnipToggleKey", res("ZoomIt_Snip_Shortcut.Header"), Kind::Keys(ctrl(b'6'))),
+            field("SnipSaveToggleKey", res("ZoomIt_SnipSave_Shortcut.Header"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: true, alt: false, key: b'6' })),
+            card("SnipCopyToClipboard", res("ZoomIt_SnipCopyToClipboard.Header"), res("ZoomIt_SnipCopyToClipboard.Description"), Kind::Switch(false)),
+            card("SnipOcrToggleKey", res("ZoomIt_SnipOcr_Shortcut.Header"), res("ZoomIt_SnipOcr_Shortcut.Description"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: false, alt: true, key: b'6' })),
         ],
     },
 ];

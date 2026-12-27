@@ -46,11 +46,11 @@ fn switches_write_powertoys_files_and_keep_what_they_do_not_know() {
     view.page = of_module("AlwaysOnTop");
     // Tall enough for every row to be on screen.
     let mut ui = start(&mut view, (1000., 4000.));
-    flip(&mut ui, &mut view, tr("Frame around pinned windows", "Marco alrededor de las ventanas fijadas"));
-    flip(&mut ui, &mut view, tr("Play a sound", "Reproducir un sonido"));
+    flip(&mut ui, &mut view, res("AlwaysOnTop_FrameEnabled.Header"));
+    flip(&mut ui, &mut view, res("AlwaysOnTop_Sound.Header"));
     flip(&mut ui, &mut view, "Always On Top");
     // What is off cannot be changed.
-    assert!(ui.nodes.iter().any(|n| n.name == tr("Play a sound", "Reproducir un sonido") && !n.enabled));
+    assert!(ui.nodes.iter().any(|n| n.name == res("AlwaysOnTop_Sound.Header") && !n.enabled));
     let general = Store::read(&root.join("settings.json")).unwrap();
     assert_eq!(general, json!({"theme": "dark", "enabled": {"Peek": true, "AlwaysOnTop": false}}));
     let doc = Store::read(&module).unwrap();
@@ -67,10 +67,19 @@ fn zoomit_settings_go_to_the_registry_of_a_test_key() {
     let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
     view.page = of_module("ZoomIt");
     let mut ui = start(&mut view, (1000., 4000.));
-    flip(&mut ui, &mut view, tr("Animate zoom in and out", "Animar acercar y alejar"));
+    flip(&mut ui, &mut view, res("ZoomIt_Toggle_AnimateZoom.Content"));
+    // The background is one choice on the page and two switches in the registry; the font is bytes.
+    let pick = res("ZoomIt_Break_ShowImageFile.Content");
+    click(&mut ui, &mut view, res("ZoomIt_Break_ShowBackgroundBitmap.Header"));
+    click(&mut ui, &mut view, pick);
+    let mut font = config::Config::load(&key).font_bytes();
+    font[20] = 1;
+    view.data.save(pages::of("ZoomIt").unwrap(), "Font", json!(font));
     let saved = config::Config::load(&key);
     config::delete(&key);
     assert!(!saved.bool("AnimnateZoom"));
+    assert!(saved.bool("BreakShowBackgroundFile") && !saved.bool("BreakShowDesktop"));
+    assert!(saved.font().2, "italic");
     assert!(!root.join("ZoomIt").exists(), "no settings file of its own");
     fs::remove_dir_all(root).unwrap();
 }
@@ -81,11 +90,15 @@ fn flat_files_are_written_flat() {
     let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
     view.page = of_module("File Locksmith");
     let mut ui = start(&mut view, (1000., 4000.));
-    click(&mut ui, &mut view, tr("Only with Shift and right click", "Solo con Mayús y clic derecho"));
+    let pick = |ui: &mut Ui, view: &mut Settings, then: &str| {
+        click(ui, view, res("FileLocksmith_Toggle_ContextMenu.Header"));
+        click(ui, view, res(then));
+    };
+    pick(&mut ui, &mut view, "FileLocksmith_Toggle_ExtendedContextMenu.Content");
     let doc = Store::read(&root.join("File Locksmith").join("file-locksmith-settings.json")).unwrap();
     assert_eq!(doc, json!({"showInExtendedContextMenu": true}));
-    // And read back: the switch is now on, so clicking turns it off.
-    click(&mut ui, &mut view, tr("Only with Shift and right click", "Solo con Mayús y clic derecho"));
+    // And read back.
+    pick(&mut ui, &mut view, "FileLocksmith_Toggle_StandardContextMenu.Content");
     let doc = Store::read(&root.join("File Locksmith").join("file-locksmith-settings.json")).unwrap();
     assert_eq!(doc, json!({"showInExtendedContextMenu": false}));
     fs::remove_dir_all(root).unwrap();
@@ -234,6 +247,38 @@ pub(crate) mod capture {
         thread.join().unwrap();
     }
 
+    /// The pages of `TOYSRUST_PAGES` (module keys and `Mouse`), tall and with everything on.
+    #[test]
+    #[ignore = "needs a desktop: opens windows off screen"]
+    fn module_pages() {
+        let root = temp("pages");
+        let on: serde_json::Map<_, _> = ALL.iter().map(|m| (m.key.to_string(), json!(true))).collect();
+        Store::write(&root.join("settings.json"), &json!({"enabled": on})).unwrap();
+        for key in std::env::var("TOYSRUST_PAGES").unwrap_or_default().split(',').filter(|k| !k.is_empty()) {
+            let page = if key == "Mouse" { Page::Mouse } else { of_module(key) };
+            let height = std::env::var("TOYSRUST_HEIGHT").ok().and_then(|h| h.parse().ok()).unwrap_or(1500.);
+            let root = root.clone();
+            let name: &'static str = format!("page-{}", key.replace(' ', "")).leak();
+            shot(name, (1000., height), false, move || {
+                let mut view = Settings::new(Data::new(root, true), HWND::default());
+                view.page = page;
+                // `TOYSRUST_OPEN` opens every expander; `TOYSRUST_AT=module:setting` scrolls to it.
+                for (i, m) in ALL.iter().enumerate() {
+                    for f in pages::of(m.key).map_or(&[][..], |p| p.fields) {
+                        if std::env::var_os("TOYSRUST_OPEN").is_some() {
+                            view.opened.insert((i, f.key), true);
+                        }
+                        if std::env::var("TOYSRUST_AT").is_ok_and(|at| at == format!("{}:{}", m.key, f.key)) {
+                            view.target = Some((i, f.key));
+                        }
+                    }
+                }
+                Box::new(view)
+            });
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     #[ignore = "needs a desktop: opens windows off screen"]
     fn windows() {
@@ -278,17 +323,26 @@ fn character_sets_and_appearance_have_their_own_controls() {
     let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
     view.page = of_module("QuickAccent");
     let mut ui = start(&mut view, (1000., 4000.));
-    click(&mut ui, &mut view, tr("None", "Ninguno"));
-    click(&mut ui, &mut view, tr("Spanish", "Español"));
-    click(&mut ui, &mut view, tr("French", "Francés"));
+    let manage = res("QuickAccent_EditCharacterSets_Button.Content");
+    let all = res("QuickAccent_CharacterSetsDialog_SelectAll.Content");
+    let save = res("QuickAccent_CharacterSetsDialog.PrimaryButtonText");
+    click(&mut ui, &mut view, &format!("{}: {manage}", res("QuickAccent_SelectedLanguage.Header")));
+    click(&mut ui, &mut view, all);
+    click(&mut ui, &mut view, res("QuickAccent_SelectedLanguage_Spanish"));
+    click(&mut ui, &mut view, res("QuickAccent_SelectedLanguage_French"));
     let file = root.join("QuickAccent").join("settings.json");
+    assert_eq!(Store::read(&file).unwrap(), Value::Null, "nothing is written before saving");
+    click(&mut ui, &mut view, save);
     assert_eq!(Store::read(&file).unwrap()["properties"]["selected_lang"], json!({"value": "FR,SP"}));
-    click(&mut ui, &mut view, tr("All", "Todos"));
+    click(&mut ui, &mut view, &format!("{}: {manage}", res("QuickAccent_SelectedLanguage.Header")));
+    click(&mut ui, &mut view, all);
+    click(&mut ui, &mut view, save);
     assert_eq!(Store::read(&file).unwrap()["properties"]["selected_lang"], json!({"value": "ALL"}));
     // The colors of a style of one's own only show when it is the style.
     view.page = of_module("MouseJump");
     ui.pass(&mut view);
-    let has = |ui: &Ui| ui.nodes.iter().any(|n| n.name.starts_with(tr("Bezel color", "Color del bisel")));
+    click(&mut ui, &mut view, res("MouseUtils_MouseJump_Appearance.Header"));
+    let has = |ui: &Ui| ui.nodes.iter().any(|n| n.name.starts_with(res("MouseUtils_MouseJump_BezelColor.Header")));
     assert!(!has(&ui));
     Store::write(&root.join("MouseJump").join("settings.json"), &json!({"properties": {"preview_type": {"value": "Custom"}}})).unwrap();
     view.data.reload();
@@ -338,7 +392,7 @@ fn the_navigation_search_and_dashboard_lead_to_the_pages() {
     assert_eq!(view.page, Page::Mouse);
     assert!(has(&ui, res("Shell_MouseUtilities.Content")) && ui.nodes.iter().any(|n| n.name == res("MouseUtils_Enable_MouseJump.Header")));
     // The box finds utilities and settings by their texts.
-    let (modules, settings) = search::find(tr("Play a sound", "Reproducir un sonido"));
+    let (modules, settings) = search::find(res("AlwaysOnTop_Sound.Header"));
     assert!(modules.is_empty() && settings.iter().any(|h| h.page == of_module("AlwaysOnTop")));
     let (modules, _) = search::find("fancyzones");
     assert_eq!(modules[0].page, of_module("FancyZones"));
@@ -364,5 +418,53 @@ fn the_navigation_search_and_dashboard_lead_to_the_pages() {
     click(&mut ui, &mut view, res("Shell_General.Content"));
     assert_eq!(view.page, Page::General);
     assert!(!ui.any_popup());
+    fs::remove_dir_all(root).unwrap();
+}
+
+fn saved(root: &std::path::Path, module: &str) -> Value {
+    Store::read(&root.join(module).join("settings.json")).unwrap()["properties"].clone()
+}
+
+#[test]
+fn expanders_lists_and_dialogs_write_what_powertoys_writes() {
+    let root = temp("lists");
+    Store::write(&root.join("settings.json"), &json!({"enabled": {"ColorPicker": true, "AdvancedPaste": true, "LightSwitch": true}})).unwrap();
+    let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
+    view.page = of_module("ColorPicker");
+    let mut ui = start(&mut view, (1000., 4000.));
+    assert!(!ui.nodes.iter().any(|n| n.name == res("ColorPicker_PrimaryClick.Header")), "closed at first");
+    click(&mut ui, &mut view, res("ColorPicker_MouseActions.Header"));
+    assert!(ui.nodes.iter().any(|n| n.name == res("ColorPicker_PrimaryClick.Header")));
+    flip(&mut ui, &mut view, "HEX");
+    let formats = saved(&root, "ColorPicker")["visiblecolorformats"].clone();
+    assert_eq!(formats["HEX"]["Key"], json!(false));
+    assert_eq!(formats.as_object().unwrap().keys().next().unwrap(), "HEX", "the order is the list's");
+
+    view.page = of_module("AdvancedPaste");
+    ui.pass(&mut view);
+    assert!(!ui.nodes.iter().any(|n| n.name == res("PasteAsPngFile.Header")));
+    click(&mut ui, &mut view, res("PasteAsFile.Header"));
+    flip(&mut ui, &mut view, res("PasteAsPngFile.Header"));
+    assert_eq!(saved(&root, "AdvancedPaste")["additional-actions"]["paste-as-file"]["paste-as-png-file"]["isShown"], json!(true));
+
+    view.page = of_module("LightSwitch");
+    ui.pass(&mut view);
+    let box_of = |ui: &Ui, name: &str| ui.nodes.iter().find(|n| n.name == name && matches!(n.role, Role::Edit(_))).map(|n| n.id);
+    assert!(box_of(&ui, res("LightSwitch_TurnOnDarkMode.Header")).is_none());
+    Store::write(&root.join("LightSwitch").join("settings.json"), &json!({"properties": {"scheduleMode": {"value": "FixedHours"}}})).unwrap();
+    view.data.reload();
+    ui.pass(&mut view);
+    let id = box_of(&ui, res("LightSwitch_TurnOnDarkMode.Header")).unwrap();
+    ui.set_focus(id, false);
+    ui.pass(&mut view);
+    ui.set_value(&mut view, Ev::SetText(id, "21:30".into()));
+    assert_eq!(saved(&root, "LightSwitch")["darkTime"], json!({"value": 1290}));
+    // Each way of deleting backups has its own card for the one count.
+    view.page = of_module("Hosts");
+    ui.pass(&mut view);
+    let id = box_of(&ui, res("Hosts_Backup_CountInput_Header")).unwrap();
+    ui.set_value(&mut view, Ev::SetNumber(id, 7.));
+    assert_eq!(saved(&root, "Hosts")["DeleteBackupsCount"], json!(7));
+    assert!(ui.cut.is_empty(), "{:?}", ui.cut);
     fs::remove_dir_all(root).unwrap();
 }
