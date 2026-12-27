@@ -5,7 +5,7 @@ use std::cell::{Cell, RefCell};
 use windows::Win32::{Foundation::*, Graphics::Gdi::InvalidateRect, UI::WindowsAndMessaging::*};
 
 #[derive(PartialEq, Debug)]
-enum Cap {
+pub(crate) enum Cap {
     Win,
     Icon(char),
     Text(String),

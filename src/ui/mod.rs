@@ -769,6 +769,26 @@ impl Ui {
         (self.layer, self.in_area, self.clips, self.label, self.fade) = (layer, area, clips, label, fade);
         Some(r)
     }
+    /// Draws `f`, then puts under it what `back` draws from the value `f` returned: a card
+    /// whose height is only known once its content is laid out.
+    pub fn behind<R: Copy>(&mut self, f: impl FnOnce(&mut Self) -> R, back: impl FnOnce(&mut Self, R)) -> R {
+        let from = self.layers[self.layer].len();
+        let r = f(self);
+        let drawn = self.layers[self.layer].len();
+        back(self, r);
+        let added = self.layers[self.layer].len() - drawn;
+        self.layers[self.layer][from..].rotate_right(added);
+        r
+    }
+    /// Draws `f` above the page, without taking the keyboard from it as a popup does.
+    pub fn overlay<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        let clips = std::mem::replace(&mut self.clips, vec![rect(0., 0., self.size.0, self.size.1)]);
+        let (layer, area) = (std::mem::replace(&mut self.layer, 1), self.in_area.take());
+        let r = f(self);
+        (self.layer, self.in_area, self.clips) = (layer, area, clips);
+        r
+    }
+
     /// Place for a list or panel of this size next to `anchor`, inside the window.
     pub fn place(&self, anchor: Rect, w: f32, h: f32) -> Rect {
         let (sw, sh) = self.size;

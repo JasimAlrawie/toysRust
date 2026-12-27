@@ -1,5 +1,5 @@
 use super::*;
-use crate::ui::hotkey::describe;
+use crate::{lang::res, ui::hotkey::describe};
 use std::fs;
 
 fn temp(name: &str) -> PathBuf {
@@ -23,6 +23,18 @@ fn click(ui: &mut Ui, view: &mut impl View, name: &str) {
     ui.pass(view);
 }
 
+/// Flips the switch called `name`; the navigation may have other things with that name.
+fn flip(ui: &mut Ui, view: &mut impl View, name: &str) {
+    let found = ui.nodes.iter().find(|n| n.name == name && matches!(n.role, Role::Toggle(_)));
+    let id = found.unwrap_or_else(|| panic!("{name}: {:?}", ui.nodes.iter().map(|n| &n.name).collect::<Vec<_>>())).id;
+    ui.click(view, id);
+    ui.pass(view);
+}
+
+fn of_module(key: &str) -> Page {
+    Page::Module(ALL.iter().position(|m| m.key == key).unwrap())
+}
+
 #[test]
 fn switches_write_powertoys_files_and_keep_what_they_do_not_know() {
     let root = temp("write");
@@ -31,12 +43,14 @@ fn switches_write_powertoys_files_and_keep_what_they_do_not_know() {
     let module = root.join("AlwaysOnTop").join("settings.json");
     fs::write(&module, r#"{"name":"AlwaysOnTop","version":"9","properties":{"frame-enabled":{"value":true},"other":1}}"#).unwrap();
     let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
-    view.page = 1;
+    view.page = of_module("AlwaysOnTop");
     // Tall enough for every row to be on screen.
     let mut ui = start(&mut view, (1000., 4000.));
-    click(&mut ui, &mut view, &format!("{} Always On Top", tr("Enable", "Activar")));
-    click(&mut ui, &mut view, tr("Frame around pinned windows", "Marco alrededor de las ventanas fijadas"));
-    click(&mut ui, &mut view, tr("Play a sound", "Reproducir un sonido"));
+    flip(&mut ui, &mut view, tr("Frame around pinned windows", "Marco alrededor de las ventanas fijadas"));
+    flip(&mut ui, &mut view, tr("Play a sound", "Reproducir un sonido"));
+    flip(&mut ui, &mut view, "Always On Top");
+    // What is off cannot be changed.
+    assert!(ui.nodes.iter().any(|n| n.name == tr("Play a sound", "Reproducir un sonido") && !n.enabled));
     let general = Store::read(&root.join("settings.json")).unwrap();
     assert_eq!(general, json!({"theme": "dark", "enabled": {"Peek": true, "AlwaysOnTop": false}}));
     let doc = Store::read(&module).unwrap();
@@ -48,7 +62,7 @@ fn switches_write_powertoys_files_and_keep_what_they_do_not_know() {
 fn flat_files_are_written_flat() {
     let root = temp("flat");
     let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
-    view.page = 1 + ALL.iter().position(|m| m.key == "File Locksmith").unwrap();
+    view.page = of_module("File Locksmith");
     let mut ui = start(&mut view, (1000., 4000.));
     click(&mut ui, &mut view, tr("Only with Shift and right click", "Solo con Mayús y clic derecho"));
     let doc = Store::read(&root.join("File Locksmith").join("file-locksmith-settings.json")).unwrap();
@@ -64,11 +78,13 @@ fn flat_files_are_written_flat() {
 fn every_page_lays_out_without_cut_texts() {
     let root = temp("layout");
     let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
-    for page in 0..=ALL.len() + 1 {
+    view.search.query = "mouse".into();
+    let pages = [Page::Home, Page::General, Page::Mouse, Page::Performance, Page::Search];
+    for page in pages.into_iter().chain((0..ALL.len()).map(Page::Module)) {
         view.page = page;
-        for size in [(1000., 4000.), (600., 4000.)] {
+        for size in [(1200., 4000.), (1000., 4000.), (600., 4000.)] {
             let ui = start(&mut view, size);
-            assert!(ui.cut.is_empty(), "page {page} at {size:?}: {:?}", ui.cut);
+            assert!(ui.cut.is_empty(), "{page:?} at {size:?}: {:?}", ui.cut);
         }
     }
     assert!(!root.join("settings.json").exists(), "looking writes nothing");
@@ -97,8 +113,9 @@ fn starting_with_windows_is_flipped_from_the_general_page() {
         ASKED.store(on, Relaxed);
         Ok(())
     }));
+    view.page = Page::General;
     let mut ui = start(&mut view, (1000., 4000.));
-    click(&mut ui, &mut view, tr("Start with Windows", "Iniciar con Windows"));
+    flip(&mut ui, &mut view, res("GeneralPage_RunAtStartUp.Header"));
     assert!(ASKED.load(Relaxed) && view.startup.is_some_and(|s| s.0));
     assert!(ui.cut.is_empty(), "{:?}", ui.cut);
     fs::remove_dir_all(root).unwrap();
@@ -204,11 +221,20 @@ pub(crate) mod capture {
     #[ignore = "needs a desktop: opens windows off screen"]
     fn windows() {
         let root = temp("capture");
-        for (name, page, size) in [("general", 0, (1000., 680.)), ("module", 1, (1000., 680.)), ("narrow", 4, (620., 560.))] {
+        let pages = [
+            ("home", Page::Home, (1200., 800.)),
+            ("general", Page::General, (1200., 800.)),
+            ("module", of_module("FancyZones"), (1200., 800.)),
+            ("mouse", Page::Mouse, (1200., 800.)),
+            ("search", Page::Search, (1200., 800.)),
+            ("narrow", of_module("ColorPicker"), (620., 560.)),
+        ];
+        for (name, page, size) in pages {
             let root = root.clone();
             shot(name, size, false, move || {
                 let mut view = Settings::new(Data::new(root, true), HWND::default());
                 view.page = page;
+                view.search.query = "mouse".into();
                 view.startup = Some((false, |_| Ok(())));
                 Box::new(view)
             });
@@ -218,7 +244,7 @@ pub(crate) mod capture {
         shot("performance", (1000., 760.), false, move || unsafe {
             let own = CreateWindowExW(Default::default(), w!("STATIC"), w!(""), WS_POPUP, 0, 0, 0, 0, None, None, None, None).unwrap();
             let mut view = Settings::new(Data::new(data, true), own);
-            view.page = ALL.len() + 1;
+            view.page = Page::Performance;
             Box::new(view)
         });
         let data = root.clone();
@@ -230,9 +256,9 @@ pub(crate) mod capture {
 #[test]
 fn character_sets_and_appearance_have_their_own_controls() {
     let root = temp("sets");
-    let page = |key| ALL.iter().position(|m| m.key == key).unwrap() + 1;
+    Store::write(&root.join("settings.json"), &json!({"enabled": {"QuickAccent": true, "MouseJump": true}})).unwrap();
     let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
-    view.page = page("QuickAccent");
+    view.page = of_module("QuickAccent");
     let mut ui = start(&mut view, (1000., 4000.));
     click(&mut ui, &mut view, tr("None", "Ninguno"));
     click(&mut ui, &mut view, tr("Spanish", "Español"));
@@ -242,7 +268,7 @@ fn character_sets_and_appearance_have_their_own_controls() {
     click(&mut ui, &mut view, tr("All", "Todos"));
     assert_eq!(Store::read(&file).unwrap()["properties"]["selected_lang"], json!({"value": "ALL"}));
     // The colors of a style of one's own only show when it is the style.
-    view.page = page("MouseJump");
+    view.page = of_module("MouseJump");
     ui.pass(&mut view);
     let has = |ui: &Ui| ui.nodes.iter().any(|n| n.name.starts_with(tr("Bezel color", "Color del bisel")));
     assert!(!has(&ui));
@@ -265,15 +291,60 @@ fn general_page_backs_up_restores_and_locks_what_policies_force() {
     let awake = ALL.iter().position(|m| m.key == "Awake").unwrap();
     view.data.policies[awake] = Some(false);
     assert!(!view.data.enabled(awake));
-    let mut ui = start(&mut view, (1000., 6000.));
+    let mut ui = start(&mut view, (1200., 6000.));
     let locked = ui.nodes.iter().find(|n| n.name.starts_with("Awake") && matches!(n.role, Role::Toggle(_))).unwrap();
     assert!(!locked.enabled);
-    click(&mut ui, &mut view, tr("Always run as administrator", "Ejecutar siempre como administrador"));
+    view.page = Page::General;
+    ui.pass(&mut view);
+    flip(&mut ui, &mut view, res("GeneralSettings_AlwaysRunAsAdminText.Header"));
     assert_eq!(Store::read(&general).unwrap()["run_elevated"], json!(true));
-    click(&mut ui, &mut view, &format!("{}: {}", tr("Settings", "Ajustes"), tr("Back up", "Hacer copia")));
+    click(&mut ui, &mut view, &format!("{}: {}", res("General_SettingsBackupAndRestore.Header"), res("General_SettingsBackupAndRestore_ButtonBackup.Content")));
     Store::write(&general, &json!({"enabled": {"Awake": false}, "run_elevated": false})).unwrap();
-    click(&mut ui, &mut view, &format!("{}: {}", tr("Settings", "Ajustes"), tr("Restore", "Restaurar")));
+    click(&mut ui, &mut view, &format!("{}: {}", res("General_SettingsBackupAndRestore.Header"), res("General_SettingsBackupAndRestore_ButtonRestore.Content")));
     assert_eq!(Store::read(&general).unwrap(), json!({"enabled": {"Awake": true}, "run_elevated": true}));
     fs::remove_dir_all(root).unwrap();
     fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn the_navigation_search_and_dashboard_lead_to_the_pages() {
+    let root = temp("shell");
+    let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
+    let mut ui = start(&mut view, (1200., 4000.));
+    assert_eq!(view.page, Page::Home);
+    // A group opens to show its utilities, and the mouse ones are a single page.
+    let has = |ui: &Ui, name: &str| ui.nodes.iter().any(|n| n.name == name && matches!(n.role, Role::Nav(_)));
+    assert!(!has(&ui, res("Shell_MouseUtilities.Content")));
+    click(&mut ui, &mut view, res("Shell_TopLevelInputOutput.Content"));
+    click(&mut ui, &mut view, res("Shell_MouseUtilities.Content"));
+    assert_eq!(view.page, Page::Mouse);
+    assert!(has(&ui, res("Shell_MouseUtilities.Content")) && ui.nodes.iter().any(|n| n.name == res("MouseUtils_Enable_MouseJump.Header")));
+    // The box finds utilities and settings by their texts.
+    let (modules, settings) = search::find(tr("Play a sound", "Reproducir un sonido"));
+    assert!(modules.is_empty() && settings.iter().any(|h| h.page == of_module("AlwaysOnTop")));
+    let (modules, _) = search::find("fancyzones");
+    assert_eq!(modules[0].page, of_module("FancyZones"));
+    view.search.query = "fancyzones".into();
+    view.page = Page::Search;
+    ui.pass(&mut view);
+    click(&mut ui, &mut view, "FancyZones");
+    assert_eq!(view.page, of_module("FancyZones"));
+    // The dashboard: a switch, and the order saved.
+    view.page = Page::Home;
+    view.groups = Default::default();
+    ui.pass(&mut view);
+    flip(&mut ui, &mut view, "Awake");
+    assert_eq!(Store::read(&root.join("settings.json")).unwrap()["enabled"]["Awake"], json!(false));
+    click(&mut ui, &mut view, res("Dashboard_SortBy_ToolTip.Text"));
+    click(&mut ui, &mut view, res("Dashboard_SortByStatus.Text"));
+    assert_eq!(Store::read(&root.join("settings.json")).unwrap()["dashboard_sort_order"], json!(1));
+    assert!(ui.cut.is_empty(), "{:?}", ui.cut);
+    // Narrow, the navigation is behind a button.
+    let mut ui = start(&mut view, (600., 800.));
+    assert!(!has(&ui, res("Shell_General.Content")));
+    click(&mut ui, &mut view, tr("Menu", "Menú"));
+    click(&mut ui, &mut view, res("Shell_General.Content"));
+    assert_eq!(view.page, Page::General);
+    assert!(!ui.any_popup());
+    fs::remove_dir_all(root).unwrap();
 }

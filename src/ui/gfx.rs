@@ -106,7 +106,7 @@ pub struct Style {
     pub wrap: Wrap,
 }
 
-pub const BODY: Style = Style { font: Font::Text, size: 13., weight: 400, wrap: Wrap::Ellipsis };
+pub const BODY: Style = Style { font: Font::Text, size: 14., weight: 400, wrap: Wrap::Ellipsis };
 pub const STRONG: Style = Style { weight: 600, ..BODY };
 pub const CAPTION: Style = Style { size: 12., ..BODY };
 pub const HEADING: Style = Style { size: 14., weight: 600, ..BODY };
@@ -276,7 +276,8 @@ impl TextEngine {
 
 #[derive(Clone)]
 pub struct Image {
-    pub size: u32,
+    /// Width and height in pixels.
+    pub size: (u32, u32),
     /// Premultiplied ARGB.
     pub pixels: Rc<Vec<u32>>,
 }
@@ -460,8 +461,8 @@ impl Renderer {
                     ctx.DrawTextLayout(Vector2 { x: px(*x), y: px(*y) }, &l.raw, brush, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
                 }
                 Cmd::Image { r, image } => {
-                    let size = D2D_SIZE_U { width: image.size, height: image.size };
-                    let bitmap = ctx.CreateBitmap(size, Some(image.pixels.as_ptr() as *const _), image.size * 4, &bitmap_props(D2D1_BITMAP_OPTIONS_NONE, D2D1_ALPHA_MODE_PREMULTIPLIED))?;
+                    let size = D2D_SIZE_U { width: image.size.0, height: image.size.1 };
+                    let bitmap = ctx.CreateBitmap(size, Some(image.pixels.as_ptr() as *const _), image.size.0 * 4, &bitmap_props(D2D1_BITMAP_OPTIONS_NONE, D2D1_ALPHA_MODE_PREMULTIPLIED))?;
                     ctx.DrawBitmap(&bitmap, Some(&snap(r)), 1., D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, None, None);
                 }
                 Cmd::Clip(r) => ctx.PushAxisAlignedClip(&snap(r), D2D1_ANTIALIAS_MODE_ALIASED),

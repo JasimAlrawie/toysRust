@@ -29,7 +29,7 @@ fn thumbnail((pixels, (w, h)): &Pixels) -> Image {
             out[(y + (side - th) / 2) * side + x + (side - tw) / 2] = pixels[y * h / th * w + x * w / tw];
         }
     }
-    Image { size: THUMB, pixels: Rc::new(out) }
+    Image { size: (THUMB, THUMB), pixels: Rc::new(out) }
 }
 
 struct Paste {
