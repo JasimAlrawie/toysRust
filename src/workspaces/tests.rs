@@ -431,7 +431,7 @@ mod windows_side {
         write(&mut ui, &mut view, tr("Left", "Izquierda"), "50");
         // Leaving the box applies the number.
         write(&mut ui, &mut view, tr("Workspace name", "Nombre del espacio de trabajo"), "Morning");
-        click(&mut ui, &mut view, &format!("{} Paint", tr("Remove", "Quitar")));
+        click(&mut ui, &mut view, &format!("Paint: {}", tr("Remove", "Quitar")));
         click(&mut ui, &mut view, tr("Create desktop shortcut", "Crear acceso directo en el escritorio"));
         click(&mut ui, &mut view, tr("Save", "Guardar"));
         assert!(matches!(view.page, Page::List), "{}", ui.nodes.len());
@@ -448,9 +448,10 @@ mod windows_side {
         click(&mut ui, &mut view, tr("Back", "Atrás"));
         ui.size = (860., 700.);
         ui.pass(&mut view);
-        click(&mut ui, &mut view, &format!("{} Morning", tr("Delete", "Eliminar")));
+        click(&mut ui, &mut view, "Morning");
+        click(&mut ui, &mut view, tr("Delete workspace", "Eliminar el espacio de trabajo"));
         fits(&ui, "confirm");
-        click(&mut ui, &mut view, tr("Yes, delete", "Sí, eliminar"));
+        click(&mut ui, &mut view, tr("Delete", "Eliminar"));
         assert!(Files::new(&root).load().unwrap().is_empty());
         assert!(!root.join("Desktop").join("Morning.lnk").exists());
         fs::remove_dir_all(root).unwrap();
@@ -492,4 +493,30 @@ mod windows_side {
             assert!(desktop::icon(&w.app.path, &w.app.aumid, 32).is_some(), "no icon");
         }
     }
+}
+
+#[cfg(windows)]
+#[test]
+#[ignore = "needs a desktop: opens windows off screen"]
+fn capture_pictures() {
+    use super::editor::*;
+    use crate::settings_ui::tests::capture::shot;
+    let root = temp("pictures");
+    let files = Files::new(&root);
+    let exe = |name: &str, path: &str, x| App { path: path.into(), id: name.into(), ..app(name, (x, 40, 900, 700), 1) };
+    let mut w = Workspace { id: "{11111111-2222-3333-4444-555555555555}".into(), name: "Morning".into(), created: 1, apps: vec![exe("Notepad", r"C:\Windows\notepad.exe", 0), exe("File Explorer", r"C:\Windows\explorer.exe", 960)], ..Default::default() };
+    w.monitors = vec![Monitor { number: 1, dpi: 96, aware: Rect { x: 0, y: 0, width: 1920, height: 1080 }, unaware: Rect { x: 0, y: 0, width: 1920, height: 1080 }, ..Default::default() }];
+    files.save(&w).unwrap();
+    let host = || Host { capture: || Default::default(), spawn: |_| None };
+    let r = root.clone();
+    shot("workspaces", (1100., 760.), false, move || Box::new(Editor::new(&r, true, host(), 0)));
+    let r = root.clone();
+    shot("workspaces-edit", (1100., 760.), false, move || {
+        let mut view = Editor::new(&r, true, host(), 0);
+        view.edit("{11111111-2222-3333-4444-555555555555}");
+        Box::new(view)
+    });
+    let w2 = w.clone();
+    shot("workspaces-launch", (360., 440.), false, move || Box::new(super::launcher::Progress::new(&w2, std::sync::mpsc::channel().1, Default::default())));
+    std::fs::remove_dir_all(root).unwrap();
 }

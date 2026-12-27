@@ -901,16 +901,13 @@
   "Edit your layout and click \"Capture\" when finished." : "ウィンドウを配置してから「キャプチャ」をクリックしてください。",
   "Failed" : "失敗",
   "In place" : "配置済み",
-  "Keep it" : "残す",
   "Last launched" : "最後に起動した順",
   "Launch" : "起動",
   "Launch & edit" : "起動して編集",
   "Launch as admin" : "管理者として起動",
   "Launched, waiting for its window" : "起動済み、ウィンドウを待っています",
-  "Launching" : "起動中",
   "Minimized apps" : "最小化されたアプリ",
   "Move existing windows" : "既存のウィンドウを移動",
-  "No Workspaces match the search." : "検索に一致するワークスペースはありません。",
   "No applications were found." : "アプリが見つかりませんでした。",
   "Open editor" : "エディターを開く",
   "Options" : "オプション",
@@ -937,7 +934,6 @@
   "Workspaces Editor" : "ワークスペース エディター",
   "Workspaces is a quick and easy way to launch a set of applications to custom positions and configurations with one-click." : "Workspaces は、複数のアプリを任意の位置と構成でワンクリックで起動できる機能です。",
   "Write arguments here" : "ここに引数を入力",
-  "Yes, delete" : "はい、削除します",
   "a minute ago" : "1 分前",
   "an hour ago" : "1 時間前",
   "app" : "個のアプリ",
@@ -951,5 +947,7 @@
   "{} hours ago" : "{} 時間前",
   "{} minutes ago" : "{} 分前",
   "{} months ago" : "{} か月前",
-  "{} years ago" : "{} 年前"
+  "{} years ago" : "{} 年前",
+  "No Workspaces match the current search." : "検索に一致するワークスペースはありません。",
+  "Revert" : "元に戻す"
 }

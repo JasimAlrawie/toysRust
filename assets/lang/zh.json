@@ -901,16 +901,13 @@
   "Edit your layout and click \"Capture\" when finished." : "排列好窗口后单击“捕获”。",
   "Failed" : "失败",
   "In place" : "已就位",
-  "Keep it" : "保留",
   "Last launched" : "上次启动",
   "Launch" : "启动",
   "Launch & edit" : "启动并编辑",
   "Launch as admin" : "以管理员身份启动",
   "Launched, waiting for its window" : "已启动，正在等待窗口",
-  "Launching" : "正在启动",
   "Minimized apps" : "最小化的应用",
   "Move existing windows" : "移动现有窗口",
-  "No Workspaces match the search." : "没有与搜索匹配的工作区。",
   "No applications were found." : "未找到任何应用。",
   "Open editor" : "打开编辑器",
   "Options" : "选项",
@@ -937,7 +934,6 @@
   "Workspaces Editor" : "工作区编辑器",
   "Workspaces is a quick and easy way to launch a set of applications to custom positions and configurations with one-click." : "Workspaces 可让你一键将一组应用以自定义的位置和配置启动。",
   "Write arguments here" : "在此输入参数",
-  "Yes, delete" : "是，删除",
   "a minute ago" : "1 分钟前",
   "an hour ago" : "1 小时前",
   "app" : "个应用",
@@ -951,5 +947,7 @@
   "{} hours ago" : "{} 小时前",
   "{} minutes ago" : "{} 分钟前",
   "{} months ago" : "{} 个月前",
-  "{} years ago" : "{} 年前"
+  "{} years ago" : "{} 年前",
+  "No Workspaces match the current search." : "没有与当前搜索匹配的工作区。",
+  "Revert" : "还原"
 }

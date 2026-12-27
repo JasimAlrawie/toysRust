@@ -11,6 +11,7 @@ use crate::{
     sys,
     ui::{gfx::*, theme::{Mode, Theme}, widgets::*, window, *},
 };
+use crate::file_windows::check;
 use serde_json::json;
 use std::{
     collections::HashMap,
@@ -93,11 +94,13 @@ pub(super) struct Draft {
     /// Ids of applications whose position was written by hand.
     edited: Vec<String>,
     old_name: String,
+    /// The workspace and what was in it before the last capture, to go back to.
+    before: Option<Box<(Workspace, Vec<bool>)>>,
 }
 
 impl Draft {
     fn new(w: Workspace, new: bool) -> Draft {
-        Draft { included: vec![true; w.apps.len()], old_name: w.name.clone(), w, new, open: None, edited: vec![] }
+        Draft { included: vec![true; w.apps.len()], old_name: w.name.clone(), w, new, open: None, edited: vec![], before: None }
     }
     /// What would be saved.
     pub fn result(&self) -> Workspace {
@@ -127,6 +130,8 @@ pub struct Editor {
     host: Host,
     pub(super) list: Vec<Workspace>,
     pub(super) page: Page,
+    /// The back button was pressed.
+    leave: bool,
     sort: usize,
     search: String,
     error: Option<String>,
@@ -155,6 +160,7 @@ impl Editor {
             host,
             list: vec![],
             page: Page::List,
+            leave: false,
             sort: Props(&settings).int("sortby", 0, 0..=2) as usize,
             search: String::new(),
             error: None,
@@ -264,7 +270,8 @@ impl Editor {
                 Some(old) => {
                     let mut w = Workspace { apps, monitors, ..Default::default() };
                     arrange::recaptured(&mut w, &old.result(), &old.edited);
-                    Draft { old_name: old.old_name, new: old.new, edited: old.edited, ..Draft::new(w, false) }
+                    let before = Some(Box::new((old.w, old.included)));
+                    Draft { old_name: old.old_name, new: old.new, edited: old.edited, before, ..Draft::new(w, false) }
                 }
                 None => {
                     let name = arrange::default_name(tr("Workspace", "Espacio de trabajo"), self.list.iter().map(|w| w.name.as_str()));
@@ -356,44 +363,44 @@ impl Editor {
 
     fn list_view(&mut self, ui: &mut Ui) {
         let (w, h) = ui.size;
-        let mut y = window::CAPTION + 4.;
+        // As wide as PowerToys lets it grow, in the middle.
+        let wide = (w - 48.).min(1000.);
+        let x = (w - wide) / 2.;
+        let mut y = window::CAPTION + 12.;
         let create = tr("Create Workspace", "Crear espacio de trabajo");
         let bw = ui.button_width(create, Some('\u{E710}')) + 8.;
-        if ui.button(id_of(1, "create"), rect(16., y, bw, ROW), create, Some('\u{E710}'), Kind::Accent, true) {
+        if ui.button(id_of(1, "create"), rect(x, y, bw, ROW), create, Some('\u{E710}'), Kind::Accent, true) {
             self.page = Page::Capture(None);
             return;
         }
         let options = [tr("Last launched", "Último inicio"), tr("Created", "Creado"), tr("Name", "Nombre")];
-        let dw = ui.dropdown_width(&options);
-        ui.label = (tr("Sort by", "Ordenar por").into(), String::new());
-        if let Some(by) = ui.dropdown(id_of(1, "sort"), rect(w - 16. - dw, y, dw, ROW), &options, Some(self.sort), true) {
+        let dw = ui.dropdown_width(&options).max(140.);
+        let sort = tr("Sort by", "Ordenar por");
+        let tw = ui.measure(sort, BODY);
+        ui.say(sort, BODY, x + wide - dw - tw - 8., y + ROW / 2., tw + 2., ui.th.ink2);
+        ui.label = (sort.into(), String::new());
+        if let Some(by) = ui.dropdown(id_of(1, "sort"), rect(x + wide - dw, y, dw, ROW), &options, Some(self.sort), true) {
             self.set_sort(by);
         }
         ui.label = Default::default();
-        y += ROW + 8.;
-        let placeholder = tr("Search for Workspaces or apps", "Buscar espacios de trabajo o aplicaciones");
-        let search = BoxOpts { placeholder, icon: Some('\u{E721}'), ..Default::default() };
-        if let Typed::Changed(s) | Typed::Done(s) = ui.text_box(id_of(1, "search"), rect(16., y, w - 32., ROW), &self.search, search) {
-            self.search = s;
-        }
-        y += ROW + 8.;
+        y += ROW + 24.;
         if let Some(e) = self.error.clone() {
-            y += ui.info(16., y, w - 32., Tone::Bad, &e) + 8.;
+            y += ui.info(x, y, wide, Tone::Bad, &e) + 8.;
         }
         let order = arrange::sorted(&self.list, self.sort, &self.search);
         if order.is_empty() {
-            let text = if self.list.is_empty() { tr("There are no saved Workspaces.", "No hay espacios de trabajo guardados.") } else { tr("No Workspaces match the search.", "Ningún espacio de trabajo coincide con la búsqueda.") };
-            ui.centered(text, BODY, rect(16., y, w - 32., h - y), ui.th.ink2);
+            let text = if self.list.is_empty() { tr("There are no saved Workspaces.", "No hay espacios de trabajo guardados.") } else { tr("No Workspaces match the current search.", "Ningún espacio de trabajo coincide con la búsqueda.") };
+            ui.centered(text, BODY, rect(x, y, wide, h - y), ui.th.ink2);
             return;
         }
-        let area = rect(16., y, w - 32., h - y - 10.);
+        let area = rect(x, y, wide, h - y - 10.);
         let list = std::mem::take(&mut self.list);
-        let (mut edit, mut launch, mut delete) = (None, None, None);
+        let (mut edit, mut launch) = (None, None);
         ui.scroll_area(id_of(1, "list"), area, |ui, top| {
             let mut y = top;
             for &i in &order {
                 let ws = &list[i];
-                let r = rect(area.x, y, area.w - 12., 78.);
+                let r = rect(area.x, y, area.w, 92.);
                 ui.card(r);
                 let id = id_of(1, ("card", &ws.id));
                 let st = ui.node(id, r, Role::Button, &ws.name, true, 0);
@@ -404,36 +411,28 @@ impl Editor {
                 if ui.clicked(id) {
                     edit = Some(ws.id.clone());
                 }
-                ui.say(&ws.name, STRONG, r.x + 16., r.y + 18., r.w - 170., ui.th.ink);
+                ui.say(&ws.name, STRONG, r.x + 16., r.y + 20., r.w - 170., ui.th.ink);
                 let mut x = r.x + 16.;
-                for app in ws.apps.iter().take(8) {
-                    self.icon(ui, app, rect(x, r.y + 32., 16., 16.));
+                for app in ws.apps.iter().take(12) {
+                    self.icon(ui, app, rect(x, r.y + 39., 16., 16.));
                     x += 20.;
                 }
-                ui.say(&app_count(ws.apps.len()), CAPTION, x + 4., r.y + 40., r.w - (x - r.x) - 150., ui.th.ink2);
-                ui.say(&last_launched(ws.last_launched, now()), CAPTION, r.x + 16., r.y + 62., r.w - 170., ui.th.ink2);
+                ui.say(&app_count(ws.apps.len()), BODY, x + 4., r.y + 47., r.w - (x - r.x) - 150., ui.th.ink2);
+                ui.icon('\u{E81C}', 12., r.x + 22., r.y + 72., ui.th.ink2);
+                ui.say(&last_launched(ws.last_launched, now()), CAPTION, r.x + 36., r.y + 72., r.w - 190., ui.th.ink2);
                 let label = tr("Launch", "Iniciar");
                 let bw = ui.button_width(label, Some('\u{E8A7}')) + 8.;
-                let remove = r.right() - 12. - ROW;
-                ui.tip(id_of(id, "delete"), tr("Delete workspace", "Eliminar el espacio de trabajo"));
-                ui.label = (format!("{} {}", tr("Delete", "Eliminar"), ws.name), String::new());
-                if ui.button(id_of(id, "delete"), rect(remove, r.cy() - ROW / 2., ROW, ROW), "", Some('\u{E74D}'), Kind::Subtle, true) {
-                    delete = Some(ws.id.clone());
-                }
-                ui.label = (format!("{label} {}", ws.name), String::new());
-                if ui.button(id_of(id, "launch"), rect(remove - bw - 6., r.cy() - ROW / 2., bw, ROW), label, Some('\u{E8A7}'), Kind::Standard, true) {
+                ui.label = (ws.name.clone(), String::new());
+                if ui.button(id_of(id, "launch"), rect(r.right() - 16. - bw, r.cy() - ROW / 2., bw, ROW), label, Some('\u{E8A7}'), Kind::Standard, true) {
                     launch = Some(ws.id.clone());
                 }
                 ui.label = Default::default();
-                y += 82.;
+                y += 96.;
             }
             y
         });
         self.list = list;
-        if let Some(id) = delete {
-            self.delete = Some(id);
-            ui.open(id_of(1, "confirm"), false);
-        } else if let Some(id) = launch {
+        if let Some(id) = launch {
             self.launch(&id);
         } else if let Some(id) = edit {
             self.edit(&id);
@@ -442,58 +441,67 @@ impl Editor {
 
     fn edit_view(&mut self, ui: &mut Ui, mut d: Box<Draft>) {
         let (w, h) = ui.size;
-        let mut y = window::CAPTION + 2.;
-        let back = tr("Back", "Atrás");
-        ui.label = (back.into(), String::new());
-        let mut leave = ui.button(id_of(2, "back"), rect(12., y, ROW, ROW), "", Some('\u{E72B}'), Kind::Subtle, true);
+        let wide = (w - 48.).min(1000.);
+        let x = (w - wide) / 2.;
+        let mut y = window::CAPTION + 8.;
+        let text = tr("Save", "Guardar");
+        let bw = ui.button_width(text, Some('\u{E74E}')) + 8.;
+        let save = ui.button(id_of(2, "save"), rect(x, y, bw, ROW), text, Some('\u{E74E}'), Kind::Accent, d.can_save());
+        let text = tr("Delete workspace", "Eliminar el espacio de trabajo");
+        ui.tip(id_of(2, "delete"), text);
+        ui.label = (text.into(), String::new());
+        // A new one is not there to delete yet: it is only dropped.
+        let delete = ui.button(id_of(2, "delete"), rect(x + bw + 8., y, ROW, ROW), "", Some('\u{E74D}'), Kind::Subtle, true);
         ui.label = Default::default();
-        let title = if d.new { tr("Create Workspace", "Crear espacio de trabajo") } else { tr("Edit Workspace", "Editar espacio de trabajo") };
-        ui.heading(title, HEADING, 52., y + ROW / 2., w - 220.);
         let again = tr("Launch & edit", "Iniciar y editar");
-        let bw = ui.button_width(again, Some('\u{E8A7}')) + 8.;
-        let launch = ui.button(id_of(2, "again"), rect(w - 16. - bw, y, bw, ROW), again, Some('\u{E8A7}'), Kind::Standard, !self.waiting && d.can_save());
-        y += ROW + 8.;
-        let name = tr("Workspace name", "Nombre del espacio de trabajo");
-        ui.label = (name.into(), String::new());
-        if let Typed::Changed(s) | Typed::Done(s) = ui.text_box(id_of(2, "name"), rect(16., y, w - 32., ROW), &d.w.name, BoxOpts { placeholder: name, ..Default::default() }) {
-            d.w.name = s;
+        let aw = ui.button_width(again, Some('\u{E8A7}')) + 8.;
+        let launch = ui.button(id_of(2, "again"), rect(x + wide - aw, y, aw, ROW), again, Some('\u{E8A7}'), Kind::Standard, !self.waiting && d.can_save());
+        let text = tr("Revert", "Revertir");
+        ui.tip(id_of(2, "revert"), text);
+        ui.label = (text.into(), String::new());
+        if ui.button(id_of(2, "revert"), rect(x + wide - aw - ROW - 8., y, ROW, ROW), "", Some('\u{E7A7}'), Kind::Subtle, d.before.is_some())
+            && let Some((before, included)) = d.before.take().map(|b| *b)
+        {
+            (d.w, d.included, d.open) = (before, included, None);
         }
         ui.label = Default::default();
-        y += ROW + 8.;
-        let mut x = 16.;
-        for (key, text, value) in [("shortcut", tr("Create desktop shortcut", "Crear acceso directo en el escritorio"), &mut d.w.shortcut), ("move", tr("Move existing windows", "Mover las ventanas ya abiertas"), &mut d.w.move_existing)] {
-            let tw = ui.measure(text, BODY);
-            // One under the other when they do not fit side by side.
-            if x > 16. && x + tw + 48. > w - 16. {
-                (x, y) = (16., y + 28.);
-            }
-            ui.label = (text.into(), String::new());
-            if ui.toggle(id_of(2, key), x + 40., y + 12., *value, true) {
-                *value = !*value;
-            }
-            ui.label = Default::default();
-            ui.say(text, BODY, x + 48., y + 12., w - x - 64., ui.th.ink);
-            x += tw + 76.;
-        }
-        y += 32.;
+        y += ROW + 12.;
         if let Some(e) = self.error.clone() {
-            y += ui.info(16., y, w - 32., Tone::Bad, &e) + 6.;
+            y += ui.info(x, y, wide, Tone::Bad, &e) + 8.;
         }
         let mut recapture = false;
         if d.w.unresolved() {
-            y += ui.info(16., y, w - 32., Tone::Warn, tr("The saved display layout is invalid. Arrange your windows and capture the desktop again.", "La disposición de pantallas guardada no es válida. Coloca las ventanas y vuelve a capturar el escritorio.")) + 6.;
+            y += ui.info(x, y, wide, Tone::Warn, tr("The saved display layout is invalid. Arrange your windows and capture the desktop again.", "La disposición de pantallas guardada no es válida. Coloca las ventanas y vuelve a capturar el escritorio.")) + 6.;
             let text = tr("Recapture current layout", "Volver a capturar");
             let bw = ui.button_width(text, None) + 8.;
-            recapture = ui.button(id_of(2, "recapture"), rect(16., y, bw, ROW), text, None, Kind::Standard, true);
+            recapture = ui.button(id_of(2, "recapture"), rect(x, y, bw, ROW), text, None, Kind::Standard, true);
             y += ROW + 8.;
         }
-        let area = rect(16., y, w - 32., h - y - 56.);
+        // The preview and what belongs to the whole workspace stay in sight.
+        let (tall, pad) = if h >= 620. { (200., 16.) } else { (140., 12.) };
+        let card = rect(x, y, wide, tall + 2. * pad);
+        ui.card(card);
+        let side = (wide / 2.).clamp(280., 360.).min(wide - 2. * pad - 160.);
+        let column = card.right() - pad - side;
+        self.preview(ui, rect(x + pad, y + pad, column - x - pad - 24., tall), &d.w, &d.included);
+        let name = tr("Workspace name", "Nombre del espacio de trabajo");
+        ui.label = (name.into(), String::new());
+        if let Typed::Changed(s) | Typed::Done(s) = ui.text_box(id_of(2, "name"), rect(column, y + pad, side, ROW), &d.w.name, BoxOpts { placeholder: name, ..Default::default() }) {
+            d.w.name = s;
+        }
+        ui.label = Default::default();
+        let mut cy = y + pad + ROW + 20.;
+        for (key, text, value) in [("shortcut", tr("Create desktop shortcut", "Crear acceso directo en el escritorio"), &mut d.w.shortcut), ("move", tr("Move existing windows", "Mover las ventanas ya abiertas"), &mut d.w.move_existing)] {
+            if check(ui, id_of(2, key), column, cy, text, *value, true) {
+                *value = !*value;
+            }
+            cy += 32.;
+        }
+        y = card.bottom() + 8.;
+        let area = rect(x, y, wide, h - y - 10.);
         ui.scroll_area(id_of(2, "apps"), area, |ui, top| {
             let width = area.w - 12.;
             let mut y = top;
-            let preview = rect(area.x, y, width, 160.);
-            self.preview(ui, preview, &d.w, &d.included);
-            y += 168.;
             if d.w.apps.is_empty() {
                 y += ui.paragraph(tr("No applications were found.", "No se encontraron aplicaciones."), BODY, area.x, y, width, ui.th.ink2);
             }
@@ -503,8 +511,8 @@ impl Editor {
             groups.dedup();
             for (monitor, minimized) in groups {
                 let header = if minimized { tr("Minimized apps", "Aplicaciones minimizadas").to_string() } else { format!("{} {monitor}", tr("Screen", "Pantalla")) };
-                ui.heading(&header, HEADING, area.x, y + 14., width);
-                y += 28.;
+                ui.heading(&header, STRONG, area.x, y + 20., width);
+                y += 36.;
                 for i in 0..d.w.apps.len() {
                     // Opening a row or writing a position may move it to another group: seen next pass.
                     if d.w.apps[i].minimized == minimized && (minimized || d.w.apps[i].monitor == monitor) {
@@ -514,16 +522,18 @@ impl Editor {
             }
             y
         });
-        let half = (w - 40.) / 2.;
-        let save = ui.button(id_of(2, "save"), rect(16., h - 44., half, ROW), tr("Save", "Guardar"), None, Kind::Accent, d.can_save());
-        leave |= ui.button(id_of(2, "cancel"), rect(24. + half, h - 44., half, ROW), tr("Cancel", "Cancelar"), None, Kind::Standard, true);
-        if leave {
+        // The back button of the title bar was pressed.
+        if std::mem::take(&mut self.leave) {
             self.error = None;
             self.waiting = false;
             return;
         }
+        let (new, id) = (d.new, d.w.id.clone());
         self.page = Page::Edit(d);
-        if save || (ui.shortcut(windows::Win32::UI::Input::KeyboardAndMouse::VK_S, true)) {
+        if delete {
+            self.delete = Some(if new { String::new() } else { id });
+            ui.open(id_of(1, "confirm"), false);
+        } else if save || (ui.shortcut(windows::Win32::UI::Input::KeyboardAndMouse::VK_S, true)) {
             self.save();
         } else if launch {
             self.launch_and_edit();
@@ -535,39 +545,40 @@ impl Editor {
 
     /// One application of the draft. Returns its height.
     fn app_row(&mut self, ui: &mut Ui, d: &mut Draft, i: usize, x: f32, y: f32, width: f32) -> f32 {
-        let open = d.open == Some(i);
         let on = d.included[i];
+        // A removed one stays closed.
+        let open = on && d.open == Some(i);
+        // Which of several windows of one program this is, as in PowerToys.
+        let same = |a: &App| (a.path.clone(), a.pwa_app_id.clone()) == (d.w.apps[i].path.clone(), d.w.apps[i].pwa_app_id.clone());
+        let nth = d.w.apps[..=i].iter().zip(&d.included).filter(|(a, on)| **on && same(a)).count();
         let app = &mut d.w.apps[i];
         let id = id_of(3, i);
-        let rows = 2. + app.can_elevate as u8 as f32 + if app.minimized || app.maximized { 0. } else { 1. };
-        let r = rect(x, y, width, 48. + if open { rows * 40. + 8. } else { 0. });
+        let placed = !app.minimized && !app.maximized;
+        let r = rect(x, y, width, 56. + if open { 40. + 68. + 40. + if placed { 40. } else { 0. } + 8. } else { 0. });
         ui.card(r);
-        self.icon(ui, app, rect(x + 12., y + 12., 24., 24.));
+        self.icon(ui, app, rect(x + 16., y + 16., 24., 24.));
         let mut summary = vec![];
         if app.elevated {
             summary.push(tr("Admin", "Administrador").to_string());
-        }
-        if app.maximized {
-            summary.push(tr("Maximized", "Maximizada").into());
-        } else if app.minimized {
-            summary.push(tr("Minimized", "Minimizada").into());
         }
         if !app.args.is_empty() {
             summary.push(format!("{}: {}", tr("Args", "Argumentos"), app.args));
         }
         let summary = summary.join(" | ");
-        let ink = if on { ui.th.ink } else { ui.th.ink3 };
-        let text_w = width - 48. - 2. * ROW - 28.;
-        ui.say(&app.name, BODY, x + 48., y + if summary.is_empty() { 24. } else { 16. }, text_w, ink);
-        ui.say(&summary, CAPTION, x + 48., y + 34., text_w, ui.th.ink2);
         let (text, glyph) = if on { (tr("Remove", "Quitar"), '\u{E74D}') } else { (tr("Add back", "Volver a añadir"), '\u{E710}') };
-        ui.tip(id_of(id, "include"), text);
-        ui.label = (format!("{text} {}", app.name), String::new());
-        if ui.button(id_of(id, "include"), rect(r.right() - 2. * ROW - 12., y + 8., ROW, ROW), "", Some(glyph), Kind::Subtle, true) {
+        let bw = ui.button_width(text, Some(glyph)) + 8.;
+        let remove = r.right() - ROW - 16. - bw;
+        let ink = if on { ui.th.ink } else { ui.th.ink3 };
+        let text_w = remove - x - 64.;
+        let title = if on && nth > 1 { format!("{} {nth}", app.name) } else { app.name.clone() };
+        ui.say(&title, BODY, x + 56., y + if summary.is_empty() { 28. } else { 20. }, text_w, ink);
+        ui.say(&summary, CAPTION, x + 56., y + 39., text_w, if on { ui.th.accent } else { ui.th.ink3 });
+        ui.label = (app.name.clone(), String::new());
+        if ui.button(id_of(id, "include"), rect(remove, y + 12., bw, ROW), text, Some(glyph), Kind::Standard, true) {
             d.included[i] = !on;
         }
         ui.label = (format!("{} {}", tr("Options", "Opciones"), app.name), String::new());
-        if ui.button(id_of(id, "open"), rect(r.right() - ROW - 8., y + 8., ROW, ROW), "", Some(if open { '\u{E70E}' } else { '\u{E70D}' }), Kind::Subtle, true) {
+        if ui.button(id_of(id, "open"), rect(r.right() - ROW - 8., y + 12., ROW, ROW), "", Some(if open { '\u{E70E}' } else { '\u{E70D}' }), Kind::Subtle, on) {
             d.open = (!open).then_some(i);
         }
         ui.label = Default::default();
@@ -575,41 +586,35 @@ impl Editor {
             return r.h;
         }
         let app = &mut d.w.apps[i];
-        let mut y = y + 48.;
-        let (label_w, field) = (130f32.min(width * 0.35), x + 12.);
-        let control = field + label_w;
-        let control_w = r.right() - 12. - control;
-        let label = |ui: &mut Ui, text: &str, y: f32| {
-            ui.say(text, BODY, field, y + ROW / 2., label_w - 8., ui.th.ink);
-            ui.label = (text.to_string(), String::new());
-        };
-        let args = tr("CLI arguments", "Argumentos");
-        label(ui, args, y);
-        let box_ = BoxOpts { placeholder: tr("Write arguments here", "Escribe aquí los argumentos"), ..Default::default() };
-        if let Typed::Changed(s) | Typed::Done(s) = ui.text_box(id_of(id, "args"), rect(control, y, control_w, ROW), &app.args, box_) {
-            app.args = s;
+        let mut y = y + 56.;
+        let field = x + 56.;
+        let inner = r.right() - 16. - field;
+        if check(ui, id_of(id, "admin"), field, y + ROW / 2., tr("Launch as admin", "Iniciar como administrador"), app.elevated, app.can_elevate) {
+            app.elevated = !app.elevated;
         }
         y += 40.;
-        if app.can_elevate {
-            let text = tr("Launch as admin", "Iniciar como administrador");
-            label(ui, text, y);
-            if ui.toggle(id_of(id, "admin"), control + 40., y + ROW / 2., app.elevated, true) {
-                app.elevated = !app.elevated;
-            }
-            y += 40.;
+        let args = tr("CLI arguments", "Argumentos");
+        ui.say(args, BODY, field, y + 10., inner, ui.th.ink);
+        ui.label = (args.into(), String::new());
+        let box_ = BoxOpts { placeholder: tr("Write arguments here", "Escribe aquí los argumentos"), ..Default::default() };
+        if let Typed::Changed(s) | Typed::Done(s) = ui.text_box(id_of(id, "args"), rect(field, y + 24., inner, ROW), &app.args, box_) {
+            app.args = s;
         }
+        y += 68.;
         let kinds = [tr("Custom", "Personalizada"), tr("Maximized", "Maximizada"), tr("Minimized", "Minimizada")];
         let chosen = if app.maximized { 1 } else if app.minimized { 2 } else { 0 };
-        label(ui, tr("Window position", "Posición de la ventana"), y);
-        let dw = ui.dropdown_width(&kinds).min(control_w);
+        let position = tr("Window position", "Posición de la ventana");
+        ui.say(position, BODY, field, y + ROW / 2., inner / 2., ui.th.ink);
+        ui.label = (position.into(), String::new());
+        let dw = ui.dropdown_width(&kinds).max(140.).min(inner / 2.);
         let mut moved = false;
-        if let Some(k) = ui.dropdown(id_of(id, "kind"), rect(control, y, dw, ROW), &kinds, Some(chosen), true) {
+        if let Some(k) = ui.dropdown(id_of(id, "kind"), rect(r.right() - 16. - dw, y, dw, ROW), &kinds, Some(chosen), true) {
             (app.maximized, app.minimized) = (k == 1, k == 2);
             moved = true;
         }
         y += 40.;
         if !app.minimized && !app.maximized {
-            let each = (width - 24.) / 4.;
+            let each = inner / 4.;
             let p = app.position;
             let fields = [(tr("Left", "Izquierda"), p.x), (tr("Top", "Arriba"), p.y), (tr("Width", "Ancho"), p.width), (tr("Height", "Alto"), p.height)];
             for (k, (name, value)) in fields.into_iter().enumerate() {
@@ -634,6 +639,45 @@ impl Editor {
             d.edited.push(app.id.clone());
         }
         r.h
+    }
+
+    /// The title bar: the search box in the list, the way back in a workspace.
+    fn title_bar(&mut self, ui: &mut Ui) {
+        let (w, _) = ui.size;
+        let cy = window::CAPTION / 2.;
+        let (title, back) = match &self.page {
+            Page::Capture(_) => (tr("Snapshot Creator", "Captura"), false),
+            Page::Edit(d) if d.new => (tr("Create Workspace", "Crear espacio de trabajo"), true),
+            Page::Edit(_) => (tr("Edit Workspace", "Editar espacio de trabajo"), true),
+            Page::List => ("Workspaces", false),
+        };
+        let mut left = 16.;
+        if back {
+            ui.label = (tr("Back", "Atrás").into(), String::new());
+            self.leave = ui.button(id_of(2, "back"), rect(6., cy - ROW / 2., ROW, ROW), "", Some('\u{E72B}'), Kind::Subtle, true);
+            ui.label = Default::default();
+            left = 48.;
+        }
+        ui.icon('\u{E737}', 16., left + 8., cy, ui.th.accent);
+        let search = matches!(self.page, Page::List);
+        // Clear of the title on the left and the buttons on the right.
+        let box_w = (w - 2. * 150.).min(360.);
+        let room = if search { (w - box_w) / 2. } else { w - 150. };
+        ui.say(title, STRONG, left + 26., cy, room - left - 30., ui.th.ink);
+        if search {
+            let name = tr("Search for Workspaces or apps", "Buscar espacios de trabajo o aplicaciones");
+            let id = id_of(1, "search");
+            if ui.shortcut(windows::Win32::UI::Input::KeyboardAndMouse::VK_F, true) {
+                ui.set_focus(id, false);
+            }
+            ui.label = (name.into(), String::new());
+            let opts = BoxOpts { placeholder: name, icon: Some('\u{E721}'), ..Default::default() };
+            if let Typed::Changed(s) | Typed::Done(s) = ui.text_box(id, rect((w - box_w) / 2., cy - ROW / 2., box_w, ROW), &self.search, opts) {
+                self.search = s;
+            }
+            ui.label = Default::default();
+        }
+        ui.caption_buttons();
     }
 
     fn capture_view(&mut self, ui: &mut Ui) {
@@ -686,12 +730,7 @@ fn union(a: Area, b: Area) -> Area {
 impl View for Editor {
     fn view(&mut self, ui: &mut Ui) {
         self.collect();
-        // Smaller than the usual minimum while capturing.
-        let capture = matches!(self.page, Page::Capture(_));
-        let title = if capture { tr("Snapshot Creator", "Captura") } else { tr("Workspaces Editor", "Editor de Workspaces") };
-        ui.icon('\u{E737}', 16., 24., window::CAPTION / 2., ui.th.accent);
-        ui.say(title, STRONG, 42., window::CAPTION / 2., ui.size.0 - 200., ui.th.ink);
-        ui.caption_buttons();
+        self.title_bar(ui);
         match std::mem::replace(&mut self.page, Page::List) {
             Page::List => self.list_view(ui),
             Page::Edit(d) => self.edit_view(ui, d),
@@ -706,14 +745,18 @@ impl View for Editor {
             let name = self.delete.as_ref().and_then(|id| self.list.iter().find(|w| &w.id == id)).map(|w| w.name.clone()).unwrap_or_default();
             let text = format!("{}\n\n{name}", tr("Are you sure you want to delete this Workspace?", "¿Seguro que quieres eliminar este espacio de trabajo?"));
             let height = ui.paragraph_height(&text, BODY, 372.);
-            let buttons = [(tr("Yes, delete", "Sí, eliminar"), Kind::Accent, true), (tr("Keep it", "Conservarlo"), Kind::Standard, true)];
+            let buttons = [(tr("Delete", "Eliminar"), Kind::Accent, true), (tr("Cancel", "Cancelar"), Kind::Standard, true)];
             let hit = ui.dialog(owner, tr("Are you sure?", "¿Seguro?"), 420., height + 8., &buttons, |ui, r| {
                 ui.paragraph(&text, BODY, r.x, r.y, r.w, ui.th.ink);
             });
             if let Some(hit) = hit {
                 ui.close_popup();
                 if let (0, Some(id)) = (hit, self.delete.take()) {
-                    self.remove(&id);
+                    if id.is_empty() {
+                        self.page = Page::List;
+                    } else {
+                        self.remove(&id);
+                    }
                 }
             }
         }
@@ -758,6 +801,6 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
     fn again(_: HANDLE) {}
     let class = crate::editors::Editor::Workspaces.class(private);
     let title = tr("Workspaces Editor", "Editor de Workspaces").into();
-    let options = window::Options { class, title, size: (860., 700.), min: (420., 170.), icon, flyout: None, hidden: false, signal: Some(wake), on_signal: again };
+    let options = window::Options { class, title, size: (1100., 760.), min: (420., 170.), icon, flyout: None, hidden: false, signal: Some(wake), on_signal: again };
     window::run(options, Theme::load(Mode::System), Box::new(view))
 }

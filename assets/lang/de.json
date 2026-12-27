@@ -901,16 +901,13 @@
   "Edit your layout and click \"Capture\" when finished." : "Ordnen Sie Ihre Fenster an und klicken Sie dann auf „Erfassen“.",
   "Failed" : "Fehlgeschlagen",
   "In place" : "An Ort und Stelle",
-  "Keep it" : "Behalten",
   "Last launched" : "Zuletzt gestartet",
   "Launch" : "Starten",
   "Launch & edit" : "Starten und bearbeiten",
   "Launch as admin" : "Als Administrator starten",
   "Launched, waiting for its window" : "Gestartet, wartet auf das Fenster",
-  "Launching" : "Wird gestartet",
   "Minimized apps" : "Minimierte Apps",
   "Move existing windows" : "Vorhandene Fenster verschieben",
-  "No Workspaces match the search." : "Kein Arbeitsbereich entspricht der Suche.",
   "No applications were found." : "Es wurden keine Anwendungen gefunden.",
   "Open editor" : "Editor öffnen",
   "Options" : "Optionen",
@@ -937,7 +934,6 @@
   "Workspaces Editor" : "Arbeitsbereiche-Editor",
   "Workspaces is a quick and easy way to launch a set of applications to custom positions and configurations with one-click." : "Mit Workspaces starten Sie mit einem Klick eine Gruppe von Anwendungen an den gewünschten Positionen und mit den gewünschten Einstellungen.",
   "Write arguments here" : "Argumente hier eingeben",
-  "Yes, delete" : "Ja, löschen",
   "a minute ago" : "vor einer Minute",
   "an hour ago" : "vor einer Stunde",
   "app" : "App",
@@ -951,5 +947,7 @@
   "{} hours ago" : "vor {} Stunden",
   "{} minutes ago" : "vor {} Minuten",
   "{} months ago" : "vor {} Monaten",
-  "{} years ago" : "vor {} Jahren"
+  "{} years ago" : "vor {} Jahren",
+  "No Workspaces match the current search." : "Kein Arbeitsbereich entspricht der Suche.",
+  "Revert" : "Zurücksetzen"
 }

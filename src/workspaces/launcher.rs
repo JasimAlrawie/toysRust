@@ -81,7 +81,6 @@ impl System for Real {
 }
 
 pub(super) struct Progress {
-    name: String,
     apps: Vec<App>,
     states: Vec<State>,
     ask: Option<(String, mpsc::Sender<bool>)>,
@@ -94,7 +93,7 @@ pub(super) struct Progress {
 
 impl Progress {
     pub(super) fn new(w: &Workspace, receive: mpsc::Receiver<Message>, cancel: Arc<AtomicBool>) -> Progress {
-        Progress { name: w.name.clone(), apps: w.apps.clone(), states: vec![State::Waiting; w.apps.len()], ask: None, fresh: false, receive, cancel, done: false, icons: HashMap::new() }
+        Progress { apps: w.apps.clone(), states: vec![State::Waiting; w.apps.len()], ask: None, fresh: false, receive, cancel, done: false, icons: HashMap::new() }
     }
 
     fn collect(&mut self) {
@@ -135,9 +134,7 @@ impl View for Progress {
         ui.icon('\u{E737}', 16., 24., window::CAPTION / 2., ui.th.accent);
         ui.say("Workspaces", STRONG, 42., window::CAPTION / 2., w - 200., ui.th.ink);
         ui.caption_buttons();
-        let mut y = window::CAPTION;
-        let title = format!("{} {}", tr("Launching", "Iniciando"), self.name);
-        y += ui.paragraph(&title, HEADING, 16., y, w - 32., ui.th.ink) + 8.;
+        let y = window::CAPTION + 4.;
         let area = rect(16., y, w - 32., h - y - 56.);
         let spin = (ui.now / 100.) as usize % 8;
         let apps = std::mem::take(&mut self.apps);
@@ -149,12 +146,15 @@ impl View for Progress {
                 if let Some(icon) = self.icons.entry(i).or_insert_with(|| desktop::icon(&app.path, &app.aumid, 32)) {
                     ui.image(rect(r.x + 4., r.cy() - 10., 20., 20.), icon);
                 }
-                ui.say(&app.name, BODY, r.x + 34., r.cy(), r.w - 66., ui.th.ink);
+                let room = if matches!(self.states[i], State::Canceled | State::Skipped) { 132. } else { 66. };
+                ui.say(&app.name, BODY, r.x + 34., r.cy(), r.w - room, ui.th.ink);
                 let at = (r.right() - 14., r.cy());
                 match self.states[i] {
-                    State::Moved => ui.icon('\u{E73E}', 16., at.0, at.1, ui.th.good),
-                    State::Failed => ui.icon('\u{EA39}', 16., at.0, at.1, ui.th.danger),
-                    State::Canceled | State::Skipped => ui.icon('\u{E738}', 16., at.0, at.1, ui.th.ink2),
+                    State::Moved => ui.icon('\u{F78C}', 20., at.0, at.1, ui.th.good),
+                    State::Failed => ui.icon('\u{EF2C}', 20., at.0, at.1, ui.th.danger),
+                    State::Canceled | State::Skipped => {
+                        ui.say(state_text(self.states[i]), CAPTION, r.right() - 92., r.cy(), 92., ui.th.ink2);
+                    }
                     // A ring of dots, the brightest going round.
                     _ => {
                         for k in 0..8 {

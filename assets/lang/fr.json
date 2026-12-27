@@ -901,16 +901,13 @@
   "Edit your layout and click \"Capture\" when finished." : "Disposez vos fenêtres, puis cliquez sur « Capturer ».",
   "Failed" : "Échec",
   "In place" : "En place",
-  "Keep it" : "Le conserver",
   "Last launched" : "Dernier lancement",
   "Launch" : "Lancer",
   "Launch & edit" : "Lancer et modifier",
   "Launch as admin" : "Lancer en tant qu’administrateur",
   "Launched, waiting for its window" : "Lancée, en attente de sa fenêtre",
-  "Launching" : "Lancement",
   "Minimized apps" : "Applications réduites",
   "Move existing windows" : "Déplacer les fenêtres existantes",
-  "No Workspaces match the search." : "Aucun espace de travail ne correspond à la recherche.",
   "No applications were found." : "Aucune application trouvée.",
   "Open editor" : "Ouvrir l’éditeur",
   "Options" : "Options",
@@ -937,7 +934,6 @@
   "Workspaces Editor" : "Éditeur d’espaces de travail",
   "Workspaces is a quick and easy way to launch a set of applications to custom positions and configurations with one-click." : "Workspaces permet de lancer en un clic un ensemble d’applications aux positions et avec les configurations de votre choix.",
   "Write arguments here" : "Saisissez les arguments ici",
-  "Yes, delete" : "Oui, supprimer",
   "a minute ago" : "il y a une minute",
   "an hour ago" : "il y a une heure",
   "app" : "application",
@@ -951,5 +947,7 @@
   "{} hours ago" : "il y a {} heures",
   "{} minutes ago" : "il y a {} minutes",
   "{} months ago" : "il y a {} mois",
-  "{} years ago" : "il y a {} ans"
+  "{} years ago" : "il y a {} ans",
+  "No Workspaces match the current search." : "Aucun espace de travail ne correspond à la recherche.",
+  "Revert" : "Annuler les modifications"
 }
