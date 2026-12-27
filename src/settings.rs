@@ -39,7 +39,8 @@ pub struct Props<'a>(pub &'a Value);
 
 impl Props<'_> {
     fn get(&self, key: &str) -> &Value {
-        let v = &self.0["properties"][key];
+        // A slash goes into an object, as in the additional actions of Advanced Paste.
+        let v = key.split('/').fold(&self.0["properties"], |v, k| &v[k]);
         v.get("value").unwrap_or(v)
     }
     pub fn bool(&self, key: &str, default: bool) -> bool {

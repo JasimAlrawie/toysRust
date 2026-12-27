@@ -299,6 +299,7 @@ pub fn run() {
             Some("--zones") => window = Some(Window::Zones),
             Some("--keyboard-editor") => window = Some(Window::Keyboard),
             Some("--color-editor") => window = Some(Window::Colors),
+            Some("--advanced-paste") => window = Some(Window::Paste),
             Some("--panel") if let Some(r) = args.next().and_then(|a| parse_rect(a.to_str()?)) => window = Some(Window::Panel(r)),
             Some("--host") if let Some(h) = args.next().and_then(|a| a.to_str()?.parse::<usize>().ok()) => host = HWND(h as *mut _),
             Some("--settings-dir") if let Some(dir) = args.next() => private = Some(PathBuf::from(dir)),

@@ -83,7 +83,7 @@ impl Data {
     fn save(&mut self, page: &Page, key: &str, v: Value) {
         let wrap = match page.shape {
             Shape::Bare => false,
-            Shape::Wrapped => !v.is_object(),
+            Shape::Wrapped => !v.is_object() && !key.contains('/'),
             Shape::AllWrapped => true,
             Shape::Except(bare) => !bare.contains(&key),
             Shape::Flat(file) => {
@@ -111,13 +111,16 @@ impl Data {
             return false;
         }
         f.when.is_none_or(|(key, default, want)| {
-            let v = &p.0["properties"][key];
+            let v = key.split('/').fold(&p.0["properties"], |v, k| &v[k]);
             let v = v.get("value").unwrap_or(v);
             v.as_i64().or_else(|| v.as_bool().map(i64::from)).unwrap_or(default) == want
         })
     }
     /// Another enabled module that already uses these keys.
     fn clash(&self, h: Hotkey, module: usize, key: &str) -> Option<String> {
+        if h.key == 0 {
+            return None;
+        }
         (0..ALL.len()).filter(|i| self.enabled(*i) || *i == module).find_map(|i| {
             let fields = pages::of(ALL[i].key)?.fields;
             let hit = fields.iter().any(|f| (i, f.key) != (module, key) && self.visible(i, f) && self.keys_of(i, f) == Some(h));
@@ -495,6 +498,8 @@ pub enum Window {
     Keyboard,
     /// The editor of Color Picker.
     Colors,
+    /// Advanced Paste's list of actions.
+    Paste,
     /// Next to this rectangle of the tray icon.
     Panel(RECT),
     /// FancyZones' layout editor.
@@ -507,6 +512,8 @@ fn class_of(which: Window, private: bool) -> PCWSTR {
         (Window::Keyboard, true) => w!("ToysRust.Keyboard-private"),
         (Window::Colors, false) => w!("ToysRust.Colors"),
         (Window::Colors, true) => w!("ToysRust.Colors-private"),
+        (Window::Paste, false) => w!("ToysRust.AdvancedPaste"),
+        (Window::Paste, true) => w!("ToysRust.AdvancedPaste-private"),
         (Window::Settings, false) => w!("ToysRust.Settings"),
         (Window::Settings, true) => w!("ToysRust.Settings-private"),
         (Window::Panel(_), false) => w!("ToysRust.Panel"),
@@ -555,6 +562,7 @@ fn argument(which: Window) -> &'static str {
     match which {
         Window::Keyboard => "--keyboard-editor",
         Window::Colors => "--color-editor",
+        Window::Paste => "--advanced-paste",
         _ => "--settings",
     }
 }
@@ -581,6 +589,9 @@ fn changed(h: HANDLE) {
 
 /// Entry point of the settings process. `root` is the folder of PowerToys' settings.
 pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND) -> Result<()> {
+    if let Window::Paste = which {
+        return crate::modules::advanced_paste::show(&root, icon, class_of(which, private));
+    }
     let dir = sys::wide(&root.to_string_lossy());
     let watch = unsafe { FindFirstChangeNotificationW(PCWSTR(dir.as_ptr()), true, FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_FILE_NAME) }.ok();
     let options = window::Options {
@@ -610,6 +621,7 @@ pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND)
             let options = window::Options { title: "Color Picker".into(), size: (720., 700.), min: (480., 420.), ..options };
             (options, Box::new(ColorEditor::new(data.store.root, private, host)))
         }
+        Window::Paste => unreachable!("shown above"),
         Window::Panel(at) => (window::Options { size: panel::size(), min: panel::size(), flyout: Some(at), ..options }, Box::new(panel::Panel::new(data, host))),
         Window::Zones => {
             use crate::modules::fancy_zones::editor::{MIN_SIZE, SIZE};

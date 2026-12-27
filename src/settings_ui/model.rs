@@ -9,10 +9,13 @@ fn object(v: &mut Value) -> &mut Map<String, Value> {
     v.as_object_mut().unwrap()
 }
 
-/// Sets `properties.key`. A value that is already there keeps being bare or `{"value": x}`; a new one
+/// Sets `properties.key` (a slash goes into an object). A value that is already there keeps being bare or `{"value": x}`; a new one
 /// is wrapped if `wrap`. A shortcut keeps the fields we do not know about.
 pub fn set(doc: &mut Value, key: &str, v: Value, wrap: bool) {
-    let slot = object(object(doc).entry("properties").or_insert(Value::Null)).entry(key).or_insert(Value::Null);
+    let mut slot = object(doc).entry("properties").or_insert(Value::Null);
+    for k in key.split('/') {
+        slot = object(slot).entry(k).or_insert(Value::Null);
+    }
     let slot = if slot.get("value").is_some() || (slot.is_null() && wrap) { object(slot).entry("value").or_insert(Value::Null) } else { slot };
     match v {
         Value::Object(fields) => object(slot).extend(fields),
@@ -48,6 +51,7 @@ mod tests {
         assert_eq!((&d["name"], &d["extra"]), (&json!("X"), &json!(1)));
         let mut empty = Value::Null;
         set(&mut empty, "k", json!(1), true);
-        assert_eq!(empty, json!({"properties": {"k": {"value": 1}}}));
+        set(&mut empty, "a/b", json!(true), false);
+        assert_eq!(empty, json!({"properties": {"k": {"value": 1}, "a": {"b": true}}}));
     }
 }
