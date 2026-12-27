@@ -7,6 +7,7 @@ description = "PowerToys-compatible Windows utilities in a single small Rust pro
 
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }
+miniz_oxide = "0.9" # deflate, for the zip files of PowerToys' settings backups
 windows-numerics = "0.101"
 windows-core = "0.101" # used by the code that `#[implement]` generates
 

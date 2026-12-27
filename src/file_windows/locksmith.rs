@@ -5,7 +5,7 @@ use crate::locksmith::{self, Process};
 use crate::settings::{Props, Store};
 use serde_json::json;
 use std::collections::HashSet;
-use windows::Win32::{Security::*, UI::Shell::ShellExecuteW, UI::WindowsAndMessaging::SW_SHOWNORMAL};
+
 
 struct Locksmith {
     root: PathBuf,
@@ -25,27 +25,6 @@ struct Locksmith {
     inbox: mpsc::Receiver<Vec<Process>>,
 }
 
-fn elevated() -> bool {
-    let mut token = HANDLE::default();
-    let mut elevation = TOKEN_ELEVATION::default();
-    let mut size = 0;
-    unsafe {
-        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).is_err() {
-            return false;
-        }
-        let asked = GetTokenInformation(token, TokenElevation, Some(&mut elevation as *mut _ as *mut _), size_of::<TOKEN_ELEVATION>() as u32, &mut size);
-        let _ = CloseHandle(token);
-        asked.is_ok() && elevation.TokenIsElevated != 0
-    }
-}
-
-/// One argument of a command line: a backslash before the closing quote has to be doubled.
-fn quoted(path: &Path) -> String {
-    let s = path.display().to_string();
-    let extra = s.len() - s.trim_end_matches('\\').len();
-    format!("\"{s}{}\"", "\\".repeat(extra))
-}
-
 /// The "confirm only for others" setting spares the question for processes of this user.
 fn must_confirm(root: &Path, owner: &str, me: &str) -> bool {
     let file = json!({ "properties": Store::read(&root.join("File Locksmith").join("file-locksmith-settings.json")).unwrap_or_default() });
@@ -55,7 +34,7 @@ fn must_confirm(root: &Path, owner: &str, me: &str) -> bool {
 impl Locksmith {
     fn new(paths: Vec<PathBuf>, root: PathBuf, private: bool, mail: Mail<Vec<Process>>, inbox: mpsc::Receiver<Vec<Process>>) -> Locksmith {
         let me = locksmith::user(std::process::id()).unwrap_or_default();
-        Locksmith { root, private, paths, processes: vec![], loading: false, open: Default::default(), ending: None, failed: None, elevated: elevated(), gone: None, me, mail, inbox }
+        Locksmith { root, private, paths, processes: vec![], loading: false, open: Default::default(), ending: None, failed: None, elevated: sys::elevated(), gone: None, me, mail, inbox }
     }
 
     fn refresh(&mut self) {
@@ -78,16 +57,13 @@ impl Locksmith {
     }
 
     fn elevate(&self, ui: &mut Ui) {
-        let Ok(exe) = std::env::current_exe() else { return };
-        let mut args = "--locksmith".to_string();
+        let mut args = vec!["--locksmith".to_string()];
         if self.private {
-            args += &format!(" --settings-dir {}", quoted(&self.root));
+            args.extend(["--settings-dir".into(), self.root.display().to_string()]);
         }
-        self.paths.iter().for_each(|p| args = format!("{args} {}", quoted(p)));
-        let (exe, args) = (sys::wide(&exe.to_string_lossy()), sys::wide(&args));
-        let started = unsafe { ShellExecuteW(None, w!("runas"), PCWSTR(exe.as_ptr()), PCWSTR(args.as_ptr()), None, SW_SHOWNORMAL) };
-        // Above 32 it started; otherwise the question was refused and we stay.
-        ui.close |= started.0 as usize > 32;
+        args.extend(self.paths.iter().map(|p| p.display().to_string()));
+        // If the question was refused we stay.
+        ui.close |= sys::run_as_administrator(&args);
     }
 
     fn row(&mut self, ui: &mut Ui, p: &Process, x: f32, y: f32, w: f32) -> f32 {
@@ -216,8 +192,8 @@ mod tests {
 
     #[test]
     fn quotes_paths_for_the_command_line() {
-        assert_eq!(quoted(Path::new(r"C:\")), r#""C:\\""#);
-        assert_eq!(quoted(Path::new(r"C:\a b")), r#""C:\a b""#);
+        assert_eq!(sys::quoted(r"C:\"), r#""C:\\""#);
+        assert_eq!(sys::quoted(r"C:\a b"), r#""C:\a b""#);
         assert_eq!(fix_path("C:\"".into()), PathBuf::from(r"C:\"));
     }
 }

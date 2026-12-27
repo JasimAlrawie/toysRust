@@ -1,6 +1,7 @@
 //! The settings window. It runs in a process of its own (`toysrust --settings`), so it costs nothing
 //! while closed. It only edits PowerToys' files; the resident process picks the changes up.
-mod autostart;
+pub(crate) mod autostart;
+mod host;
 mod model;
 mod pages;
 mod panel;
@@ -41,6 +42,8 @@ pub struct Data {
     pub store: Store,
     general: Value,
     docs: Vec<Value>,
+    /// What group policies force on or off, by module.
+    pub policies: Vec<Option<bool>>,
     pub error: Option<String>,
     /// A settings folder of its own, given in the command line.
     pub private: bool,
@@ -48,7 +51,7 @@ pub struct Data {
 
 impl Data {
     pub fn new(root: PathBuf, private: bool) -> Self {
-        let mut d = Self { store: Store { root }, general: Value::Null, docs: vec![Value::Null; ALL.len()], error: None, private };
+        let mut d = Self { store: Store { root }, general: Value::Null, docs: vec![Value::Null; ALL.len()], policies: crate::gpo::modules(), error: None, private };
         d.reload();
         d
     }
@@ -69,7 +72,7 @@ impl Data {
         }
     }
     pub fn enabled(&self, i: usize) -> bool {
-        is_enabled(&self.general, ALL[i].key, ALL[i].default_on)
+        self.policies[i].unwrap_or_else(|| is_enabled(&self.general, ALL[i].key, ALL[i].default_on))
     }
     fn done(&mut self, r: std::io::Result<()>) {
         self.error = r.as_ref().err().map(ToString::to_string);
@@ -146,6 +149,7 @@ pub struct Settings {
     monitor: perf::Monitor,
     /// Whether Windows starts us, and how to change it. None for a private instance, and in tests.
     pub startup: Option<Startup>,
+    pub host_page: host::Page,
     /// 0 is the general page; then one per module, then performance.
     pub page: usize,
     /// Text typed in a box and not saved yet: (module, field, text).
@@ -154,7 +158,7 @@ pub struct Settings {
 
 impl Settings {
     pub fn new(data: Data, host: HWND) -> Self {
-        Self { data, host, monitor: Default::default(), startup: None, page: 0, pending: None }
+        Self { data, host, monitor: Default::default(), startup: None, host_page: Default::default(), page: 0, pending: None }
     }
     fn flush(&mut self) {
         if let Some((i, f, text)) = self.pending.take()
@@ -194,14 +198,15 @@ impl Settings {
     }
 
     /// A card with a switch. Returns true when flipped.
-    fn switch_card(ui: &mut Ui, id: Id, c: &mut Col, icon: Option<char>, title: &str, desc: &str, on: bool) -> bool {
+    fn switch_card(ui: &mut Ui, id: Id, c: &mut Col, icon: Option<char>, title: &str, desc: &str, (on, locked): (bool, bool)) -> bool {
         let (x, w) = (c.x, c.w);
-        let row = Row { icon, title, desc, control: 40., enabled: true };
+        let managed = tr("Managed by your organization.", "Administrado por tu organización.");
+        let row = Row { icon, title, desc: if locked { managed } else { desc }, control: 40., enabled: !locked };
         let r = rect(x, c.y, w, ui.row_height(w, &row, 52.));
         ui.card(r);
         let at = ui.row(r, &row);
         c.y += r.h + 4.;
-        ui.toggle(id, at.right(), at.cy(), on, true)
+        ui.toggle(id, at.right(), at.cy(), on, !locked)
     }
 
     fn general(&mut self, ui: &mut Ui, c: &mut Col) {
@@ -210,17 +215,18 @@ impl Settings {
         if let Some((on, set)) = self.startup {
             let title = tr("Start with Windows", "Iniciar con Windows");
             let desc = tr("Only for your user. PowerToys and ToysRust cannot run together, so turn off its automatic start.", "Solo para tu usuario. PowerToys y ToysRust no pueden funcionar a la vez, así que desactiva su inicio automático.");
-            if Self::switch_card(ui, id_of(2, "startup"), c, Some('\u{E7E8}'), title, desc, on) {
+            if Self::switch_card(ui, id_of(2, "startup"), c, Some('\u{E7E8}'), title, desc, (on, crate::gpo::run_at_startup().is_some())) {
                 let r = set(!on);
                 self.startup = Some((if r.is_ok() { !on } else { on }, set));
                 self.data.done(r);
             }
         }
+        self.administrator(ui, c);
         Self::section(ui, c, tr("Utilities", "Utilidades"));
         for (i, info) in ALL.iter().enumerate() {
             let page = pages::of(info.key);
             let on = self.data.enabled(i);
-            if Self::switch_card(ui, id_of(2, i), c, page.map(|p| p.icon), info.title, page.map_or("", |p| t(p.desc)), on) {
+            if Self::switch_card(ui, id_of(2, i), c, page.map(|p| p.icon), info.title, page.map_or("", |p| t(p.desc)), (on, self.data.policies[i].is_some())) {
                 self.data.set_enabled(i, !on);
             }
         }
@@ -236,6 +242,7 @@ impl Settings {
             unsafe { ShellExecuteW(None, w!("open"), PCWSTR(path.as_ptr()), None, None, SW_SHOWNORMAL) };
         }
         c.y += r.h + 4.;
+        self.backup(ui, c);
     }
 
     fn title(&mut self, ui: &mut Ui, c: &mut Col, title: &str, desc: &str) {
@@ -264,7 +271,7 @@ impl Settings {
         self.title(ui, c, info.title, page.map_or("", |p| t(p.desc)));
         let on = self.data.enabled(i);
         let label = format!("{} {}", tr("Enable", "Activar"), info.title);
-        if Self::switch_card(ui, id_of(3, i), c, page.map(|p| p.icon), &label, "", on) {
+        if Self::switch_card(ui, id_of(3, i), c, page.map(|p| p.icon), &label, "", (on, self.data.policies[i].is_some())) {
             self.data.set_enabled(i, !on);
         }
         let Some(page) = page else { return };
@@ -483,7 +490,10 @@ impl View for Settings {
     fn notice(&mut self, ui: &mut Ui, n: Notice) {
         match n {
             Notice::Closing | Notice::Active(false) => self.flush(),
-            Notice::Signal | Notice::Active(true) => self.data.reload(),
+            Notice::Signal | Notice::Active(true) => {
+                self.data.reload();
+                self.host_page.picked();
+            }
             Notice::SystemColors => ui.th = Theme::load(Mode::System),
             Notice::Message(_) => {}
         }

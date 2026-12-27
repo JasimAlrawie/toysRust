@@ -706,3 +706,35 @@ pub fn set_clipboard_from(owner: HWND, text: &str) -> bool {
         ok
     }
 }
+
+/// Whether this process runs as administrator.
+pub fn elevated() -> bool {
+    use windows::Win32::{Security::*, System::Threading::{GetCurrentProcess, OpenProcessToken}};
+    let mut token = HANDLE::default();
+    let mut elevation = TOKEN_ELEVATION::default();
+    let mut size = 0;
+    unsafe {
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).is_err() {
+            return false;
+        }
+        let asked = GetTokenInformation(token, TokenElevation, Some(&mut elevation as *mut _ as *mut _), size_of::<TOKEN_ELEVATION>() as u32, &mut size);
+        let _ = CloseHandle(token);
+        asked.is_ok() && elevation.TokenIsElevated != 0
+    }
+}
+
+/// One argument of a command line: a backslash before the closing quote has to be doubled.
+pub fn quoted(arg: &str) -> String {
+    let extra = arg.len() - arg.trim_end_matches('\\').len();
+    format!("\"{arg}{}\"", "\\".repeat(extra))
+}
+
+/// Starts this program again as administrator. False if the user refused.
+pub fn run_as_administrator(args: &[String]) -> bool {
+    let Ok(exe) = std::env::current_exe() else { return false };
+    let args: Vec<String> = args.iter().map(|a| quoted(a)).collect();
+    let (exe, args) = (wide(&exe.to_string_lossy()), wide(&args.join(" ")));
+    let started = unsafe { windows::Win32::UI::Shell::ShellExecuteW(None, windows::core::w!("runas"), PCWSTR(exe.as_ptr()), PCWSTR(args.as_ptr()), None, SW_SHOWNORMAL) };
+    // Above 32 it started.
+    started.0 as usize > 32
+}
