@@ -1,4 +1,4 @@
-//! Thin Win32 layer. Every callback (hooks, WinEvents, window procedures) only queues an `Event`;
+//! Th        if !open_clipboard(owner) {n Win32 layer. Every callback (hooks, WinEvents, window procedures) only queues an `Event`;
 //! the main loop hands them to modules one at a time, so module code is never re-entered.
 use crate::settings::Hotkey;
 use std::{cell::{Cell, RefCell}, collections::VecDeque, ffi::c_void};
@@ -16,7 +16,7 @@ pub const WM_TRAY: u32 = WM_APP + 1;
 pub const CLASS_HOST: PCWSTR = w!("ToysRust.Host");
 pub const CLASS_OVERLAY: PCWSTR = w!("ToysRust.Overlay");
 /// Marks input we inject, so our own hook ignores it (same value PowerToys uses).
-const INJECTED_TAG: usize = 0x110;
+pub const INJECTED_TAG: usize = 0x110;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Event {
@@ -402,6 +402,16 @@ pub fn monitor_rect(pt: POINT) -> RECT {
     let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
     let _ = unsafe { GetMonitorInfoW(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mut mi) };
     mi.rcMonitor
+}
+
+/// Another program may hold the clipboard for a moment.
+pub fn open_clipboard(owner: HWND) -> bool {
+    (0..10).any(|i| unsafe {
+        if i > 0 {
+            Sleep(10);
+        }
+        OpenClipboard(Some(owner)).is_ok()
+    })
 }
 
 pub fn set_clipboard(text: &str) -> bool {

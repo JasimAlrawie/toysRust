@@ -1,6 +1,7 @@
 use crate::{settings::{Hotkey, Props, Store}, sys::Event};
 use std::rc::Rc;
 
+mod advanced_paste;
 mod always_on_top;
 mod awake;
 mod color_picker;
@@ -120,6 +121,13 @@ pub const ALL: &[Info] = &[
             "PowerToysCropAndLockScreenshotEvent-ff077ab2-8360-4bd1-864a-637389d35593",
             "PowerToysCropAndLockExitEvent-d995d409-7b70-482b-bad6-e7c8666f375a",
         ],
+    },
+    Info {
+        key: "AdvancedPaste",
+        title: "Advanced Paste",
+        default_on: false,
+        create: |_| Box::new(advanced_paste::AdvancedPaste::default()),
+        signals: &[],
     },
 ];
 
