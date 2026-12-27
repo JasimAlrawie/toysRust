@@ -30,7 +30,7 @@ fn switches_write_powertoys_files_and_keep_what_they_do_not_know() {
     fs::create_dir_all(root.join("AlwaysOnTop")).unwrap();
     let module = root.join("AlwaysOnTop").join("settings.json");
     fs::write(&module, r#"{"name":"AlwaysOnTop","version":"9","properties":{"frame-enabled":{"value":true},"other":1}}"#).unwrap();
-    let mut view = Settings::new(Data::new(root.clone(), true));
+    let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
     view.page = 1;
     // Tall enough for every row to be on screen.
     let mut ui = start(&mut view, (1000., 4000.));
@@ -47,8 +47,8 @@ fn switches_write_powertoys_files_and_keep_what_they_do_not_know() {
 #[test]
 fn every_page_lays_out_without_cut_texts() {
     let root = temp("layout");
-    let mut view = Settings::new(Data::new(root.clone(), true));
-    for page in 0..=ALL.len() {
+    let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
+    for page in 0..=ALL.len() + 1 {
         view.page = page;
         for size in [(1000., 4000.), (600., 4000.)] {
             let ui = start(&mut view, size);
@@ -130,7 +130,7 @@ mod capture {
                 }
                 assert!(!thread.is_finished(), "no window");
             };
-            std::thread::sleep(std::time::Duration::from_millis(1500));
+            std::thread::sleep(std::time::Duration::from_millis(if name == "performance" { 9000 } else { 1500 }));
             let mut r = RECT::default();
             GetClientRect(w, &mut r).unwrap();
             let (width, height) = (r.right, r.bottom);
@@ -170,11 +170,19 @@ mod capture {
         for (name, page, size) in [("general", 0, (1000., 680.)), ("module", 1, (1000., 680.)), ("narrow", 4, (620., 560.))] {
             let root = root.clone();
             shot(name, size, false, move || {
-                let mut view = Settings::new(Data::new(root, true));
+                let mut view = Settings::new(Data::new(root, true), HWND::default());
                 view.page = page;
                 Box::new(view)
             });
         }
+        // Performance, measuring this very process through a window of its own.
+        let data = root.clone();
+        shot("performance", (1000., 760.), false, move || unsafe {
+            let own = CreateWindowExW(Default::default(), w!("STATIC"), w!(""), WS_POPUP, 0, 0, 0, 0, None, None, None, None).unwrap();
+            let mut view = Settings::new(Data::new(data, true), own);
+            view.page = ALL.len() + 1;
+            Box::new(view)
+        });
         let data = root.clone();
         shot("panel", panel::size(), true, move || Box::new(panel::Panel::new(Data::new(data, true), HWND::default())));
         fs::remove_dir_all(root).unwrap();

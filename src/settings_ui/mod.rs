@@ -3,6 +3,7 @@
 mod model;
 mod pages;
 mod panel;
+mod perf;
 #[cfg(test)]
 mod tests;
 
@@ -119,15 +120,18 @@ struct Col {
 
 pub struct Settings {
     pub data: Data,
-    /// 0 is the general page; then one per module.
+    /// Window of the resident process.
+    host: HWND,
+    monitor: perf::Monitor,
+    /// 0 is the general page; then one per module, then performance.
     pub page: usize,
     /// Text typed in a box and not saved yet: (module, field, text).
     pending: Option<(usize, &'static Field, String)>,
 }
 
 impl Settings {
-    pub fn new(data: Data) -> Self {
-        Self { data, page: 0, pending: None }
+    pub fn new(data: Data, host: HWND) -> Self {
+        Self { data, host, monitor: Default::default(), page: 0, pending: None }
     }
     fn flush(&mut self) {
         if let Some((i, f, text)) = self.pending.take()
@@ -148,7 +152,7 @@ impl Settings {
         let height = ui.size.1;
         let entries = [('\u{E713}', tr("General", "General"), None)].into_iter();
         let modules = ALL.iter().enumerate().map(|(i, m)| (pages::of(m.key).map_or('\u{ECAA}', |p| p.icon), m.title, Some(i)));
-        let entries: Vec<_> = entries.chain(modules).collect();
+        let entries: Vec<_> = entries.chain(modules).chain([('\u{E9D9}', tr("Performance", "Rendimiento"), None)]).collect();
         ui.scroll_area(id_of(1, "side"), rect(0., window::CAPTION, width, height - window::CAPTION - 8.), |ui, top| {
             for (n, (icon, title, module)) in entries.iter().enumerate() {
                 let r = rect(8., top + n as f32 * 40., width - 16., 36.);
@@ -364,7 +368,11 @@ impl View for Settings {
             let mut c = Col { x: panel.x + 24., y: top + 16., w: cw };
             match self.page {
                 0 => self.general(ui, &mut c),
-                n => self.module(ui, &mut c, n - 1),
+                n if n <= ALL.len() => self.module(ui, &mut c, n - 1),
+                _ => {
+                    self.title(ui, &mut c, tr("Performance", "Rendimiento"), tr("What the resident part of ToysRust is using right now.", "Lo que está usando ahora mismo la parte residente de ToysRust."));
+                    c.y = self.monitor.page(ui, self.host, c.x, c.y, c.w);
+                }
             }
             c.y + 24.
         });
@@ -456,7 +464,7 @@ pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND)
     };
     let data = Data::new(root, private);
     let (options, view): (_, Box<dyn View>) = match which {
-        Window::Settings => (options, Box::new(Settings::new(data))),
+        Window::Settings => (options, Box::new(Settings::new(data, host))),
         Window::Panel(at) => (window::Options { size: panel::size(), min: panel::size(), flyout: Some(at), ..options }, Box::new(panel::Panel::new(data, host))),
     };
     window::run(options, Theme::load(Mode::System), view)
