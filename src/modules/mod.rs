@@ -5,6 +5,7 @@ mod always_on_top;
 mod awake;
 mod color_picker;
 mod crosshairs;
+mod cursor_wrap;
 mod find_my_mouse;
 mod highlighter;
 
@@ -91,6 +92,13 @@ pub const ALL: &[Info] = &[
         default_on: false,
         create: |cx| Box::new(crosshairs::Crosshairs::new(cx)),
         signals: &["MouseCrosshairsTriggerEvent-0d4c7f92-0a5c-4f5c-b64b-8a2a2f7e0b21"],
+    },
+    Info {
+        key: "CursorWrap",
+        title: "Cursor Wrap",
+        default_on: false,
+        create: |cx| Box::new(cursor_wrap::CursorWrap::new(cx)),
+        signals: &["CursorWrapTriggerEvent-1f8452b5-4e6e-45b3-8b09-13f14a5900c9"],
     },
 ];
 

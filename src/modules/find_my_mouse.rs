@@ -52,7 +52,7 @@ impl FindMyMouse {
         self.view.as_ref().is_some_and(|v| !v.closing)
     }
     fn update_raw_mouse(&self) {
-        sys::use_raw_mouse(self.active() || !self.tap.is_idle() || self.method == SHAKE);
+        sys::use_raw_mouse(self.cx.index, self.active() || !self.tap.is_idle() || self.method == SHAKE);
     }
     fn start(&mut self) {
         if (self.skip_games && sys::game_mode()) || sys::is_excluded(unsafe { GetForegroundWindow() }, &self.excluded) {
@@ -195,7 +195,7 @@ impl Module for FindMyMouse {
             Event::Hotkey { .. } if self.active() => self.stop(),
             Event::Hotkey { .. } => self.start(),
             Event::Key { vk, down } => self.key(vk, down),
-            Event::RawMouse { button: true, .. } => self.stop(),
+            Event::RawMouse { buttons: 1.., .. } => self.stop(),
             Event::RawMouse { dx, dy, .. } => {
                 if self.method == SHAKE && self.shake.moved(dx, dy, sys::now()) {
                     self.start();
@@ -215,7 +215,7 @@ impl Module for FindMyMouse {
 
 impl Drop for FindMyMouse {
     fn drop(&mut self) {
-        sys::use_raw_mouse(false);
+        sys::use_raw_mouse(self.cx.index, false);
         sys::kill_timer(self.cx.timer(0));
         sys::kill_timer(self.cx.timer(1));
     }

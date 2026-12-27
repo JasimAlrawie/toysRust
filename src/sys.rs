@@ -23,7 +23,8 @@ pub enum Event {
     Hotkey { module: usize, id: u8 },
     Key { vk: u32, down: bool },
     Mouse { msg: u32, pt: POINT, time: u32, wheel: i16 },
-    RawMouse { dx: i32, dy: i32, button: bool },
+    /// `buttons` has RI_MOUSE_* flags; zero for plain movement.
+    RawMouse { dx: i32, dy: i32, buttons: u32 },
     Win { event: u32, hwnd: HWND, object: i32, child: i32 },
     Timer(usize),
     Repaint(HWND),
@@ -57,8 +58,9 @@ thread_local! {
     static TAKE_WHEEL: Cell<bool> = const { Cell::new(false) };
     static HELD: Cell<u32> = const { Cell::new(0) };
     static HOST: Cell<HWND> = const { Cell::new(HWND(std::ptr::null_mut())) };
-    static MOUSE: RefCell<(u32, Option<HHOOK>)> = const { RefCell::new((0, None)) };
-    static RAW: Cell<bool> = const { Cell::new(false) };
+    static MOUSE: RefCell<(u64, Option<HHOOK>)> = const { RefCell::new((0, None)) };
+    static FILTERS: RefCell<Vec<(usize, MouseFilter)>> = const { RefCell::new(Vec::new()) };
+    static RAW: Cell<u64> = const { Cell::new(0) };
     static TASKBAR_CREATED: Cell<u32> = const { Cell::new(0) };
 }
 
@@ -181,12 +183,18 @@ pub fn install_keyboard_hook() -> Result<HHOOK> {
 
 // ---- mouse ---------------------------------------------------------------
 
+/// Decides inside the hook whether an event is kept from every program. It must return at once, and
+/// leave injecting input and changing hooks to the event that gets queued anyway.
+pub type MouseFilter = Box<dyn FnMut(u32, &MSLLHOOKSTRUCT) -> bool>;
+
 unsafe extern "system" fn mouse_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
-    if code >= 0 {
-        let info = unsafe { &*(lp.0 as *const MSLLHOOKSTRUCT) };
+    let info = unsafe { &*(lp.0 as *const MSLLHOOKSTRUCT) };
+    if code >= 0 && info.dwExtraInfo != INJECTED_TAG {
         let msg = wp.0 as u32;
+        // Every filter runs, so each of them sees complete pairs of press and release.
+        let taken = FILTERS.with(|f| f.try_borrow_mut().is_ok_and(|mut f| f.iter_mut().fold(false, |taken, (_, f)| f(msg, info) | taken)));
         push(Event::Mouse { msg, pt: info.pt, time: info.time, wheel: (info.mouseData >> 16) as i16 });
-        if (CAPTURE.get() && msg != WM_MOUSEMOVE) || (TAKE_WHEEL.get() && msg == WM_MOUSEWHEEL) {
+        if taken || (CAPTURE.get() && msg != WM_MOUSEMOVE) || (TAKE_WHEEL.get() && msg == WM_MOUSEWHEEL) {
             return LRESULT(1);
         }
     }
@@ -207,9 +215,28 @@ pub fn use_mouse_hook(module: usize, on: bool) {
     })
 }
 
-/// Raw input is cheaper than a hook when we only need to observe movement.
-pub fn use_raw_mouse(on: bool) {
-    if RAW.replace(on) != on {
+/// Installs the mouse hook with a filter, or removes both.
+pub fn filter_mouse(module: usize, filter: Option<MouseFilter>) {
+    let on = filter.is_some();
+    FILTERS.with_borrow_mut(|f| {
+        f.retain(|(m, _)| *m != module);
+        f.extend(filter.map(|filter| (module, filter)));
+    });
+    use_mouse_hook(module, on);
+}
+
+/// Our own hooks ignore it.
+pub fn send_mouse(flags: MOUSE_EVENT_FLAGS) -> bool {
+    let mi = MOUSEINPUT { dwFlags: flags, dwExtraInfo: INJECTED_TAG, ..Default::default() };
+    unsafe { SendInput(&[INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi } }], size_of::<INPUT>() as i32) == 1 }
+}
+
+/// Raw input is cheaper than a hook when we only need to observe: nobody waits for us.
+pub fn use_raw_mouse(module: usize, on: bool) {
+    let old = RAW.get();
+    RAW.set(if on { old | 1 << module } else { old & !(1 << module) });
+    let on = RAW.get() != 0;
+    if (old != 0) != on {
         let dev = RAWINPUTDEVICE {
             usUsagePage: 1,
             usUsage: 2,
@@ -237,8 +264,8 @@ fn on_raw_input(lp: LPARAM) {
         let last = LAST_ABS.replace(Some((dx, dy))).unwrap_or((dx, dy));
         (dx, dy) = (dx - last.0, dy - last.1);
     }
-    let button = unsafe { m.Anonymous.Anonymous.usButtonFlags } != 0;
-    push(Event::RawMouse { dx, dy, button });
+    let buttons = unsafe { m.Anonymous.Anonymous.usButtonFlags } as u32;
+    push(Event::RawMouse { dx, dy, buttons });
 }
 
 // ---- WinEvents -----------------------------------------------------------
@@ -379,6 +406,19 @@ pub fn overlay_rect() -> RECT {
     let m = |i| unsafe { GetSystemMetrics(i) };
     let (x, y) = (m(SM_XVIRTUALSCREEN) + 1, m(SM_YVIRTUALSCREEN) + 1);
     RECT { left: x, top: y, right: x + m(SM_CXVIRTUALSCREEN) - 2, bottom: y + m(SM_CYVIRTUALSCREEN) - 2 }
+}
+
+pub fn monitors() -> Vec<(HMONITOR, MONITORINFO)> {
+    unsafe extern "system" fn collect(m: HMONITOR, _: HDC, _: *mut RECT, lp: LPARAM) -> BOOL {
+        let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if unsafe { GetMonitorInfoW(m, &mut mi) }.as_bool() {
+            unsafe { &mut *(lp.0 as *mut Vec<(HMONITOR, MONITORINFO)>) }.push((m, mi));
+        }
+        BOOL(1)
+    }
+    let mut found: Vec<(HMONITOR, MONITORINFO)> = vec![];
+    let _ = unsafe { EnumDisplayMonitors(None, None, Some(collect), LPARAM(&mut found as *mut _ as isize)) };
+    found
 }
 
 pub fn monitor_rect(pt: POINT) -> RECT {
