@@ -268,8 +268,7 @@ impl ColorPicker {
         let moved = s.pos.replace((pt.x, pt.y)) != Some((pt.x, pt.y));
         if c != s.color || s.text.is_empty() {
             s.color = c;
-            let spanish = tr("", "es") == "es";
-            s.text = color::format_named(c, &self.format, spanish);
+            s.text = color::format_named(c, &self.format, tr);
             s.caption = if self.show_name { format!("{}   {}", s.text, tr(color::name(c).0, color::name(c).1)) } else { s.text.clone() };
         } else if !moved {
             return;

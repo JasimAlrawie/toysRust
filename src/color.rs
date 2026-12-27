@@ -229,10 +229,10 @@ pub fn default_format(name: &str) -> Option<&'static str> {
 /// The formats PowerToys lists, in its order; the first three are shown by default.
 pub const NAMES: [&str; 16] = ["HEX", "RGB", "HSL", "HSV", "CMYK", "HSB", "HSI", "HWB", "NCol", "CIEXYZ", "CIELAB", "Oklab", "Oklch", "VEC4", "Decimal", "HEX Int"];
 
-/// `format`, plus `%Na` for the name of the color in the language given.
-pub fn format_named(c: Rgb, fmt: &str, spanish: bool) -> String {
+/// `format`, plus `%Na` for the name of the color, given its English and Spanish names.
+pub fn format_named(c: Rgb, fmt: &str, named: impl Fn(&'static str, &'static str) -> &'static str) -> String {
     let text = format(c, fmt);
-    if text.contains("%Na") { text.replace("%Na", if spanish { name(c).1 } else { name(c).0 }) } else { text }
+    if text.contains("%Na") { text.replace("%Na", named(name(c).0, name(c).1)) } else { text }
 }
 
 impl Rgb {
@@ -316,7 +316,7 @@ mod tests {
         for (c, want) in [(Rgb(255, 0, 0), "Red"), (Rgb(0, 0, 255), "Blue"), (Rgb(255, 255, 255), "White"), (Rgb(10, 10, 10), "Black"), (Rgb(128, 128, 128), "Gray"), (Rgb(0, 255, 0), "Green"), (Rgb(0, 128, 0), "Dark green"), (Rgb(100, 0, 0), "Dark red"), (Rgb(255, 165, 0), "Gold")] {
             assert_eq!(name(c).0, want, "{c:?}");
         }
-        assert_eq!(format_named(Rgb(255, 0, 0), "%Na #%Rex", false), "Red #ff");
+        assert_eq!(format_named(Rgb(255, 0, 0), "%Na #%Rex", |en, _| en), "Red #ff");
         for c in [Rgb(0, 0, 0), Rgb(255, 255, 255), Rgb(12, 200, 99), Rgb(255, 0, 1)] {
             let (h, s, v) = c.hsv();
             let back = Rgb::from_hsv(h, s, v);

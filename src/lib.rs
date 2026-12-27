@@ -31,6 +31,7 @@ pub mod app;
 pub mod comp;
 #[cfg(windows)]
 pub mod gpo;
+pub mod lang;
 #[cfg(windows)]
 pub mod modules;
 #[cfg(windows)]

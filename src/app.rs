@@ -5,7 +5,6 @@ use std::{fmt::Display, io::Write, path::PathBuf, rc::Rc, sync::OnceLock};
 use windows::{
     Win32::{
         Foundation::*,
-        Globalization::GetUserDefaultUILanguage,
         Storage::FileSystem::*,
         System::{Com::*, RemoteDesktop::*, Threading::*},
         UI::{HiDpi::*, Shell::*, WindowsAndMessaging::*},
@@ -21,10 +20,7 @@ const MENU_SETTINGS: usize = 4;
 const MENU_AWAKE: usize = 100;
 const MENU_MODULE: usize = 200;
 
-pub fn tr(en: &'static str, es: &'static str) -> &'static str {
-    static SPANISH: OnceLock<bool> = OnceLock::new();
-    if *SPANISH.get_or_init(|| unsafe { GetUserDefaultUILanguage() } & 0x3FF == 0x0A) { es } else { en }
-}
+pub use crate::lang::tr;
 
 static LOG: OnceLock<PathBuf> = OnceLock::new();
 
@@ -57,6 +53,7 @@ struct App {
 impl App {
     /// Brings modules in line with the settings on disk.
     fn reload(&mut self) {
+        crate::lang::load(&self.store.root);
         match Store::read(&self.store.general_path()) {
             Ok(v) => self.general = v,
             // Being written right now: try again shortly.
@@ -355,6 +352,7 @@ pub fn run() {
 
     let is_private = private.is_some();
     let root = private.unwrap_or_else(|| local.join("Microsoft").join("PowerToys"));
+    crate::lang::load(&root);
     let result = if let Some(args) = awake {
         prepare().and_then(|_| modules::awake_cli::run(&args, root, is_private))
     } else if let Some(tool) = tool {

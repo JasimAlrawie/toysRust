@@ -57,9 +57,6 @@ fn hex(c: &str) -> Option<Rgb> {
 fn argb(Rgb(r, g, b): Rgb) -> Argb {
     Argb { a: 255, r, g, b }
 }
-fn spanish() -> bool {
-    tr("", "es") == "es"
-}
 
 /// A format being written.
 struct Form {
@@ -239,7 +236,7 @@ impl Editor {
         y += 112.;
 
         for f in self.formats.iter().filter(|f| f.shown) {
-            let text = color::format_named(c, &f.text, spanish());
+            let text = color::format_named(c, &f.text, tr);
             let r = rect(x, y, w, 40.);
             ui.card(r);
             ui.say(&f.name, STRONG, x + PAD, r.cy(), 90., ui.th.ink2);
@@ -316,7 +313,7 @@ impl Editor {
             }
             ui.label = Default::default();
             let sample = self.history.get(self.selected).copied().unwrap_or(Rgb(255, 128, 0));
-            ui.say(&color::format_named(sample, &f.text, spanish()), MONO, x + 100., y + 8., w - 100., ui.th.ink2);
+            ui.say(&color::format_named(sample, &f.text, tr), MONO, x + 100., y + 8., w - 100., ui.th.ink2);
             y += 24.;
             y += ui.paragraph(
                 tr("%Re %Gr %Bl red, green, blue; %Hu hue; %Sl %Ll HSL; %Sb %Br HSB; %Cy %Ma %Ye %Bk CMYK; %Na name. A letter after them changes the style: %ReX is FF.",
