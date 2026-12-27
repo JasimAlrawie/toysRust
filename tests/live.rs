@@ -1,0 +1,362 @@
+//! Drives the real program on the current desktop. Takes focus for a few seconds, so it is opt-in:
+//! `cargo test --release --test live -- --ignored --nocapture`
+//! It uses a private settings directory and private event names: a running PowerToys is unaffected.
+#![cfg(windows)]
+use serde_json::{Value, json};
+use std::{path::{Path, PathBuf}, process::{Child, Command}, time::{Duration, Instant}};
+use windows::{
+    Win32::{
+        Foundation::*,
+        Graphics::Gdi::*,
+        System::{DataExchange::*, Memory::*, Power::*, ProcessStatus::*, Threading::*},
+        UI::{HiDpi::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
+    },
+    core::*,
+};
+
+const PIN: &str = "AlwaysOnTopPinEvent-892e0aa2-cfa8-4cc4-b196-ddeb32314ce8";
+const LESS: &str = "AlwaysOnTopDecreaseOpacityEvent-b2c3d4e5-f6a7-8901-bcde-f12345678901";
+const PICK: &str = "ShowColorPickerEvent-8c46be2a-3e05-4186-b56b-4ae986ef2525";
+const FIND: &str = "FindMyMouseTriggerEvent-5a9dc5f4-1c74-4f2f-a66f-1b9b6a2f9b23";
+const LIGHT: &str = "MouseHighlighterTriggerEvent-1e3c9c3d-3fdf-4f9a-9a52-31c9b3c3a8f4";
+const CROSS: &str = "MouseCrosshairsTriggerEvent-0d4c7f92-0a5c-4f5c-b64b-8a2a2f7e0b21";
+const PINNED: PCWSTR = w!("AlwaysOnTop_Pinned");
+const BACK: u32 = 0x00C08040; // BGR of the test window
+
+fn pump(ms: u64) {
+    let end = Instant::now() + Duration::from_millis(ms);
+    let mut msg = MSG::default();
+    while Instant::now() < end {
+        while unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE) }.as_bool() {
+            unsafe { DispatchMessageW(&msg) };
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+fn until(what: &str, mut f: impl FnMut() -> bool) {
+    let end = Instant::now() + Duration::from_secs(4);
+    while !f() {
+        assert!(Instant::now() < end, "timed out: {what}");
+        pump(20);
+    }
+}
+/// Never interrupt someone who is working: wait until the keyboard and mouse are quiet.
+fn wait_for_idle() {
+    let idle = || unsafe {
+        let mut l = LASTINPUTINFO { cbSize: size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+        GetLastInputInfo(&mut l).unwrap();
+        windows::Win32::System::SystemInformation::GetTickCount().wrapping_sub(l.dwTime)
+    };
+    let end = Instant::now() + Duration::from_secs(3600);
+    while idle() < 20_000 {
+        assert!(Instant::now() < end, "the PC was never idle for 20 s; nothing was tested");
+        std::thread::sleep(Duration::from_millis(500));
+    }
+}
+fn focus(w: HWND) {
+    unsafe {
+        let other = GetWindowThreadProcessId(GetForegroundWindow(), None);
+        let me = GetCurrentThreadId();
+        let attached = other != me && AttachThreadInput(me, other, true).as_bool();
+        let _ = SetForegroundWindow(w);
+        if attached {
+            let _ = AttachThreadInput(me, other, false);
+        }
+    }
+}
+unsafe extern "system" fn window_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    unsafe { DefWindowProcW(h, m, w, l) }
+}
+fn window() -> HWND {
+    unsafe {
+        let wc = WNDCLASSW { lpfnWndProc: Some(window_proc), lpszClassName: w!("ToysRust.Test"), hbrBackground: CreateSolidBrush(COLORREF(BACK)), ..Default::default() };
+        RegisterClassW(&wc);
+        CreateWindowExW(WS_EX_LEFT, w!("ToysRust.Test"), w!("ToysRust live test"), WS_OVERLAPPEDWINDOW | WS_VISIBLE, 300, 250, 640, 460, None, None, None, None).unwrap()
+    }
+}
+fn signal(name: &str) {
+    let name: Vec<u16> = format!("Local\\{name}-private\0").encode_utf16().collect();
+    unsafe {
+        let e = OpenEventW(EVENT_MODIFY_STATE, false, PCWSTR(name.as_ptr())).expect("event exists");
+        SetEvent(e).unwrap();
+        CloseHandle(e).unwrap();
+    }
+}
+/// Visible overlay windows of the program.
+fn overlays(pid: u32) -> Vec<HWND> {
+    unsafe extern "system" fn each(h: HWND, l: LPARAM) -> BOOL {
+        let v = unsafe { &mut *(l.0 as *mut (u32, Vec<HWND>)) };
+        let (mut pid, mut class) = (0, [0u16; 64]);
+        unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+        let n = unsafe { GetClassNameW(h, &mut class) } as usize;
+        if pid == v.0 && unsafe { IsWindowVisible(h) }.as_bool() && String::from_utf16_lossy(&class[..n]) == "ToysRust.Overlay" {
+            v.1.push(h);
+        }
+        BOOL(1)
+    }
+    let mut v = (pid, vec![]);
+    unsafe { EnumWindows(Some(each), LPARAM(&mut v as *mut _ as isize)).unwrap() };
+    v.1
+}
+fn rect(h: HWND) -> RECT {
+    let mut r = RECT::default();
+    unsafe { GetWindowRect(h, &mut r).unwrap() };
+    r
+}
+/// Copy of a screen area, also saved as a BMP. Only ever used around our own test window.
+fn shot(r: RECT, name: &str) -> impl Fn(i32, i32) -> u32 {
+    let (w, h) = (r.right - r.left, r.bottom - r.top);
+    let mut px = vec![0u32; (w * h) as usize];
+    unsafe {
+        let screen = GetDC(None);
+        let dc = CreateCompatibleDC(Some(screen));
+        let bmp = CreateCompatibleBitmap(screen, w, h);
+        let old = SelectObject(dc, bmp.into());
+        BitBlt(dc, 0, 0, w, h, Some(screen), r.left, r.top, SRCCOPY).unwrap();
+        SelectObject(dc, old);
+        let header = BITMAPINFOHEADER { biSize: 40, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..Default::default() };
+        let mut bi = BITMAPINFO { bmiHeader: header, ..Default::default() };
+        GetDIBits(dc, bmp, 0, h as u32, Some(px.as_mut_ptr() as *mut _), &mut bi, DIB_RGB_COLORS);
+        let _ = DeleteObject(bmp.into());
+        let _ = DeleteDC(dc);
+        ReleaseDC(None, screen);
+    }
+    let mut out = vec![b'B', b'M'];
+    for v in [54 + w * h * 4, 0, 54, 40, w, -h, 1 | 32 << 16, 0, 0, 0, 0, 0, 0] {
+        out.extend(v.to_le_bytes());
+    }
+    px.iter().for_each(|p| out.extend(p.to_le_bytes()));
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target").join("live");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join(format!("{name}.bmp")), out).unwrap();
+    move |x, y| px[(y * w + x) as usize] & 0xFFFFFF
+}
+/// A real movement: `SetCursorPos` does not reach mouse hooks.
+fn move_mouse(x: i32, y: i32) {
+    let m = |i| unsafe { GetSystemMetrics(i) };
+    let scale = |v: i32, start: i32, size: i32| ((v - start) * 65536 + size / 2) / size;
+    let (dx, dy) = (scale(x, m(SM_XVIRTUALSCREEN), m(SM_CXVIRTUALSCREEN)), scale(y, m(SM_YVIRTUALSCREEN), m(SM_CYVIRTUALSCREEN)));
+    let mi = MOUSEINPUT { dx, dy, dwFlags: MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK, ..Default::default() };
+    unsafe { SendInput(&[INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi } }], size_of::<INPUT>() as i32) };
+}
+fn key(vk: VIRTUAL_KEY) {
+    let input = |flags| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, dwFlags: flags, ..Default::default() } } };
+    unsafe { SendInput(&[input(KEYBD_EVENT_FLAGS(0)), input(KEYEVENTF_KEYUP)], size_of::<INPUT>() as i32) };
+}
+fn alpha(h: HWND) -> Option<u8> {
+    let mut a = 0;
+    unsafe { GetLayeredWindowAttributes(h, None, Some(&mut a), None) }.ok().map(|_| a)
+}
+fn ex(h: HWND, bit: WINDOW_EX_STYLE) -> bool {
+    unsafe { GetWindowLongW(h, GWL_EXSTYLE) as u32 & bit.0 != 0 }
+}
+
+struct Program {
+    child: Child,
+    dir: PathBuf,
+}
+impl Program {
+    fn write(&self, module: &str, v: Value) {
+        let p = if module.is_empty() { self.dir.clone() } else { self.dir.join(module) };
+        std::fs::create_dir_all(&p).unwrap();
+        std::fs::write(p.join("settings.json"), v.to_string()).unwrap();
+    }
+    fn report(&self, what: &str) {
+        unsafe {
+            let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, self.child.id()).unwrap();
+            let mut m = PROCESS_MEMORY_COUNTERS_EX::default();
+            GetProcessMemoryInfo(h, &mut m as *mut _ as *mut _, size_of_val(&m) as u32).unwrap();
+            let mut t = [FILETIME::default(); 4];
+            let [a, b, c, d] = &mut t;
+            GetProcessTimes(h, a, b, c, d).unwrap();
+            let cpu = (t[2].dwLowDateTime as u64 + t[3].dwLowDateTime as u64) / 10_000;
+            println!("{what:<34} private {:>5.1} MB  working set {:>5.1} MB  cpu {cpu} ms", m.PrivateUsage as f64 / 1048576., m.WorkingSetSize as f64 / 1048576.);
+            CloseHandle(h).unwrap();
+        }
+    }
+}
+impl Drop for Program {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+    }
+}
+
+#[test]
+#[ignore = "uses the real desktop"]
+fn whole_program() {
+    unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2).unwrap() };
+    let dir = std::env::temp_dir().join(format!("toysrust-live-{}", std::process::id()));
+    let on = |awake: bool, cross: bool| json!({"enabled": {"AlwaysOnTop": true, "Awake": awake, "ColorPicker": true, "FindMyMouse": true, "MouseHighlighter": true, "MousePointerCrosshairs": cross}, "keep": "me"});
+    let child = Command::new(env!("CARGO_BIN_EXE_toysrust"));
+    let start = |dir: &PathBuf, mut c: Command| Program { child: c.arg("--settings-dir").arg(dir).spawn().unwrap(), dir: dir.clone() };
+
+    // Settings first: silent, no shortcuts shared with the real PowerToys.
+    let none = json!({"win": false, "ctrl": false, "alt": false, "shift": false, "code": 0});
+    let files = [
+        ("", on(false, true)),
+        ("AlwaysOnTop", json!({"properties": {"hotkey": {"value": none}, "increase-opacity-hotkey": {"value": none}, "decrease-opacity-hotkey": {"value": none},
+            "sound-enabled": {"value": false}, "frame-accent-color": {"value": false}, "frame-color": {"value": "#FF00FF"}, "frame-thickness": {"value": 8}}})),
+        ("ColorPicker", json!({"properties": {"ActivationShortcut": none, "copiedcolorrepresentation": "HEX"}})),
+        ("FindMyMouse", json!({"properties": {"activation_method": {"value": 3}, "activation_shortcut": none, "animation_duration_ms": {"value": 200}, "background_color": {"value": "#C0000000"}}})),
+        ("MouseHighlighter", json!({"properties": {"activation_shortcut": none, "ripple_mode": {"value": false}, "always_color": {"value": "#FF00FF00"}}})),
+        ("MousePointerCrosshairs", json!({"properties": {"activation_shortcut": none, "crosshairs_opacity": {"value": 100}}})),
+    ];
+    for (m, v) in files {
+        std::fs::create_dir_all(dir.join(m)).unwrap();
+        std::fs::write(dir.join(m).join("settings.json"), v.to_string()).unwrap();
+    }
+    wait_for_idle();
+    let user_window = unsafe { GetForegroundWindow() };
+    // A window pinned by the real PowerToys must be left alone in private mode.
+    let foreign = window();
+    unsafe { SetPropW(foreign, PINNED, Some(HANDLE(1 as _))).unwrap() };
+    let p = start(&dir, child);
+    let pid = p.child.id();
+    pump(1500);
+    assert!(overlays(pid).is_empty(), "adopted a window pinned by PowerToys");
+    p.report("idle after start");
+
+    let mut old = POINT::default();
+    unsafe { GetCursorPos(&mut old).unwrap() };
+    let w = window();
+    unsafe { DestroyWindow(foreign).unwrap() };
+    pump(400);
+    let r = rect(w);
+    let area = RECT { left: r.left - 12, top: r.top - 12, right: r.right + 12, bottom: r.bottom + 12 };
+    let mid = POINT { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+    let (mx, my) = (mid.x - area.left, mid.y - area.top);
+    unsafe { SetCursorPos(mid.x, mid.y).unwrap() };
+    let focused = || {
+        focus(w);
+        pump(50);
+        assert_eq!(unsafe { GetForegroundWindow() }, w, "test window lost focus; do not touch the PC while this runs");
+    };
+
+    // Always On Top
+    focused();
+    signal(PIN);
+    until("window pinned", || ex(w, WS_EX_TOPMOST) && overlays(pid).len() == 1);
+    pump(300);
+    let px = shot(area, "always-on-top");
+    // The frame lies behind the window, whose shadow darkens it.
+    let magenta = |p: u32| p >> 16 == p & 255 && p >> 16 > 100 && p >> 8 & 255 == 0;
+    let edge = (0..24).filter(|x| magenta(px(*x, my))).count();
+    println!("frame: {edge} px of 8 visible");
+    assert!((4..=9).contains(&edge), "frame not drawn on the left edge");
+    assert!((0..24).any(|y| magenta(px(mx, y))), "frame not drawn on the top edge");
+    p.report("one window pinned");
+    unsafe { SetWindowPos(w, None, r.left + 40, r.top + 30, 0, 0, SWP_NOSIZE | SWP_NOZORDER).unwrap() };
+    let follows = || overlays(pid).first().is_some_and(|o| (rect(*o).left - rect(w).left).abs() < 20 && (rect(*o).top - rect(w).top).abs() < 20);
+    until("frame follows the window", follows);
+    unsafe { SetWindowPos(w, None, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER).unwrap() };
+    focused();
+    signal(LESS);
+    until("opacity 90%", || alpha(w) == Some(229));
+    signal(LESS);
+    until("opacity 80%", || alpha(w) == Some(204));
+    signal(PIN);
+    until("unpinned and restored", || !ex(w, WS_EX_TOPMOST) && !ex(w, WS_EX_LAYERED) && overlays(pid).is_empty());
+
+    // Find My Mouse
+    let before = shot(area, "plain")(20, 60);
+    signal(FIND);
+    until("spotlight shown", || overlays(pid).len() == 1);
+    pump(700);
+    let px = shot(area, "find-my-mouse");
+    println!("spotlight: centre {:06x}, corner {:06x} (was {before:06x})", px(mx, my + 40), px(30, 60));
+    assert_ne!(px(mx, my + 40), px(30, 60), "no contrast between spotlight and surroundings");
+    p.report("spotlight on");
+    signal(FIND);
+    until("spotlight gone", || overlays(pid).is_empty());
+
+    // Crosshairs
+    signal(CROSS);
+    until("crosshairs shown", || overlays(pid).len() == 1);
+    pump(300);
+    let px = shot(area, "crosshairs");
+    assert_eq!((px(mx - 60, my), px(mx + 60, my), px(mx, my - 60), px(mx, my + 60)), (0xFF0000, 0xFF0000, 0xFF0000, 0xFF0000));
+    assert_eq!(px(mx + 10, my + 10), 0x4080C0, "gap around the pointer");
+    move_mouse(mid.x + 50, mid.y + 40);
+    pump(200);
+    assert_eq!(shot(area, "crosshairs-moved")(mx - 60, my + 40), 0xFF0000, "crosshairs follow the pointer");
+    move_mouse(mid.x, mid.y);
+    signal(CROSS);
+    until("crosshairs gone", || overlays(pid).is_empty());
+
+    // Highlighter: the dot that follows the pointer (no clicks are injected)
+    signal(LIGHT);
+    until("highlighter shown", || overlays(pid).len() == 1);
+    pump(300);
+    assert_eq!(shot(area, "highlighter")(mx + 22, my - 5), 0x00FF00, "dot around the pointer");
+    signal(LIGHT);
+    until("highlighter gone", || overlays(pid).is_empty());
+
+    // Color picker
+    signal(PICK);
+    until("picker shown", || overlays(pid).len() == 1);
+    p.report("color picker open");
+    key(VK_ESCAPE);
+    until("picker closed by Esc", || overlays(pid).is_empty());
+    let text = || unsafe {
+        OpenClipboard(None).ok()?;
+        let s = GetClipboardData(13).ok().map(|h| PCWSTR(GlobalLock(HGLOBAL(h.0)) as *const u16).to_string().unwrap());
+        let _ = CloseClipboard();
+        s
+    };
+    // Only when the clipboard can be put back exactly.
+    let formats = unsafe { CountClipboardFormats() };
+    if formats == 0 {
+        signal(PICK);
+        until("picker shown", || overlays(pid).len() == 1);
+        key(VK_RETURN);
+        until("picker closed by Enter", || overlays(pid).is_empty());
+        until("color copied", || text().as_deref() == Some("4080c0"));
+        assert_eq!(std::fs::read_to_string(dir.join("ColorPicker/colorHistory.json")).unwrap(), r#"["255|64|128|192"]"#);
+        unsafe {
+            OpenClipboard(None).unwrap();
+            EmptyClipboard().unwrap();
+            CloseClipboard().unwrap();
+        }
+    } else {
+        println!("SKIPPED: copying a color (clipboard is in use, {formats} formats)");
+    }
+
+    // Awake, switched on through the settings files
+    let required = || {
+        let mut s = 0u32;
+        let _ = unsafe { CallNtPowerInformation(SystemExecutionState, None, 0, Some(&mut s as *mut _ as *mut _), 4) };
+        s & (ES_SYSTEM_REQUIRED.0 | ES_DISPLAY_REQUIRED.0)
+    };
+    let base = required();
+    p.write("Awake", json!({"properties": {"mode": 1, "keepDisplayOn": true}}));
+    p.write("", on(true, false));
+    until("system kept awake", || required() == 3);
+    p.write("Awake", json!({"properties": {"mode": 0, "keepDisplayOn": true}}));
+    until("power plan back in charge", || required() == base);
+    println!("awake: state {base} -> 3 -> {base}");
+
+    // Disabled module ignores its trigger
+    signal(CROSS);
+    pump(400);
+    assert!(overlays(pid).is_empty(), "disabled module still reacts");
+
+    // Exiting while a window is pinned restores it
+    focused();
+    signal(PIN);
+    until("pinned again", || ex(w, WS_EX_TOPMOST));
+    p.report("before exit");
+    let host = unsafe { FindWindowW(w!("ToysRust.Host"), None) }.unwrap();
+    unsafe { PostMessageW(Some(host), WM_CLOSE, WPARAM(0), LPARAM(0)).unwrap() };
+    let mut p = p;
+    until("clean exit", || p.child.try_wait().unwrap().is_some_and(|s| s.success()));
+    assert!(!ex(w, WS_EX_TOPMOST), "window left pinned");
+    focus(user_window);
+    unsafe {
+        let _ = DestroyWindow(w);
+        let _ = SetCursorPos(old.x, old.y);
+    }
+    let log = std::fs::read_to_string(dir.with_extension("log.d").join("toysrust.log")).unwrap_or_default();
+    assert_eq!(log, "", "errors were logged");
+    std::fs::remove_dir_all(&dir).unwrap();
+    std::fs::remove_dir_all(dir.with_extension("log.d")).unwrap();
+}
