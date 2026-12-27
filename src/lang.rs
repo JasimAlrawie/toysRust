@@ -29,6 +29,34 @@ const PACKED: [&[u8]; 6] = [
     include_bytes!(concat!(env!("OUT_DIR"), "/zh.json.z")),
 ];
 
+/// PowerToys' texts (`assets/strings`, taken from its resources), in the order of `LANGS`.
+const RES_PACKED: [&[u8]; 8] = [
+    include_bytes!(concat!(env!("OUT_DIR"), "/res-en.json.z")),
+    include_bytes!(concat!(env!("OUT_DIR"), "/res-es.json.z")),
+    include_bytes!(concat!(env!("OUT_DIR"), "/res-fr.json.z")),
+    include_bytes!(concat!(env!("OUT_DIR"), "/res-de.json.z")),
+    include_bytes!(concat!(env!("OUT_DIR"), "/res-it.json.z")),
+    include_bytes!(concat!(env!("OUT_DIR"), "/res-pt.json.z")),
+    include_bytes!(concat!(env!("OUT_DIR"), "/res-ja.json.z")),
+    include_bytes!(concat!(env!("OUT_DIR"), "/res-zh.json.z")),
+];
+static RES_TABLES: [OnceLock<HashMap<String, &'static str>>; 8] = [const { OnceLock::new() }; 8];
+
+fn res_table(lang: Lang) -> &'static HashMap<String, &'static str> {
+    RES_TABLES[lang as usize].get_or_init(|| {
+        let text = miniz_oxide::inflate::decompress_to_vec(RES_PACKED[lang as usize]).unwrap_or_default();
+        let map: HashMap<String, String> = serde_json::from_slice(&text).unwrap_or_default();
+        map.into_iter().map(|(k, v)| (k, &*Box::leak(v.into_boxed_str()))).collect()
+    })
+}
+
+/// A text of PowerToys by the name of its resource, such as `"ColorPicker_EnableColorPicker.Header"`:
+/// the same words PowerToys shows, in the chosen language, or else in English.
+pub fn res(key: &str) -> &'static str {
+    let lang = current();
+    res_table(lang).get(key).or_else(|| res_table(Lang::En).get(key)).copied().unwrap_or("")
+}
+
 static CURRENT: AtomicU8 = AtomicU8::new(Lang::En as u8);
 static TABLES: [OnceLock<HashMap<&'static str, &'static str>>; 6] = [const { OnceLock::new() }; 6];
 

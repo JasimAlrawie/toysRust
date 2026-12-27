@@ -9,6 +9,11 @@ fn main() {
         let text = fs::read(format!("assets/lang/{code}.json")).unwrap_or_else(|_| b"{}".to_vec());
         fs::write(format!("{dir}/{code}.json.z"), miniz_oxide::deflate::compress_to_vec(&text, 10)).unwrap();
     }
+    // PowerToys' own texts, by the name of the resource.
+    for code in ["en", "es", "fr", "de", "it", "pt", "ja", "zh"] {
+        let text = fs::read(format!("assets/strings/{code}.json")).unwrap_or_else(|_| b"{}".to_vec());
+        fs::write(format!("{dir}/res-{code}.json.z"), miniz_oxide::deflate::compress_to_vec(&text, 10)).unwrap();
+    }
     let out = format!("{dir}/toysrust.o");
     let done = Command::new("windres").args(["-I", "assets", "assets/toysrust.rc", "-O", "coff", "-o", &out]).status();
     assert!(done.is_ok_and(|s| s.success()), "windres failed: run `. ./env.sh` first (see README)");
