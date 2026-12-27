@@ -212,6 +212,9 @@ fn pdf(path: &Path) -> Result<Content> {
         let size = document.GetPage(i)?.Size()?;
         Ok((size.Width, size.Height))
     }).collect::<Result<Vec<_>>>()?;
+    // Releasing the last reference to one can crash the process as it exits. It is a short-lived
+    // one, so they are simply never released.
+    std::mem::forget(document.clone());
     Ok(Content::Pdf { document, pages })
 }
 

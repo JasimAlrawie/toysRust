@@ -240,12 +240,7 @@ impl Peek {
                         load::Content::Svg { data, size } => Shown::Svg { data: Rc::new(data), size },
                         load::Content::Text(lines) => Shown::Code(Code::new(lines, &name)),
                         load::Content::Markdown(blocks) => Shown::Markdown(Document::new(blocks)),
-                        load::Content::Pdf { document, pages } => {
-                            // Releasing the last reference to one makes the process crash as it exits. It is
-                            // a short-lived one, so they are simply never released.
-                            std::mem::forget(document.clone());
-                            Shown::Pdf { document, sizes: pages, pages: Default::default() }
-                        }
+                        load::Content::Pdf { document, pages } => Shown::Pdf { document, sizes: pages, pages: Default::default() },
                         load::Content::Audio { cover, tags } => Shown::Audio { cover: cover.map(Picture::new), tags },
                         load::Content::Video => Shown::Video,
                         load::Content::Archive { entries, all } => Shown::Archive { entries, all },
