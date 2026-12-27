@@ -25,3 +25,10 @@ Parts of this project are ported from https://github.com/microsoft/PowerToys, un
     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
     THE SOFTWARE.
+
+## PowerToys' translations
+
+The texts in `assets/strings` are those of Microsoft PowerToys and its official translations, taken
+from its repository (English) and from the resource files of PowerToys 0.103 (the other languages,
+and the texts of its windows). Copyright (c) Microsoft Corporation. They are part of PowerToys and
+are used under the MIT License above.

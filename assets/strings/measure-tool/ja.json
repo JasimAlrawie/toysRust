@@ -1,0 +1,16 @@
+{
+  "BtnBounds.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name": "境界 (Ctrl+1)",
+  "BtnBoundsTooltip.Text": "境界 (Ctrl+1)",
+  "BtnClosePanelTooltip.Text": "閉じる (Esc)",
+  "BtnHorizontalSpacing.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name": "文字グリッド線の間隔 (Ctrl+3)",
+  "BtnHorizontalSpacingTooltip.Text": "文字グリッド線の間隔 (Ctrl+3)",
+  "BtnSpacing.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name": "間隔 (Ctrl+2)",
+  "BtnSpacingTooltip.Text": "間隔 (Ctrl+2)",
+  "BtnVerticalSpacing.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name": "行グリッド線の間隔 (Ctrl+4)",
+  "BtnVerticalSpacingTooltip.Text": "行グリッド線の間隔 (Ctrl+4)",
+  "MeasurementUnitAbbrCentimetre": "cm",
+  "MeasurementUnitAbbrDip": "DIP",
+  "MeasurementUnitAbbrInch": "次に含まれる",
+  "MeasurementUnitAbbrMillimetre": "mm",
+  "MeasurementUnitAbbrPixel": "px"
+}

@@ -1,0 +1,19 @@
+{
+  "AppAdminTitle": "Administrateur : File Locksmith",
+  "AppTitle": "Fichier Locksmith",
+  "EmptyListDescription.Text": "Aucun résultat",
+  "EndTask.Text": "Terminer la tâche",
+  "Files.Text": "Fichiers",
+  "NoFilesSelected.Text": "Aucun fichier sélectionné",
+  "PathsTooltipDescription.Text": "Cliquez pour afficher la liste complète des chemins d’accès.",
+  "ProcessFilesListDialog.CloseButtonText": "Fermer",
+  "ProcessFilesListDialog.Title": "Fichiers",
+  "ProcessID.Header": "ID de procédure",
+  "ProcessIsSystemUserWarning.Text": "Le processus appartient à un utilisateur système. Sa fermeture peut entraîner un dysfonctionnement du système.",
+  "Reload.Text": "Recharger",
+  "RestartAsAdmin.Text": "Redémarrer en tant qu’administrateur",
+  "SelectedFilesListDialog.CloseButtonText": "Fermer",
+  "SelectedFilesListDialog.Title": "Chemins de fichier sélectionnés",
+  "ShowProcessFiles.Text": "Afficher les fichiers",
+  "User.Header": "Utilisateur"
+}

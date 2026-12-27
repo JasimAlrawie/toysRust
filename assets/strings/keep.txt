@@ -1,0 +1,2 @@
+# Keys of PowerToys' texts that the code builds at run time, one per line. The ones written
+# as `res("…")` are found by themselves.
