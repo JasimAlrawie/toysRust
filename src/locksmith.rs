@@ -143,7 +143,7 @@ fn modules(pid: u32) -> Vec<PathBuf> {
     }).collect()
 }
 
-fn user(pid: u32) -> Option<String> {
+pub fn user(pid: u32) -> Option<String> {
     let process = open_process(PROCESS_QUERY_LIMITED_INFORMATION, pid)?;
     let mut token = HANDLE::default();
     unsafe {

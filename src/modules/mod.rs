@@ -1,4 +1,4 @@
-use crate::{settings::{Hotkey, Props, Store}, sys::Event};
+use crate::{settings::{Hotkey, Props, Store}, shell_menu::Menu, sys::Event};
 use std::rc::Rc;
 
 mod advanced_paste;
@@ -10,6 +10,7 @@ mod crop_and_lock;
 mod crosshairs;
 mod cursor_wrap;
 mod fancy_zones;
+mod file_menus;
 mod find_my_mouse;
 mod grab_and_move;
 mod hide_cursor;
@@ -175,6 +176,10 @@ pub const ALL: &[Info] = &[
         create: |cx| Box::new(shortcut_guide::ShortcutGuide::new(cx)),
         signals: &["ShortcutGuide-TriggerEvent-d4275ad3-2531-4d19-9252-c0becbd9b496", "ShortcutGuide-WinKeyHoldEvent-b5eb7614-d1c4-49d7-9813-ab277aabdd80"],
     },
+    Info { key: "PowerRename", title: "PowerRename", default_on: true, create: |cx| Box::new(file_menus::FileMenu::new(cx, Menu::Rename)), signals: &[] },
+    Info { key: "Image Resizer", title: "Image Resizer", default_on: true, create: |cx| Box::new(file_menus::FileMenu::new(cx, Menu::Resize)), signals: &[] },
+    Info { key: "File Locksmith", title: "File Locksmith", default_on: true, create: |cx| Box::new(file_menus::FileMenu::new(cx, Menu::Locksmith)), signals: &[] },
+    Info { key: "NewPlus", title: "New+", default_on: false, create: |cx| Box::new(file_menus::FileMenu::new(cx, Menu::NewPlus)), signals: &[] },
 ];
 
 pub fn index_of(key: &str) -> usize {
