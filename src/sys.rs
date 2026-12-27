@@ -1,7 +1,7 @@
 //! Thin Win32 layer. Every callback (hooks, WinEvents, window procedures) only queues an `Event`;
 //! the main loop hands them to modules one at a time, so module code is never re-entered.
 use crate::settings::Hotkey;
-use std::{cell::{Cell, RefCell}, collections::VecDeque, ffi::c_void};
+use std::{cell::{Cell, RefCell}, collections::VecDeque, ffi::c_void, rc::Rc};
 use windows::{
     Win32::{
         Foundation::*,
@@ -45,7 +45,30 @@ pub struct Bind {
     pub repeat: bool,
 }
 
+/// A key as the hook sees it. Never one marked with `INJECTED_TAG`.
+#[derive(Clone, Copy, Debug)]
+pub struct HookKey {
+    pub vk: u32,
+    pub down: bool,
+    /// Alt is held.
+    pub sys: bool,
+    pub extended: bool,
+    /// `dwExtraInfo`: not 0 if some program sent it.
+    pub tag: usize,
+}
+
+/// For the modules that decide what each key does. This runs inside the hook, the one exception to queueing
+/// everything: it must be fast. If it sends keys, the hook runs again for them before `SendInput` returns.
+pub trait KeyFilter {
+    /// Whether to hide the key from everything after it: the next filters, the hotkeys and the other programs.
+    fn key(&self, k: &HookKey) -> bool;
+    /// A mouse button was pressed or the wheel moved. Only while the module uses the mouse hook.
+    fn click(&self) {}
+}
+
 thread_local! {
+    /// In module order, before any hotkey: those react to the resulting keys, as with PowerToys' separate hooks.
+    static FILTERS: RefCell<Vec<(usize, Rc<dyn KeyFilter>)>> = const { RefCell::new(Vec::new()) };
     static QUEUE: RefCell<VecDeque<Event>> = const { RefCell::new(VecDeque::new()) };
     static BINDS: RefCell<Vec<Bind>> = const { RefCell::new(Vec::new()) };
     static WATCH_KEYS: Cell<bool> = const { Cell::new(false) };
@@ -77,6 +100,17 @@ pub fn pop() -> Option<Event> {
 }
 pub fn set_binds(b: Vec<Bind>) {
     BINDS.set(b);
+}
+pub fn set_filter(module: usize, filter: Option<Rc<dyn KeyFilter>>) {
+    FILTERS.with_borrow_mut(|f| {
+        f.retain(|(m, _)| *m != module);
+        f.extend(filter.map(|filter| (module, filter)));
+        f.sort_by_key(|(m, _)| *m);
+    })
+}
+/// Not borrowed while they run, so they can send keys.
+fn any_filter(mut hides: impl FnMut(&dyn KeyFilter) -> bool) -> bool {
+    (0..).map_while(|i| FILTERS.with_borrow(|f| f.get(i).map(|(_, f)| f.clone()))).any(|f| hides(&*f))
 }
 pub fn watch_keys(on: bool) {
     WATCH_KEYS.set(on);
@@ -133,6 +167,10 @@ unsafe extern "system" fn keyboard_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LR
         return pass();
     }
     let (vk, down) = (info.vkCode, matches!(wp.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN));
+    let key = HookKey { vk, down, sys: matches!(wp.0 as u32, WM_SYSKEYDOWN | WM_SYSKEYUP), extended: info.flags.contains(LLKHF_EXTENDED), tag: info.dwExtraInfo };
+    if any_filter(|f| f.key(&key)) {
+        return LRESULT(1);
+    }
     let repeated = down && HELD.replace(if down { vk } else { 0 }) == vk;
 
     if CAPTURE.get() && [VK_ESCAPE, VK_RETURN, VK_SPACE].iter().any(|k| k.0 as u32 == vk) {
@@ -185,6 +223,12 @@ unsafe extern "system" fn mouse_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESU
     if code >= 0 {
         let info = unsafe { &*(lp.0 as *const MSLLHOOKSTRUCT) };
         let msg = wp.0 as u32;
+        if matches!(msg, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_XBUTTONDOWN | WM_MOUSEWHEEL | WM_MOUSEHWHEEL) {
+            any_filter(|f| {
+                f.click();
+                false
+            });
+        }
         push(Event::Mouse { msg, pt: info.pt, time: info.time, wheel: (info.mouseData >> 16) as i16 });
         if (CAPTURE.get() && msg != WM_MOUSEMOVE) || (TAKE_WHEEL.get() && msg == WM_MOUSEWHEEL) {
             return LRESULT(1);

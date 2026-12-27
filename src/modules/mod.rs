@@ -7,6 +7,7 @@ mod color_picker;
 mod crosshairs;
 mod find_my_mouse;
 mod highlighter;
+mod keyboard_manager;
 
 /// What a module gets at creation. Timer ids and hook bits are derived from `index`.
 #[derive(Clone)]
@@ -92,6 +93,7 @@ pub const ALL: &[Info] = &[
         create: |cx| Box::new(crosshairs::Crosshairs::new(cx)),
         signals: &["MouseCrosshairsTriggerEvent-0d4c7f92-0a5c-4f5c-b64b-8a2a2f7e0b21"],
     },
+    Info { key: keyboard_manager::KEY, title: "Keyboard Manager", default_on: false, create: |cx| Box::new(keyboard_manager::KeyboardManager::new(cx)), signals: &[] },
 ];
 
 pub fn index_of(key: &str) -> usize {
