@@ -1,5 +1,7 @@
 //! ToysRust: PowerToys-compatible utilities hosted in one process.
 pub mod color;
+#[cfg(windows)]
+pub mod locksmith;
 pub mod logic;
 pub mod settings;
 pub mod win;
