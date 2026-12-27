@@ -432,6 +432,12 @@ fn expanders_lists_and_dialogs_write_what_powertoys_writes() {
     ui.pass(&mut view);
     ui.set_value(&mut view, Ev::SetText(id, "21:30".into()));
     assert_eq!(saved(&root, "LightSwitch")["darkTime"], json!({"value": 1290}));
+    // Each way of deleting backups has its own card for the one count.
+    view.page = of_module("Hosts");
+    ui.pass(&mut view);
+    let id = box_of(&ui, res("Hosts_Backup_CountInput_Header")).unwrap();
+    ui.set_value(&mut view, Ev::SetNumber(id, 7.));
+    assert_eq!(saved(&root, "Hosts")["DeleteBackupsCount"], json!(7));
     assert!(ui.cut.is_empty(), "{:?}", ui.cut);
     fs::remove_dir_all(root).unwrap();
 }
