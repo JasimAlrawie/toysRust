@@ -4,12 +4,13 @@ use super::*;
 use crate::{app::{self, log_err}, sys::{self, Event}};
 use break_timer::BreakTimer;
 use config::Config;
+use live::LiveZoom;
 use draw::Ink;
 use screen::Screen;
 use session::{Action, Options, Purpose, Session, Start};
 use std::rc::Rc;
 use windows::{
-    Win32::{Foundation::*, System::Threading::CreateEventW},
+    Win32::{Foundation::*, System::Threading::CreateEventW, UI::Input::KeyboardAndMouse::*},
     core::*,
 };
 
@@ -17,6 +18,7 @@ mod break_timer;
 pub mod config;
 mod draw;
 mod export;
+mod live;
 mod paint;
 mod screen;
 mod session;
@@ -47,6 +49,7 @@ pub const SIGNALS: &[&str] = &[
 const FRAME: usize = 0;
 const REFRESH: usize = 1;
 const SECOND: usize = 2;
+const LENS: usize = 3;
 
 /// The event PowerToys' settings, or ours, set after changing the registry.
 struct Refresh(HANDLE);
@@ -85,6 +88,7 @@ pub struct ZoomIt {
     config: Config,
     screen: Option<Screen>,
     pause: Option<BreakTimer>,
+    live: Option<LiveZoom>,
     _refresh: Option<Refresh>,
 }
 
@@ -93,7 +97,7 @@ impl ZoomIt {
         let key = config::key_path(cx.private, &cx.store.root);
         let refresh = Refresh::new(cx.private, cx.timer(REFRESH));
         log_err("zoomit", refresh.as_ref().map(|_| ()).map_err(Clone::clone));
-        Self { config: Config::load(&key), key, screen: None, pause: None, _refresh: refresh.ok(), cx }
+        Self { config: Config::load(&key), key, screen: None, pause: None, live: None, _refresh: refresh.ok(), cx }
     }
 
     fn options(&self, live: bool) -> Options {
@@ -114,7 +118,8 @@ impl ZoomIt {
     /// Takes over the monitor under the pointer.
     fn open(&mut self, start: Start, live: bool) {
         let pt = sys::cursor();
-        let area = sys::monitor_rect(pt);
+        // Over live zoom, its monitor.
+        let area = self.live.as_ref().map_or_else(|| sys::monitor_rect(pt), |l| l.area);
         let size = ((area.right - area.left) as f32, (area.bottom - area.top) as f32);
         let open = || -> Result<Screen> {
             let capture = if live { None } else { Some(Rc::new(screen::grab(area)?)) };
@@ -124,6 +129,15 @@ impl ZoomIt {
         };
         match open() {
             Ok(screen) => {
+                if let Some(lens) = &mut self.live {
+                    // Drawing on the screen as it is goes over the lens; a still picture replaces it.
+                    if live {
+                        lens.exclude(Some(screen.hwnd));
+                    } else {
+                        lens.show(false);
+                    }
+                    sys::filter_keys(self.cx.index, None);
+                }
                 self.screen = Some(screen);
                 self.act();
             }
@@ -141,15 +155,77 @@ impl ZoomIt {
         }
     }
 
+    fn close_screen(&mut self) {
+        self.screen = None;
+        if let Some(lens) = &mut self.live {
+            lens.exclude(None);
+            lens.show(true);
+            self.steps_on_keys();
+        }
+    }
+
+    /// While live zoom is on, Ctrl+Up and Ctrl+Down change its level and reach no program.
+    fn steps_on_keys(&self) {
+        let mut taken = [false; 2];
+        sys::filter_keys(self.cx.index, Some(Box::new(move |info, down| {
+            let which = match VIRTUAL_KEY(info.vkCode as u16) {
+                VK_UP => 0,
+                VK_DOWN => 1,
+                _ => return false,
+            };
+            if !down {
+                return std::mem::take(&mut taken[which]);
+            }
+            taken[which] = sys::is_down(VK_CONTROL);
+            if taken[which] {
+                sys::push(Event::Key { vk: info.vkCode, down });
+            }
+            taken[which]
+        })));
+    }
+
+    fn toggle_live(&mut self) {
+        match &mut self.live {
+            Some(lens) => lens.leave(),
+            None => {
+                let c = &self.config;
+                let level = zoom::LEVELS[(c.dword("ZoominSliderLevel") as usize).min(zoom::LEVELS.len() - 1)];
+                let options = self.options(false);
+                match LiveZoom::new(level, options.animate, options.smooth, self.cx.timer(LENS)) {
+                    Ok(lens) => {
+                        self.live = Some(lens);
+                        sys::on_crash(self.cx.index, Some(crash));
+                        self.steps_on_keys();
+                    }
+                    Err(e) => log_err("zoomit live zoom", Err(e)),
+                }
+            }
+        }
+    }
+
+    fn close_live(&mut self) {
+        if self.live.take().is_some() {
+            sys::filter_keys(self.cx.index, None);
+        }
+    }
+
+    /// A still zoom or a snip of what live zoom shows.
+    fn open_over_live(&mut self, then: Option<Purpose>) {
+        let Some((level, at)) = self.live.as_ref().map(LiveZoom::shown) else { return };
+        self.open(Start::Frozen(level, at), false);
+        if let (Some(screen), Some(purpose)) = (&mut self.screen, then) {
+            screen.session.select(purpose);
+            screen.later();
+            self.act();
+        }
+    }
+
     /// Does what the session asks for.
     fn act(&mut self) {
         let Some(screen) = &mut self.screen else { return };
         for action in screen.actions() {
             match action {
-                Action::Close => {
-                    self.screen = None;
-                    return;
-                }
+                Action::Close => return self.close_screen(),
                 Action::PassThrough => screen.pass_through(true),
                 Action::Pen => {
                     self.config.set_dword("PenColor", screen.session.options.ink.stored());
@@ -169,9 +245,14 @@ impl ZoomIt {
         if self.screen.is_none() {
             match id {
                 // Again, it starts over with the settings as they are now.
-                BREAK => return self.take_a_break(),
+                BREAK if self.live.is_none() => return self.take_a_break(),
                 ZOOM if self.pause.is_some() => return self.pause = None,
                 _ if self.pause.is_some() => return,
+                LIVE => return self.toggle_live(),
+                ZOOM | DRAW if self.live.is_some() => return self.open_over_live(None),
+                SNIP if self.live.is_some() => return self.open_over_live(Some(Purpose::Copy)),
+                SNIP_SAVE if self.live.is_some() => return self.open_over_live(Some(Purpose::Save)),
+                SNIP_TEXT if self.live.is_some() => return self.open_over_live(Some(Purpose::Text)),
                 _ => {}
             }
         }
@@ -235,6 +316,19 @@ fn take(screen: &Screen, config: &Config, key: &str, purpose: Purpose, region: O
     log_err("zoomit picture", taken);
 }
 
+/// Gives the pointer back if the program crashes.
+fn crash() {
+    screen::release_pointer();
+    live::show_cursor();
+}
+
+impl Drop for ZoomIt {
+    fn drop(&mut self) {
+        self.close_live();
+        sys::on_crash(self.cx.index, None);
+    }
+}
+
 impl Module for ZoomIt {
     fn configure(&mut self, _: &Props) {
         self.config = Config::load(&self.key);
@@ -278,6 +372,24 @@ impl Module for ZoomIt {
                     log_err("zoomit draw", drawn);
                 }
             }
+            Event::Key { vk, down: true } if self.screen.is_none() && sys::is_down(VK_CONTROL) => {
+                if let Some(lens) = &mut self.live {
+                    match VIRTUAL_KEY(vk as u16) {
+                        VK_UP => lens.step(true),
+                        VK_DOWN => lens.step(false),
+                        _ => {}
+                    }
+                }
+            }
+            Event::Timer(id) if id == self.cx.timer(LENS) => {
+                if let Some(lens) = &mut self.live {
+                    let on = lens.frame(self.screen.is_none());
+                    if !matches!(on, Ok(true)) {
+                        self.close_live();
+                    }
+                    log_err("zoomit live zoom", on.map(|_| ()));
+                }
+            }
             Event::Panel { hwnd, msg, wp, lp } => {
                 if let Some(screen) = self.screen.as_mut().filter(|s| s.hwnd == hwnd) {
                     screen.message(msg, wp, lp);
@@ -289,7 +401,7 @@ impl Module for ZoomIt {
                     let drawn = screen.frame();
                     if drawn.is_err() {
                         // A lost graphics device: there is nothing to keep showing.
-                        self.screen = None;
+                        self.close_screen();
                     }
                     log_err("zoomit draw", drawn);
                     self.act();
@@ -299,9 +411,14 @@ impl Module for ZoomIt {
                 self.config = Config::load(&self.key);
                 app::reload_soon();
             }
-            Event::DisplayChange => (self.screen, self.pause) = (None, None),
-            // The break goes on behind the lock screen.
-            Event::SessionLock(true) => self.screen = None,
+            Event::DisplayChange | Event::SessionLock(true) => {
+                self.close_live();
+                self.screen = None;
+                // The break goes on behind the lock screen.
+                if matches!(ev, Event::DisplayChange) {
+                    self.pause = None;
+                }
+            }
             _ => {}
         }
     }

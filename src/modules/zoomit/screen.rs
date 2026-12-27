@@ -50,7 +50,7 @@ impl Screen {
         let renderer = Renderer::for_screen(hwnd, size).inspect_err(|_| {
             let _ = unsafe { DestroyWindow(hwnd) };
         })?;
-        sys::on_crash(module, Some(release_pointer));
+        sys::on_crash(module, Some(super::crash));
         let shape = session.mode;
         let mut me = Self { hwnd, session, area, painter: Painter::new(capture, font), renderer, timer, armed: false, dragging: false, passing: false, surrogate: 0, shape };
         me.cursor();

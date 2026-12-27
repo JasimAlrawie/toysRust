@@ -64,6 +64,8 @@ pub enum Start {
     Zoom(f32),
     /// Not zoomed, with the pen.
     Draw,
+    /// Drawing on what live zoom was showing: this level, from this corner.
+    Frozen(f32, Pt),
     /// Selecting a part of the screen; it ends once taken.
     Snip(Purpose),
 }
@@ -129,6 +131,15 @@ impl Session {
                 }
             }
             Start::Draw => me.draw_mode(cursor),
+            Start::Frozen(level, at) => {
+                (me.level, me.target, me.animation) = (level, level, zoom::Animation::still(level));
+                // The pointer that leaves the view there, so zoom mode goes on from it.
+                let back = |at: f32| if level > 1. { at / (1. - 1. / level) } else { at };
+                me.cursor = (back(at.0), back(at.1));
+                let shown = me.source();
+                me.draw_mode((shown.0 + cursor.0 / level, shown.1 + cursor.1 / level));
+                me.actions.push(Action::Warp(me.pen));
+            }
             Start::Snip(purpose) => me.mode = Mode::Select { purpose, anchor: None, end: true, back: false },
         }
         me
