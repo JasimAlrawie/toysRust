@@ -171,6 +171,42 @@ fn sample_registry(dir: &Path) -> reg_window::RegWindow {
     reg_window::RegWindow::new(Some(file), true)
 }
 
+fn sample_not_found(dir: &Path) -> not_found_window::NotFoundWindow {
+    use not_found_window::Job;
+    // Nothing is run: the answers are made up.
+    let runner: not_found_window::Runner = |job| Ok(match job {
+        Job::Check => "ps:ok\n".into(),
+        Job::Install => "module:ok\n".into(),
+        _ => String::new(),
+    });
+    not_found_window::NotFoundWindow::new(dir.join("PowerShell").join("profile.ps1"), runner, 0)
+}
+
+/// Lets the worker thread finish and shows what it found.
+fn wait(ui: &mut Ui, view: &mut not_found_window::NotFoundWindow) {
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    ui.pass(view);
+}
+
+#[test]
+fn command_not_found_is_added_to_a_profile_and_removed() {
+    let dir = temp("notfound");
+    let mut view = sample_not_found(&dir);
+    let mut ui = start_ui(&mut view, (640., 600.));
+    wait(&mut ui, &mut view);
+    fits(&ui, "checked");
+    click(&mut ui, &mut view, &format!("Command Not Found: {}", tr("Install", "Instalar")));
+    wait(&mut ui, &mut view);
+    let profile = dir.join("PowerShell").join("profile.ps1");
+    assert!(fs::read_to_string(&profile).unwrap().contains("Import-Module -Name Microsoft.WinGet.CommandNotFound"));
+    ui.size = (480., 420.);
+    ui.pass(&mut view);
+    fits(&ui, "installed");
+    click(&mut ui, &mut view, &format!("Command Not Found: {}", tr("Uninstall", "Desinstalar")));
+    assert!(!fs::read_to_string(&profile).unwrap().contains("CommandNotFound"));
+    fs::remove_dir_all(dir).unwrap();
+}
+
 #[test]
 #[ignore = "needs a desktop: opens windows off screen"]
 fn capture() {
@@ -182,5 +218,7 @@ fn capture() {
     shot("environment", (900., 700.), false, move || Box::new(sample_env(&d)));
     let d = dir.clone();
     shot("registry", (1000., 640.), false, move || Box::new(sample_registry(&d)));
+    let d = dir.clone();
+    shot("not-found", (640., 480.), false, move || Box::new(sample_not_found(&d)));
     fs::remove_dir_all(dir).unwrap();
 }

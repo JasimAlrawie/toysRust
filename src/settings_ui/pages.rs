@@ -640,4 +640,12 @@ pub const PAGES: &[Page] = &[
         version: "1.0",
         fields: &[field("open", ("Registry Preview", "Vista previa del Registro"), Kind::Open(Window::Editor(Editor::Registry)))],
     },
+    Page {
+        key: "CmdNotFound",
+        icon: '\u{E756}',
+        desc: ("Suggests the WinGet package to install when PowerShell 7 does not find a command. Installing it adds two lines to your PowerShell profile.", "Sugiere el paquete de WinGet que instalar cuando PowerShell 7 no encuentra un comando. Al instalarlo se añaden dos líneas a tu perfil de PowerShell."),
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[field("open", ("Install or uninstall", "Instalar o desinstalar"), Kind::Open(Window::Editor(Editor::CommandNotFound)))],
+    },
 ];

@@ -5,6 +5,8 @@ mod env_registry;
 mod env_window;
 pub mod hosts;
 mod hosts_window;
+mod not_found;
+mod not_found_window;
 pub mod reg;
 mod reg_window;
 #[cfg(test)]
@@ -28,17 +30,17 @@ use windows::{
 };
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Editor { Hosts, Environment, Registry }
+pub enum Editor { Hosts, Environment, Registry, CommandNotFound }
 
 impl Editor {
-    pub const ALL: [Editor; 3] = [Editor::Hosts, Editor::Environment, Editor::Registry];
+    pub const ALL: [Editor; 4] = [Editor::Hosts, Editor::Environment, Editor::Registry, Editor::CommandNotFound];
 
     /// Name PowerToys uses for the settings folder.
     pub fn key(self) -> &'static str {
-        match self { Editor::Hosts => "Hosts", Editor::Environment => "EnvironmentVariables", Editor::Registry => "RegistryPreview" }
+        match self { Editor::Hosts => "Hosts", Editor::Environment => "EnvironmentVariables", Editor::Registry => "RegistryPreview", Editor::CommandNotFound => "CmdNotFound" }
     }
     pub fn flag(self) -> &'static str {
-        match self { Editor::Hosts => "--hosts", Editor::Environment => "--environment", Editor::Registry => "--registry" }
+        match self { Editor::Hosts => "--hosts", Editor::Environment => "--environment", Editor::Registry => "--registry", Editor::CommandNotFound => "--cmd-not-found" }
     }
     pub fn from_flag(flag: &str) -> Option<Editor> {
         Self::ALL.into_iter().find(|e| e.flag() == flag)
@@ -48,6 +50,7 @@ impl Editor {
             Editor::Hosts => tr("Hosts File Editor", "Editor del archivo hosts"),
             Editor::Environment => tr("Environment Variables", "Variables de entorno"),
             Editor::Registry => tr("Registry Preview", "Vista previa del Registro"),
+            Editor::CommandNotFound => "Command Not Found",
         }
     }
     pub fn class(self, private: bool) -> PCWSTR {
@@ -58,6 +61,8 @@ impl Editor {
             (Editor::Environment, true) => w!("ToysRust.Environment-private"),
             (Editor::Registry, false) => w!("ToysRust.Registry"),
             (Editor::Registry, true) => w!("ToysRust.Registry-private"),
+            (Editor::CommandNotFound, false) => w!("ToysRust.CommandNotFound"),
+            (Editor::CommandNotFound, true) => w!("ToysRust.CommandNotFound-private"),
         }
     }
 }
@@ -185,5 +190,6 @@ pub fn run(editor: Editor, file: Option<PathBuf>, root: PathBuf, private: bool, 
         Editor::Hosts => hosts_window::run(root, private, icon),
         Editor::Environment => env_window::run(root, private, icon),
         Editor::Registry => reg_window::run(file, private, icon),
+        Editor::CommandNotFound => not_found_window::run(private, icon),
     }
 }
