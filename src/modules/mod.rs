@@ -22,6 +22,7 @@ mod mouse_jump;
 mod peek;
 mod window_cycle;
 mod workspaces;
+pub mod zoomit;
 mod light_switch;
 mod text_extractor;
 mod keyboard_manager;
@@ -221,6 +222,7 @@ pub const ALL: &[Info] = &[
         create: |cx| Box::new(workspaces::Workspaces::new(cx)),
         signals: &[crate::workspaces::EDITOR_EVENT, crate::workspaces::HOTKEY_EVENT],
     },
+    Info { key: zoomit::KEY, title: "ZoomIt", default_on: false, create: |cx| Box::new(zoomit::ZoomIt::new(cx)), signals: zoomit::SIGNALS },
 ];
 
 pub fn index_of(key: &str) -> usize {

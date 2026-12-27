@@ -59,6 +59,23 @@ fn switches_write_powertoys_files_and_keep_what_they_do_not_know() {
 }
 
 #[test]
+fn zoomit_settings_go_to_the_registry_of_a_test_key() {
+    use crate::modules::zoomit::config;
+    let root = temp("zoomit");
+    let key = config::key_path(true, &root);
+    Store::write(&root.join("settings.json"), &json!({"enabled": {"ZoomIt": true}})).unwrap();
+    let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
+    view.page = of_module("ZoomIt");
+    let mut ui = start(&mut view, (1000., 4000.));
+    flip(&mut ui, &mut view, tr("Animate zoom in and out", "Animar acercar y alejar"));
+    let saved = config::Config::load(&key);
+    config::delete(&key);
+    assert!(!saved.bool("AnimnateZoom"));
+    assert!(!root.join("ZoomIt").exists(), "no settings file of its own");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn flat_files_are_written_flat() {
     let root = temp("flat");
     let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
@@ -228,6 +245,7 @@ pub(crate) mod capture {
             ("mouse", Page::Mouse, (1200., 800.)),
             ("search", Page::Search, (1200., 800.)),
             ("narrow", of_module("ColorPicker"), (620., 560.)),
+            ("zoomit", of_module("ZoomIt"), (1200., 2000.)),
         ];
         for (name, page, size) in pages {
             let root = root.clone();

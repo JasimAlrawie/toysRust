@@ -16,6 +16,7 @@ mod shell;
 #[cfg(test)]
 pub(crate) mod tests;
 
+use crate::modules::zoomit::config as zoomit;
 use crate::{
     app::{self, log_err, tr},
     editors::{self, Editor},
@@ -67,6 +68,10 @@ impl Data {
             self.general = v;
         }
         for (doc, info) in self.docs.iter_mut().zip(ALL) {
+            if matches!(pages::of(info.key).map(|p| p.shape), Some(Shape::Registry)) {
+                *doc = zoomit::Config::load(&zoomit::key_path(self.private, &self.store.root)).to_json();
+                continue;
+            }
             // Flat files are read as if their values were properties, like the others.
             let flat = match pages::of(info.key).map(|p| p.shape) {
                 Some(Shape::Flat(file)) => Some(self.store.root.join(info.key).join(file)),
@@ -99,6 +104,14 @@ impl Data {
     }
     fn save(&mut self, page: &ModulePage, key: &str, v: Value) {
         let wrap = match page.shape {
+            Shape::Registry => {
+                let registry = zoomit::key_path(self.private, &self.store.root);
+                let mut config = zoomit::Config::load(&registry);
+                config.apply(key, &v);
+                let r = config.save(&registry).map_err(std::io::Error::other);
+                crate::modules::zoomit::settings_changed(self.private);
+                return self.done(r);
+            }
             Shape::Bare => false,
             Shape::Wrapped => !v.is_object() && !key.contains('/'),
             Shape::AllWrapped => true,

@@ -343,7 +343,16 @@ impl Renderer {
     /// The Windows backdrop shows where nothing opaque is drawn.
     pub fn for_window(hwnd: HWND, size: (u32, u32)) -> Result<Self> {
         // Software first: these windows draw little and rarely, and a GPU driver costs tens of megabytes.
-        let (ctx, dxgi) = create_device(&[D3D_DRIVER_TYPE_WARP, D3D_DRIVER_TYPE_HARDWARE])?;
+        Self::with(hwnd, size, &[D3D_DRIVER_TYPE_WARP, D3D_DRIVER_TYPE_HARDWARE])
+    }
+
+    /// The same for pictures of a whole screen that move: the graphics card first.
+    pub fn for_screen(hwnd: HWND, size: (u32, u32)) -> Result<Self> {
+        Self::with(hwnd, size, &[D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP])
+    }
+
+    fn with(hwnd: HWND, size: (u32, u32), kinds: &[D3D_DRIVER_TYPE]) -> Result<Self> {
+        let (ctx, dxgi) = create_device(kinds)?;
         type Create = unsafe extern "system" fn(*mut std::ffi::c_void, *const GUID, *mut *mut std::ffi::c_void) -> HRESULT;
         unsafe {
             let factory: IDXGIFactory2 = dxgi.GetAdapter()?.GetParent()?;
@@ -404,6 +413,21 @@ impl Renderer {
             }
         }
         self.bind()
+    }
+
+    /// Draws with Direct2D directly, one unit per pixel, and shows the result.
+    pub fn paint(&mut self, draw: impl FnOnce(&ID2D1DeviceContext) -> Result<()>) -> Result<()> {
+        unsafe {
+            self.ctx.SetDpi(96., 96.);
+            self.ctx.BeginDraw();
+            let drawn = draw(&self.ctx);
+            self.ctx.EndDraw(None, None)?;
+            drawn?;
+            match &self.target {
+                Target::Window { swap, .. } => swap.Present(1, DXGI_PRESENT(0)).ok(),
+                Target::Bitmap(_) => Ok(()),
+            }
+        }
     }
 
     /// Draws every layer from back to front and shows the result.
