@@ -37,8 +37,6 @@ pub enum Kind {
     Slider { default: f64, min: f64, max: f64, step: f64 },
     /// Saved as the position of the chosen option.
     Choice { default: i32, options: &'static [Text] },
-    /// Saved as the chosen word.
-    Names { default: &'static str, options: &'static [&'static str] },
     /// Saved as the word of the chosen option, shown with its text.
     Words { default: &'static str, options: &'static [(&'static str, Text)] },
     /// `{"width": x, "height": y}`
@@ -138,26 +136,11 @@ const fn sub(f: Field) -> Field {
 const fn open(f: Field) -> Field {
     Field { open: true, ..f }
 }
-const fn heading(en: &'static str, es: &'static str) -> Field {
-    group((en, es))
-}
 const fn switch(key: &'static str, default: bool, en: &'static str, es: &'static str) -> Field {
     field(key, (en, es), Kind::Switch(default))
 }
 const fn number(key: &'static str, (default, min, max): (i32, i32, i32), en: &'static str, es: &'static str) -> Field {
     field(key, (en, es), Kind::Number { default, min, max })
-}
-const fn percent(key: &'static str, default: i32, en: &'static str, es: &'static str) -> Field {
-    field(key, (en, es), Kind::Slider { default: default as f64, min: 0., max: 100., step: 1. })
-}
-const fn color(key: &'static str, default: &'static str, alpha: bool, en: &'static str, es: &'static str) -> Field {
-    field(key, (en, es), Kind::Color { default, alpha })
-}
-const fn shortcut(key: &'static str, keys: Hotkey, en: &'static str, es: &'static str) -> Field {
-    field(key, (en, es), Kind::Keys(keys))
-}
-const fn activation(key: &'static str, keys: Hotkey) -> Field {
-    shortcut(key, keys, "Activation shortcut", "Atajo de activación")
 }
 const fn win(ctrl: bool, shift: bool, alt: bool, key: u8) -> Hotkey {
     Hotkey { win: true, ctrl, shift, alt, key }
@@ -182,9 +165,6 @@ const fn with(f: Field, key: &'static str, default: bool) -> Field {
 }
 const fn only_word(f: Field, key: &'static str, default: &'static str, want: &'static str) -> Field {
     Field { word: Some((key, default, want)), ..f }
-}
-const fn note(f: Field, en: &'static str, es: &'static str) -> Field {
-    Field { desc: (en, es), ..f }
 }
 const NO_KEYS: Hotkey = Hotkey { win: false, ctrl: false, shift: false, alt: false, key: 0 };
 /// One of Advanced Paste's actions: its shortcut and whether it is shown.
@@ -789,19 +769,22 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Except(&["AdditionalLinesPosition", "Encoding", "BackupPath", "DeleteBackupsMode", "DeleteBackupsDays", "DeleteBackupsCount"]),
         version: "1.0",
         fields: &[
-            field("open", ("Hosts File Editor", "Editor del archivo hosts"), Kind::Open(Window::Editor(Editor::Hosts), ("Open", "Abrir"))),
-            switch("LaunchAdministrator", true, "Open as administrator", "Abrir como administrador"),
-            switch("ShowStartupWarning", true, "Warn when it opens", "Advertir al abrirlo"),
-            switch("LoopbackDuplicates", false, "Count loopback addresses as duplicates", "Contar como duplicadas las direcciones de bucle invertido"),
-            field("AdditionalLinesPosition", ("Additional lines go", "Las líneas adicionales van"), Kind::Choice { default: 0, options: &[("At the top", "Arriba"), ("At the bottom", "Abajo")] }),
-            field("Encoding", ("Encoding", "Codificación"), Kind::Choice { default: 0, options: &[("UTF-8", "UTF-8"), ("UTF-8 with BOM", "UTF-8 con BOM")] }),
-            switch("NoLeadingSpaces", false, "Do not indent the active entries", "No sangrar las entradas activas"),
-            heading("Backups", "Copias de seguridad"),
-            switch("BackupHosts", true, "Back the file up before the first change", "Copiar el archivo antes del primer cambio"),
-            note(field("BackupPath", ("Folder of the copies", "Carpeta de las copias"), Kind::Text), "Empty uses the folder of the hosts file.", "Vacío usa la carpeta del archivo hosts."),
-            field("DeleteBackupsMode", ("Delete old copies", "Borrar copias antiguas"), Kind::Choice { default: 2, options: &[("Never", "Nunca"), ("By number", "Por número"), ("By age", "Por antigüedad")] }),
-            number("DeleteBackupsDays", (15, 1, 10000), "Delete after this many days", "Borrar pasados estos días"),
-            number("DeleteBackupsCount", (5, 0, 10000), "Copies always kept", "Copias que se conservan siempre"),
+            group(res("Hosts_Activation_GroupSettings.Header")),
+            card("open", res("Hosts_LaunchButtonControl.Header"), res("Hosts_LaunchButtonControl.Description"), Kind::Open(Window::Editor(Editor::Hosts), NONE)),
+            card("LaunchAdministrator", res("Hosts_Toggle_LaunchAdministrator.Header"), res("Hosts_Toggle_LaunchAdministrator.Description"), Kind::Switch(true)),
+            field("ShowStartupWarning", res("Hosts_Toggle_ShowStartupWarning.Header"), Kind::Switch(true)),
+            group(res("Hosts_Behavior_GroupSettings.Header")),
+            card("AdditionalLinesPosition", res("Hosts_AdditionalLinesPosition.Header"), res("Hosts_AdditionalLinesPosition.Description"), Kind::Choice { default: 0, options: &[res("Hosts_AdditionalLinesPosition_Top.Content"), res("Hosts_AdditionalLinesPosition_Bottom.Content")] }),
+            card("LoopbackDuplicates", res("Hosts_Toggle_LoopbackDuplicates.Header"), res("Hosts_Toggle_LoopbackDuplicates.Description"), Kind::Switch(false)),
+            card("NoLeadingSpaces", res("Hosts_NoLeadingSpaces.Header"), res("Hosts_NoLeadingSpaces.Description"), Kind::Switch(false)),
+            card("Encoding", res("Hosts_Encoding.Header"), res("Hosts_Encoding.Description"), Kind::Choice { default: 0, options: &[res("Hosts_Encoding_Utf8.Content"), res("Hosts_Encoding_Utf8Bom.Content")] }),
+            group(res("Hosts_Backup_GroupSettings.Header")),
+            open(card("BackupHosts", res("Hosts_Backup.Header"), res("Hosts_Backup.Description"), Kind::Switch(true))),
+            sub(with(field("BackupPath", res("Hosts_Backup_Location.Header"), Kind::Folder(res("Hosts_ButtonSelectLocation.Text"))), "BackupHosts", true)),
+            sub(with(field("DeleteBackupsMode", res("Hosts_Delete_Backup.Header"), Kind::Choice { default: 2, options: &[res("Hosts_DeleteBackupMode_Never.Content"), res("Hosts_DeleteBackupMode_CountBased.Content"), res("Hosts_DeleteBackupMode_AgeAndCountBased.Content")] }), "BackupHosts", true)),
+            sub(with(only(card("DeleteBackupsCount", res("Hosts_Backup_CountInput_Header"), res("Hosts_Backup_CountInput_Description"), Kind::Number { default: 5, min: 0, max: 10000 }), "DeleteBackupsMode", 2, 1), "BackupHosts", true)),
+            sub(with(only(card("DeleteBackupsDays", res("Hosts_Backup_DaysInput.Header"), res("Hosts_Backup_DaysInput.Description"), Kind::Number { default: 15, min: 1, max: 10000 }), "DeleteBackupsMode", 2, 2), "BackupHosts", true)),
+            sub(with(only(card("DeleteBackupsCount#age", res("Hosts_Backup_CountInput_Header"), res("Hosts_Backup_CountInput_Age_Description"), Kind::Number { default: 5, min: 0, max: 10000 }), "DeleteBackupsMode", 2, 2), "BackupHosts", true)),
         ],
     },
 
@@ -810,20 +793,26 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Wrapped,
         version: "1.0",
         fields: &[
-            field("open", ("Environment Variables", "Variables de entorno"), Kind::Open(Window::Editor(Editor::Environment), ("Open", "Abrir"))),
-            switch("LaunchAdministrator", true, "Open as administrator", "Abrir como administrador"),
+            group(res("EnvironmentVariables_Activation_GroupSettings.Header")),
+            card("open", res("EnvironmentVariables_LaunchButtonControl.Header"), res("EnvironmentVariables_LaunchButtonControl.Description"), Kind::Open(Window::Editor(Editor::Environment), NONE)),
+            card("LaunchAdministrator", res("EnvironmentVariables_Toggle_LaunchAdministrator.Header"), res("EnvironmentVariables_Toggle_LaunchAdministrator.Description"), Kind::Switch(true)),
         ],
     },
     Page {
         key: "RegistryPreview",
         shape: Shape::Wrapped,
         version: "1.0",
-        fields: &[field("open", ("Registry Preview", "Vista previa del Registro"), Kind::Open(Window::Editor(Editor::Registry), ("Open", "Abrir")))],
+        fields: &[
+            group(res("RegistryPreview_Launch_GroupSettings.Header")),
+            field("open", res("RegistryPreview_LaunchButtonControl.Header"), Kind::Open(Window::Editor(Editor::Registry), NONE)),
+        ],
     },
     Page {
         key: "CmdNotFound",
         shape: Shape::Wrapped,
         version: "1.0",
-        fields: &[field("open", ("Install or uninstall", "Instalar o desinstalar"), Kind::Open(Window::Editor(Editor::CommandNotFound), ("Open", "Abrir")))],
+        fields: &[
+            card("open", res("CmdNotFound_Enable.Header"), res("CmdNotFound_Enable.Description"), Kind::Open(Window::Editor(Editor::CommandNotFound), NONE)),
+        ],
     },
 ];

@@ -205,7 +205,6 @@ impl Settings {
                 names = options.iter().map(|o| t(*o)).collect();
                 ui.dropdown_width(&names).max(WIDE)
             }
-            Kind::Names { options, .. } => ui.dropdown_width(options).max(WIDE),
             Kind::Words { options, .. } => {
                 names = options.iter().map(|o| t(o.1)).collect();
                 ui.dropdown_width(&names).max(WIDE)
@@ -261,7 +260,8 @@ impl Settings {
                 cards::switch(ui, id, at, v, enabled).then(|| json!(!v))
             }
             Kind::Number { default, min, max } => {
-                let v = p.int(f.key, *default, *min..=*max);
+                // Two cards may write one property: `key#card`.
+                let v = p.int(f.key.split('#').next().unwrap_or(f.key), *default, *min..=*max);
                 let step = if *max >= 5000 { 100. } else if *max >= 1000 { 10. } else { 1. };
                 ui.number(id, at, v as f64, Span { min: *min as f64, max: *max as f64, step }, enabled).map(|v| json!(v.round() as i64))
             }
@@ -326,10 +326,6 @@ impl Settings {
             Kind::Flag { default, first, .. } => {
                 let v = p.bool(f.key, *default);
                 ui.dropdown(id, at, &names, Some((v != *first) as usize), enabled).map(|n| json!((n == 0) == *first))
-            }
-            Kind::Names { default, options } => {
-                let v = p.str(f.key).unwrap_or(default);
-                ui.dropdown(id, at, options, options.iter().position(|o| *o == v), enabled).map(|n| json!(options[n]))
             }
             Kind::Words { default, options } => {
                 let v = p.str(f.key).unwrap_or(default);
@@ -412,7 +408,7 @@ impl Settings {
             _ => None,
         };
         if let Some(v) = new {
-            self.data.save(page, f.key, v);
+            self.data.save(page, f.key.split('#').next().unwrap_or(f.key), v);
         }
         open
     }
