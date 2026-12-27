@@ -10,6 +10,7 @@ pub(crate) mod tests;
 
 use crate::{
     app::{self, log_err, tr},
+    editors::{self, Editor},
     gdi::Canvas,
     modules::{ALL, ColorEditor, KeyboardEditor},
     settings::{Argb, Hotkey, Props, Store, is_enabled},
@@ -499,6 +500,8 @@ pub enum Window {
     Panel(RECT),
     /// FancyZones' layout editor.
     Zones,
+    /// One of the windows in `editors`, which run on their own.
+    Editor(Editor),
 }
 
 fn class_of(which: Window, private: bool) -> PCWSTR {
@@ -513,6 +516,7 @@ fn class_of(which: Window, private: bool) -> PCWSTR {
         (Window::Panel(_), true) => w!("ToysRust.Panel-private"),
         (Window::Zones, false) => w!("ToysRust.ZonesEditor"),
         (Window::Zones, true) => w!("ToysRust.ZonesEditor-private"),
+        (Window::Editor(e), p) => e.class(p),
     }
 }
 
@@ -538,6 +542,9 @@ pub fn open(root: &std::path::Path, private: bool, host: HWND) {
 
 /// Shows one of our windows, or brings it to the front if it is already open.
 pub fn open_window(which: Window, root: &std::path::Path, private: bool, host: HWND) {
+    if let Window::Editor(e) = which {
+        return editors::open(e, root, private, None);
+    }
     if let Ok(w) = unsafe { FindWindowW(class_of(which, private), None) } {
         unsafe {
             if IsIconic(w).as_bool() {
@@ -611,6 +618,7 @@ pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND)
             (options, Box::new(ColorEditor::new(data.store.root, private, host)))
         }
         Window::Panel(at) => (window::Options { size: panel::size(), min: panel::size(), flyout: Some(at), ..options }, Box::new(panel::Panel::new(data, host))),
+        Window::Editor(e) => return editors::run(e, data.store.root, private, icon),
         Window::Zones => {
             use crate::modules::fancy_zones::editor::{MIN_SIZE, SIZE};
             let title = tr("FancyZones layouts", "Diseños de FancyZones").into();

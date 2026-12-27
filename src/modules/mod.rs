@@ -1,4 +1,4 @@
-use crate::{settings::{Hotkey, Props, Store}, shell_menu::Menu, sys::Event};
+use crate::{editors::Editor, settings::{Hotkey, Props, Store}, shell_menu::Menu, sys::Event};
 use std::rc::Rc;
 
 mod advanced_paste;
@@ -10,6 +10,7 @@ mod color_picker_editor;
 mod crop_and_lock;
 mod crosshairs;
 mod cursor_wrap;
+mod editors;
 pub mod fancy_zones;
 mod file_menus;
 mod find_my_mouse;
@@ -187,6 +188,13 @@ pub const ALL: &[Info] = &[
     Info { key: "Image Resizer", title: "Image Resizer", default_on: true, create: |cx| Box::new(file_menus::FileMenu::new(cx, Menu::Resize)), signals: &[] },
     Info { key: "File Locksmith", title: "File Locksmith", default_on: true, create: |cx| Box::new(file_menus::FileMenu::new(cx, Menu::Locksmith)), signals: &[] },
     Info { key: "NewPlus", title: "New+", default_on: false, create: |cx| Box::new(file_menus::FileMenu::new(cx, Menu::NewPlus)), signals: &[] },
+    Info {
+        key: "Hosts",
+        title: "Hosts File Editor",
+        default_on: false,
+        create: |cx| Box::new(editors::Launcher::new(cx, Editor::Hosts)),
+        signals: &["Hosts-ShowHostsEvent-5a0c0aae-5ff5-40f5-95c2-20e37ed671f0", "Hosts-ShowHostsAdminEvent-60ff44e2-efd3-43bf-928a-f4d269f98bec"],
+    },
 ];
 
 pub fn index_of(key: &str) -> usize {

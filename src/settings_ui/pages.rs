@@ -1,6 +1,7 @@
 //! What each module's page shows. A module without an entry here still gets a page with its switch,
 //! so adding one is: an entry in `PAGES` with the property names and defaults of PowerToys.
 use super::Window;
+use crate::editors::Editor;
 use crate::settings::Hotkey;
 
 pub type Text = (&'static str, &'static str);
@@ -597,4 +598,27 @@ pub const PAGES: &[Page] = &[
             switch("ReplaceVariables", false, "Replace variables in names", "Sustituir variables en los nombres"),
         ],
     },
+    Page {
+        key: "Hosts",
+        icon: '\u{E774}',
+        desc: ("Edits the hosts file, which gives names to addresses on this computer.", "Edita el archivo hosts, que pone nombres a direcciones en este equipo."),
+        shape: Shape::Except(&["AdditionalLinesPosition", "Encoding", "BackupPath", "DeleteBackupsMode", "DeleteBackupsDays", "DeleteBackupsCount"]),
+        version: "1.0",
+        fields: &[
+            field("open", ("Hosts File Editor", "Editor del archivo hosts"), Kind::Open(Window::Editor(Editor::Hosts))),
+            switch("LaunchAdministrator", true, "Open as administrator", "Abrir como administrador"),
+            switch("ShowStartupWarning", true, "Warn when it opens", "Advertir al abrirlo"),
+            switch("LoopbackDuplicates", false, "Count loopback addresses as duplicates", "Contar como duplicadas las direcciones de bucle invertido"),
+            field("AdditionalLinesPosition", ("Additional lines go", "Las líneas adicionales van"), Kind::Choice { default: 0, options: &[("At the top", "Arriba"), ("At the bottom", "Abajo")] }),
+            field("Encoding", ("Encoding", "Codificación"), Kind::Choice { default: 0, options: &[("UTF-8", "UTF-8"), ("UTF-8 with BOM", "UTF-8 con BOM")] }),
+            switch("NoLeadingSpaces", false, "Do not indent the active entries", "No sangrar las entradas activas"),
+            heading("Backups", "Copias de seguridad"),
+            switch("BackupHosts", true, "Back the file up before the first change", "Copiar el archivo antes del primer cambio"),
+            note(field("BackupPath", ("Folder of the copies", "Carpeta de las copias"), Kind::Text), "Empty uses the folder of the hosts file.", "Vacío usa la carpeta del archivo hosts."),
+            field("DeleteBackupsMode", ("Delete old copies", "Borrar copias antiguas"), Kind::Choice { default: 2, options: &[("Never", "Nunca"), ("By number", "Por número"), ("By age", "Por antigüedad")] }),
+            number("DeleteBackupsDays", (15, 1, 10000), "Delete after this many days", "Borrar pasados estos días"),
+            number("DeleteBackupsCount", (5, 0, 10000), "Copies always kept", "Copias que se conservan siempre"),
+        ],
+    },
+
 ];
