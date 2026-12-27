@@ -14,6 +14,8 @@ pub mod schedule;
 pub mod selection;
 pub mod measure;
 pub mod settings;
+#[cfg(windows)]
+pub mod shell_menu;
 pub mod shortcuts;
 pub mod win;
 pub mod window;

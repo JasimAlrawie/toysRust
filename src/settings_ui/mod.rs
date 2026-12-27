@@ -57,8 +57,13 @@ impl Data {
             self.general = v;
         }
         for (doc, info) in self.docs.iter_mut().zip(ALL) {
-            if let Ok(v) = Store::read(&self.store.module_path(info.key)) {
-                *doc = v;
+            // Flat files are read as if their values were properties, like the others.
+            let flat = match pages::of(info.key).map(|p| p.shape) {
+                Some(Shape::Flat(file)) => Some(self.store.root.join(info.key).join(file)),
+                _ => None,
+            };
+            if let Ok(v) = Store::read(&flat.clone().unwrap_or_else(|| self.store.module_path(info.key))) {
+                *doc = if flat.is_some() { json!({ "properties": v }) } else { v };
             }
         }
     }
@@ -80,6 +85,10 @@ impl Data {
             Shape::Wrapped => !v.is_object(),
             Shape::AllWrapped => true,
             Shape::Except(bare) => !bare.contains(&key),
+            Shape::Flat(file) => {
+                let r = Store::update(&self.store.root.join(page.key).join(file), |d| d[key] = v);
+                return self.done(r);
+            }
         };
         let r = Store::update(&self.store.module_path(page.key), |d| {
             if d.as_object().is_some_and(|o| o.is_empty()) {

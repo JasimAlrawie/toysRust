@@ -40,6 +40,8 @@ pub enum Shape {
     AllWrapped,
     /// All but these.
     Except(&'static [&'static str]),
+    /// `"key": x` at the top level of a file of its own, not settings.json.
+    Flat(&'static str),
 }
 
 pub struct Page {
@@ -468,6 +470,49 @@ pub const PAGES: &[Page] = &[
             field("theme", ("Theme", "Tema"), Kind::Names { default: "system", options: &["system", "light", "dark"] }),
             field("window_position", ("Side", "Lado"), Kind::Choice { default: 0, options: &[("Left", "Izquierda"), ("Right", "Derecha")] }),
             apps("disabled_apps"),
+        ],
+    },
+    Page {
+        key: "PowerRename",
+        icon: '\u{E8AC}',
+        desc: ("Renames many files at once, from the Explorer menu (Show more options in Windows 11).", "Cambia el nombre de muchos archivos a la vez, desde el menú del Explorador (Mostrar más opciones en Windows 11)."),
+        shape: Shape::Flat("power-rename-settings.json"),
+        version: "",
+        fields: &[
+            switch("ShowIcon", true, "Icon in the menu", "Icono en el menú"),
+            switch("ExtendedContextMenuOnly", false, "Only with Shift and right click", "Solo con Mayús y clic derecho"),
+            switch("PersistState", true, "Remember the last search", "Recordar la última búsqueda"),
+            switch("MRUEnabled", true, "Suggest recent texts", "Sugerir textos recientes"),
+            number("MaxMRUSize", (10, 0, 1000), "Recent texts to keep", "Textos recientes que se guardan"),
+            switch("UseBoostLib", false, "Boost syntax for regular expressions", "Sintaxis de Boost en las expresiones regulares"),
+        ],
+    },
+    Page {
+        key: "Image Resizer",
+        icon: '\u{EB9F}',
+        desc: ("Resizes pictures from the Explorer menu (Show more options in Windows 11).", "Cambia el tamaño de imágenes desde el menú del Explorador (Mostrar más opciones en Windows 11)."),
+        shape: Shape::Wrapped,
+        version: "1",
+        fields: &[
+            switch("imageresizer_shrinkOnly", false, "Make pictures smaller but not larger", "Reducir las imágenes, pero no ampliarlas"),
+            switch("imageresizer_replace", false, "Resize the originals, without copies", "Cambiar los originales, sin copias"),
+            switch("imageresizer_ignoreOrientation", true, "Ignore the orientation of pictures", "Ignorar la orientación de las imágenes"),
+            switch("imageresizer_keepDateModified", false, "Keep the date of the original", "Conservar la fecha del original"),
+            number("imageresizer_jpegQualityLevel", (90, 1, 100), "JPEG quality", "Calidad JPEG"),
+            field("imageresizer_pngInterlaceOption", ("PNG interlacing", "Entrelazado PNG"), Kind::Choice { default: 0, options: &[("Default", "Predeterminado"), ("On", "Activado"), ("Off", "Desactivado")] }),
+            field("imageresizer_tiffCompressOption", ("TIFF compression", "Compresión TIFF"), Kind::Choice { default: 0, options: &[("Default", "Predeterminada"), ("None", "Ninguna"), ("CCITT3", "CCITT3"), ("CCITT4", "CCITT4"), ("LZW", "LZW"), ("RLE", "RLE"), ("Zip", "Zip")] }),
+            note(field("imageresizer_fileName", ("Name of the result", "Nombre del resultado"), Kind::Text), "%1 name, %2 size, %3 and %4 width and height of the size, %5 and %6 pixels of the result.", "%1 nombre, %2 tamaño, %3 y %4 ancho y alto del tamaño, %5 y %6 píxeles del resultado."),
+        ],
+    },
+    Page {
+        key: "File Locksmith",
+        icon: '\u{E72E}',
+        desc: ("Shows which processes use a file, from the Explorer menu (Show more options in Windows 11).", "Muestra qué procesos usan un archivo, desde el menú del Explorador (Mostrar más opciones en Windows 11)."),
+        shape: Shape::Flat("file-locksmith-settings.json"),
+        version: "",
+        fields: &[
+            switch("showInExtendedContextMenu", false, "Only with Shift and right click", "Solo con Mayús y clic derecho"),
+            switch("confirmOnlyForOthers", false, "Do not ask before ending your own processes", "No preguntar antes de finalizar tus propios procesos"),
         ],
     },
 ];

@@ -1,5 +1,5 @@
 //! The host: one thread, one message loop, one tray icon, one keyboard hook.
-use crate::{file_windows::{self, Tool}, modules::{self, ALL, Cx, Module}, settings::{Props, Store, is_enabled}, settings_ui::{self, Window}, sys::{self, Bind, Event}};
+use crate::{file_windows::{self, Tool}, modules::{self, ALL, Cx, Module}, settings::{Props, Store, is_enabled}, settings_ui::{self, Window}, shell_menu::{self, Menu}, sys::{self, Bind, Event}};
 use serde_json::Value;
 use std::{fmt::Display, io::Write, path::PathBuf, rc::Rc, sync::OnceLock};
 use windows::{
@@ -258,6 +258,10 @@ fn start(root: PathBuf, private: bool) -> Result<()> {
         }
     }
 
+    // Menus left by a run that did not end well; the enabled ones come back.
+    if !private {
+        Menu::ALL.into_iter().for_each(|m| log_err("context menu", shell_menu::remove(m)));
+    }
     app.reload();
     let hook = sys::install_keyboard_hook()?;
     app.tray(NIM_ADD);
