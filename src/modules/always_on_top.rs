@@ -1,14 +1,13 @@
 use super::*;
 use crate::sys::Event;
-use crate::{app::log_err, comp::*, logic::step_opacity, settings::Argb, sys::{self, WinEventHook}};
+use crate::{app::log_err, comp::*, logic::step_opacity, settings::Argb, sys::{self, WinEventHook}, win::{self, Opacity, dwm, ex_style}};
 use windows::{
-    UI::{Composition::*, ViewManagement::{UIColorType, UISettings}},
+    UI::{Composition::*, ViewManagement::UIColorType},
     Win32::{
         Foundation::*,
         Graphics::{Dwm::*, Gdi::{CreateRectRgn, DeleteObject}},
         Media::Audio::*,
-        System::Com::*,
-        UI::{HiDpi::GetDpiForWindow, Shell::*, WindowsAndMessaging::*},
+        UI::{HiDpi::GetDpiForWindow, WindowsAndMessaging::*},
     },
     core::*,
 };
@@ -29,8 +28,7 @@ struct Border {
 struct Pinned {
     hwnd: HWND,
     border: Option<Border>,
-    /// Layered style and attributes to restore, once we have changed the opacity.
-    original: Option<Option<(COLORREF, u8, LAYERED_WINDOW_ATTRIBUTES_FLAGS)>>,
+    opacity: Option<Opacity>,
     /// Hooks limited to this window's thread. Nothing is hooked while nothing is pinned.
     _hooks: Vec<WinEventHook>,
 }
@@ -54,34 +52,16 @@ pub struct AlwaysOnTop {
     foreground: Option<WinEventHook>,
     menu_hooks: Vec<WinEventHook>,
     menu_window: HWND,
-    desktops: Option<IVirtualDesktopManager>,
 }
 
-fn ex_style(w: HWND) -> u32 {
-    unsafe { GetWindowLongW(w, GWL_EXSTYLE) as u32 }
-}
-fn set_layered(w: HWND, on: bool) {
-    let s = ex_style(w);
-    let s = if on { s | WS_EX_LAYERED.0 } else { s & !WS_EX_LAYERED.0 };
-    unsafe { SetWindowLongW(w, GWL_EXSTYLE, s as i32) };
-}
 fn set_topmost(w: HWND, on: bool) -> bool {
     unsafe { SetWindowPos(w, Some(if on { HWND_TOPMOST } else { HWND_NOTOPMOST }), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) }.is_ok()
 }
 fn is_topmost(w: HWND) -> bool {
-    ex_style(w) & WS_EX_TOPMOST.0 != 0
+    ex_style(w).contains(WS_EX_TOPMOST)
 }
 fn is_pinned(w: HWND) -> bool {
     !unsafe { GetPropW(w, PINNED) }.is_invalid()
-}
-fn dwm<T: Default>(w: HWND, attr: DWMWINDOWATTRIBUTE) -> Option<T> {
-    let mut v = T::default();
-    unsafe { DwmGetWindowAttribute(w, attr, &mut v as *mut _ as *mut _, size_of::<T>() as u32) }.ok()?;
-    Some(v)
-}
-fn accent() -> Option<Argb> {
-    let c = UISettings::new().and_then(|s| s.GetColorValue(UIColorType::Accent)).ok()?;
-    Some(Argb { a: 255, r: c.R, g: c.G, b: c.B })
 }
 
 impl Border {
@@ -113,7 +93,6 @@ impl AlwaysOnTop {
         Self {
             pin: k, more: k, less: k, frame: true, thickness: 4, color: Argb { a: 255, r: 0, g: 153, b: 204 }, use_accent: true, opacity: 1., round: true, sound: true,
             skip_games: true, in_menu: false, excluded: vec![], started: cx.private, windows: vec![], foreground: None, menu_hooks: vec![], menu_window: HWND::default(),
-            desktops: unsafe { CoCreateInstance(&VirtualDesktopManager, None, CLSCTX_INPROC_SERVER) }.ok(),
         }
     }
     fn play(&self, file: PCWSTR) {
@@ -140,7 +119,7 @@ impl AlwaysOnTop {
         let thread = unsafe { GetWindowThreadProcessId(w, None) };
         let hooks = [EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_FOCUS, EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND];
         self.windows.retain(|p| p.hwnd != w);
-        self.windows.push(Pinned { hwnd: w, border: None, original: None, _hooks: hooks.iter().filter_map(|e| WinEventHook::new(*e, thread)).collect() });
+        self.windows.push(Pinned { hwnd: w, border: None, opacity: None, _hooks: hooks.iter().filter_map(|e| WinEventHook::new(*e, thread)).collect() });
         self.update_foreground_hook();
         self.refresh(w);
     }
@@ -152,8 +131,7 @@ impl AlwaysOnTop {
     }
     fn unpin(&mut self, w: HWND) -> bool {
         if let Some(i) = self.windows.iter().position(|p| p.hwnd == w) {
-            let p = self.windows.remove(i);
-            restore_opacity(&p);
+            self.windows.remove(i);
         }
         let _ = unsafe { RemovePropW(w, PINNED) };
         self.update_foreground_hook();
@@ -168,8 +146,7 @@ impl AlwaysOnTop {
     }
     /// Creates, moves, redraws or removes the frame of `w` to match its current state.
     fn refresh(&mut self, w: HWND) {
-        let here = |d: &IVirtualDesktopManager| unsafe { d.IsWindowOnCurrentVirtualDesktop(w) }.map_or(true, |b| b.as_bool());
-        let show = self.frame && !unsafe { IsIconic(w) }.as_bool() && self.desktops.as_ref().is_none_or(here);
+        let show = self.frame && !unsafe { IsIconic(w) }.as_bool() && win::on_current_desktop(w);
         let Some(i) = self.windows.iter().position(|p| p.hwnd == w) else { return };
         if !show {
             self.windows[i].border = None;
@@ -208,7 +185,7 @@ impl AlwaysOnTop {
             b.geometry.SetSize(v2(width as f32 - 2. * inset, height as f32 - 2. * inset))?;
             b.geometry.SetCornerRadius(v2(corner as f32 * scale, corner as f32 * scale))?;
             b.shape.SetStrokeThickness(stroke)?;
-            let c = if self.use_accent { accent().unwrap_or(self.color) } else { self.color };
+            let c = if self.use_accent { ui_color(UIColorType::Accent).unwrap_or(self.color) } else { self.color };
             b.shape.SetStrokeBrush(&b.overlay.c.CreateColorBrushWithColor(color(Argb { a: (self.opacity * 255.) as u8, ..c }))?)?;
         }
         // Directly behind the window, so the frame never covers it.
@@ -217,28 +194,13 @@ impl AlwaysOnTop {
     fn step(&mut self, delta: i32) {
         let w = unsafe { GetForegroundWindow() };
         let Some(p) = self.windows.iter_mut().find(|p| p.hwnd == w) else { return };
-        let layered = ex_style(w) & WS_EX_LAYERED.0 != 0;
-        let attributes = || {
-            let (mut key, mut alpha, mut flags) = Default::default();
-            unsafe { GetLayeredWindowAttributes(w, Some(&mut key), Some(&mut alpha), Some(&mut flags)) }.ok().map(|_| (key, alpha, flags))
-        };
-        let current = if layered { attributes() } else { None };
-        let percent = match current {
-            Some((_, a, f)) if f.contains(LWA_ALPHA) => (a as i32 * 100 + 254) / 255,
-            _ => 100,
-        };
+        let percent = (Opacity::current(w) as i32 * 100 + 254) / 255;
         let Some(next) = step_opacity(percent, delta) else { return };
-        if p.original.is_none() {
-            if layered && current.is_none() {
-                return; // Draws itself with UpdateLayeredWindow; changing it could not be undone.
-            }
-            p.original = Some(current);
+        if p.opacity.is_none() {
+            p.opacity = Opacity::take(w);
         }
-        if layered {
-            set_layered(w, false);
-        }
-        set_layered(w, true);
-        let _ = unsafe { SetLayeredWindowAttributes(w, COLORREF(0), (255 * next / 100) as u8, LWA_ALPHA) };
+        let Some(o) = &p.opacity else { return };
+        o.set((255 * next / 100) as u8);
         self.play(if delta > 0 { w!("Media\\Windows Hardware Insert.wav") } else { w!("Media\\Windows Hardware Remove.wav") });
     }
 
@@ -318,22 +280,6 @@ impl AlwaysOnTop {
     }
 }
 
-fn restore_opacity(p: &Pinned) {
-    let Some(original) = p.original else { return };
-    match original {
-        Some((key, alpha, flags)) => {
-            set_layered(p.hwnd, false);
-            set_layered(p.hwnd, true);
-            let _ = unsafe { SetLayeredWindowAttributes(p.hwnd, key, alpha, flags) };
-        }
-        None => {
-            let _ = unsafe { SetLayeredWindowAttributes(p.hwnd, COLORREF(0), 255, LWA_ALPHA) };
-            set_layered(p.hwnd, false);
-        }
-    }
-    let _ = unsafe { SetWindowPos(p.hwnd, None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED) };
-}
-
 impl Module for AlwaysOnTop {
     fn configure(&mut self, p: &Props) {
         self.pin = p.hotkey("hotkey", keys(true, true, false, false, b'T'));
@@ -358,15 +304,7 @@ impl Module for AlwaysOnTop {
         self.update_menu(unsafe { GetForegroundWindow() });
         if !std::mem::replace(&mut self.started, true) {
             // Windows still pinned by a previous run that did not exit cleanly.
-            unsafe extern "system" fn collect(w: HWND, lp: LPARAM) -> BOOL {
-                if unsafe { IsWindowVisible(w) }.as_bool() && is_pinned(w) {
-                    unsafe { &mut *(lp.0 as *mut Vec<HWND>) }.push(w);
-                }
-                BOOL(1)
-            }
-            let mut found: Vec<HWND> = vec![];
-            let _ = unsafe { EnumWindows(Some(collect), LPARAM(&mut found as *mut _ as isize)) };
-            found.into_iter().for_each(|w| self.track(w));
+            win::visible_windows().into_iter().filter(|w| is_pinned(*w)).for_each(|w| self.track(w));
         }
         for w in self.windows.iter().map(|p| p.hwnd).collect::<Vec<_>>() {
             if sys::is_excluded(w, &self.excluded) {

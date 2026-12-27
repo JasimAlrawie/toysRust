@@ -4,12 +4,13 @@ use crate::{settings::Argb, sys};
 use std::{cell::RefCell, rc::{Rc, Weak}};
 use windows::{
     Foundation::TimeSpan,
+    Graphics::{IGeometrySource2D, IGeometrySource2D_Impl},
     System::DispatcherQueueController,
-    UI::{Color, Composition::{Desktop::DesktopWindowTarget, *}},
+    UI::{Color, Composition::{Desktop::DesktopWindowTarget, *}, ViewManagement::{UIColorType, UISettings}},
     Win32::{
         Foundation::*,
-        Graphics::Gdi::*,
-        System::WinRT::{Composition::ICompositorDesktopInterop, *},
+        Graphics::{Direct2D::{Common::*, *}, Gdi::*},
+        System::WinRT::{Composition::ICompositorDesktopInterop, Graphics::Direct2D::{IGeometrySource2DInterop, IGeometrySource2DInterop_Impl}, *},
         UI::WindowsAndMessaging::*,
     },
     core::*,
@@ -39,6 +40,17 @@ pub fn compositor() -> Result<Rc<Compositor>> {
 
 pub fn color(c: Argb) -> Color {
     Color { A: c.a, R: c.r, G: c.g, B: c.b }
+}
+/// A color of the user's Windows theme.
+pub fn ui_color(which: UIColorType) -> Option<Argb> {
+    let c = UISettings::new().and_then(|s| s.GetColorValue(which)).ok()?;
+    Some(Argb { a: 255, r: c.R, g: c.G, b: c.B })
+}
+/// Whether the user wants animations in Windows.
+pub fn animations() -> bool {
+    let mut on = BOOL(1);
+    let _ = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some(&mut on as *mut _ as *mut _), Default::default()) };
+    on.as_bool()
 }
 pub fn v2(x: f32, y: f32) -> Vector2 {
     Vector2 { x, y }
@@ -157,5 +169,103 @@ impl Hole {
         self.gradient.SetEllipseRadius(v2(r, r))?;
         // Keep the soft edge about one pixel wide.
         self.inner.SetOffset(1. - (1. / r.max(1.)).min(0.25))
+    }
+}
+
+#[implement(IGeometrySource2D, IGeometrySource2DInterop)]
+struct Outline(ID2D1Geometry);
+impl IGeometrySource2D_Impl for Outline_Impl {}
+impl IGeometrySource2DInterop_Impl for Outline_Impl {
+    fn GetGeometry(&self) -> Result<ID2D1Geometry> {
+        Ok(self.0.clone())
+    }
+    fn TryGetGeometryUsingFactory(&self, _: Ref<ID2D1Factory>) -> Result<ID2D1Geometry> {
+        Err(E_NOTIMPL.into())
+    }
+}
+
+/// One line of text drawn as vector shapes, so it needs no bitmaps. Emoji are not supported.
+pub struct Text {
+    pub visual: ShapeVisual,
+    pub brush: CompositionColorBrush,
+    pub width: f32,
+    pub height: f32,
+}
+
+impl Text {
+    /// `size` in pixels, `weight` as in fonts (400 normal, 600 semibold). Longer texts end in "…".
+    pub fn new(c: &Compositor, text: &str, size: f32, weight: i32, ink: Argb, max_width: f32) -> Result<Self> {
+        // Outlines have whole coordinates, so take them from a larger font.
+        const K: f32 = 8.;
+        const MOVE: u8 = 6;
+        const BEZIER: u8 = 4;
+        let mut text: Vec<u16> = text.encode_utf16().collect();
+        let (points, kinds, extent) = unsafe {
+            let dc = CreateCompatibleDC(None);
+            let font = CreateFontW(-(size * K) as i32, 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, 0, w!("Segoe UI"));
+            let old = SelectObject(dc, font.into());
+            SetBkMode(dc, TRANSPARENT);
+            let mut extent = SIZE::default();
+            let _ = GetTextExtentPoint32W(dc, &text, &mut extent);
+            if extent.cx as f32 > max_width * K {
+                let dots = "…".encode_utf16().next().unwrap();
+                text.push(dots);
+                while text.len() > 1 && extent.cx as f32 > max_width * K {
+                    text.pop();
+                    *text.last_mut().unwrap() = dots;
+                    let _ = GetTextExtentPoint32W(dc, &text, &mut extent);
+                }
+            }
+            let _ = BeginPath(dc);
+            let _ = TextOutW(dc, 0, 0, &text);
+            let _ = EndPath(dc);
+            let n = GetPath(dc, None, None, 0).max(0);
+            let (mut points, mut kinds) = (vec![POINT::default(); n as usize], vec![0u8; n as usize]);
+            GetPath(dc, Some(points.as_mut_ptr()), Some(kinds.as_mut_ptr()), n);
+            SelectObject(dc, old);
+            let _ = DeleteObject(font.into());
+            let _ = DeleteDC(dc);
+            (points, kinds, extent)
+        };
+        let at = |i: usize| v2(points[i].x as f32 / K, points[i].y as f32 / K);
+        let geometry = unsafe {
+            let factory: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
+            let path = factory.CreatePathGeometry()?;
+            let sink = path.Open()?;
+            sink.SetFillMode(D2D1_FILL_MODE_WINDING);
+            let (mut open, mut i) = (false, 0);
+            while i < points.len() {
+                // The lowest bit only says that the figure ends here.
+                match kinds[i] & !1 {
+                    MOVE => {
+                        if open {
+                            sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+                        }
+                        sink.BeginFigure(at(i), D2D1_FIGURE_BEGIN_FILLED);
+                        open = true;
+                    }
+                    BEZIER if i + 2 < points.len() => {
+                        sink.AddBeziers(&[D2D1_BEZIER_SEGMENT { point1: at(i), point2: at(i + 1), point3: at(i + 2) }]);
+                        i += 2;
+                    }
+                    _ => sink.AddLines(&[at(i)]),
+                }
+                i += 1;
+            }
+            if open {
+                sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+            }
+            sink.Close()?;
+            path
+        };
+        let source: IGeometrySource2D = Outline(geometry.cast()?).into();
+        let shape = c.CreateSpriteShapeWithGeometry(&c.CreatePathGeometryWithPath(&CompositionPath::Create(&source)?)?)?;
+        let brush = c.CreateColorBrushWithColor(color(ink))?;
+        shape.SetFillBrush(&brush)?;
+        let visual = c.CreateShapeVisual()?;
+        let (width, height) = (extent.cx as f32 / K, extent.cy as f32 / K);
+        visual.SetSize(v2(width, height))?;
+        visual.Shapes()?.Append(&shape)?;
+        Ok(Self { visual, brush, width, height })
     }
 }

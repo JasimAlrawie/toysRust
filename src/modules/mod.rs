@@ -31,6 +31,8 @@ pub trait Module {
     fn hotkeys(&self) -> Vec<(u8, Hotkey, bool)> {
         vec![]
     }
+    /// Some file under the settings folder changed, perhaps another one this module uses.
+    fn files_changed(&mut self) {}
     fn event(&mut self, ev: &Event);
     /// Whether it needs to see every key press.
     fn watches_keys(&self) -> bool {
@@ -48,9 +50,8 @@ pub struct Info {
     pub signals: &'static [&'static str],
 }
 
-pub const AWAKE: usize = 1;
-
-pub const ALL: [Info; 6] = [
+/// In tray menu order. Add new modules at the end of their group.
+pub const ALL: &[Info] = &[
     Info {
         key: "AlwaysOnTop",
         title: "Always On Top",
@@ -92,6 +93,10 @@ pub const ALL: [Info; 6] = [
         signals: &["MouseCrosshairsTriggerEvent-0d4c7f92-0a5c-4f5c-b64b-8a2a2f7e0b21"],
     },
 ];
+
+pub fn index_of(key: &str) -> usize {
+    ALL.iter().position(|m| m.key == key).unwrap()
+}
 
 const fn keys(win: bool, ctrl: bool, shift: bool, alt: bool, key: u8) -> Hotkey {
     Hotkey { win, ctrl, shift, alt, key }

@@ -77,6 +77,7 @@ impl App {
                 self.given[index] = cfg;
             }
         }
+        self.modules.iter_mut().flatten().for_each(|m| m.files_changed());
         let mut binds = vec![];
         for (module, m) in self.modules.iter().enumerate() {
             let keys = m.iter().flat_map(|m| m.hotkeys()).filter(|(_, k, _)| k.key != 0);
@@ -117,7 +118,7 @@ impl App {
                 item(menu, MENU_MODULE + i, info.title, self.modules[i].is_some());
             }
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
-            if self.modules[modules::AWAKE].is_some() {
+            if self.modules[modules::index_of("Awake")].is_some() {
                 for (i, (m, mins, en, es)) in modules::awake_menu().iter().enumerate() {
                     item(sub, MENU_AWAKE + i, tr(en, es), *m == mode && (*mins == 0 || *mins == minutes));
                 }

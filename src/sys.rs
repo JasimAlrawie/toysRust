@@ -116,7 +116,7 @@ pub fn instance() -> HINSTANCE {
 
 // ---- keyboard hook -------------------------------------------------------
 
-fn is_down(vk: VIRTUAL_KEY) -> bool {
+pub fn is_down(vk: VIRTUAL_KEY) -> bool {
     unsafe { GetAsyncKeyState(vk.0 as i32) < 0 }
 }
 pub fn win_down() -> bool {
@@ -168,6 +168,11 @@ pub fn replay_key(vk: u8) {
     let extended = (VK_LEFT.0..=VK_DOWN.0).contains(&(vk as u16));
     let ki = KEYBDINPUT { wVk: VIRTUAL_KEY(vk as u16), dwFlags: if extended { KEYEVENTF_EXTENDEDKEY } else { Default::default() }, dwExtraInfo: INJECTED_TAG, ..Default::default() };
     unsafe { SendInput(&[INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki } }], size_of::<INPUT>() as i32) };
+}
+
+/// Does nothing, but counts as input: that allows us to change the foreground window.
+pub fn empty_input() {
+    unsafe { SendInput(&[INPUT { r#type: INPUT_MOUSE, ..Default::default() }], size_of::<INPUT>() as i32) };
 }
 
 pub fn install_keyboard_hook() -> Result<HHOOK> {

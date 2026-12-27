@@ -2,6 +2,7 @@
 pub mod color;
 pub mod logic;
 pub mod settings;
+pub mod win;
 pub mod zone_store;
 pub mod zones;
 
