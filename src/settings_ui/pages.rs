@@ -640,4 +640,13 @@ pub const PAGES: &[Page] = &[
         version: "1.0",
         fields: &[field("open", ("Install or uninstall", "Instalar o desinstalar"), Kind::Open(Window::Editor(Editor::CommandNotFound)))],
     },
+    Page {
+        key: "Workspaces",
+        shape: Shape::AllWrapped,
+        version: "0.0.1",
+        fields: &[
+            shortcut("hotkey", win(true, false, false, 0xC0), "Activation shortcut", "Atajo de activación"),
+            field("open", ("Open editor", "Abrir el editor"), Kind::Open(Window::Editor(Editor::Workspaces))),
+        ],
+    },
 ];
