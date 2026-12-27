@@ -184,7 +184,7 @@ impl HostsWindow {
                 let mut x = 80.;
                 if repeated {
                     let color = ui.tone(Tone::Warn);
-                    x = ui.pill(x, y + 37., tr("Duplicate", "Duplicada"), Some(color), false).right() + 8.;
+                    x = ui.pill(x, y + 37., tr("Duplicated", "Duplicada"), Some(color), false).right() + 8.;
                 }
                 ui.say(&e.comment, CAPTION, x, y + 37., buttons - x - 8., ui.th.ink2);
             }

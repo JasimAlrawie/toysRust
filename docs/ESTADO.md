@@ -25,12 +25,18 @@ Referencia: PowerToys, commit `bc4e1883` (26-12-2026).
 | Variables de entorno | Se vuelve a leer al activar la ventana. Las variables existentes se copian a un perfil de una en una. |
 | Registry Preview | Sin colores de sintaxis ni arrastrar archivos; límite de 1 MB (10 MB en el original). No se ofrece como programa predeterminado para `.reg`. |
 | Command Not Found | No busca `pwsh-preview`. |
+| Peek | Sin vista web: el HTML sale como código y los SVG no dibujan su texto. El texto no se puede seleccionar. Faltan SQLite, las carpetas especiales y el gráfico de uso de las unidades. Los PDF no se liberan hasta cerrar la ventana. |
 | Screen Ruler | – |
 | Shortcut Guide | Sin transparencias ni animaciones. Toma las listas de atajos de un PowerToys instalado o de `Assets\ShortcutGuide\Manifests` junto al `.exe`; sin ellas sale vacía. |
 | PowerRename, Image Resizer, File Locksmith, New+ | En Windows 11 sus menús salen en "Mostrar más opciones". Faltan "Cambiar tamaño aquí" al arrastrar, el editor de tamaños y el escalado con IA. New+ muestra 15 plantillas como mucho. |
 | Anfitrión | Ventana de ajustes, panel de la bandeja, página de consumo, inicio con Windows, copia de seguridad, modo administrador y directivas de grupo de los módulos y del inicio. "Ejecutar siempre como administrador" pide permiso en cada arranque. Faltan las actualizaciones y las demás directivas. |
 
 **Comprobado en el escritorio real** (`tests/live.rs`): todos los módulos menos Grab And Move (ignora el ratón simulado, como el original), Light Switch, Advanced Paste y Keyboard Manager. De Text Extractor, Screen Ruler, Crop And Lock, Mouse Jump y Shortcut Guide solo se comprueba que abren y se cierran. También abren y se cierran la ventana de ajustes, todos los editores y las ventanas de Advanced Paste, PowerRename y File Locksmith. Sin probar: pegar de verdad con Advanced Paste, escribir en hosts, el entorno, el Registro o el perfil de PowerShell, `--awake`, el reinicio como administrador, Image Resizer, New+, los menús del Explorador, el panel de la bandeja y el inicio con Windows.
+
+## Idioma y accesibilidad
+
+- **Idioma:** inglés por defecto; en Ajustes generales se elige inglés, español, francés, alemán, italiano, portugués de Brasil, japonés, chino simplificado o el idioma de Windows. La elección se guarda en el `language.json` de PowerToys, así que los dos programas la comparten. Sin ese archivo, ToysRust sale en inglés aunque PowerToys siga el idioma de Windows. Las traducciones que no son el español las hizo una IA y no las ha revisado nadie que hable el idioma. Los nombres de los módulos no se traducen, como en PowerToys.
+- **Accesibilidad:** las ventanas se exponen a UI Automation (lectores de pantalla, control por voz), se manejan con el teclado, siguen el alto contraste, respetan la opción de desactivar animaciones y agrandan el texto con el "Tamaño del texto" de Windows. Los avisos se leen en voz alta al aparecer. Sin probar con Narrador ni NVDA.
 
 ## Pendiente
 
@@ -39,7 +45,6 @@ Comparación con los 36 interruptores de módulos de PowerToys (`EnabledModules.
 | Lo que falta | Líneas | Estado |
 |---|---:|---|
 | Advanced Paste: IA, acciones propias y conversión de audio y vídeo | – | Sin empezar |
-| Peek | 12.900 | En marcha |
 | Vistas previas y miniaturas del Explorador | 8.700 | Mediano; exige una DLL COM |
 | Workspaces | 22.600 | Mediano |
 | Power Display | 24.900 | Mediano; depende del monitor |

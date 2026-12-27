@@ -226,6 +226,7 @@ impl Settings {
     fn general(&mut self, ui: &mut Ui, c: &mut Col) {
         let (x, w) = (c.x, c.w);
         self.title(ui, c, "ToysRust", tr("Small utilities for Windows, compatible with the settings of PowerToys.", "Pequeñas utilidades para Windows, compatibles con los ajustes de PowerToys."));
+        self.language(ui, c);
         if let Some((on, set)) = self.startup {
             let title = tr("Start with Windows", "Iniciar con Windows");
             let desc = tr("Only for your user. PowerToys and ToysRust cannot run together, so turn off its automatic start.", "Solo para tu usuario. PowerToys y ToysRust no pueden funcionar a la vez, así que desactiva su inicio automático.");

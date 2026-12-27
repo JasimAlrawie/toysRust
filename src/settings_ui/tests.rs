@@ -138,6 +138,10 @@ pub(crate) mod capture {
 
     /// Runs the window on its own thread, takes its picture as a BMP and closes it.
     pub fn shot(name: &str, size: (f32, f32), flyout: bool, view: impl FnOnce() -> Box<dyn View> + Send + 'static) {
+        // `TOYSRUST_LANG=de-DE` takes the pictures in that language.
+        if let Ok(tag) = std::env::var("TOYSRUST_LANG") {
+            crate::lang::set(crate::lang::of_tag(&tag));
+        }
         let class: &'static [u16] = sys::wide(&format!("ToysRust.Capture.{name}")).leak();
         let thread = std::thread::spawn(move || unsafe {
             let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);

@@ -109,7 +109,7 @@ impl Resizer {
         let half = (w - 8.) / 2.;
         let fits = [tr("Fill", "Rellenar"), tr("Fit", "Ajustar"), tr("Stretch", "Estirar")];
         let units = [tr("Centimeters", "Centímetros"), tr("Inches", "Pulgadas"), tr("Percent", "Porcentaje"), tr("Pixels", "Píxeles")];
-        ui.label = (tr("Fit", "Ajuste").into(), String::new());
+        ui.label = (tr("Fit mode", "Ajuste").into(), String::new());
         if let Some(i) = ui.dropdown(id_of(21, "fit"), rect(x, y, half, 32.), &fits, Some(c.fit as usize), true) {
             c.fit = [Fit::Fill, Fit::Fit, Fit::Stretch][i];
         }

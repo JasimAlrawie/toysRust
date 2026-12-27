@@ -60,7 +60,9 @@ pub fn of_tag(tag: &str) -> Lang {
 #[cfg(windows)]
 fn windows_tag() -> String {
     let mut buf = [0u16; 85];
-    let n = unsafe { windows::Win32::Globalization::GetUserDefaultLocaleName(&mut buf) } as usize;
+    use windows::Win32::Globalization::{GetUserDefaultUILanguage, LCIDToLocaleName};
+    // The language of Windows' own texts, not the one of dates and numbers.
+    let n = unsafe { LCIDToLocaleName(GetUserDefaultUILanguage() as u32, Some(&mut buf), 0) } as usize;
     String::from_utf16_lossy(&buf[..n.saturating_sub(1)])
 }
 #[cfg(not(windows))]
@@ -111,13 +113,49 @@ pub fn tr(en: &'static str, es: &'static str) -> &'static str {
     }
 }
 
+/// The code without the items marked `#[cfg(test)]`: their texts are samples, not the interface.
+#[cfg(test)]
+fn strip_tests(source: &str) -> String {
+    let mut out = String::new();
+    let mut rest = source;
+    while let Some(at) = rest.find("#[cfg(test)]") {
+        out.push_str(&rest[..at]);
+        let item = &rest[at..];
+        let b = item.as_bytes();
+        // Up to the `;` of `mod x;`, or to the brace that closes the first block.
+        let (mut depth, mut i, mut in_str) = (0i32, 0, false);
+        let end = loop {
+            if i >= b.len() {
+                break b.len();
+            }
+            match b[i] {
+                b'\\' if in_str => i += 1,
+                b'"' => in_str = !in_str,
+                b'{' if !in_str => depth += 1,
+                b'}' if !in_str => {
+                    depth -= 1;
+                    if depth == 0 {
+                        break i + 1;
+                    }
+                }
+                b';' if !in_str && depth == 0 => break i + 1,
+                _ => {}
+            }
+            i += 1;
+        };
+        rest = &item[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
 /// Every pair of texts written in the code, as `tr` receives them: two string literals followed by
 /// a closing parenthesis, in `tr("…", "…")`, `("…", "…")` and the helpers of the settings pages.
 #[cfg(test)]
 pub fn pairs_in(source: &str) -> Vec<(String, String)> {
     #[derive(PartialEq)]
     enum Tok { Str(String), P(char), Other }
-    let source = source.split("#[cfg(test)]").next().unwrap_or(source);
+    let source = &strip_tests(source);
     let c: Vec<char> = source.chars().collect();
     let mut toks = vec![];
     let mut i = 0;
@@ -216,7 +254,7 @@ mod tests {
         let constant = en.len() > 1 && en.chars().all(|c| c.is_ascii_uppercase() || c == '_' || c.is_ascii_digit()) && (en.contains('_') || es.contains(':'));
         // Names of properties, colors of the settings and registry types: one word that is code.
         let camel = en.as_bytes().windows(2).any(|w| w[0].is_ascii_lowercase() && w[1].is_ascii_uppercase());
-        let code = !en.contains(' ') && (en.contains(['_', ':', '<', '.']) || camel || (en.contains('-') && !en.chars().any(|c| c.is_ascii_uppercase())));
+        let code = !en.contains(' ') && (en.starts_with('=') || en.contains(['_', ':', '<', '.']) || camel || (en.contains('-') && !en.chars().any(|c| c.is_ascii_uppercase())));
         en.chars().any(char::is_alphabetic) && !constant && !code && !en.starts_with("HKEY_")
     }
 
@@ -228,8 +266,17 @@ mod tests {
                     walk(&p, out);
                 } else if p.extension().is_some_and(|x| x == "rs") && p.file_name().is_some_and(|n| n != "tests.rs" && n != "lang.rs") {
                     for (en, es) in pairs_in(&std::fs::read_to_string(&p).unwrap()) {
-                        if is_text(&en, &es) {
-                            out.insert(en, es);
+                        // Arguments of `only_word`: a property's value and the word it must have.
+                        if [("Bezelled", "Custom"), ("Off", "FixedHours"), ("Off", "SunsetToSunrise")].contains(&(en.as_str(), es.as_str())) {
+                            continue;
+                        }
+                        // Words that only change gender in Spanish.
+                        if ["Active", "All", "Custom", "Default", "JPEG quality", "Ctrl", "Shift", "None"].contains(&en.as_str()) && out.contains_key(&en) {
+                            continue;
+                        }
+                        if is_text(&en, &es) && let Some(old) = out.insert(en.clone(), es.clone()) && old != es {
+                            // One English text has one translation in each table.
+                            out.insert(format!("\0two meanings: {en:?} = {old:?} or {es:?}"), String::new());
                         }
                     }
                 }
@@ -237,6 +284,8 @@ mod tests {
         }
         let mut out = BTreeMap::new();
         walk(Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src")), &mut out);
+        let two: Vec<_> = out.keys().filter(|k| k.starts_with('\0')).collect();
+        assert!(two.is_empty(), "give one of them other words: {two:#?}");
         out
     }
 

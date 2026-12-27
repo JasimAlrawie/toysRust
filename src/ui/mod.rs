@@ -79,6 +79,8 @@ pub enum Role {
     Edit(String),
     Slider { value: f64, min: f64, max: f64, step: f64 },
     Text,
+    /// A message that appears, such as the result of an action: read out when it shows up.
+    Alert,
     Heading,
     /// Covers what is below a popup.
     Barrier,

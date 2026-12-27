@@ -69,6 +69,18 @@ pub(super) fn update(hwnd: HWND, ui: &Ui) {
     if changed {
         raise(ROOT, UIA_LayoutInvalidatedEventId);
     }
+    // Messages that just appeared are read out, but not everything on screen when a reader connects.
+    if !old.nodes.is_empty() {
+        let new: Vec<String> = SNAPSHOT.with_borrow(|s| s.nodes.iter().filter(|n| n.role == Role::Alert && !old.nodes.iter().any(|o| o.id == n.id)).map(|n| n.name.clone()).collect());
+        type Notify = unsafe extern "system" fn(*mut std::ffi::c_void, NotificationKind, NotificationProcessing, *mut std::ffi::c_void, *mut std::ffi::c_void) -> HRESULT;
+        if let (false, Ok(f)) = (new.is_empty(), import::<Notify>(w!("uiautomationcore.dll"), s!("UiaRaiseNotificationEvent"))) {
+            let p: IRawElementProviderSimple = Provider { id: ROOT }.into();
+            for text in new {
+                let (text, activity) = (BSTR::from(text), BSTR::from("ToysRust"));
+                let _ = unsafe { f(p.as_raw(), NotificationKind_ActionCompleted, NotificationProcessing_ImportantMostRecent, text.as_ptr() as *mut _, activity.as_ptr() as *mut _) };
+            }
+        }
+    }
     if focused {
         raise(ui.focus, UIA_AutomationFocusChangedEventId);
     } else if state && ui.focus != 0 {

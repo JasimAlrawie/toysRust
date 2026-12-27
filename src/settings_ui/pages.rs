@@ -325,7 +325,7 @@ pub const PAGES: &[Page] = &[
             switch("fancyzones_windowSwitching", true, "Switch between windows of a zone", "Cambiar entre las ventanas de una zona"),
             only(shortcut("fancyzones_nextTab_hotkey", win(false, false, false, 0x22), "Next window", "Ventana siguiente"), "fancyzones_windowSwitching", 1, 1),
             only(shortcut("fancyzones_prevTab_hotkey", win(false, false, false, 0x21), "Previous window", "Ventana anterior"), "fancyzones_windowSwitching", 1, 1),
-            heading("Windows", "Ventanas"),
+            heading("Window behavior", "Ventanas"),
             switch("fancyzones_displayOrWorkAreaChange_moveWindows", true, "Keep windows in their zones when the screens change", "Mantener las ventanas en su zona si cambian las pantallas"),
             switch("fancyzones_zoneSetChange_moveWindows", false, "Move windows when the layout changes", "Mover las ventanas al cambiar el diseño"),
             switch("fancyzones_appLastZone_moveWindows", false, "Open windows in their last zone", "Abrir las ventanas en su última zona"),

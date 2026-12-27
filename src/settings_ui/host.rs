@@ -145,3 +145,32 @@ impl Settings {
         }
     }
 }
+
+impl Settings {
+    /// The language of every window, shared with PowerToys through its `language.json`.
+    pub(super) fn language(&mut self, ui: &mut Ui, c: &mut Col) {
+        use crate::lang::{self, LANGS};
+        let (x, w) = (c.x, c.w);
+        let root = self.data.store.root.clone();
+        let mut names = vec![tr("Windows language", "Idioma de Windows")];
+        names.extend(LANGS.iter().map(|l| l.2));
+        let chosen = match lang::saved(&root) {
+            None => 1,
+            Some(t) if t.is_empty() => 0,
+            Some(t) => 1 + lang::of_tag(&t) as usize,
+        };
+        let row = Row { icon: Some('\u{F2B7}'), title: tr("Language", "Idioma"), desc: tr("Of all the windows of ToysRust. PowerToys uses the same choice.", "De todas las ventanas de ToysRust. PowerToys usa la misma elección."), control: ui.dropdown_width(&names), enabled: true };
+        let r = rect(x, c.y, w, ui.row_height(w, &row, 52.));
+        ui.card(r);
+        let at = ui.row(r, &row);
+        c.y += r.h + 4.;
+        if let Some(n) = ui.dropdown(id_of(2, "language"), at, &names, Some(chosen), true) {
+            let tag = if n == 0 { "" } else { LANGS[n - 1].1 };
+            let saved = lang::save(&root, tag);
+            if saved.is_ok() {
+                lang::set(lang::of_tag(tag));
+            }
+            self.data.done(saved);
+        }
+    }
+}

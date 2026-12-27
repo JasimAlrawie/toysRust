@@ -117,9 +117,27 @@ impl Style {
     pub const fn wrap(self, wrap: Wrap) -> Self {
         Self { wrap, ..self }
     }
-    pub fn line(&self) -> f32 {
-        if self.font == Font::Icon { self.size } else { (self.size * 1.4).round() }
+    /// The size it is drawn at: text grows with Windows' "Text size", icons do not.
+    pub fn px(&self) -> f32 {
+        if self.font == Font::Icon { self.size } else { self.size * text_scale() }
     }
+    pub fn line(&self) -> f32 {
+        if self.font == Font::Icon { self.size } else { (self.px() * 1.4).round() }
+    }
+}
+
+/// Windows' "Text size" (Accessibility > Text size), from 1 to 2.25. `TOYSRUST_TEXT_SCALE` overrides it, for tests.
+pub fn text_scale() -> f32 {
+    static SCALE: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *SCALE.get_or_init(|| {
+        if let Some(s) = std::env::var("TOYSRUST_TEXT_SCALE").ok().and_then(|s| s.parse::<f32>().ok()) {
+            return s.clamp(1., 2.25);
+        }
+        use windows::Win32::System::Registry::*;
+        let (mut v, mut n) = (100u32, 4u32);
+        let _ = unsafe { RegGetValueW(HKEY_CURRENT_USER, w!("Software\\Microsoft\\Accessibility"), w!("TextScaleFactor"), RRF_RT_REG_DWORD, None, Some(&mut v as *mut _ as *mut _), Some(&mut n)) };
+        (v as f32 / 100.).clamp(1., 2.25)
+    })
 }
 
 pub struct Layout {
@@ -190,7 +208,7 @@ impl TextEngine {
             return Ok(f.clone());
         }
         let f = unsafe {
-            let f = self.dwrite.CreateTextFormat(&self.fonts[st.font as usize], None, DWRITE_FONT_WEIGHT(st.weight), DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, st.size, w!(""))?;
+            let f = self.dwrite.CreateTextFormat(&self.fonts[st.font as usize], None, DWRITE_FONT_WEIGHT(st.weight), DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, st.px(), w!(""))?;
             f.SetWordWrapping(match st.wrap {
                 Wrap::Words => DWRITE_WORD_WRAPPING_WRAP,
                 Wrap::Anywhere => DWRITE_WORD_WRAPPING_EMERGENCY_BREAK,
@@ -198,7 +216,7 @@ impl TextEngine {
             })?;
             if st.font != Font::Icon {
                 // Puts the middle of the capitals in the middle of the line.
-                f.SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, st.line(), st.line() / 2. + st.size * 0.35)?;
+                f.SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, st.line(), st.line() / 2. + st.px() * 0.35)?;
             }
             if st.wrap == Wrap::Ellipsis {
                 let sign = self.dwrite.CreateEllipsisTrimmingSign(&f)?;

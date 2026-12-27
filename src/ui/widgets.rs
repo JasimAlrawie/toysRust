@@ -789,7 +789,7 @@ impl Ui {
         };
         self.icon(glyph, 16., x + 27., r.y + 11. + BODY.line() / 2., c);
         self.paragraph(text, BODY, x + 48., y + 11., w - 60., self.th.ink);
-        self.node(id_of(self.id("info"), text), r, Role::Text, text, true, 0);
+        self.node(id_of(self.id("info"), text), r, Role::Alert, text, true, 0);
         r.h
     }
     pub fn tone(&self, t: Tone) -> Argb {

@@ -790,10 +790,10 @@ fn other_modules() {
     std::fs::write(&sample, "x").unwrap();
     let keys = dir.join("sample.reg");
     std::fs::write(&keys, "Windows Registry Editor Version 5.00\r\n\r\n[HKEY_CURRENT_USER\\Software\\Sample]\r\n\"Name\"=\"value\"\r\n").unwrap();
-    for flag in ["--zones", "--keyboard-editor", "--color-editor", "--rename", "--locksmith", "--registry", "--cmd-not-found", "--hosts", "--environment", "--advanced-paste"] {
+    for flag in ["--zones", "--keyboard-editor", "--color-editor", "--rename", "--locksmith", "--registry", "--cmd-not-found", "--hosts", "--environment", "--advanced-paste", "--peek"] {
         let mut c = Command::new(env!("CARGO_BIN_EXE_toysrust"));
         c.arg("--settings-dir").arg(&dir).arg(flag);
-        if ["--rename", "--locksmith"].contains(&flag) {
+        if ["--rename", "--locksmith", "--peek"].contains(&flag) {
             c.arg(&sample);
         } else if flag == "--registry" {
             c.arg(&keys);

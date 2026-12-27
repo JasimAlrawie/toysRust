@@ -27,7 +27,7 @@ fn key_cap(vk: u8) -> Cap {
         VK_HOME => tr("Home", "Inicio"),
         VK_END => tr("End", "Fin"),
         VK_INSERT => "Insert",
-        VK_DELETE => tr("Delete", "Supr"),
+        VK_DELETE => tr("Del", "Supr"),
         _ => "",
     };
     if !name.is_empty() {
