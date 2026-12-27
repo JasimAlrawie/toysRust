@@ -28,7 +28,10 @@ fn pump(ms: u64) {
     let mut msg = MSG::default();
     while Instant::now() < end {
         while unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE) }.as_bool() {
-            unsafe { DispatchMessageW(&msg) };
+            unsafe {
+                let _ = TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
         }
         std::thread::sleep(Duration::from_millis(5));
     }
@@ -131,7 +134,7 @@ fn shot(r: RECT, name: &str) -> impl Fn(i32, i32) -> u32 {
     for v in [54 + w * h * 4, 0, 54, 40, w, -h, 1 | 32 << 16, 0, 0, 0, 0, 0, 0] {
         out.extend(v.to_le_bytes());
     }
-    px.iter().for_each(|p| out.extend(p.to_le_bytes()));
+    px.iter().for_each(|p| out.extend((p | 0xFF00_0000).to_le_bytes()));
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target").join("live");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join(format!("{name}.bmp")), out).unwrap();
@@ -561,4 +564,237 @@ fn fancy_zones() {
     std::fs::remove_dir_all(&dir).unwrap();
     std::fs::remove_dir_all(dir.with_extension("log.d")).unwrap();
     assert!(log.is_empty(), "errors in the log:\n{log}");
+}
+
+/// Titled or not, every visible window of the program.
+fn visible(pid: u32) -> Vec<(HWND, String)> {
+    unsafe extern "system" fn each(h: HWND, l: LPARAM) -> BOOL {
+        let v = unsafe { &mut *(l.0 as *mut (u32, Vec<(HWND, String)>)) };
+        let (mut pid, mut class) = (0, [0u16; 64]);
+        unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+        let n = unsafe { GetClassNameW(h, &mut class) } as usize;
+        let r = rect(h);
+        if pid == v.0 && unsafe { IsWindowVisible(h) }.as_bool() && r.right > r.left {
+            v.1.push((h, String::from_utf16_lossy(&class[..n])));
+        }
+        BOOL(1)
+    }
+    let mut v = (pid, vec![]);
+    unsafe { EnumWindows(Some(each), LPARAM(&mut v as *mut _ as isize)).unwrap() };
+    v.1
+}
+fn soon(mut f: impl FnMut() -> bool) -> bool {
+    let end = Instant::now() + Duration::from_secs(3);
+    while Instant::now() < end {
+        if f() {
+            return true;
+        }
+        pump(20);
+    }
+    false
+}
+fn button(flags: MOUSE_EVENT_FLAGS) {
+    let mi = MOUSEINPUT { dwFlags: flags, ..Default::default() };
+    unsafe { SendInput(&[INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi } }], size_of::<INPUT>() as i32) };
+}
+fn cursor() -> POINT {
+    let mut p = POINT::default();
+    unsafe { GetCursorPos(&mut p).unwrap() };
+    p
+}
+fn text(h: HWND) -> String {
+    let mut buf = [0u16; 200];
+    let n = unsafe { SendMessageW(h, WM_GETTEXT, Some(WPARAM(200)), Some(LPARAM(buf.as_mut_ptr() as isize))) }.0 as usize;
+    String::from_utf16_lossy(&buf[..n])
+}
+
+/// One pass over each of the other utilities, with one of them enabled at a time. Reports every failure at the end.
+/// Left out: Light Switch (changes the theme), Advanced Paste (empties the clipboard) and Grab And Move (ignores
+/// simulated input, as in PowerToys).
+#[test]
+#[ignore = "uses the real desktop"]
+fn other_modules() {
+    let _desktop = DESKTOP.lock();
+    let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+    let dir = std::env::temp_dir().join(format!("toysrust-live-others-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let all = ["AlwaysOnTop", "Awake", "ColorPicker", "FancyZones", "FindMyMouse", "MouseHighlighter", "MousePointerCrosshairs", "CursorWrap", "MouseButtonLock", "AutoHideCursor", "AltWindowCycle",
+        "MouseJump", "TextExtractor", "CropAndLock", "QuickAccent", "Measure Tool", "Shortcut Guide"];
+    let enable = |m: &str| {
+        let on: serde_json::Map<String, Value> = all.iter().map(|k| (k.to_string(), json!(*k == m))).collect();
+        std::fs::write(dir.join("settings.json"), json!({"enabled": on}).to_string()).unwrap();
+        pump(600);
+    };
+    wait_for_idle();
+    let user_window = unsafe { GetForegroundWindow() };
+    let old = cursor();
+    enable("");
+    let p = Program { child: Command::new(env!("CARGO_BIN_EXE_toysrust")).arg("--settings-dir").arg(&dir).spawn().unwrap(), dir: dir.clone() };
+    let pid = p.child.id();
+    pump(1000);
+    let mut failed = vec![];
+    let mut check = |what: &str, ok: bool| {
+        println!("{} {what}", if ok { "ok    " } else { "FAILED" });
+        if !ok {
+            failed.push(what.to_string());
+        }
+    };
+    let w = window();
+    let (mx, my) = {
+        let r = rect(w);
+        ((r.left + r.right) / 2, (r.top + r.bottom) / 2)
+    };
+    let shown = || visible(pid).iter().filter(|(_, c)| c.starts_with("ToysRust.") && c != "ToysRust.Host").count();
+    let photo = |name: &str| {
+        if let Some((h, _)) = visible(pid).first() {
+            let r = rect(*h);
+            let _ = shot(r, name);
+        }
+    };
+
+    enable("CursorWrap");
+    signal("CursorWrapTriggerEvent-1f8452b5-4e6e-45b3-8b09-13f14a5900c9");
+    pump(100);
+    let m = |i| unsafe { GetSystemMetrics(i) };
+    let (left, width) = (m(SM_XVIRTUALSCREEN), m(SM_CXVIRTUALSCREEN));
+    let row = cursor().y;
+    move_mouse(left + 40, row);
+    pump(50);
+    let was_on = cursor().x;
+    for _ in 0..12 {
+        let mi = MOUSEINPUT { dx: -40, dwFlags: MOUSEEVENTF_MOVE, ..Default::default() };
+        unsafe { SendInput(&[INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi } }], size_of::<INPUT>() as i32) };
+        pump(20);
+    }
+    println!("       cursor wrap: {was_on} -> {} of {width}", cursor().x);
+    check("Cursor Wrap jumps to the other side", cursor().x > left + width / 2);
+
+    enable("MouseButtonLock");
+    focus(w);
+    move_mouse(mx, my);
+    pump(100);
+    button(MOUSEEVENTF_RIGHTDOWN);
+    pump(1500);
+    button(MOUSEEVENTF_RIGHTUP);
+    pump(100);
+    let held = unsafe { GetAsyncKeyState(VK_RBUTTON.0 as i32) } < 0;
+    button(MOUSEEVENTF_RIGHTDOWN);
+    pump(50);
+    button(MOUSEEVENTF_RIGHTUP);
+    pump(200);
+    check("Mouse Button Lock keeps the button down", held);
+    check("Mouse Button Lock lets it go", unsafe { GetAsyncKeyState(VK_RBUTTON.0 as i32) } >= 0);
+    key(VK_ESCAPE);
+
+    enable("AutoHideCursor");
+    focus(w);
+    move_mouse(mx, my);
+    pump(100);
+    let hidden = || {
+        let mut c = CURSORINFO { cbSize: size_of::<CURSORINFO>() as u32, ..Default::default() };
+        unsafe { GetCursorInfo(&mut c).unwrap() };
+        // The program swaps the system cursors for empty ones, or the system hides it.
+        let mut i = ICONINFO::default();
+        c.flags != CURSOR_SHOWING || unsafe { GetIconInfo(c.hCursor.into(), &mut i) }.is_ok_and(|_| i.hbmColor.is_invalid() && {
+            let mut b = BITMAP::default();
+            unsafe { GetObjectW(i.hbmMask.into(), size_of::<BITMAP>() as i32, Some(&mut b as *mut _ as *mut _)) };
+            let mut bits = vec![0u8; (b.bmWidthBytes * b.bmHeight) as usize];
+            unsafe { GetBitmapBits(i.hbmMask, bits.len() as i32, bits.as_mut_ptr() as *mut _) };
+            let (and, xor) = bits.split_at(bits.len() / 2);
+            and.iter().all(|b| *b == 0xFF) && xor.iter().all(|b| *b == 0)
+        })
+    };
+    check("Auto Hide Cursor: visible before", !hidden());
+    key(VK_A);
+    check("Auto Hide Cursor hides it while typing", soon(hidden));
+    for i in 1..=6 {
+        move_mouse(mx + 10 * i, my + 10 * i);
+        pump(20);
+    }
+    check("Auto Hide Cursor shows it again", soon(|| !hidden()));
+
+    enable("AltWindowCycle");
+    let second = window();
+    focus(second);
+    pump(200);
+    {
+        let _alt = Held::new(VK_MENU);
+        pump(50);
+        key(VK_OEM_3);
+        pump(400);
+        photo("alt-window-cycle");
+    }
+    check("Alt Window Cycle goes to the other window", soon(|| unsafe { GetForegroundWindow() } == w));
+    unsafe { DestroyWindow(second).unwrap() };
+
+    enable("QuickAccent");
+    let edit = unsafe { CreateWindowExW(WS_EX_LEFT, w!("EDIT"), w!(""), WS_CHILD | WS_VISIBLE, 20, 20, 300, 30, Some(w), None, None, None).unwrap() };
+    focus(w);
+    unsafe { SetFocus(Some(edit)).unwrap() };
+    pump(200);
+    {
+        let _e = Held::new(VK_E);
+        pump(60);
+        key(VK_SPACE);
+        check("Quick Accent shows its bar", soon(|| shown() > 0));
+        pump(300);
+        photo("quick-accent");
+    }
+    pump(400);
+    println!("       quick accent wrote {:?}", text(edit));
+    check("Quick Accent writes one accented letter", text(edit).chars().count() == 1 && text(edit) != "e");
+    unsafe { DestroyWindow(edit).unwrap() };
+
+    let mut opens = |module: &str, event: &str, name: &str| {
+        enable(module);
+        focus(w);
+        pump(100);
+        signal(event);
+        let open = soon(|| shown() > 0);
+        check(&format!("{module} opens"), open);
+        pump(700);
+        // These show the whole desktop of the user.
+        if !["TextExtractor", "MouseJump"].contains(&module) {
+            photo(name);
+        }
+        key(VK_ESCAPE);
+        pump(200);
+        if shown() > 0 {
+            key(VK_ESCAPE);
+        }
+        check(&format!("{module} closes with Esc"), soon(|| shown() == 0));
+    };
+    move_mouse(mx, my);
+    opens("MouseJump", "MouseJumpEvent-aa0be051-3396-4976-b7ba-1a9cc7d236a5", "mouse-jump");
+    opens("TextExtractor", "PowerOCREvent-dc864e06-e1af-4ecc-9078-f98bee745e3a", "text-extractor");
+    opens("Shortcut Guide", "ShortcutGuide-TriggerEvent-d4275ad3-2531-4d19-9252-c0becbd9b496", "shortcut-guide");
+    opens("Measure Tool", "MeasureToolEvent-3d46745f-09b3-4671-a577-236be7abd199", "screen-ruler");
+    opens("CropAndLock", "PowerToysCropAndLockThumbnailEvent-1637be50-da72-46b2-9220-b32b206b2434", "crop-and-lock");
+
+    p.report("after all");
+    // The settings window, in its own process.
+    enable("");
+    let mut ui = Command::new(env!("CARGO_BIN_EXE_toysrust")).arg("--settings").arg("--settings-dir").arg(&dir).spawn().unwrap();
+    let find = || visible(ui.id()).into_iter().find(|(_, c)| c == "ToysRust.Settings-private");
+    check("settings window opens", soon(|| find().is_some()));
+    pump(800);
+    if let Some((h, _)) = find() {
+        let _ = shot(rect(h), "settings-window");
+        unsafe { PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0)).unwrap() };
+    }
+    check("settings window closes", soon(|| ui.try_wait().unwrap().is_some_and(|s| s.success())));
+    let _ = ui.kill();
+
+    focus(user_window);
+    unsafe {
+        let _ = DestroyWindow(w);
+        let _ = SetCursorPos(old.x, old.y);
+    }
+    drop(p);
+    let log = std::fs::read_to_string(dir.with_extension("log.d").join("toysrust.log")).unwrap_or_default();
+    check(&format!("no errors logged {log}"), log.is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(dir.with_extension("log.d"));
+    assert!(failed.is_empty(), "{failed:#?}");
 }

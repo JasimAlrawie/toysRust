@@ -24,19 +24,34 @@ Referencia: PowerToys, commit `bc4e1883` (26-12-2026).
 | Screen Ruler | – |
 | Shortcut Guide | Sin transparencias ni animaciones. Toma las listas de atajos de un PowerToys instalado o de `Assets\ShortcutGuide\Manifests` junto al `.exe`; sin ellas sale vacía. |
 | PowerRename, Image Resizer, File Locksmith | Solo los motores, con pruebas: faltan las ventanas y el menú del Explorador, así que aún no se pueden usar. |
-| Anfitrión | Ventana de ajustes, panel de la bandeja, página de consumo e inicio con Windows. Faltan las directivas de grupo, las actualizaciones y el icono y manifiesto del `.exe`. |
+| Anfitrión | Ventana de ajustes, panel de la bandeja, página de consumo e inicio con Windows. Faltan las directivas de grupo y las actualizaciones. |
 
-**Comprobado en el escritorio real** (`tests/live.rs`): Always On Top, Awake, Color Picker (menos copiar el color), FancyZones, Find My Mouse y el cierre del programa. Los módulos añadidos después (de Cursor Wrap a Shortcut Guide), la ventana de ajustes, el panel y el inicio con Windows solo tienen pruebas automáticas y capturas: falta usarlos a mano.
+**Comprobado en el escritorio real** (`tests/live.rs`): todos los módulos menos Grab And Move (ignora el ratón simulado, como el original), Light Switch, Advanced Paste y Keyboard Manager. De Text Extractor, Screen Ruler, Crop And Lock, Mouse Jump y Shortcut Guide solo se comprueba que abren y se cierran. También abre y se cierra la ventana de ajustes; el panel de la bandeja y el inicio con Windows, no.
 
 ## Pendiente
 
-Orden propuesto, por uso y por ahorro:
+Comparación con los 36 interruptores de módulos de PowerToys (`EnabledModules.cs`), sus archivos de ajustes y `src/modules`, a 27-12-2026. Tamaño: líneas del original sin pruebas.
 
-1. Probar a mano los módulos nuevos y la ventana de ajustes.
-2. Ventanas de PowerRename, Image Resizer y File Locksmith, y su entrada en el menú del Explorador.
-3. Editor gráfico de FancyZones y editor de Keyboard Manager.
-4. Peek, New+, vistas previas del Explorador, Power Display.
-5. PowerToys Run y Command Palette (unas 250.000 líneas en el original), el resto de Advanced Paste, Workspaces, ZoomIt, Mouse Without Borders, editores de hosts, registro y variables de entorno, Command Not Found.
+| Lo que falta | Líneas | Estado |
+|---|---:|---|
+| Ventanas y menú del Explorador de PowerRename, Image Resizer y File Locksmith | – | En marcha (motores hechos) |
+| New+ | 4.000 | En marcha |
+| Editor de FancyZones, rotación entre monitores | – | En marcha |
+| Editores de Keyboard Manager y de Color Picker | – | En marcha |
+| Command Not Found | 300 | Pequeño; es un módulo de PowerShell |
+| Hosts | 3.900 | Pequeño: una ventana |
+| Variables de entorno | 5.100 | Pequeño: una ventana |
+| Registry Preview | 8.300 | Mediano: una ventana |
+| Resto de Advanced Paste (Markdown, JSON, archivos, OCR; IA aparte) | 14.000 | Mediano |
+| Peek | 12.900 | Mediano; el original usa WebView2 |
+| Vistas previas y miniaturas del Explorador | 8.700 | Mediano; exige una DLL COM |
+| Workspaces | 22.600 | Mediano |
+| Power Display | 24.900 | Mediano; depende del monitor |
+| Mouse Without Borders | 32.100 | Grande; hacen falta dos equipos para probarlo |
+| PowerToys Run | 48.100 | Grande |
+| ZoomIt | 75.800 | Grande |
+| Command Palette | 208.600 | El mayor; con extensiones de terceros |
+| Anfitrión: directivas de grupo, actualizaciones, copia de seguridad de ajustes, instalador, ejecutar como administrador | – | Sin empezar |
 
 ## Mejoras que pide la comunidad
 
