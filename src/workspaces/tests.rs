@@ -402,6 +402,8 @@ mod windows_side {
 
     #[test]
     fn the_editor_captures_edits_and_deletes() {
+        // Shortcuts are made through COM, which the application has started by then.
+        let _ = unsafe { windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED) };
         let root = temp("editor");
         let host = Host { capture: fake_capture, spawn: |_| None };
         let mut view = Editor::new(&root, true, host, 0);

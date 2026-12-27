@@ -660,11 +660,18 @@ impl Editor {
         }
         ui.icon('\u{E737}', 16., left + 8., cy, ui.th.accent);
         let search = matches!(self.page, Page::List);
-        // Clear of the title on the left and the buttons on the right.
-        let box_w = (w - 2. * 150.).min(360.);
-        let room = if search { (w - box_w) / 2. } else { w - 150. };
-        ui.say(title, STRONG, left + 26., cy, room - left - 30., ui.th.ink);
+        let title_at = left + 26.;
+        let after = title_at + ui.measure(title, STRONG) + 12.;
+        // The box is in the middle if the title leaves room; a window too narrow for both keeps the box.
+        let end = w - 146.;
+        let fits = !search || end - after >= 120.;
+        if fits {
+            ui.say(title, STRONG, title_at, cy, after - title_at, ui.th.ink);
+        }
         if search {
+            let from = if fits { after } else { title_at };
+            let box_w = (end - from).min(360.);
+            let at = ((w - box_w) / 2.).clamp(from, end - box_w);
             let name = tr("Search for Workspaces or apps", "Buscar espacios de trabajo o aplicaciones");
             let id = id_of(1, "search");
             if ui.shortcut(windows::Win32::UI::Input::KeyboardAndMouse::VK_F, true) {
@@ -672,7 +679,7 @@ impl Editor {
             }
             ui.label = (name.into(), String::new());
             let opts = BoxOpts { placeholder: name, icon: Some('\u{E721}'), ..Default::default() };
-            if let Typed::Changed(s) | Typed::Done(s) = ui.text_box(id, rect((w - box_w) / 2., cy - ROW / 2., box_w, ROW), &self.search, opts) {
+            if let Typed::Changed(s) | Typed::Done(s) = ui.text_box(id, rect(at, cy - ROW / 2., box_w, ROW), &self.search, opts) {
                 self.search = s;
             }
             ui.label = Default::default();
