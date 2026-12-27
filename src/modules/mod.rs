@@ -8,6 +8,7 @@ mod color_picker;
 mod crosshairs;
 mod cursor_wrap;
 mod find_my_mouse;
+mod hide_cursor;
 mod highlighter;
 
 /// What a module gets at creation. Timer ids and hook bits are derived from `index`.
@@ -102,6 +103,7 @@ pub const ALL: &[Info] = &[
         signals: &["CursorWrapTriggerEvent-1f8452b5-4e6e-45b3-8b09-13f14a5900c9"],
     },
     Info { key: "MouseButtonLock", title: "Mouse Button Lock", default_on: false, create: |cx| Box::new(button_lock::ButtonLock::new(cx)), signals: &[] },
+    Info { key: "AutoHideCursor", title: "Auto Hide Cursor", default_on: false, create: |cx| Box::new(hide_cursor::HideCursor::new(cx)), signals: &[] },
 ];
 
 pub fn index_of(key: &str) -> usize {
