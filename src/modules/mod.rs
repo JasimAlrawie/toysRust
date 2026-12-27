@@ -4,6 +4,7 @@ use std::rc::Rc;
 pub mod advanced_paste;
 mod always_on_top;
 mod awake;
+pub mod awake_cli;
 mod button_lock;
 mod color_picker;
 mod color_picker_editor;

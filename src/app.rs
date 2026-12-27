@@ -321,6 +321,7 @@ pub fn run() {
     let (mut private, mut window, mut host) = (None, None, HWND::default());
     let (mut tool, mut paths) = (None, vec![]);
     let (mut replaced, mut restarted) = (None, false);
+    let mut awake: Option<Vec<String>> = None;
     let usage = "toysrust [--settings] [--settings-dir DIR]";
     while let Some(a) = args.next() {
         match a.to_str() {
@@ -333,6 +334,8 @@ pub fn run() {
             Some("--host") if let Some(h) = args.next().and_then(|a| a.to_str()?.parse::<usize>().ok()) => host = HWND(h as *mut _),
             Some("--settings-dir") if let Some(dir) = args.next() => private = Some(PathBuf::from(dir)),
             Some("--restartedElevated") => restarted = true,
+            // Everything after it is Awake's.
+            Some("--awake") => awake = Some(args.by_ref().map(|a| a.to_string_lossy().into_owned()).collect()),
             Some("--replace") if let Some(h) = args.next().and_then(|a| a.to_str()?.parse::<usize>().ok()) => replaced = Some(HWND(h as *mut _)),
             Some(flag) if let Some(t) = Tool::from_flag(flag) => tool = Some(t),
             _ if tool.is_some() => paths.push(file_windows::fix_path(a)),
@@ -344,14 +347,16 @@ pub fn run() {
     let _ = std::fs::create_dir_all(&log_dir);
     let log = log_dir.join("toysrust.log");
     // A window adds to the log of the resident process.
-    if window.is_none() && tool.is_none() {
+    if window.is_none() && tool.is_none() && awake.is_none() {
         let _ = std::fs::remove_file(&log);
     }
     let _ = LOG.set(log);
 
     let is_private = private.is_some();
     let root = private.unwrap_or_else(|| local.join("Microsoft").join("PowerToys"));
-    let result = if let Some(tool) = tool {
+    let result = if let Some(args) = awake {
+        prepare().and_then(|_| modules::awake_cli::run(&args, root, is_private))
+    } else if let Some(tool) = tool {
         prepare().and_then(|_| file_windows::run(tool, paths, root, is_private, load_icon(icon_size())?))
     } else if let Some(which) = window {
         prepare().and_then(|_| settings_ui::run(which, root, is_private, load_icon(icon_size())?, host))
