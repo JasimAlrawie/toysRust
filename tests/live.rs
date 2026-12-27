@@ -350,7 +350,16 @@ fn whole_program() {
     signal(PIN);
     until("pinned again", || ex(w, WS_EX_TOPMOST));
     p.report("before exit");
-    let host = unsafe { FindWindowW(w!("ToysRust.Host"), None) }.unwrap();
+    // The one of this process: another test may have left one closing.
+    let mut host = HWND::default();
+    while let Ok(h) = unsafe { FindWindowExW(None, Some(host), w!("ToysRust.Host"), None) } {
+        host = h;
+        let mut owner = 0;
+        unsafe { GetWindowThreadProcessId(h, Some(&mut owner)) };
+        if owner == pid {
+            break;
+        }
+    }
     unsafe { PostMessageW(Some(host), WM_CLOSE, WPARAM(0), LPARAM(0)).unwrap() };
     let mut p = p;
     until("clean exit", || p.child.try_wait().unwrap().is_some_and(|s| s.success()));
@@ -447,6 +456,8 @@ fn fancy_zones() {
     let marks = || unsafe { GetPropW(w, w!("FancyZones_zones-private")) }.0 as usize;
     let shown = || overlays(pid).len() == 1;
 
+    // A dragged window is always in front; the zones go right behind it.
+    focus(w);
     // Drag to the third column.
     to(50, 90);
     pump(100);
