@@ -6,6 +6,7 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="shortcuts/**" />
     <Compile Include="../PowerToys/src/common/ManagedCommon/ColorFormatHelper.cs" />
   </ItemGroup>
 </Project>

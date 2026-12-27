@@ -3,6 +3,7 @@ pub mod color;
 pub mod logic;
 pub mod measure;
 pub mod settings;
+pub mod shortcuts;
 pub mod win;
 pub mod zone_store;
 pub mod zones;
