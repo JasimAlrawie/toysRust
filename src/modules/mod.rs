@@ -10,6 +10,7 @@ mod cursor_wrap;
 mod find_my_mouse;
 mod hide_cursor;
 mod highlighter;
+mod window_cycle;
 
 /// What a module gets at creation. Timer ids and hook bits are derived from `index`.
 #[derive(Clone)]
@@ -104,6 +105,7 @@ pub const ALL: &[Info] = &[
     },
     Info { key: "MouseButtonLock", title: "Mouse Button Lock", default_on: false, create: |cx| Box::new(button_lock::ButtonLock::new(cx)), signals: &[] },
     Info { key: "AutoHideCursor", title: "Auto Hide Cursor", default_on: false, create: |cx| Box::new(hide_cursor::HideCursor::new(cx)), signals: &[] },
+    Info { key: "AltWindowCycle", title: "Alt Window Cycle", default_on: false, create: |cx| Box::new(window_cycle::WindowCycle::new(cx)), signals: &[] },
 ];
 
 pub fn index_of(key: &str) -> usize {

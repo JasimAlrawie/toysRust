@@ -56,6 +56,8 @@ thread_local! {
     static DRAG_KEYS: Cell<bool> = const { Cell::new(false) };
     /// The wheel is being used by a module, so it must not scroll anything.
     static TAKE_WHEEL: Cell<bool> = const { Cell::new(false) };
+    /// A key that a module needs while something of its own is on screen, such as Esc.
+    static TAKE_KEY: Cell<Option<VIRTUAL_KEY>> = const { Cell::new(None) };
     static HELD: Cell<u32> = const { Cell::new(0) };
     static HOST: Cell<HWND> = const { Cell::new(HWND(std::ptr::null_mut())) };
     static MOUSE: RefCell<(u64, Option<HHOOK>)> = const { RefCell::new((0, None)) };
@@ -91,6 +93,9 @@ pub fn drag_keys(on: bool) {
 }
 pub fn take_wheel(on: bool) {
     TAKE_WHEEL.set(on);
+}
+pub fn take_key(key: Option<VIRTUAL_KEY>) {
+    TAKE_KEY.set(key);
 }
 pub fn host() -> HWND {
     HOST.get()
@@ -157,7 +162,7 @@ unsafe extern "system" fn keyboard_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LR
     let (vk, down) = (info.vkCode, matches!(wp.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN));
     let repeated = down && HELD.replace(if down { vk } else { 0 }) == vk;
 
-    if CAPTURE.get() && [VK_ESCAPE, VK_RETURN, VK_SPACE].iter().any(|k| k.0 as u32 == vk) {
+    if (CAPTURE.get() && [VK_ESCAPE, VK_RETURN, VK_SPACE].iter().any(|k| k.0 as u32 == vk)) || TAKE_KEY.get().is_some_and(|k| k.0 as u32 == vk) {
         push(Event::Key { vk, down });
         return LRESULT(1);
     }
