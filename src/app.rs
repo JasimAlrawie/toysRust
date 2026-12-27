@@ -107,6 +107,7 @@ impl App {
     fn menu(&mut self) -> bool {
         let awake = Store::read(&self.store.module_path("Awake")).unwrap_or(Value::Null);
         let p = Props(&awake);
+        let awake_items = modules::awake_menu(&p);
         let (mode, minutes) = (p.int("mode", 0, 0..=3), p.int("intervalHours", 0, 0..=9999) * 60 + p.int("intervalMinutes", 1, 0..=9999));
         let chosen = unsafe {
             let (Ok(menu), Ok(sub)) = (CreatePopupMenu(), CreatePopupMenu()) else { return true };
@@ -119,8 +120,8 @@ impl App {
             }
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
             if self.modules[modules::index_of("Awake")].is_some() {
-                for (i, (m, mins, en, es)) in modules::awake_menu().iter().enumerate() {
-                    item(sub, MENU_AWAKE + i, tr(en, es), *m == mode && (*mins == 0 || *mins == minutes));
+                for (i, (m, mins, text)) in awake_items.iter().enumerate() {
+                    item(sub, MENU_AWAKE + i, text, *m == mode && (*mins == 0 || *mins == minutes));
                 }
                 let _ = AppendMenuW(sub, MF_SEPARATOR, 0, None);
                 item(sub, MENU_DISPLAY, tr("Keep the screen on", "Mantener la pantalla encendida"), p.bool("keepDisplayOn", false));
@@ -143,8 +144,8 @@ impl App {
                 unsafe { ShellExecuteW(None, w!("open"), PCWSTR(path.as_ptr()), None, None, SW_SHOWNORMAL) };
             }
             MENU_DISPLAY => log_err("save settings", modules::awake_toggle_display(&self.store)),
-            i if (MENU_AWAKE..MENU_AWAKE + 5).contains(&i) => {
-                let (mode, minutes, ..) = modules::awake_menu()[i - MENU_AWAKE];
+            i if (MENU_AWAKE..MENU_AWAKE + awake_items.len()).contains(&i) => {
+                let (mode, minutes, _) = awake_items[i - MENU_AWAKE];
                 log_err("save settings", modules::awake_set_mode(&self.store, mode, minutes));
             }
             i if (MENU_MODULE..MENU_MODULE + ALL.len()).contains(&i) => {

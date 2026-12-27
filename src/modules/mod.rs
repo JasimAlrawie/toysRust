@@ -111,6 +111,4 @@ const fn keys(win: bool, ctrl: bool, shift: bool, alt: bool, key: u8) -> Hotkey 
 }
 
 pub use awake::{set_mode as awake_set_mode, toggle_display as awake_toggle_display};
-pub fn awake_menu() -> &'static [(i32, i32, &'static str, &'static str)] {
-    &awake::MENU
-}
+pub use awake::menu as awake_menu;

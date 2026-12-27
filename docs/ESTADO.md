@@ -7,7 +7,7 @@ Referencia: PowerToys, commit `bc4e1883` (26-12-2026).
 | Módulo | Diferencias con el original |
 |---|---|
 | Always On Top | Falta el aviso al fijar ventanas de administrador. |
-| Awake | Se maneja desde un submenú del icono común. Faltan los tiempos personalizados, la vinculación a un proceso y la línea de comandos. |
+| Awake | Se maneja desde un submenú del icono común. Faltan la vinculación a un proceso y la línea de comandos. |
 | Color Picker | Falta el editor: la acción "elegir y abrir editor" copia el color y cierra. Falta el nombre del color (`%Na`). |
 | FancyZones | El editor es por ahora un menú: aplica plantillas, diseños ya creados, número de zonas y separación, pero no dibuja diseños nuevos. Faltan la rotación de ventanas entre monitores (desactivada de serie) y el aviso al arrastrar ventanas de administrador. El cambio de escritorio virtual se comprueba al usarlo, no se vigila. |
 | Find My Mouse | – |
