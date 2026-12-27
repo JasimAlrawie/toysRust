@@ -405,6 +405,10 @@ pub fn monitor_rect(pt: POINT) -> RECT {
 }
 
 pub fn set_clipboard(text: &str) -> bool {
+    set_clipboard_from(host(), text)
+}
+/// For other threads, which have no host window.
+pub fn set_clipboard_from(owner: HWND, text: &str) -> bool {
     let data = wide(text);
     unsafe {
         // Another program may hold the clipboard for a moment.
@@ -412,7 +416,7 @@ pub fn set_clipboard(text: &str) -> bool {
             if i > 0 {
                 Sleep(10);
             }
-            OpenClipboard(Some(host())).is_ok()
+            OpenClipboard(Some(owner)).is_ok()
         }) {
             return false;
         }

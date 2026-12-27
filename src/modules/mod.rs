@@ -8,6 +8,7 @@ mod crosshairs;
 mod find_my_mouse;
 mod highlighter;
 mod light_switch;
+mod text_extractor;
 
 /// What a module gets at creation. Timer ids and hook bits are derived from `index`.
 #[derive(Clone)]
@@ -99,6 +100,13 @@ pub const ALL: &[Info] = &[
         default_on: false,
         create: |cx| Box::new(light_switch::LightSwitch::new(cx)),
         signals: &["PowerToys-LightSwitch-ToggleEvent-d8dc2f29-8c94-4ca1-8c5f-3e2b1e3c4f5a"],
+    },
+    Info {
+        key: "TextExtractor",
+        title: "Text Extractor",
+        default_on: false,
+        create: |cx| Box::new(text_extractor::TextExtractor::new(cx)),
+        signals: &["PowerOCREvent-dc864e06-e1af-4ecc-9078-f98bee745e3a"],
     },
 ];
 
