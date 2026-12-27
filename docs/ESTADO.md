@@ -8,25 +8,25 @@ Referencia: PowerToys, commit `bc4e1883` (26-12-2026).
 |---|---|
 | Always On Top | Falta el aviso al fijar ventanas de administrador. |
 | Awake | Se maneja desde un submenú del icono común. Faltan la vinculación a un proceso y la línea de comandos. |
-| Color Picker | Falta el editor: la acción "elegir y abrir editor" copia el color y cierra. Falta el nombre del color (`%Na`). |
-| FancyZones | El editor es por ahora un menú: aplica plantillas, diseños ya creados, número de zonas y separación, pero no dibuja diseños nuevos. Faltan la rotación de ventanas entre monitores (desactivada de serie) y el aviso al arrastrar ventanas de administrador. El cambio de escritorio virtual se comprueba al usarlo, no se vigila. |
+| Color Picker | Falta exportar el historial. |
+| FancyZones | El editor guarda cada cambio al momento y solo edita el diseño aplicado en el monitor. El cambio de escritorio virtual se comprueba al usarlo, no se vigila. |
 | Find My Mouse | – |
 | Mouse Highlighter | – |
 | Mouse Pointer Crosshairs | El cursor deslizante recorre toda la pantalla virtual; el original empieza en la coordenada 0 y no llega a monitores situados a la izquierda o encima del principal. |
 | Cursor Wrap, Mouse Button Lock, Auto Hide Cursor, Alt Window Cycle | – |
 | Grab And Move | Faltan los gestos de panel táctil. |
-| Mouse Jump | Faltan los diseños de varios equipos y parte de los colores con nombre. Solo el atajo se puede cambiar en la ventana de ajustes. |
-| Keyboard Manager | Aplica los cambios ya creados en PowerToys; falta el editor. |
-| Quick Accent | Sin transparencias ni animaciones. La lista de idiomas se cambia en el `settings.json`. |
+| Mouse Jump | Faltan los diseños de varios equipos, la vista previa en los ajustes y parte de los colores con nombre. |
+| Keyboard Manager | Faltan el botón de examinar, la lista de programas abiertos y el cambio de perfil. |
+| Quick Accent | Sin transparencias ni animaciones. |
 | Light Switch, Text Extractor | – |
 | Crop And Lock | – |
 | Advanced Paste | Solo pegar como texto sin formato. |
 | Screen Ruler | – |
 | Shortcut Guide | Sin transparencias ni animaciones. Toma las listas de atajos de un PowerToys instalado o de `Assets\ShortcutGuide\Manifests` junto al `.exe`; sin ellas sale vacía. |
-| PowerRename, Image Resizer, File Locksmith | Solo los motores, con pruebas: faltan las ventanas y el menú del Explorador, así que aún no se pueden usar. |
+| PowerRename, Image Resizer, File Locksmith, New+ | En Windows 11 sus menús salen en "Mostrar más opciones". Faltan "Cambiar tamaño aquí" al arrastrar, el editor de tamaños y el escalado con IA. New+ muestra 15 plantillas como mucho. |
 | Anfitrión | Ventana de ajustes, panel de la bandeja, página de consumo e inicio con Windows. Faltan las directivas de grupo y las actualizaciones. |
 
-**Comprobado en el escritorio real** (`tests/live.rs`): todos los módulos menos Grab And Move (ignora el ratón simulado, como el original), Light Switch, Advanced Paste y Keyboard Manager. De Text Extractor, Screen Ruler, Crop And Lock, Mouse Jump y Shortcut Guide solo se comprueba que abren y se cierran. También abre y se cierra la ventana de ajustes; el panel de la bandeja y el inicio con Windows, no.
+**Comprobado en el escritorio real** (`tests/live.rs`): todos los módulos menos Grab And Move (ignora el ratón simulado, como el original), Light Switch, Advanced Paste y Keyboard Manager. De Text Extractor, Screen Ruler, Crop And Lock, Mouse Jump y Shortcut Guide solo se comprueba que abren y se cierran. También abren y se cierran la ventana de ajustes, los editores y las ventanas de PowerRename y File Locksmith. Sin probar: Image Resizer, New+, los menús del Explorador, el panel de la bandeja y el inicio con Windows.
 
 ## Pendiente
 
@@ -34,16 +34,12 @@ Comparación con los 36 interruptores de módulos de PowerToys (`EnabledModules.
 
 | Lo que falta | Líneas | Estado |
 |---|---:|---|
-| Ventanas y menú del Explorador de PowerRename, Image Resizer y File Locksmith | – | En marcha (motores hechos) |
-| New+ | 4.000 | En marcha |
-| Editor de FancyZones, rotación entre monitores | – | En marcha |
-| Editores de Keyboard Manager y de Color Picker | – | En marcha |
-| Command Not Found | 300 | Pequeño; es un módulo de PowerShell |
-| Hosts | 3.900 | Pequeño: una ventana |
-| Variables de entorno | 5.100 | Pequeño: una ventana |
-| Registry Preview | 8.300 | Mediano: una ventana |
-| Resto de Advanced Paste (Markdown, JSON, archivos, OCR; IA aparte) | 14.000 | Mediano |
-| Peek | 12.900 | Mediano; el original usa WebView2 |
+| Command Not Found | 300 | En marcha |
+| Hosts | 3.900 | En marcha |
+| Variables de entorno | 5.100 | En marcha |
+| Registry Preview | 8.300 | En marcha |
+| Resto de Advanced Paste (Markdown, JSON, archivos, OCR; IA aparte) | 14.000 | En marcha |
+| Peek | 12.900 | En marcha |
 | Vistas previas y miniaturas del Explorador | 8.700 | Mediano; exige una DLL COM |
 | Workspaces | 22.600 | Mediano |
 | Power Display | 24.900 | Mediano; depende del monitor |
@@ -51,7 +47,7 @@ Comparación con los 36 interruptores de módulos de PowerToys (`EnabledModules.
 | PowerToys Run | 48.100 | Grande |
 | ZoomIt | 75.800 | Grande |
 | Command Palette | 208.600 | El mayor; con extensiones de terceros |
-| Anfitrión: directivas de grupo, actualizaciones, copia de seguridad de ajustes, instalador, ejecutar como administrador | – | Sin empezar |
+| Anfitrión: directivas de grupo, actualizaciones, copia de seguridad de ajustes, instalador, ejecutar como administrador | – | En marcha las directivas, la copia y el modo administrador |
 
 ## Mejoras que pide la comunidad
 

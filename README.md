@@ -8,7 +8,7 @@ Reimplementación de [Microsoft PowerToys](https://github.com/microsoft/PowerToy
 - **Sustituto directo.** Lee y escribe la misma configuración (`%LOCALAPPDATA%\Microsoft\PowerToys`) y responde a los mismos eventos con nombre. No arranca si PowerToys está abierto.
 - **Un `.exe` de unos 1,4 MB**, sin instalador ni dependencias.
 
-Estado: 21 módulos portados. Lo que falta está en [docs/ESTADO.md](docs/ESTADO.md).
+Estado: 25 módulos portados. Lo que falta está en [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Consumo en reposo
 
