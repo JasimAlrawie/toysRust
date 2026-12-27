@@ -485,7 +485,9 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         }
         WM_CLOSE => {
             input(hwnd, |ui, v| v.notice(ui, Notice::Closing));
-            let _ = unsafe { DestroyWindow(hwnd) };
+            if with(|w| std::mem::take(&mut w.ui.keep)) != Some(true) {
+                let _ = unsafe { DestroyWindow(hwnd) };
+            }
         }
         // Windows is shutting down: nothing may be left unsaved.
         WM_ENDSESSION if wp.0 != 0 => input(hwnd, |ui, v| v.notice(ui, Notice::Closing)),

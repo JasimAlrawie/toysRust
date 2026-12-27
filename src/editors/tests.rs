@@ -134,6 +134,44 @@ fn variables_and_profiles_are_edited() {
 }
 
 #[test]
+fn registry_files_are_previewed_edited_and_written() {
+    let dir = temp("registry");
+    let file = dir.join("sample.reg");
+    fs::write(&file, reg::encode("Windows Registry Editor Version 5.00\n\n[HKEY_CURRENT_USER\\Software\\Sample]\n\"Name\"=\"value\"\n")).unwrap();
+    let mut view = reg_window::RegWindow::new(Some(file.clone()), true);
+    let mut ui = start_ui(&mut view, (1000., 700.));
+    fits(&ui, "preview");
+    click(&mut ui, &mut view, "Sample");
+    assert!(ui.nodes.iter().any(|n| n.name == "HKEY_CURRENT_USER"));
+    let text = tr("File contents", "Contenido del archivo");
+    write(&mut ui, &mut view, text, "Windows Registry Editor Version 5.00\n\n[HKCU\\Other]\n\"n\"=dword:1\n");
+    assert!(ui.nodes.iter().any(|n| n.name == "Other"));
+    // Asked before anything is written, and the text is saved first.
+    click(&mut ui, &mut view, tr("Write to registry", "Escribir en el Registro"));
+    fits(&ui, "confirm");
+    view.import = |f| Err(f.display().to_string());
+    click(&mut ui, &mut view, tr("Write", "Escribir"));
+    assert!(reg::decode(&fs::read(&file).unwrap()).contains("[HKCU\\Other]\r\n"));
+    assert!(ui.nodes.iter().any(|n| n.name == tr("Write as administrator", "Escribir como administrador")));
+    // Unsaved changes are not thrown away without asking.
+    write(&mut ui, &mut view, text, "nonsense");
+    click(&mut ui, &mut view, tr("New", "Nuevo"));
+    fits(&ui, "unsaved");
+    click(&mut ui, &mut view, tr("Don't save", "No guardar"));
+    ui.size = (680., 440.);
+    ui.pass(&mut view);
+    fits(&ui, "narrow");
+    assert!(reg::decode(&fs::read(&file).unwrap()).contains("Other"));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+fn sample_registry(dir: &Path) -> reg_window::RegWindow {
+    let file = dir.join("sample.reg");
+    fs::write(&file, reg::encode("Windows Registry Editor Version 5.00\n\n[HKEY_CURRENT_USER\\Software\\Sample]\n@=\"default\"\n\"Count\"=dword:0000002a\n\"Path\"=hex(2):25,00,41,00,25,00,00,00\n\"Bad\"=nonsense\n\n[-HKEY_CURRENT_USER\\Software\\Old]\n")).unwrap();
+    reg_window::RegWindow::new(Some(file), true)
+}
+
+#[test]
 #[ignore = "needs a desktop: opens windows off screen"]
 fn capture() {
     use crate::settings_ui::tests::capture::shot;
@@ -142,5 +180,7 @@ fn capture() {
     shot("hosts", (960., 600.), false, move || Box::new(sample_hosts(&d).0));
     let d = dir.clone();
     shot("environment", (900., 700.), false, move || Box::new(sample_env(&d)));
+    let d = dir.clone();
+    shot("registry", (1000., 640.), false, move || Box::new(sample_registry(&d)));
     fs::remove_dir_all(dir).unwrap();
 }

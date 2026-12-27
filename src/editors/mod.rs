@@ -5,6 +5,8 @@ mod env_registry;
 mod env_window;
 pub mod hosts;
 mod hosts_window;
+pub mod reg;
+mod reg_window;
 #[cfg(test)]
 mod tests;
 
@@ -26,17 +28,17 @@ use windows::{
 };
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Editor { Hosts, Environment }
+pub enum Editor { Hosts, Environment, Registry }
 
 impl Editor {
-    pub const ALL: [Editor; 2] = [Editor::Hosts, Editor::Environment];
+    pub const ALL: [Editor; 3] = [Editor::Hosts, Editor::Environment, Editor::Registry];
 
     /// Name PowerToys uses for the settings folder.
     pub fn key(self) -> &'static str {
-        match self { Editor::Hosts => "Hosts", Editor::Environment => "EnvironmentVariables" }
+        match self { Editor::Hosts => "Hosts", Editor::Environment => "EnvironmentVariables", Editor::Registry => "RegistryPreview" }
     }
     pub fn flag(self) -> &'static str {
-        match self { Editor::Hosts => "--hosts", Editor::Environment => "--environment" }
+        match self { Editor::Hosts => "--hosts", Editor::Environment => "--environment", Editor::Registry => "--registry" }
     }
     pub fn from_flag(flag: &str) -> Option<Editor> {
         Self::ALL.into_iter().find(|e| e.flag() == flag)
@@ -45,6 +47,7 @@ impl Editor {
         match self {
             Editor::Hosts => tr("Hosts File Editor", "Editor del archivo hosts"),
             Editor::Environment => tr("Environment Variables", "Variables de entorno"),
+            Editor::Registry => tr("Registry Preview", "Vista previa del Registro"),
         }
     }
     pub fn class(self, private: bool) -> PCWSTR {
@@ -53,6 +56,8 @@ impl Editor {
             (Editor::Hosts, true) => w!("ToysRust.Hosts-private"),
             (Editor::Environment, false) => w!("ToysRust.Environment"),
             (Editor::Environment, true) => w!("ToysRust.Environment-private"),
+            (Editor::Registry, false) => w!("ToysRust.Registry"),
+            (Editor::Registry, true) => w!("ToysRust.Registry-private"),
         }
     }
 }
@@ -174,9 +179,11 @@ fn show(editor: Editor, private: bool, size: (f32, f32), min: (f32, f32), icon: 
 }
 
 /// Entry point of an editor process. `root` is the folder of PowerToys' settings.
-pub fn run(editor: Editor, root: PathBuf, private: bool, icon: HICON) -> Result<()> {
+/// `file` is the one Explorer asked to preview.
+pub fn run(editor: Editor, file: Option<PathBuf>, root: PathBuf, private: bool, icon: HICON) -> Result<()> {
     match editor {
         Editor::Hosts => hosts_window::run(root, private, icon),
         Editor::Environment => env_window::run(root, private, icon),
+        Editor::Registry => reg_window::run(file, private, icon),
     }
 }

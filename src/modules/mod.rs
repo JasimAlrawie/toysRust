@@ -202,6 +202,13 @@ pub const ALL: &[Info] = &[
         create: |cx| Box::new(editors::Launcher::new(cx, Editor::Environment)),
         signals: &["PowerToysEnvironmentVariables-ShowEnvironmentVariablesEvent-1021f616-e951-4d64-b231-a8f972159978", "PowerToysEnvironmentVariables-EnvironmentVariablesAdminEvent-8c95d2ad-047c-49a2-9e8b-b4656326cfb2"],
     },
+    Info {
+        key: "RegistryPreview",
+        title: "Registry Preview",
+        default_on: false,
+        create: |cx| Box::new(editors::Launcher::new(cx, Editor::Registry)),
+        signals: &["RegistryPreviewEvent-4C559468-F75A-4E7F-BC4F-9C9688316687"],
+    },
 ];
 
 pub fn index_of(key: &str) -> usize {

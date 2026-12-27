@@ -161,6 +161,8 @@ pub struct Ui {
     pub clipboard: Clipboard,
     /// The view asks for the window to close.
     pub close: bool,
+    /// The view does not want the window to close now: it has something to ask first.
+    pub keep: bool,
     /// The view wants to cover this area of the screen, without any frame: left, top, right, bottom.
     pub full: Option<(i32, i32, i32, i32)>,
     /// The view draws something that follows the pointer. Cleared at every pass.
@@ -226,7 +228,7 @@ impl Ui {
             active_window: true,
             now: 0.,
             clipboard: Clipboard::System,
-            close: false,
+            close: false, keep: false,
             full: None,
             follow: false,
             fade: 1.,

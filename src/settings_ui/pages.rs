@@ -632,4 +632,12 @@ pub const PAGES: &[Page] = &[
             switch("LaunchAdministrator", true, "Open as administrator", "Abrir como administrador"),
         ],
     },
+    Page {
+        key: "RegistryPreview",
+        icon: '\u{E74C}',
+        desc: ("Shows and edits .reg files before writing them to the registry, also from the Explorer menu (Show more options in Windows 11).", "Muestra y edita archivos .reg antes de escribirlos en el Registro, también desde el menú del Explorador (Mostrar más opciones en Windows 11)."),
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[field("open", ("Registry Preview", "Vista previa del Registro"), Kind::Open(Window::Editor(Editor::Registry)))],
+    },
 ];

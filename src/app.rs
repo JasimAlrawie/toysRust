@@ -304,7 +304,7 @@ pub fn run() {
             Some("--settings-dir") if let Some(dir) = args.next() => private = Some(PathBuf::from(dir)),
             Some(flag) if let Some(t) = Tool::from_flag(flag) => tool = Some(t),
             Some(flag) if let Some(e) = Editor::from_flag(flag) => window = Some(Window::Editor(e)),
-            _ if tool.is_some() => paths.push(file_windows::fix_path(a)),
+            _ if tool.is_some() || matches!(window, Some(Window::Editor(_))) => paths.push(file_windows::fix_path(a)),
             _ => return message(usage),
         }
     }
@@ -323,7 +323,7 @@ pub fn run() {
     let result = if let Some(tool) = tool {
         prepare().and_then(|_| file_windows::run(tool, paths, root, is_private, load_icon(icon_size())?))
     } else if let Some(Window::Editor(e)) = window {
-        prepare().and_then(|_| editors::run(e, root, is_private, load_icon(icon_size())?))
+        prepare().and_then(|_| editors::run(e, paths.pop(), root, is_private, load_icon(icon_size())?))
     } else if let Some(which) = window {
         prepare().and_then(|_| settings_ui::run(which, root, is_private, load_icon(icon_size())?, host))
     } else {
