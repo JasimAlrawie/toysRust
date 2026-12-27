@@ -1,0 +1,13 @@
+//! ToysRust: PowerToys-compatible utilities hosted in one process.
+pub mod color;
+pub mod logic;
+pub mod settings;
+
+#[cfg(windows)]
+pub mod app;
+#[cfg(windows)]
+pub mod comp;
+#[cfg(windows)]
+pub mod modules;
+#[cfg(windows)]
+pub mod sys;

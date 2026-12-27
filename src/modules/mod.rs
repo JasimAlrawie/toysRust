@@ -1,0 +1,103 @@
+use crate::{settings::{Hotkey, Props, Store}, sys::Event};
+use std::rc::Rc;
+
+mod always_on_top;
+mod awake;
+mod color_picker;
+mod crosshairs;
+mod find_my_mouse;
+mod highlighter;
+
+/// What a module gets at creation. Timer ids and hook bits are derived from `index`.
+#[derive(Clone)]
+pub struct Cx {
+    pub index: usize,
+    pub store: Rc<Store>,
+    /// Running next to a real PowerToys: leave its windows alone.
+    pub private: bool,
+}
+
+impl Cx {
+    pub fn timer(&self, n: usize) -> usize {
+        self.index << 8 | n
+    }
+}
+
+/// A utility. It exists only while enabled: dropping it must undo everything it did.
+pub trait Module {
+    /// Called once after creation and again whenever its settings file changes.
+    fn configure(&mut self, p: &Props);
+    /// (id passed back in `Event::Hotkey`, keys, repeats while held)
+    fn hotkeys(&self) -> Vec<(u8, Hotkey, bool)> {
+        vec![]
+    }
+    fn event(&mut self, ev: &Event);
+    /// Whether it needs to see every key press.
+    fn watches_keys(&self) -> bool {
+        false
+    }
+}
+
+pub struct Info {
+    /// Name used by PowerToys for the settings folder and the `enabled` map.
+    pub key: &'static str,
+    pub title: &'static str,
+    pub default_on: bool,
+    pub create: fn(Cx) -> Box<dyn Module>,
+    /// PowerToys' named events that trigger the hotkey with the same position.
+    pub signals: &'static [&'static str],
+}
+
+pub const AWAKE: usize = 1;
+
+pub const ALL: [Info; 6] = [
+    Info {
+        key: "AlwaysOnTop",
+        title: "Always On Top",
+        default_on: true,
+        create: |cx| Box::new(always_on_top::AlwaysOnTop::new(cx)),
+        signals: &[
+            "AlwaysOnTopPinEvent-892e0aa2-cfa8-4cc4-b196-ddeb32314ce8",
+            "AlwaysOnTopIncreaseOpacityEvent-a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+            "AlwaysOnTopDecreaseOpacityEvent-b2c3d4e5-f6a7-8901-bcde-f12345678901",
+        ],
+    },
+    Info { key: "Awake", title: "Awake", default_on: true, create: |cx| Box::new(awake::Awake::new(cx)), signals: &[] },
+    Info {
+        key: "ColorPicker",
+        title: "Color Picker",
+        default_on: true,
+        create: |cx| Box::new(color_picker::ColorPicker::new(cx)),
+        signals: &["ShowColorPickerEvent-8c46be2a-3e05-4186-b56b-4ae986ef2525"],
+    },
+    Info {
+        key: "FindMyMouse",
+        title: "Find My Mouse",
+        default_on: true,
+        create: |cx| Box::new(find_my_mouse::FindMyMouse::new(cx)),
+        signals: &["FindMyMouseTriggerEvent-5a9dc5f4-1c74-4f2f-a66f-1b9b6a2f9b23"],
+    },
+    Info {
+        key: "MouseHighlighter",
+        title: "Mouse Highlighter",
+        default_on: true,
+        create: |cx| Box::new(highlighter::Highlighter::new(cx)),
+        signals: &["MouseHighlighterTriggerEvent-1e3c9c3d-3fdf-4f9a-9a52-31c9b3c3a8f4"],
+    },
+    Info {
+        key: "MousePointerCrosshairs",
+        title: "Mouse Pointer Crosshairs",
+        default_on: false,
+        create: |cx| Box::new(crosshairs::Crosshairs::new(cx)),
+        signals: &["MouseCrosshairsTriggerEvent-0d4c7f92-0a5c-4f5c-b64b-8a2a2f7e0b21"],
+    },
+];
+
+const fn keys(win: bool, ctrl: bool, shift: bool, alt: bool, key: u8) -> Hotkey {
+    Hotkey { win, ctrl, shift, alt, key }
+}
+
+pub use awake::{set_mode as awake_set_mode, toggle_display as awake_toggle_display};
+pub fn awake_menu() -> &'static [(i32, i32, &'static str, &'static str)] {
+    &awake::MENU
+}
