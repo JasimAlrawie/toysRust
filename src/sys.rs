@@ -81,6 +81,9 @@ pub fn pop() -> Option<Event> {
 pub fn set_binds(b: Vec<Bind>) {
     BINDS.set(b);
 }
+pub fn binds() -> Vec<Bind> {
+    BINDS.with_borrow(Clone::clone)
+}
 pub fn watch_keys(on: bool) {
     WATCH_KEYS.set(on);
 }
@@ -148,12 +151,11 @@ unsafe extern "system" fn keyboard_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LR
             if !repeated || b.repeat {
                 push(Event::Hotkey { module: b.module, id: b.id });
             }
-            // Without another key between Win down and Win up, Windows would open Start.
-            let dummy = INPUT {
-                r#type: INPUT_KEYBOARD,
-                Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(0xFF), dwFlags: KEYEVENTF_KEYUP, dwExtraInfo: INJECTED_TAG, ..Default::default() } },
-            };
-            unsafe { SendInput(&[dummy], size_of::<INPUT>() as i32) };
+            if WATCH_KEYS.get() {
+                // A shortcut was typed: whoever waits for a lone key must know.
+                push(Event::Key { vk, down });
+            }
+            mask_win_key();
             return LRESULT(1);
         }
     }
@@ -164,6 +166,12 @@ unsafe extern "system" fn keyboard_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LR
         push(Event::Key { vk, down });
     }
     if dragging && shift && down { LRESULT(1) } else { pass() }
+}
+
+/// Without another key between Win down and Win up, Windows would open Start.
+pub fn mask_win_key() {
+    let ki = KEYBDINPUT { wVk: VIRTUAL_KEY(0xFF), dwFlags: KEYEVENTF_KEYUP, dwExtraInfo: INJECTED_TAG, ..Default::default() };
+    unsafe { SendInput(&[INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki } }], size_of::<INPUT>() as i32) };
 }
 
 /// Hands a swallowed arrow or digit back to Windows. The modifiers are still held by the user.
@@ -373,7 +381,7 @@ pub fn window_text(hwnd: HWND) -> String {
     String::from_utf16_lossy(&buf[..n.max(0) as usize])
 }
 
-fn path_of_pid(pid: u32) -> String {
+pub fn path_of_pid(pid: u32) -> String {
     unsafe {
         let Ok(process) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return String::new() };
         let mut buf = [0u16; 1024];

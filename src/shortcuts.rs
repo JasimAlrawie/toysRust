@@ -572,6 +572,15 @@ pub fn margins(edge: Edge, on_right: bool, numbers: bool) -> [f32; 4] {
     m
 }
 
+/// The card: at one side of the usable area, within its margins.
+pub fn pane(usable: Rect, edge: Edge, on_right: bool, numbers: bool, scale: f32) -> Rect {
+    let [left, top, right, bottom] = margins(edge, on_right, numbers).map(|m| (m * scale).round() as i32);
+    let (left, right) = (usable.left + left, usable.right - right);
+    let width = ((586. * scale).round() as i32).min(right - left);
+    let left = if on_right { right - width } else { left };
+    Rect { left, top: usable.top + top, right: left + width, bottom: usable.bottom - bottom }
+}
+
 /// Side of the number boxes at 96 dpi, for the narrowest taskbar button.
 pub fn number_size(narrowest: i32, scale: f32) -> f32 {
     (narrowest as f32 / scale - 4.).clamp(28., 40.)
@@ -671,6 +680,8 @@ mod tests {
         assert_eq!(margins(Edge::Left, false, true), [70., 16., 16., 62.]);
         assert_eq!(margins(Edge::Right, false, false), [16.; 4]);
         assert_eq!([number_size(30, 1.), number_size(66, 1.5), number_size(200, 1.)], [28., 40., 40.]);
+        assert_eq!(pane(screen, Edge::Bottom, false, true, 1.), rect(16, 16, 602, 438));
+        assert_eq!(pane(screen, Edge::Right, true, false, 1.), rect(344, 16, 930, 484));
         let button = |app: &str, x| (app.to_string(), rect(x, 0, x + 40, 40));
         assert_eq!(numbered(vec![button("a", 0), button("a", 40), button("b", 80), button("c", 0)]).len(), 2);
     }

@@ -8,6 +8,7 @@ mod crosshairs;
 mod find_my_mouse;
 mod highlighter;
 mod ruler;
+mod shortcut_guide;
 
 /// What a module gets at creation. Timer ids and hook bits are derived from `index`.
 #[derive(Clone)]
@@ -99,6 +100,13 @@ pub const ALL: &[Info] = &[
         default_on: true,
         create: |cx| Box::new(ruler::Ruler::new(cx)),
         signals: &["MeasureToolEvent-3d46745f-09b3-4671-a577-236be7abd199"],
+    },
+    Info {
+        key: "Shortcut Guide",
+        title: "Shortcut Guide",
+        default_on: true,
+        create: |cx| Box::new(shortcut_guide::ShortcutGuide::new(cx)),
+        signals: &["ShortcutGuide-TriggerEvent-d4275ad3-2531-4d19-9252-c0becbd9b496", "ShortcutGuide-WinKeyHoldEvent-b5eb7614-d1c4-49d7-9813-ab277aabdd80"],
     },
 ];
 
