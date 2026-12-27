@@ -900,5 +900,9 @@
   "{} minutes ago" : "há {} minutos",
   "{} months ago" : "há {} meses",
   "{} years ago" : "há {} anos",
-  "«Disable» cannot be part of a shortcut." : "“Disable” não pode fazer parte de um atalho."
+  "«Disable» cannot be part of a shortcut." : "“Disable” não pode fazer parte de um atalho.",
+  "Actual size JPG": "JPG no tamanho real",
+  "Actual size PNG": "PNG no tamanho real",
+  "Zoomed JPG": "JPG ampliado",
+  "Zoomed PNG": "PNG ampliado"
 }

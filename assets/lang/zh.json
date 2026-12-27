@@ -900,5 +900,9 @@
   "{} minutes ago" : "{} 分钟前",
   "{} months ago" : "{} 个月前",
   "{} years ago" : "{} 年前",
-  "«Disable» cannot be part of a shortcut." : "“Disable”不能作为快捷键的一部分。"
+  "«Disable» cannot be part of a shortcut." : "“Disable”不能作为快捷键的一部分。",
+  "Actual size JPG": "实际大小 JPG",
+  "Actual size PNG": "实际大小 PNG",
+  "Zoomed JPG": "缩放后的 JPG",
+  "Zoomed PNG": "缩放后的 PNG"
 }

@@ -900,5 +900,9 @@
   "{} minutes ago" : "il y a {} minutes",
   "{} months ago" : "il y a {} mois",
   "{} years ago" : "il y a {} ans",
-  "«Disable» cannot be part of a shortcut." : "« Disable » ne peut pas faire partie d’un raccourci."
+  "«Disable» cannot be part of a shortcut." : "« Disable » ne peut pas faire partie d’un raccourci.",
+  "Actual size JPG": "JPG à la taille réelle",
+  "Actual size PNG": "PNG à la taille réelle",
+  "Zoomed JPG": "JPG agrandi",
+  "Zoomed PNG": "PNG agrandi"
 }

@@ -900,5 +900,9 @@
   "{} minutes ago" : "{} minuti fa",
   "{} months ago" : "{} mesi fa",
   "{} years ago" : "{} anni fa",
-  "«Disable» cannot be part of a shortcut." : "«Disable» non può far parte di una scelta rapida."
+  "«Disable» cannot be part of a shortcut." : "«Disable» non può far parte di una scelta rapida.",
+  "Actual size JPG": "JPG a dimensioni effettive",
+  "Actual size PNG": "PNG a dimensioni effettive",
+  "Zoomed JPG": "JPG ingrandito",
+  "Zoomed PNG": "PNG ingrandito"
 }

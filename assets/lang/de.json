@@ -900,5 +900,9 @@
   "{} minutes ago" : "vor {} Minuten",
   "{} months ago" : "vor {} Monaten",
   "{} years ago" : "vor {} Jahren",
-  "«Disable» cannot be part of a shortcut." : "„Disable“ kann nicht Teil einer Tastenkombination sein."
+  "«Disable» cannot be part of a shortcut." : "„Disable“ kann nicht Teil einer Tastenkombination sein.",
+  "Actual size JPG": "JPG in Originalgröße",
+  "Actual size PNG": "PNG in Originalgröße",
+  "Zoomed JPG": "Vergrößertes JPG",
+  "Zoomed PNG": "Vergrößertes PNG"
 }

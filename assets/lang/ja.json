@@ -900,5 +900,9 @@
   "{} minutes ago" : "{} 分前",
   "{} months ago" : "{} か月前",
   "{} years ago" : "{} 年前",
-  "«Disable» cannot be part of a shortcut." : "「Disable」はショートカットに含められません。"
+  "«Disable» cannot be part of a shortcut." : "「Disable」はショートカットに含められません。",
+  "Actual size JPG": "実際のサイズの JPG",
+  "Actual size PNG": "実際のサイズの PNG",
+  "Zoomed JPG": "拡大した JPG",
+  "Zoomed PNG": "拡大した PNG"
 }

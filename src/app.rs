@@ -20,6 +20,11 @@ const MENU_SETTINGS: usize = 4;
 const MENU_AWAKE: usize = 100;
 const MENU_MODULE: usize = 200;
 
+/// For a module whose shortcuts changed outside the settings folder.
+pub fn reload_soon() {
+    sys::set_timer(T_RELOAD, 150);
+}
+
 pub use crate::lang::tr;
 
 static LOG: OnceLock<PathBuf> = OnceLock::new();
