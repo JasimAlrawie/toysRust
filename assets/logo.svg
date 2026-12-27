@@ -1,21 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <!-- A crab, for Rust, made from a toy brick. -->
-  <defs>
-    <linearGradient id="brick" x2="0" y2="1"><stop stop-color="#FF8A4C"/><stop offset="1" stop-color="#DB4F1D"/></linearGradient>
-    <linearGradient id="back" x2="0" y2="1"><stop stop-color="#3A4256"/><stop offset="1" stop-color="#212634"/></linearGradient>
-  </defs>
-  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#back)"/>
-  <g fill="none" stroke="#C74516" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M74 176 L50 186 L42 208"/><path d="M92 186 L80 204 L78 220"/>
-    <path d="M182 176 L206 186 L214 208"/><path d="M164 186 L176 204 L178 220"/>
-    <path d="M72 148 L42 138 L44 108"/><path d="M184 148 L214 138 L212 108"/>
-  </g>
-  <g fill="#F0703A">
-    <path d="M44 114 C16 104 18 62 40 48 L48 78 L70 58 C82 84 70 112 44 114 Z"/>
-    <path d="M212 114 C240 104 238 62 216 48 L208 78 L186 58 C174 84 186 112 212 114 Z"/>
-  </g>
-  <path d="M84 96 h32 v24 h-32 Z M140 96 h32 v24 h-32 Z" fill="#FFA26E"/>
-  <rect x="62" y="112" width="132" height="82" rx="14" fill="url(#brick)"/>
-  <g fill="#FFF"><circle cx="103" cy="148" r="16"/><circle cx="153" cy="148" r="16"/></g>
-  <g fill="#212634"><circle cx="106" cy="150" r="8"/><circle cx="150" cy="150" r="8"/></g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 43 216 216">
+<!-- One toy building block. -->
+<g stroke-linejoin="round" stroke-width="12">
+<path d="M128 62 L226 112 L128 162 L30 112 Z" fill="#FFB066" stroke="#FFB066"/>
+<path d="M30 126 L122 173 V240 L30 193 Z" fill="#E8622F" stroke="#E8622F"/>
+<path d="M226 126 L134 173 V240 L226 193 Z" fill="#A83A17" stroke="#A83A17"/></g>
+<path d="M82 78 V104 A46 23 0 0 0 174 104 V78 Z" fill="#D9793C"/>
+<ellipse cx="128" cy="78" rx="46" ry="23" fill="#FFD3A1"/>
 </svg>
