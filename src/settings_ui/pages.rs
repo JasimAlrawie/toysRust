@@ -1,0 +1,473 @@
+//! What each module's page shows. A module without an entry here still gets a page with its switch,
+//! so adding one is: an entry in `PAGES` with the property names and defaults of PowerToys.
+use crate::settings::Hotkey;
+
+pub type Text = (&'static str, &'static str);
+
+pub enum Kind {
+    Heading,
+    Switch(bool),
+    Number { default: i32, min: i32, max: i32 },
+    Slider { default: f64, min: f64, max: f64, step: f64 },
+    /// Saved as the position of the chosen option.
+    Choice { default: i32, options: &'static [Text] },
+    /// Saved as the chosen word.
+    Names { default: &'static str, options: &'static [&'static str] },
+    Color { default: &'static str, alpha: bool },
+    Keys(Hotkey),
+    Text,
+    /// Excluded applications, one per line.
+    Apps,
+}
+
+pub struct Field {
+    pub key: &'static str,
+    pub title: Text,
+    pub desc: Text,
+    pub kind: Kind,
+    /// Shown only while this property (and its default) has this value; switches count as 0 or 1.
+    pub when: Option<(&'static str, i64, i64)>,
+}
+
+/// How PowerToys writes a property that is not in the file yet.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Shape {
+    /// `"key": x`
+    Bare,
+    /// `"key": {"value": x}`, except shortcuts.
+    Wrapped,
+    /// Shortcuts too.
+    AllWrapped,
+    /// All but these.
+    Except(&'static [&'static str]),
+}
+
+pub struct Page {
+    pub key: &'static str,
+    pub icon: char,
+    pub desc: Text,
+    pub shape: Shape,
+    /// Version PowerToys expects in a new file.
+    pub version: &'static str,
+    pub fields: &'static [Field],
+}
+
+pub fn of(key: &str) -> Option<&'static Page> {
+    PAGES.iter().find(|p| p.key == key)
+}
+
+const fn field(key: &'static str, title: Text, kind: Kind) -> Field {
+    Field { key, title, desc: ("", ""), kind, when: None }
+}
+const fn heading(en: &'static str, es: &'static str) -> Field {
+    field("", (en, es), Kind::Heading)
+}
+const fn switch(key: &'static str, default: bool, en: &'static str, es: &'static str) -> Field {
+    field(key, (en, es), Kind::Switch(default))
+}
+const fn number(key: &'static str, (default, min, max): (i32, i32, i32), en: &'static str, es: &'static str) -> Field {
+    field(key, (en, es), Kind::Number { default, min, max })
+}
+const fn percent(key: &'static str, default: i32, en: &'static str, es: &'static str) -> Field {
+    field(key, (en, es), Kind::Slider { default: default as f64, min: 0., max: 100., step: 1. })
+}
+const fn color(key: &'static str, default: &'static str, alpha: bool, en: &'static str, es: &'static str) -> Field {
+    field(key, (en, es), Kind::Color { default, alpha })
+}
+const fn shortcut(key: &'static str, keys: Hotkey, en: &'static str, es: &'static str) -> Field {
+    field(key, (en, es), Kind::Keys(keys))
+}
+const fn activation(key: &'static str, keys: Hotkey) -> Field {
+    shortcut(key, keys, "Activation shortcut", "Atajo de activación")
+}
+const fn win(ctrl: bool, shift: bool, alt: bool, key: u8) -> Hotkey {
+    Hotkey { win: true, ctrl, shift, alt, key }
+}
+const fn apps(key: &'static str) -> Field {
+    Field { key, title: ("Excluded apps", "Aplicaciones excluidas"), desc: ("One program name or window title per line.", "Un nombre de programa o título de ventana por línea."), kind: Kind::Apps, when: None }
+}
+const fn only(f: Field, key: &'static str, default: i64, value: i64) -> Field {
+    Field { when: Some((key, default, value)), ..f }
+}
+const fn note(f: Field, en: &'static str, es: &'static str) -> Field {
+    Field { desc: (en, es), ..f }
+}
+const GAME: (&str, &str) = ("Do not activate in game mode", "No activar en modo juego");
+const AUTO: (&str, &str) = ("Turn on when ToysRust starts", "Activar al iniciar ToysRust");
+const CLICK: &[Text] = &[("Copy and open the editor", "Copiar y abrir el editor"), ("Copy and close", "Copiar y cerrar"), ("Close", "Cerrar")];
+
+pub const PAGES: &[Page] = &[
+    Page {
+        key: "AlwaysOnTop",
+        icon: '\u{E718}',
+        desc: ("Keeps the active window above all others.", "Mantiene la ventana activa por encima de las demás."),
+        shape: Shape::AllWrapped,
+        version: "1.0",
+        fields: &[
+            heading("Shortcuts", "Atajos"),
+            shortcut("hotkey", win(true, false, false, b'T'), "Pin or unpin the window", "Fijar o soltar la ventana"),
+            shortcut("increase-opacity-hotkey", win(true, false, false, 0xBB), "More opaque", "Más opaca"),
+            shortcut("decrease-opacity-hotkey", win(true, false, false, 0xBD), "More transparent", "Más transparente"),
+            heading("Frame", "Marco"),
+            switch("frame-enabled", true, "Frame around pinned windows", "Marco alrededor de las ventanas fijadas"),
+            switch("frame-accent-color", true, "Use the accent color of Windows", "Usar el color de énfasis de Windows"),
+            only(color("frame-color", "#0099cc", false, "Frame color", "Color del marco"), "frame-accent-color", 1, 0),
+            number("frame-thickness", (4, 1, 100), "Thickness", "Grosor"),
+            percent("frame-opacity", 100, "Frame opacity (%)", "Opacidad del marco (%)"),
+            switch("round-corners-enabled", true, "Round corners", "Esquinas redondeadas"),
+            heading("Behavior", "Comportamiento"),
+            switch("sound-enabled", true, "Play a sound", "Reproducir un sonido"),
+            switch("do-not-activate-on-game-mode", true, GAME.0, GAME.1),
+            switch("show-in-system-menu", false, "Add to the window menu", "Añadir al menú de la ventana"),
+            apps("excluded-apps"),
+        ],
+    },
+    Page {
+        key: "Awake",
+        icon: '\u{E708}',
+        desc: ("Keeps the computer awake without changing the power plan.", "Mantiene el equipo despierto sin cambiar el plan de energía."),
+        shape: Shape::Bare,
+        version: "1.0",
+        fields: &[
+            field("mode", ("Mode", "Modo"), Kind::Choice { default: 0, options: &[
+                ("Use the power plan", "Según el plan de energía"),
+                ("Indefinitely", "Indefinidamente"),
+                ("For a while", "Durante un tiempo"),
+                ("Until a date", "Hasta una fecha"),
+            ] }),
+            only(number("intervalHours", (0, 0, 100_000), "Hours", "Horas"), "mode", 0, 2),
+            only(number("intervalMinutes", (1, 0, 100_000), "Minutes", "Minutos"), "mode", 0, 2),
+            only(note(field("expirationDateTime", ("Until", "Hasta"), Kind::Text), "Date and time, such as 2030-01-31T18:00:00+01:00.", "Fecha y hora, como 2030-01-31T18:00:00+01:00."), "mode", 0, 3),
+            switch("keepDisplayOn", false, "Keep the screen on", "Mantener la pantalla encendida"),
+            switch("allowDisplayOffWhileLocked", true, "Let the screen turn off while locked", "Permitir que se apague la pantalla si está bloqueado"),
+        ],
+    },
+    Page {
+        key: "ColorPicker",
+        icon: '\u{E790}',
+        desc: ("Copies the color of any pixel on screen.", "Copia el color de cualquier píxel de la pantalla."),
+        shape: Shape::Bare,
+        version: "2.1",
+        fields: &[
+            activation("ActivationShortcut", win(false, true, false, b'C')),
+            field("copiedcolorrepresentation", ("Copied format", "Formato copiado"), Kind::Names { default: "HEX", options: &[
+                "HEX", "RGB", "HSL", "HSV", "CMYK", "HSB", "HSI", "HWB", "NCol", "CIEXYZ", "CIELAB", "Oklab", "Oklch", "VEC4", "Decimal", "HEX Int",
+            ] }),
+            heading("Mouse buttons", "Botones del ratón"),
+            field("primaryclickaction", ("Main button", "Botón principal"), Kind::Choice { default: 1, options: CLICK }),
+            field("middleclickaction", ("Middle button", "Botón central"), Kind::Choice { default: 1, options: CLICK }),
+            field("secondaryclickaction", ("Secondary button", "Botón secundario"), Kind::Choice { default: 2, options: CLICK }),
+            number("colorhistorylimit", (20, 0, 1000), "Colors to remember", "Colores que se recuerdan"),
+        ],
+    },
+    Page {
+        key: "FindMyMouse",
+        icon: '\u{E962}',
+        desc: ("Puts a spotlight on the pointer.", "Ilumina la posición del puntero."),
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[
+            field("activation_method", ("Activate with", "Activar con"), Kind::Choice { default: 0, options: &[
+                ("Left Ctrl twice", "Ctrl izquierdo dos veces"),
+                ("Right Ctrl twice", "Ctrl derecho dos veces"),
+                ("Shaking the mouse", "Agitando el ratón"),
+                ("A shortcut", "Un atajo"),
+            ] }),
+            only(activation("activation_shortcut", win(false, true, false, b'F')), "activation_method", 0, 3),
+            switch("include_win_key", false, "Require the Windows key too", "Exigir también la tecla Windows"),
+            switch("do_not_activate_on_game_mode", true, GAME.0, GAME.1),
+            only(number("shaking_minimum_distance", (1000, 1, 100_000), "Minimum distance to shake", "Distancia mínima al agitar"), "activation_method", 0, 2),
+            only(number("shaking_interval_ms", (1000, 1, 60_000), "Shake interval (ms)", "Intervalo del agitado (ms)"), "activation_method", 0, 2),
+            only(number("shaking_factor", (400, 1, 100_000), "Shake factor (%)", "Factor de agitado (%)"), "activation_method", 0, 2),
+            heading("Appearance", "Apariencia"),
+            color("background_color", "#80000000", true, "Background color", "Color de fondo"),
+            color("spotlight_color", "#80FFFFFF", true, "Spotlight color", "Color del foco"),
+            number("spotlight_radius", (100, 1, 2000), "Spotlight radius", "Radio del foco"),
+            number("spotlight_initial_zoom", (9, 1, 50), "Initial zoom", "Ampliación inicial"),
+            number("animation_duration_ms", (500, 1, 10_000), "Animation (ms)", "Animación (ms)"),
+            apps("excluded_apps"),
+        ],
+    },
+    Page {
+        key: "MouseHighlighter",
+        icon: '\u{E7C9}',
+        desc: ("Shows where you click.", "Muestra dónde haces clic."),
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[
+            activation("activation_shortcut", win(false, true, false, b'H')),
+            field("auto_activate", AUTO, Kind::Switch(false)),
+            heading("Colors", "Colores"),
+            color("left_button_click_color", "#a6BFFF00", true, "Left button", "Botón izquierdo"),
+            color("right_button_click_color", "#a600BFFF", true, "Right button", "Botón derecho"),
+            color("always_color", "#00FF0000", true, "Always shown around the pointer", "Siempre visible junto al puntero"),
+            switch("spotlight_mode", false, "Spotlight mode", "Modo foco"),
+            heading("Ripples and circles", "Ondas y círculos"),
+            switch("ripple_mode", true, "Ripples", "Ondas"),
+            only(number("ripple_size", (60, 1, 2000), "Ripple size", "Tamaño de la onda"), "ripple_mode", 1, 1),
+            only(field("ripple_intensity", ("Ripple intensity", "Intensidad de la onda"), Kind::Slider { default: 0.7, min: 0.15, max: 1.35, step: 0.05 }), "ripple_mode", 1, 1),
+            only(number("ripple_duration_ms", (480, 60, 2000), "Ripple duration (ms)", "Duración de la onda (ms)"), "ripple_mode", 1, 1),
+            only(switch("ripple_show_drag_trail", true, "Trail while dragging", "Estela al arrastrar"), "ripple_mode", 1, 1),
+            only(switch("ripple_show_release_pulse", true, "Pulse on release", "Pulso al soltar"), "ripple_mode", 1, 1),
+            number("highlight_radius", (30, 1, 2000), "Circle radius", "Radio del círculo"),
+            number("highlight_fade_delay_ms", (400, 1, 60_000), "Fade delay (ms)", "Espera antes de desvanecerse (ms)"),
+            number("highlight_fade_duration_ms", (400, 1, 60_000), "Fade duration (ms)", "Duración del desvanecido (ms)"),
+        ],
+    },
+    Page {
+        key: "MousePointerCrosshairs",
+        icon: '\u{E81D}',
+        desc: ("Draws lines that cross at the pointer.", "Dibuja líneas que se cruzan en el puntero."),
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[
+            activation("activation_shortcut", win(false, false, true, b'P')),
+            field("auto_activate", AUTO, Kind::Switch(false)),
+            heading("Appearance", "Apariencia"),
+            color("crosshairs_color", "#FF0000", false, "Color", "Color"),
+            color("crosshairs_border_color", "#FFFFFF", false, "Border color", "Color del borde"),
+            percent("crosshairs_opacity", 75, "Opacity (%)", "Opacidad (%)"),
+            number("crosshairs_radius", (20, 0, 500), "Gap around the pointer", "Hueco alrededor del puntero"),
+            number("crosshairs_thickness", (5, 1, 50), "Thickness", "Grosor"),
+            number("crosshairs_border_size", (1, 0, 50), "Border size", "Grosor del borde"),
+            field("crosshairs_orientation", ("Lines", "Líneas"), Kind::Choice { default: 0, options: &[("Both", "Ambas"), ("Vertical only", "Solo vertical"), ("Horizontal only", "Solo horizontal")] }),
+            switch("crosshairs_auto_hide", false, "Hide together with the pointer", "Ocultar junto con el puntero"),
+            switch("crosshairs_is_fixed_length_enabled", false, "Fixed length", "Longitud fija"),
+            only(number("crosshairs_fixed_length", (1, 1, 10_000), "Length", "Longitud"), "crosshairs_is_fixed_length_enabled", 0, 1),
+        ],
+    },
+    Page {
+        key: "FancyZones",
+        icon: '\u{F0E2}',
+        desc: ("Arranges windows in zones.", "Coloca las ventanas en zonas."),
+        shape: Shape::AllWrapped,
+        version: "1.0",
+        fields: &[
+            heading("Dragging", "Al arrastrar"),
+            switch("fancyzones_shiftDrag", true, "Hold Shift to show the zones", "Mantener Mayús para mostrar las zonas"),
+            switch("fancyzones_mouseSwitch", false, "Another mouse button shows or hides them", "Otro botón del ratón las muestra u oculta"),
+            switch("fancyzones_mouseMiddleClickSpanningMultipleZones", false, "Middle button selects several zones", "El botón central elige varias zonas"),
+            switch("fancyzones_mouseWheelLayoutSwitch", false, "Mouse wheel changes the layout", "La rueda del ratón cambia el diseño"),
+            switch("fancyzones_show_on_all_monitors", false, "Show the zones on all screens", "Mostrar las zonas en todas las pantallas"),
+            switch("fancyzones_span_zones_across_monitors", false, "Let zones span several screens", "Permitir zonas que ocupen varias pantallas"),
+            switch("fancyzones_makeDraggedWindowTransparent", true, "Make the dragged window transparent", "Hacer transparente la ventana arrastrada"),
+            field("fancyzones_overlappingZonesAlgorithm", ("Where zones overlap", "Donde se solapan las zonas"), Kind::Choice { default: 0, options: &[
+                ("Smallest zone", "La zona más pequeña"), ("Largest zone", "La zona más grande"), ("Split by position", "Según la posición"), ("Closest center", "El centro más cercano"),
+            ] }),
+            heading("Keyboard", "Teclado"),
+            shortcut("fancyzones_editor_hotkey", win(false, true, false, 0xC0), "Choose a layout", "Elegir un diseño"),
+            switch("fancyzones_overrideSnapHotkeys", false, "Win + arrows move windows between zones", "Win + flechas mueven las ventanas entre zonas"),
+            only(switch("fancyzones_moveWindowAcrossMonitors", false, "Also between screens", "También entre pantallas"), "fancyzones_overrideSnapHotkeys", 0, 1),
+            only(switch("fancyzones_moveWindowsBasedOnPosition", false, "By position instead of zone number", "Según la posición y no el número de zona"), "fancyzones_overrideSnapHotkeys", 0, 1),
+            switch("fancyzones_quickLayoutSwitch", true, "Quick layout shortcuts", "Atajos rápidos de diseños"),
+            only(switch("fancyzones_flashZonesOnQuickSwitch", true, "Flash the zones on change", "Mostrar un momento las zonas al cambiar"), "fancyzones_quickLayoutSwitch", 1, 1),
+            switch("fancyzones_windowSwitching", true, "Switch between windows of a zone", "Cambiar entre las ventanas de una zona"),
+            only(shortcut("fancyzones_nextTab_hotkey", win(false, false, false, 0x22), "Next window", "Ventana siguiente"), "fancyzones_windowSwitching", 1, 1),
+            only(shortcut("fancyzones_prevTab_hotkey", win(false, false, false, 0x21), "Previous window", "Ventana anterior"), "fancyzones_windowSwitching", 1, 1),
+            heading("Windows", "Ventanas"),
+            switch("fancyzones_displayOrWorkAreaChange_moveWindows", true, "Keep windows in their zones when the screens change", "Mantener las ventanas en su zona si cambian las pantallas"),
+            switch("fancyzones_zoneSetChange_moveWindows", false, "Move windows when the layout changes", "Mover las ventanas al cambiar el diseño"),
+            switch("fancyzones_appLastZone_moveWindows", false, "Open windows in their last zone", "Abrir las ventanas en su última zona"),
+            switch("fancyzones_openWindowOnActiveMonitor", false, "Open windows on the active screen", "Abrir las ventanas en la pantalla activa"),
+            switch("fancyzones_restoreSize", false, "Restore the size when leaving a zone", "Recuperar el tamaño al salir de una zona"),
+            switch("fancyzones_allowChildWindowSnap", false, "Allow child windows", "Permitir ventanas secundarias"),
+            switch("fancyzones_disableRoundCornersOnSnap", false, "Square corners inside zones", "Esquinas rectas dentro de las zonas"),
+            heading("Appearance", "Apariencia"),
+            percent("fancyzones_highlight_opacity", 50, "Opacity (%)", "Opacidad (%)"),
+            switch("fancyzones_systemTheme", true, "Use the colors of Windows", "Usar los colores de Windows"),
+            only(color("fancyzones_zoneColor", "#AACDFF", false, "Zone color", "Color de las zonas"), "fancyzones_systemTheme", 1, 0),
+            only(color("fancyzones_zoneBorderColor", "#FFFFFF", false, "Border color", "Color del borde"), "fancyzones_systemTheme", 1, 0),
+            only(color("fancyzones_zoneHighlightColor", "#008CFF", false, "Chosen zone color", "Color de la zona elegida"), "fancyzones_systemTheme", 1, 0),
+            only(color("fancyzones_zoneNumberColor", "#000000", false, "Number color", "Color de los números"), "fancyzones_systemTheme", 1, 0),
+            switch("fancyzones_showZoneNumber", true, "Show zone numbers", "Mostrar los números de zona"),
+            switch("fancyzones_layoutNameLabelEnabled", true, "Show the layout name", "Mostrar el nombre del diseño"),
+            apps("fancyzones_excluded_apps"),
+        ],
+    },
+    Page {
+        key: "CursorWrap",
+        icon: '\u{E7AD}',
+        desc: ("The pointer leaves one edge of the desktop and enters by the opposite one.", "El puntero sale por un borde del escritorio y entra por el opuesto."),
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[
+            activation("activation_shortcut", win(false, false, true, b'U')),
+            field("auto_activate", AUTO, Kind::Switch(false)),
+            field("wrap_mode", ("Edges", "Bordes"), Kind::Choice { default: 0, options: &[("All", "Todos"), ("Top and bottom", "Arriba y abajo"), ("Left and right", "Izquierda y derecha")] }),
+            field("activation_mode", ("Wrap", "Saltar"), Kind::Choice { default: 0, options: &[("Always", "Siempre"), ("While holding Ctrl", "Con Ctrl pulsado"), ("While holding Shift", "Con Mayús pulsado")] }),
+            switch("disable_wrap_during_drag", true, "Not while dragging", "No saltar al arrastrar"),
+            switch("disable_cursor_wrap_on_single_monitor", false, "Not with a single screen", "No saltar con una sola pantalla"),
+            switch("disable_cursor_wrap_in_game_mode", false, GAME.0, GAME.1),
+        ],
+    },
+    Page {
+        key: "MouseButtonLock",
+        icon: '\u{E72E}',
+        desc: ("Hold a mouse button for a moment to keep it pressed.", "Mantén un botón del ratón un momento para dejarlo pulsado."),
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[
+            switch("lmb_lock_enabled", false, "Left button", "Botón izquierdo"),
+            switch("rmb_lock_enabled", true, "Right button", "Botón derecho"),
+            switch("mmb_lock_enabled", false, "Middle button", "Botón central"),
+            number("hold_duration_ms", (1200, 200, 60_000), "Hold time (ms)", "Tiempo de pulsación (ms)"),
+            number("move_cancel_pixels", (5, 0, 10_000), "Movement that cancels it (pixels)", "Movimiento que lo cancela (píxeles)"),
+        ],
+    },
+    Page {
+        key: "AutoHideCursor",
+        icon: '\u{ED1A}',
+        desc: ("Hides the pointer while you do not use it.", "Oculta el puntero mientras no lo usas."),
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[
+            switch("hide_on_typing", true, "Hide while typing", "Ocultar al escribir"),
+            switch("hide_on_idle", false, "Hide when idle", "Ocultar si no se mueve"),
+            only(number("idle_delay_ms", (5000, 1000, 60_000), "Idle time (ms)", "Tiempo sin moverse (ms)"), "hide_on_idle", 0, 1),
+        ],
+    },
+    Page {
+        key: "AltWindowCycle",
+        icon: '\u{E8A7}',
+        desc: ("Switches between the windows of the same program.", "Cambia entre las ventanas de un mismo programa."),
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[
+            shortcut("next_window_shortcut", Hotkey { win: false, ctrl: false, shift: false, alt: true, key: 0xC0 }, "Next window", "Ventana siguiente"),
+            shortcut("previous_window_shortcut", Hotkey { win: false, ctrl: false, shift: true, alt: true, key: 0xC0 }, "Previous window", "Ventana anterior"),
+        ],
+    },
+    Page {
+        key: "GrabAndMove",
+        icon: '\u{E7C2}',
+        desc: ("Moves and resizes windows from any point while holding a key.", "Mueve y cambia el tamaño de las ventanas desde cualquier punto con una tecla pulsada."),
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[
+            field("modifierKey", ("Key to hold", "Tecla que se mantiene"), Kind::Choice { default: 0, options: &[("Alt", "Alt"), ("Windows", "Windows")] }),
+            switch("useAltResize", true, "Resize with the right button", "Cambiar el tamaño con el botón derecho"),
+            field("oppositeResizeModifier", ("Resize the opposite side too with", "Cambiar también el lado opuesto con"), Kind::Choice { default: 0, options: &[("Ctrl", "Ctrl"), ("Shift", "Mayús"), ("Never", "Nunca")] }),
+            switch("shouldAbsorbAlt", true, "Do not open menus with that Alt", "Que ese Alt no abra menús"),
+            switch("showGeometry", false, "Show position and size", "Mostrar posición y tamaño"),
+            switch("doNotActivateOnGameMode", true, GAME.0, GAME.1),
+            apps("excluded_apps"),
+        ],
+    },
+    Page {
+        key: "MouseJump",
+        icon: '\u{E8B0}',
+        desc: ("Shows a small picture of the desktop to jump anywhere with a click.", "Muestra una miniatura del escritorio para saltar a cualquier punto con un clic."),
+        shape: Shape::Wrapped,
+        version: "1.1",
+        fields: &[activation("activation_shortcut", win(false, true, false, b'D'))],
+    },
+    Page {
+        key: "LightSwitch",
+        icon: '\u{E793}',
+        desc: ("Changes between the light and dark themes.", "Cambia entre el tema claro y el oscuro."),
+        shape: Shape::AllWrapped,
+        version: "1.0",
+        fields: &[
+            shortcut("toggle-theme-hotkey", win(true, true, false, b'D'), "Change the theme now", "Cambiar el tema ahora"),
+            field("scheduleMode", ("Schedule", "Horario"), Kind::Names { default: "Off", options: &["Off", "FixedHours", "SunsetToSunrise", "FollowNightLight"] }),
+            note(number("lightTime", (480, 0, 1439), "Light from", "Claro desde"), "Minutes after midnight. Only with FixedHours.", "Minutos desde medianoche. Solo con FixedHours."),
+            note(number("darkTime", (1200, 0, 1439), "Dark from", "Oscuro desde"), "Minutes after midnight. Only with FixedHours.", "Minutos desde medianoche. Solo con FixedHours."),
+            number("sunrise_offset", (0, -1439, 1439), "Minutes after sunrise", "Minutos después del amanecer"),
+            number("sunset_offset", (0, -1439, 1439), "Minutes after sunset", "Minutos después del anochecer"),
+            field("latitude", ("Latitude", "Latitud"), Kind::Text),
+            field("longitude", ("Longitude", "Longitud"), Kind::Text),
+            switch("changeSystem", true, "Taskbar and Start", "Barra de tareas e Inicio"),
+            switch("changeApps", true, "Applications", "Aplicaciones"),
+        ],
+    },
+    Page {
+        key: "TextExtractor",
+        icon: '\u{E8D2}',
+        desc: ("Copies the text of any part of the screen.", "Copia el texto de cualquier parte de la pantalla."),
+        shape: Shape::Bare,
+        version: "1",
+        fields: &[
+            activation("ActivationShortcut", win(false, true, false, b'T')),
+            note(field("PreferredLanguage", ("Language", "Idioma"), Kind::Text), "Name of a language installed in Windows. Empty: the one of the keyboard.", "Nombre de un idioma instalado en Windows. Vacío: el del teclado."),
+        ],
+    },
+    Page {
+        key: "CropAndLock",
+        icon: '\u{E7A8}',
+        desc: ("Makes a small window with part of another one.", "Crea una ventana pequeña con parte de otra."),
+        shape: Shape::AllWrapped,
+        version: "0.0.1",
+        fields: &[
+            shortcut("reparent-hotkey", win(true, true, false, b'R'), "Crop the window itself", "Recortar la propia ventana"),
+            shortcut("thumbnail-hotkey", win(true, true, false, b'T'), "Live copy", "Copia en directo"),
+            shortcut("screenshot-hotkey", win(true, true, false, b'S'), "Still picture", "Imagen fija"),
+        ],
+    },
+    Page {
+        key: "AdvancedPaste",
+        icon: '\u{E77F}',
+        desc: ("Pastes only the text, without its format.", "Pega solo el texto, sin su formato."),
+        shape: Shape::Bare,
+        version: "1",
+        fields: &[shortcut("paste-as-plain-hotkey", win(true, false, true, b'V'), "Paste as plain text", "Pegar como texto sin formato")],
+    },
+    Page {
+        key: "Keyboard Manager",
+        icon: '\u{E92E}',
+        desc: ("Applies the key changes made in PowerToys. They cannot be edited here yet.", "Aplica los cambios de teclas hechos en PowerToys. Aún no se pueden editar aquí."),
+        shape: Shape::Wrapped,
+        version: "1",
+        fields: &[],
+    },
+    Page {
+        key: "QuickAccent",
+        icon: '\u{E8D3}',
+        desc: ("Hold a letter and press Space or an arrow to choose its accent.", "Mantén una letra y pulsa Espacio o una flecha para elegir su acento."),
+        shape: Shape::Except(&["activation_key", "do_not_activate_on_game_mode", "show_description", "sort_by_usage_frequency", "start_selection_from_the_left"]),
+        version: "0.0.1",
+        fields: &[
+            field("activation_key", ("Activate with", "Activar con"), Kind::Choice { default: 2, options: &[("Arrows", "Flechas"), ("Space", "Espacio"), ("Both", "Ambas"), ("Holding the letter", "Manteniendo la letra")] }),
+            number("input_time_ms", (300, 0, 10_000), "Wait before showing it (ms)", "Espera antes de mostrarlo (ms)"),
+            only(number("hold_duration_ms", (500, 0, 10_000), "Hold time (ms)", "Tiempo de pulsación (ms)"), "activation_key", 2, 3),
+            field("toolbar_position", ("Position", "Posición"), Kind::Names { default: "Top center", options: &["Top center", "Bottom center", "Top left corner", "Top right corner", "Bottom left corner", "Bottom right corner", "Left", "Right", "Center"] }),
+            switch("show_description", false, "Show the name of the letter", "Mostrar el nombre de la letra"),
+            switch("sort_by_usage_frequency", false, "Most used first", "Primero las más usadas"),
+            switch("start_selection_from_the_left", false, "Start from the left", "Empezar por la izquierda"),
+            switch("do_not_activate_on_game_mode", true, GAME.0, GAME.1),
+            apps("excluded_apps"),
+        ],
+    },
+    Page {
+        key: "Measure Tool",
+        icon: '\u{ECC6}',
+        desc: ("Measures distances on the screen.", "Mide distancias en la pantalla."),
+        shape: Shape::Except(&["ActivationShortcut", "ContinuousCapture", "DrawFeetOnCross", "PerColorChannelEdgeDetection"]),
+        version: "1",
+        fields: &[
+            activation("ActivationShortcut", win(true, true, false, b'M')),
+            field("DefaultMeasureStyle", ("Start with", "Empezar con"), Kind::Choice { default: 0, options: &[("Nothing", "Nada"), ("Bounds", "Límites"), ("Cross", "Cruz"), ("Horizontal", "Horizontal"), ("Vertical", "Vertical")] }),
+            field("UnitsOfMeasure", ("Second unit", "Segunda unidad"), Kind::Choice { default: 0, options: &[("Only pixels", "Solo píxeles"), ("Inches", "Pulgadas"), ("Centimeters", "Centímetros"), ("Millimeters", "Milímetros"), ("Scaled pixels", "Píxeles escalados")] }),
+            number("PixelTolerance", (30, 0, 255), "Tolerance", "Tolerancia"),
+            switch("PerColorChannelEdgeDetection", false, "Compare each color channel", "Comparar cada canal de color"),
+            switch("ContinuousCapture", false, "Follow changes on the screen", "Seguir los cambios de la pantalla"),
+            switch("DrawFeetOnCross", true, "Ends on the lines", "Remates en las líneas"),
+            color("MeasureCrossColor", "#FF4500", false, "Line color", "Color de las líneas"),
+        ],
+    },
+    Page {
+        key: "Shortcut Guide",
+        icon: '\u{E765}',
+        desc: ("Lists the shortcuts of Windows and of the active program.", "Muestra los atajos de Windows y del programa activo."),
+        shape: Shape::Wrapped,
+        version: "2.0",
+        fields: &[
+            activation("open_shortcutguide", win(false, true, false, 0xBF)),
+            field("win_key_action", ("Holding the Windows key", "Al mantener la tecla Windows"), Kind::Choice { default: 1, options: &[("Does nothing", "No hace nada"), ("Numbers the taskbar", "Numera la barra de tareas"), ("Opens the guide", "Abre la guía")] }),
+            number("press_time", (900, 100, 5000), "Hold time (ms)", "Tiempo de pulsación (ms)"),
+            switch("close_on_windows_key_release", true, "Close on release", "Cerrar al soltarla"),
+            field("theme", ("Theme", "Tema"), Kind::Names { default: "system", options: &["system", "light", "dark"] }),
+            field("window_position", ("Side", "Lado"), Kind::Choice { default: 0, options: &[("Left", "Izquierda"), ("Right", "Derecha")] }),
+            apps("disabled_apps"),
+        ],
+    },
+];

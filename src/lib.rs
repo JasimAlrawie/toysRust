@@ -31,4 +31,8 @@ pub mod rename;
 #[cfg(windows)]
 pub mod resize;
 #[cfg(windows)]
+pub mod settings_ui;
+#[cfg(windows)]
 pub mod sys;
+#[cfg(windows)]
+pub mod ui;

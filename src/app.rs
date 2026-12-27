@@ -1,6 +1,6 @@
 //! The host: one thread, one message loop, one tray icon, one keyboard hook.
-use crate::{modules::{self, ALL, Cx, Module}, settings::{Props, Store, is_enabled}, sys::{self, Bind, Event}};
-use serde_json::{Value, json};
+use crate::{modules::{self, ALL, Cx, Module}, settings::{Props, Store, is_enabled}, settings_ui::{self, Window}, sys::{self, Bind, Event}};
+use serde_json::Value;
 use std::{fmt::Display, io::Write, path::PathBuf, rc::Rc, sync::OnceLock};
 use windows::{
     Win32::{
@@ -18,6 +18,7 @@ const T_RELOAD: usize = 0xFF00;
 const MENU_EXIT: usize = 1;
 const MENU_FOLDER: usize = 2;
 const MENU_DISPLAY: usize = 3;
+const MENU_SETTINGS: usize = 4;
 const MENU_AWAKE: usize = 100;
 const MENU_MODULE: usize = 200;
 
@@ -103,6 +104,15 @@ impl App {
         let _ = unsafe { Shell_NotifyIconW(action, &data) };
     }
 
+    fn panel(&self) {
+        let id = NOTIFYICONIDENTIFIER { cbSize: size_of::<NOTIFYICONIDENTIFIER>() as u32, hWnd: sys::host(), uID: 1, ..Default::default() };
+        let at = unsafe { Shell_NotifyIconGetRect(&id) }.unwrap_or_else(|_| {
+            let p = sys::cursor();
+            RECT { left: p.x, top: p.y, right: p.x, bottom: p.y }
+        });
+        settings_ui::open_panel(&self.store.root, self.private, sys::host(), at);
+    }
+
     /// Returns false if the user chose to exit.
     fn menu(&mut self) -> bool {
         let awake = Store::read(&self.store.module_path("Awake")).unwrap_or(Value::Null);
@@ -128,6 +138,7 @@ impl App {
                 let _ = AppendMenuW(menu, MF_POPUP, sub.0 as usize, w!("Awake"));
                 let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
             }
+            item(menu, MENU_SETTINGS, tr("Settings", "Ajustes"), false);
             item(menu, MENU_FOLDER, tr("Open settings folder", "Abrir carpeta de ajustes"), false);
             item(menu, MENU_EXIT, tr("Exit", "Salir"), false);
             let at = sys::cursor();
@@ -139,6 +150,7 @@ impl App {
         };
         match chosen {
             MENU_EXIT => return false,
+            MENU_SETTINGS => settings_ui::open(&self.store.root, self.private, sys::host()),
             MENU_FOLDER => {
                 let path = sys::wide(&self.store.root.to_string_lossy());
                 unsafe { ShellExecuteW(None, w!("open"), PCWSTR(path.as_ptr()), None, None, SW_SHOWNORMAL) };
@@ -151,12 +163,7 @@ impl App {
             i if (MENU_MODULE..MENU_MODULE + ALL.len()).contains(&i) => {
                 let i = i - MENU_MODULE;
                 let on = self.modules[i].is_none();
-                log_err("save settings", Store::update(&self.store.general_path(), |g| {
-                    if !g["enabled"].is_object() {
-                        g["enabled"] = json!({});
-                    }
-                    g["enabled"][ALL[i].key] = json!(on);
-                }));
+                log_err("save settings", self.store.set_enabled(ALL[i].key, on));
             }
             _ => return true,
         }
@@ -168,7 +175,8 @@ impl App {
     fn handle(&mut self, ev: Event) -> bool {
         match ev {
             Event::Quit => return false,
-            Event::Tray(WM_RBUTTONUP | WM_LBUTTONUP | WM_CONTEXTMENU) => return self.menu(),
+            Event::Tray(WM_LBUTTONUP) => self.panel(),
+            Event::Tray(WM_RBUTTONUP | WM_CONTEXTMENU) => return self.menu(),
             Event::Tray(_) => {}
             Event::TaskbarCreated => self.tray(NIM_ADD),
             Event::Timer(T_RELOAD) => {
@@ -211,11 +219,19 @@ fn make_icon(size: i32) -> Result<HICON> {
     }
 }
 
-fn start(root: PathBuf, private: bool) -> Result<()> {
+fn prepare() -> Result<()> {
     unsafe {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)?;
-        CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
+        CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()
     }
+}
+
+fn icon_size() -> i32 {
+    unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16)
+}
+
+fn start(root: PathBuf, private: bool) -> Result<()> {
+    prepare()?;
     std::fs::create_dir_all(&root)?;
     let host = sys::create_host()?;
     let mut app = App {
@@ -224,7 +240,7 @@ fn start(root: PathBuf, private: bool) -> Result<()> {
         modules: ALL.iter().map(|_| None).collect(),
         given: vec![Value::Null; ALL.len()],
         general: Value::Null,
-        icon: make_icon(unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16))?,
+        icon: make_icon(icon_size())?,
     };
     let _ = unsafe { WTSRegisterSessionNotification(host, NOTIFY_FOR_THIS_SESSION) };
 
@@ -280,38 +296,59 @@ fn start(root: PathBuf, private: bool) -> Result<()> {
     Ok(())
 }
 
-/// `toysrust [--settings-dir DIR]`. With a private directory it also uses private event names, so it
-/// can run next to PowerToys without the two reacting to each other's triggers.
+fn parse_rect(s: &str) -> Option<RECT> {
+    let v: Vec<i32> = s.split(',').map(str::parse).collect::<std::result::Result<_, _>>().ok()?;
+    let [left, top, right, bottom] = v[..] else { return None };
+    Some(RECT { left, top, right, bottom })
+}
+
+/// `toysrust [--settings-dir DIR]`. With a private directory it also uses private event
+/// names, so it can run next to PowerToys without the two reacting to each other's triggers.
+/// The resident process starts itself again with `--settings` or `--panel RECT` to show a window, so
+/// that all a window needs is gone when it is closed; `--host` then says which window is the resident one.
 pub fn run() {
     let mut args = std::env::args_os().skip(1);
-    let mut private = None;
+    let (mut private, mut window, mut host) = (None, None, HWND::default());
+    let usage = "toysrust [--settings] [--settings-dir DIR]";
     while let Some(a) = args.next() {
-        match (a.to_str(), args.next()) {
-            (Some("--settings-dir"), Some(dir)) => private = Some(PathBuf::from(dir)),
-            _ => return message("toysrust [--settings-dir DIR]"),
+        match a.to_str() {
+            Some("--settings") => window = Some(Window::Settings),
+            Some("--panel") if let Some(r) = args.next().and_then(|a| parse_rect(a.to_str()?)) => window = Some(Window::Panel(r)),
+            Some("--host") if let Some(h) = args.next().and_then(|a| a.to_str()?.parse::<usize>().ok()) => host = HWND(h as *mut _),
+            Some("--settings-dir") if let Some(dir) = args.next() => private = Some(PathBuf::from(dir)),
+            _ => return message(usage),
         }
     }
     let local = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default());
     let log_dir = private.clone().map_or_else(|| local.join("ToysRust"), |d| d.with_extension("log.d"));
     let _ = std::fs::create_dir_all(&log_dir);
     let log = log_dir.join("toysrust.log");
-    let _ = std::fs::remove_file(&log);
+    // A window adds to the log of the resident process.
+    if window.is_none() {
+        let _ = std::fs::remove_file(&log);
+    }
     let _ = LOG.set(log);
 
-    if private.is_none() {
-        // PowerToys' own mutex: neither program starts while the other one runs.
-        let mutex = unsafe { CreateMutexW(None, true, w!("Local\\PowerToys_Runner_MSI_InstanceMutex")) };
-        if mutex.is_err() || unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
-            return message(tr(
-                "PowerToys or ToysRust is already running. Exit it from its tray icon first.",
-                "PowerToys o ToysRust ya se está ejecutando. Ciérralo antes desde su icono de la bandeja.",
-            ));
+    let is_private = private.is_some();
+    let root = private.unwrap_or_else(|| local.join("Microsoft").join("PowerToys"));
+    let result = if let Some(which) = window {
+        prepare().and_then(|_| settings_ui::run(which, root, is_private, make_icon(icon_size())?, host))
+    } else {
+        if !is_private {
+            // PowerToys' own mutex: neither program starts while the other one runs.
+            let mutex = unsafe { CreateMutexW(None, true, w!("Local\\PowerToys_Runner_MSI_InstanceMutex")) };
+            if mutex.is_err() || unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+                return message(tr(
+                    "PowerToys or ToysRust is already running. Exit it from its tray icon first.",
+                    "PowerToys o ToysRust ya se está ejecutando. Ciérralo antes desde su icono de la bandeja.",
+                ));
+            }
+            // Held until the process ends.
+            std::mem::forget(mutex);
         }
-        // Held until the process ends.
-        std::mem::forget(mutex);
-    }
-    let root = private.clone().unwrap_or_else(|| local.join("Microsoft").join("PowerToys"));
-    if let Err(e) = start(root, private.is_some()) {
+        start(root, is_private)
+    };
+    if let Err(e) = result {
         log_err("startup", Err::<(), _>(&e));
         message(&format!("ToysRust: {e}"));
     }

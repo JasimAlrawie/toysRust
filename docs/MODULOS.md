@@ -20,6 +20,8 @@ Un solo proceso, un solo hilo, un solo bucle de mensajes ([app.rs](../src/app.rs
 | `win.rs` | Leer y cambiar ventanas ajenas: marco, estilos, opacidad reversible, escritorio virtual, privilegios |
 | `sys.rs` | Eventos, hooks, temporizadores, monitores, portapapeles, ruta del proceso |
 | `settings.rs` | Lectura de los ajustes (`Props`) y escritura atómica (`Store`) |
+| `ui/` | Ventanas propias (Direct2D): solo las carga el proceso que muestra una |
+| `settings_ui/` | Ventana de ajustes y panel de la bandeja; la página de un módulo es una entrada en `pages.rs` |
 | `logic.rs` | Lógica pura, sin Win32 y con pruebas |
 
 ## Comprobar

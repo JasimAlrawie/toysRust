@@ -195,7 +195,7 @@ fn whole_program() {
     // Fails if another test already set it.
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     let dir = std::env::temp_dir().join(format!("toysrust-live-{}", std::process::id()));
-    let on = |awake: bool, cross: bool| json!({"enabled": {"AlwaysOnTop": true, "Awake": awake, "ColorPicker": true, "FindMyMouse": true, "MouseHighlighter": true, "MousePointerCrosshairs": cross, "FancyZones": false}, "keep": "me"});
+    let on = |awake: bool, cross: bool| json!({"enabled": {"AlwaysOnTop": true, "Awake": awake, "ColorPicker": true, "FindMyMouse": true, "MouseHighlighter": true, "MousePointerCrosshairs": cross, "FancyZones": false, "Measure Tool": false, "Shortcut Guide": false}, "keep": "me"});
     let child = Command::new(env!("CARGO_BIN_EXE_toysrust"));
     let start = |dir: &PathBuf, mut c: Command| Program { child: c.arg("--settings-dir").arg(dir).spawn().unwrap(), dir: dir.clone() };
 
@@ -417,7 +417,7 @@ fn fancy_zones() {
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
         std::fs::write(p, v.to_string()).unwrap();
     };
-    let off = ["AlwaysOnTop", "Awake", "ColorPicker", "FindMyMouse", "MouseHighlighter", "MousePointerCrosshairs"];
+    let off = ["Measure Tool", "Shortcut Guide", "AlwaysOnTop", "Awake", "ColorPicker", "FindMyMouse", "MouseHighlighter", "MousePointerCrosshairs"];
     let mut enabled: serde_json::Map<String, Value> = off.iter().map(|m| (m.to_string(), json!(false))).collect();
     enabled.insert("FancyZones".into(), json!(true));
     write("settings.json", json!({"enabled": enabled}));

@@ -154,6 +154,10 @@ pub fn take_key(key: Option<VIRTUAL_KEY>) {
 pub fn host() -> HWND {
     HOST.get()
 }
+/// Windows of other processes of ours own the clipboard and timers themselves.
+pub fn set_host(hwnd: HWND) {
+    HOST.set(hwnd);
+}
 pub fn now() -> u64 {
     unsafe { GetTickCount64() }
 }

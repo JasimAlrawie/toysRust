@@ -119,6 +119,17 @@ impl Store {
     }
 }
 
+impl Store {
+    pub fn set_enabled(&self, module: &str, on: bool) -> io::Result<()> {
+        Self::update(&self.general_path(), |g| {
+            if !g["enabled"].is_object() {
+                g["enabled"] = json!({});
+            }
+            g["enabled"][module] = json!(on);
+        })
+    }
+}
+
 pub fn is_enabled(general: &Value, module: &str, default: bool) -> bool {
     general["enabled"][module].as_bool().unwrap_or(default)
 }
