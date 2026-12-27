@@ -621,4 +621,15 @@ pub const PAGES: &[Page] = &[
         ],
     },
 
+    Page {
+        key: "EnvironmentVariables",
+        icon: '\u{E8FD}',
+        desc: ("Edits environment variables, with profiles that change several at once.", "Edita las variables de entorno, con perfiles que cambian varias a la vez."),
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[
+            field("open", ("Environment Variables", "Variables de entorno"), Kind::Open(Window::Editor(Editor::Environment))),
+            switch("LaunchAdministrator", true, "Open as administrator", "Abrir como administrador"),
+        ],
+    },
 ];

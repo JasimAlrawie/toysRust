@@ -195,6 +195,13 @@ pub const ALL: &[Info] = &[
         create: |cx| Box::new(editors::Launcher::new(cx, Editor::Hosts)),
         signals: &["Hosts-ShowHostsEvent-5a0c0aae-5ff5-40f5-95c2-20e37ed671f0", "Hosts-ShowHostsAdminEvent-60ff44e2-efd3-43bf-928a-f4d269f98bec"],
     },
+    Info {
+        key: "EnvironmentVariables",
+        title: "Environment Variables",
+        default_on: false,
+        create: |cx| Box::new(editors::Launcher::new(cx, Editor::Environment)),
+        signals: &["PowerToysEnvironmentVariables-ShowEnvironmentVariablesEvent-1021f616-e951-4d64-b231-a8f972159978", "PowerToysEnvironmentVariables-EnvironmentVariablesAdminEvent-8c95d2ad-047c-49a2-9e8b-b4656326cfb2"],
+    },
 ];
 
 pub fn index_of(key: &str) -> usize {

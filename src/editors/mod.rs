@@ -1,5 +1,8 @@
 //! Hosts File Editor, Environment Variables, Registry Preview and Command Not Found. Each window runs
 //! in a process of its own (`toysrust --hosts`), so the resident process never loads what they need.
+pub mod env;
+mod env_registry;
+mod env_window;
 pub mod hosts;
 mod hosts_window;
 #[cfg(test)]
@@ -23,28 +26,33 @@ use windows::{
 };
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Editor { Hosts }
+pub enum Editor { Hosts, Environment }
 
 impl Editor {
-    pub const ALL: [Editor; 1] = [Editor::Hosts];
+    pub const ALL: [Editor; 2] = [Editor::Hosts, Editor::Environment];
 
     /// Name PowerToys uses for the settings folder.
     pub fn key(self) -> &'static str {
-        match self { Editor::Hosts => "Hosts" }
+        match self { Editor::Hosts => "Hosts", Editor::Environment => "EnvironmentVariables" }
     }
     pub fn flag(self) -> &'static str {
-        match self { Editor::Hosts => "--hosts" }
+        match self { Editor::Hosts => "--hosts", Editor::Environment => "--environment" }
     }
     pub fn from_flag(flag: &str) -> Option<Editor> {
         Self::ALL.into_iter().find(|e| e.flag() == flag)
     }
     pub fn title(self) -> &'static str {
-        match self { Editor::Hosts => tr("Hosts File Editor", "Editor del archivo hosts") }
+        match self {
+            Editor::Hosts => tr("Hosts File Editor", "Editor del archivo hosts"),
+            Editor::Environment => tr("Environment Variables", "Variables de entorno"),
+        }
     }
     pub fn class(self, private: bool) -> PCWSTR {
         match (self, private) {
             (Editor::Hosts, false) => w!("ToysRust.Hosts"),
             (Editor::Hosts, true) => w!("ToysRust.Hosts-private"),
+            (Editor::Environment, false) => w!("ToysRust.Environment"),
+            (Editor::Environment, true) => w!("ToysRust.Environment-private"),
         }
     }
 }
@@ -92,7 +100,7 @@ pub fn open(editor: Editor, root: &Path, private: bool, admin: Option<bool>) {
     }
     let admin = admin.unwrap_or_else(|| {
         let doc = Store::read(&Store { root: root.to_path_buf() }.module_path(editor.key())).unwrap_or_default();
-        matches!(editor, Editor::Hosts) && Props(&doc).bool("LaunchAdministrator", true)
+        matches!(editor, Editor::Hosts | Editor::Environment) && Props(&doc).bool("LaunchAdministrator", true)
     });
     start(editor, root, private, admin && !elevated(), None);
 }
@@ -169,5 +177,6 @@ fn show(editor: Editor, private: bool, size: (f32, f32), min: (f32, f32), icon: 
 pub fn run(editor: Editor, root: PathBuf, private: bool, icon: HICON) -> Result<()> {
     match editor {
         Editor::Hosts => hosts_window::run(root, private, icon),
+        Editor::Environment => env_window::run(root, private, icon),
     }
 }

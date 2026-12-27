@@ -88,6 +88,51 @@ fn hosts_are_edited_and_saved() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+fn sample_env(dir: &Path) -> env_window::EnvWindow {
+    use env::{Profile, Var};
+    let memory = env::fake::Memory::of(&[("Path", r"C:\Tools;C:\tools\;C:\Other"), ("TEMP", r"C:\Temp"), ("JAVA_HOME", "old")], &[("OS", "Windows_NT"), ("PATH", r"C:\Windows")]);
+    let profile = Profile { id: "1".into(), name: "Work".into(), enabled: false, variables: vec![(Var::new("JAVA_HOME", r"C:\Java"), false)] };
+    env::write_profiles(&dir.join("EnvironmentVariables").join("profiles.json"), &[profile]).unwrap();
+    env_window::EnvWindow::new(Box::new(memory), dir.to_path_buf(), true, false)
+}
+
+#[test]
+fn variables_and_profiles_are_edited() {
+    let dir = temp("env");
+    let mut view = sample_env(&dir);
+    let mut ui = start_ui(&mut view, (900., 700.));
+    fits(&ui, "variables");
+    let saved = |dir: &Path| env::read_profiles(&dir.join("EnvironmentVariables").join("profiles.json")).unwrap();
+    click(&mut ui, &mut view, &format!("{} Work", tr("Apply", "Aplicar")));
+    assert!(saved(&dir)[0].enabled);
+    click(&mut ui, &mut view, tr("Applied variables", "Variables aplicadas"));
+    fits(&ui, "applied");
+    click(&mut ui, &mut view, tr("Variables", "Variables"));
+    click(&mut ui, &mut view, &format!("{} Path", tr("Edit", "Editar")));
+    fits(&ui, "path editor");
+    click(&mut ui, &mut view, tr("Remove duplicates", "Quitar duplicados"));
+    click(&mut ui, &mut view, &format!("{} 2", tr("Move up", "Subir")));
+    write(&mut ui, &mut view, &format!("{} 2", tr("Entry", "Entrada")), r"C:\Mine");
+    click(&mut ui, &mut view, tr("Save", "Guardar"));
+    click(&mut ui, &mut view, &format!("{} Work", tr("Delete", "Eliminar")));
+    click(&mut ui, &mut view, tr("Yes", "Sí"));
+    assert!(saved(&dir).is_empty());
+    click(&mut ui, &mut view, tr("New profile", "Nuevo perfil"));
+    write(&mut ui, &mut view, tr("Profile name", "Nombre del perfil"), "Home");
+    click(&mut ui, &mut view, tr("Save", "Guardar"));
+    click(&mut ui, &mut view, &format!("{} Home", tr("Add to", "Añadir a")));
+    write(&mut ui, &mut view, tr("Name", "Nombre"), "EDITOR");
+    write(&mut ui, &mut view, tr("Value", "Valor"), "ed");
+    click(&mut ui, &mut view, tr("Save", "Guardar"));
+    assert_eq!(saved(&dir)[0].variables, [(env::Var::new("EDITOR", "ed"), false)]);
+    ui.size = (600., 440.);
+    ui.pass(&mut view);
+    fits(&ui, "narrow");
+    let user = view.user_variables();
+    assert!(user.contains(&("Path".into(), r"C:\Other;C:\Mine".into())) && user.contains(&("JAVA_HOME".into(), "old".into())), "{user:?}");
+    fs::remove_dir_all(dir).unwrap();
+}
+
 #[test]
 #[ignore = "needs a desktop: opens windows off screen"]
 fn capture() {
@@ -95,5 +140,7 @@ fn capture() {
     let dir = temp("capture");
     let d = dir.clone();
     shot("hosts", (960., 600.), false, move || Box::new(sample_hosts(&d).0));
+    let d = dir.clone();
+    shot("environment", (900., 700.), false, move || Box::new(sample_env(&d)));
     fs::remove_dir_all(dir).unwrap();
 }
