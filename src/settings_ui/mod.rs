@@ -17,6 +17,7 @@ mod special;
 #[cfg(test)]
 pub(crate) mod tests;
 
+use crate::modules::zoomit::config as zoomit;
 use crate::{
     app::{self, log_err, tr},
     editors::{self, Editor},
@@ -76,6 +77,13 @@ impl Data {
             self.general = v;
         }
         for (doc, info) in self.docs.iter_mut().zip(ALL) {
+            if matches!(pages::of(info.key).map(|p| p.shape), Some(Shape::Registry)) {
+                let config = zoomit::Config::load(&zoomit::key_path(self.private, &self.store.root));
+                *doc = config.to_json();
+                // Not in PowerToys' JSON: the page shows which face it is.
+                doc["properties"]["Font"] = json!({ "value": config.font().0 });
+                continue;
+            }
             // Flat files are read as if their values were properties, like the others.
             let flat = match pages::of(info.key).map(|p| p.shape) {
                 Some(Shape::Flat(file)) => Some(self.store.root.join(info.key).join(file)),
@@ -106,8 +114,19 @@ impl Data {
         let r = self.store.set_enabled(ALL[i].key, on);
         self.done(r);
     }
+    fn zoomit_font(&self) -> Vec<u8> {
+        zoomit::Config::load(&zoomit::key_path(self.private, &self.store.root)).font_bytes()
+    }
     fn save(&mut self, page: &ModulePage, key: &str, v: Value) {
         let wrap = match page.shape {
+            Shape::Registry => {
+                let registry = zoomit::key_path(self.private, &self.store.root);
+                let mut config = zoomit::Config::load(&registry);
+                config.apply(key, &v);
+                let r = config.save(&registry).map_err(std::io::Error::other);
+                crate::modules::zoomit::settings_changed(self.private);
+                return self.done(r);
+            }
             Shape::Bare => false,
             Shape::Wrapped => !v.is_object() && !key.contains('/'),
             Shape::AllWrapped => true,
@@ -211,6 +230,7 @@ pub struct Settings {
     dialog: Option<special::Dialog>,
     /// A folder being chosen: (where it will arrive, module, property).
     picking: Option<(std::sync::mpsc::Receiver<PathBuf>, usize, &'static str)>,
+    fonting: Option<std::sync::mpsc::Receiver<Vec<u8>>>,
     /// Text typed in a box and not saved yet: (module, field, text).
     pending: Option<(usize, &'static Field, String)>,
 }
@@ -218,7 +238,7 @@ pub struct Settings {
 impl Settings {
     pub fn new(data: Data, host: HWND) -> Self {
         let mode = host::mode_of(&data.general);
-        Self { data, host, monitor: Default::default(), startup: None, host_page: Default::default(), page: Page::Home, groups: Default::default(), search: Default::default(), target: None, mode, opened: Default::default(), dialog: None, picking: None, pending: None }
+        Self { data, host, monitor: Default::default(), startup: None, host_page: Default::default(), page: Page::Home, groups: Default::default(), search: Default::default(), target: None, mode, opened: Default::default(), dialog: None, picking: None, fonting: None, pending: None }
     }
     fn flush(&mut self) {
         if let Some((i, f, text)) = self.pending.take()

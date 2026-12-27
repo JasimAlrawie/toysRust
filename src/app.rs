@@ -20,6 +20,11 @@ const MENU_SETTINGS: usize = 4;
 const MENU_AWAKE: usize = 100;
 const MENU_MODULE: usize = 200;
 
+/// For a module whose shortcuts changed outside the settings folder.
+pub fn reload_soon() {
+    sys::set_timer(T_RELOAD, 150);
+}
+
 pub use crate::lang::tr;
 
 static LOG: OnceLock<PathBuf> = OnceLock::new();
@@ -319,6 +324,7 @@ pub fn run() {
     let (mut tool, mut paths, mut peeked) = (None, vec![], None);
     let (mut replaced, mut restarted) = (None, false);
     let mut awake: Option<Vec<String>> = None;
+    let mut launched = None;
     let usage = "toysrust [--settings] [--settings-dir DIR]";
     while let Some(a) = args.next() {
         match a.to_str() {
@@ -333,11 +339,14 @@ pub fn run() {
             Some("--host") if let Some(h) = args.next().and_then(|a| a.to_str()?.parse::<usize>().ok()) => host = HWND(h as *mut _),
             Some("--settings-dir") if let Some(dir) = args.next() => private = Some(PathBuf::from(dir)),
             Some("--restartedElevated") => restarted = true,
+            // A workspace to launch, with what else its launcher takes.
+            Some("--launch-workspace") => launched = Some(vec![]),
             // Everything after it is Awake's.
             Some("--awake") => awake = Some(args.by_ref().map(|a| a.to_string_lossy().into_owned()).collect()),
             Some("--replace") if let Some(h) = args.next().and_then(|a| a.to_str()?.parse::<usize>().ok()) => replaced = Some(HWND(h as *mut _)),
             Some(flag) if let Some(t) = Tool::from_flag(flag) => tool = Some(t),
             Some(flag) if let Some(e) = Editor::from_flag(flag) => window = Some(Window::Editor(e)),
+            Some(a) if launched.is_some() => launched.get_or_insert_with(Vec::new).push(a.to_string()),
             _ if tool.is_some() || matches!(window, Some(Window::Editor(_))) => paths.push(file_windows::fix_path(a)),
             _ => return message(usage),
         }
@@ -347,7 +356,7 @@ pub fn run() {
     let _ = std::fs::create_dir_all(&log_dir);
     let log = log_dir.join("toysrust.log");
     // A window adds to the log of the resident process.
-    if window.is_none() && tool.is_none() && awake.is_none() && peeked.is_none() {
+    if window.is_none() && tool.is_none() && awake.is_none() && peeked.is_none() && launched.is_none() {
         let _ = std::fs::remove_file(&log);
     }
     let _ = LOG.set(log);
@@ -355,7 +364,9 @@ pub fn run() {
     let is_private = private.is_some();
     let root = private.unwrap_or_else(|| local.join("Microsoft").join("PowerToys"));
     crate::lang::load(&root);
-    let result = if let Some(args) = awake {
+    let result = if let Some(args) = launched {
+        prepare().and_then(|_| crate::workspaces::launcher::run(&args, &root, is_private, load_icon(icon_size())?))
+    } else if let Some(args) = awake {
         prepare().and_then(|_| modules::awake_cli::run(&args, root, is_private))
     } else if let Some(files) = peeked {
         prepare().and_then(|_| crate::peek::run(files, root, is_private, load_icon(icon_size())?))

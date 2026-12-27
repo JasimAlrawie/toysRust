@@ -95,6 +95,9 @@ impl Settings {
         let links: Vec<_> = catalog::learn(i).into_iter().collect();
         cards::intro(ui, c, Some(catalog::entry(i).picture), catalog::about(i), &links);
         self.error(ui, c);
+        if ALL[i].key == "ZoomIt" {
+            c.y += ui.info(c.x, c.y, c.w, crate::ui::widgets::Tone::Warn, res("ZoomIt_SimultaneousStandaloneZoomItWarning.Title")) + 2.;
+        }
         if ALL[i].key != "CmdNotFound" {
             self.enable_card(ui, c, i);
         }
@@ -166,6 +169,19 @@ impl Settings {
                 c.y += ui.info(c.x, c.y, c.w, crate::ui::widgets::Tone::Info, &text) + 2.;
                 return None;
             }
+            Kind::Faq(from) => {
+                let mut text = title.replace("**", "").replace(['\r', '\t'], "").trim_end().to_string();
+                if let Some((key, default)) = from {
+                    let mut h = p.hotkey(key, *default);
+                    h.shift = !h.shift;
+                    text = text.replace("{0}", &crate::ui::hotkey::describe(h));
+                }
+                let indent = if c.inside { 58. } else { PAD };
+                let height = ui.paragraph_height(&text, BODY, c.w - indent - PAD);
+                let r = cards::panel(ui, c, height + 24.);
+                ui.paragraph(&text, BODY, r.x + indent, r.y + 12., r.w - indent - PAD, ui.th.ink2);
+                return None;
+            }
             Kind::Link(url) => {
                 let r = cards::panel(ui, c, 40.);
                 cards::web_link(ui, r.x + if c.inside { 58. } else { PAD }, r.cy(), title, url);
@@ -233,6 +249,12 @@ impl Settings {
                 ui.hotkey_width(h).max(150.) + cards::switch_width(ui) + 12.
             }
             Kind::Open(_, button) => ui.button_width(t(*button), None).max(120.),
+            Kind::Font(button) => ui.button_width(t(*button), None).max(100.),
+            Kind::File(button) => ui.button_width(t(*button), None).max(100.),
+            Kind::Background(options) => {
+                names = options.iter().map(|o| t(*o)).collect();
+                ui.dropdown_width(&names).max(WIDE)
+            }
             Kind::Folder(button) => ui.button_width(t(*button), None).max(100.),
             _ => 0.,
         };
@@ -251,6 +273,7 @@ impl Settings {
                 );
                 path.as_str()
             }
+            Kind::File(_) | Kind::Font(_) => p.str(f.key).unwrap_or(""),
             _ => desc,
         };
         let (at, open) = place(ui, c, expand, &Card { desc, control, enabled, ..Card::new(title) });
@@ -398,10 +421,31 @@ impl Settings {
                 }
                 None
             }
+            Kind::Background(_) => {
+                let now = if !p.bool("BreakShowBackgroundFile", false) { 0 } else if p.bool("BreakShowDesktop", true) { 1 } else { 2 };
+                if let Some(n) = ui.dropdown(id, at, &names, Some(now), enabled) {
+                    self.data.save(page, "BreakShowBackgroundFile", json!(n != 0));
+                    if n != 0 {
+                        self.data.save(page, "BreakShowDesktop", json!(n == 1));
+                    }
+                }
+                None
+            }
+            Kind::File(button) => {
+                if ui.button(id, at, t(*button), None, Button::Standard, enabled) {
+                    self.picking = Some((host::pick(owner(), false), i, f.key));
+                }
+                None
+            }
+            Kind::Font(button) => {
+                if ui.button(id, at, t(*button), None, Button::Standard, enabled) {
+                    self.fonting = Some(special::pick_font(owner(), self.data.zoomit_font()));
+                }
+                None
+            }
             Kind::Folder(button) => {
                 if ui.button(id, at, t(*button), None, Button::Standard, enabled) {
-                    let owner = unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow() };
-                    self.picking = Some((host::pick_folder(owner.0 as isize), i, f.key));
+                    self.picking = Some((host::pick(owner(), true), i, f.key));
                 }
                 None
             }
@@ -415,6 +459,12 @@ impl Settings {
 
     /// Saves the folder that was chosen, if it has arrived.
     pub(super) fn picked(&mut self) {
+        if let Some(font) = self.fonting.as_ref().and_then(|from| from.try_recv().ok()) {
+            self.fonting = None;
+            if let Some(page) = pages::of("ZoomIt") {
+                self.data.save(page, "Font", json!(font));
+            }
+        }
         let Some((from, i, key)) = &self.picking else { return };
         let (i, key) = (*i, *key);
         if let Ok(path) = from.try_recv() {
@@ -436,6 +486,10 @@ impl Settings {
             }
         }
     }
+}
+
+fn owner() -> isize {
+    unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow() }.0 as isize
 }
 
 fn hex(c: Argb, alpha: bool) -> String {

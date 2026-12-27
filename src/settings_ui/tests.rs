@@ -59,6 +59,32 @@ fn switches_write_powertoys_files_and_keep_what_they_do_not_know() {
 }
 
 #[test]
+fn zoomit_settings_go_to_the_registry_of_a_test_key() {
+    use crate::modules::zoomit::config;
+    let root = temp("zoomit");
+    let key = config::key_path(true, &root);
+    Store::write(&root.join("settings.json"), &json!({"enabled": {"ZoomIt": true}})).unwrap();
+    let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
+    view.page = of_module("ZoomIt");
+    let mut ui = start(&mut view, (1000., 4000.));
+    flip(&mut ui, &mut view, res("ZoomIt_Toggle_AnimateZoom.Content"));
+    // The background is one choice on the page and two switches in the registry; the font is bytes.
+    let pick = res("ZoomIt_Break_ShowImageFile.Content");
+    click(&mut ui, &mut view, res("ZoomIt_Break_ShowBackgroundBitmap.Header"));
+    click(&mut ui, &mut view, pick);
+    let mut font = config::Config::load(&key).font_bytes();
+    font[20] = 1;
+    view.data.save(pages::of("ZoomIt").unwrap(), "Font", json!(font));
+    let saved = config::Config::load(&key);
+    config::delete(&key);
+    assert!(!saved.bool("AnimnateZoom"));
+    assert!(saved.bool("BreakShowBackgroundFile") && !saved.bool("BreakShowDesktop"));
+    assert!(saved.font().2, "italic");
+    assert!(!root.join("ZoomIt").exists(), "no settings file of its own");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn flat_files_are_written_flat() {
     let root = temp("flat");
     let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
@@ -264,6 +290,7 @@ pub(crate) mod capture {
             ("mouse", Page::Mouse, (1200., 800.)),
             ("search", Page::Search, (1200., 800.)),
             ("narrow", of_module("ColorPicker"), (620., 560.)),
+            ("zoomit", of_module("ZoomIt"), (1200., 2000.)),
         ];
         for (name, page, size) in pages {
             let root = root.clone();

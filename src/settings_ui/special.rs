@@ -1,5 +1,6 @@
 //! The settings that are more than one control: lists with their dialogs, and values that need
 //! converting to be shown.
+use windows::Win32::{Graphics::Gdi::LOGFONTW, UI::Controls::Dialogs::{CF_INITTOLOGFONTSTRUCT, CF_SCREENFONTS, CHOOSEFONTW, ChooseFontW}};
 use super::{cards::{Card, Col}, pages::{Page as ModulePage, Text}, *};
 use crate::{color::{self, Rgb}, lang::res, modules::{ColorFormat, color_formats}, ui::widgets::Kind as Button};
 
@@ -386,4 +387,24 @@ impl Settings {
             None => {}
         }
     }
+}
+
+/// Windows' font dialog, starting from `font` (a `LOGFONTW`); sends the chosen one.
+pub(super) fn pick_font(owner: isize, font: Vec<u8>) -> std::sync::mpsc::Receiver<Vec<u8>> {
+    let (send, receive) = std::sync::mpsc::channel();
+    std::thread::spawn(move || unsafe {
+        let mut chosen: LOGFONTW = std::ptr::read_unaligned(font.as_ptr().cast());
+        let mut dialog = CHOOSEFONTW {
+            lStructSize: size_of::<CHOOSEFONTW>() as u32,
+            hwndOwner: HWND(owner as _),
+            lpLogFont: &mut chosen,
+            Flags: CF_SCREENFONTS | CF_INITTOLOGFONTSTRUCT,
+            ..Default::default()
+        };
+        if ChooseFontW(&mut dialog).as_bool() {
+            let bytes = std::slice::from_raw_parts((&raw const chosen).cast::<u8>(), size_of::<LOGFONTW>());
+            let _ = send.send(bytes.to_vec());
+        }
+    });
+    receive
 }

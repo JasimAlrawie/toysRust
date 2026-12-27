@@ -54,6 +54,14 @@ pub enum Kind {
     Sets(&'static [(&'static str, Text)]),
     /// Mouse Highlighter's mode, saved as `spotlight_mode` and `ripple_mode`.
     Highlight,
+    /// A button that chooses a file; the card says which one it is.
+    File(Text),
+    /// A button that opens the font dialog.
+    Font(Text),
+    /// PowerToys' instructions, as text. With a shortcut's key and default, `{0}` is it with Shift toggled.
+    Faq(Option<(&'static str, Hotkey)>),
+    /// ZoomIt's break background: none, the faded desktop or a picture, saved as two switches.
+    Background(&'static [Text]),
     /// An info bar that lists what may be typed in a box, and what each stands for.
     Legend(&'static [(&'static str, Text)]),
     /// Color Picker's copied format, among the ones shown.
@@ -101,6 +109,8 @@ pub enum Shape {
     Flat(&'static str),
     /// Wrapped, except these keys, which are at the top level of a second file, wrapped too.
     Split(&'static str, &'static [&'static str]),
+    /// In the registry, as ZoomIt keeps them.
+    Registry,
 }
 
 pub struct Page {
@@ -144,6 +154,9 @@ const fn number(key: &'static str, (default, min, max): (i32, i32, i32), en: &'s
 }
 const fn win(ctrl: bool, shift: bool, alt: bool, key: u8) -> Hotkey {
     Hotkey { win: true, ctrl, shift, alt, key }
+}
+const fn ctrl(key: u8) -> Hotkey {
+    Hotkey { win: false, ctrl: true, shift: false, alt: false, key }
 }
 const fn apps(key: &'static str) -> Field {
     sub(field(key, res("AlwaysOnTop_ExcludedApps_TextBoxControl.PlaceholderText"), Kind::Apps))
@@ -813,6 +826,55 @@ pub const PAGES: &[Page] = &[
         version: "1.0",
         fields: &[
             card("open", res("CmdNotFound_Enable.Header"), res("CmdNotFound_Enable.Description"), Kind::Open(Window::Editor(Editor::CommandNotFound), NONE)),
+        ],
+    },
+    Page {
+        key: "Workspaces",
+        shape: Shape::AllWrapped,
+        version: "0.0.1",
+        fields: &[
+            group(res("Workspaces_Activation_GroupSettings.Header")),
+            card("hotkey", res("Workspaces_ActivationShortcut.Header"), res("Workspaces_ActivationShortcut.Description"), Kind::Keys(win(true, false, false, 0xC0))),
+            card("open", res("Workspaces_LaunchEditorButtonControl.Header"), res("Workspaces_LaunchEditorButtonControl.Description"), Kind::Open(Window::Editor(Editor::Workspaces), NONE)),
+        ],
+    },
+    Page {
+        key: "ZoomIt",
+        shape: Shape::Registry,
+        version: "1.0",
+        fields: &[
+            group(res("ZoomIt_ZoomGroup.Header")),
+            open(field("ToggleKey", res("ZoomIt_Zoom_Shortcut.Header"), Kind::Keys(ctrl(b'1')))),
+            sub(field("AnimnateZoom", res("ZoomIt_Toggle_AnimateZoom.Content"), Kind::Check(true))),
+            sub(field("SmoothImage", res("ZoomIt_Toggle_SmoothZoomedImage.Content"), Kind::Check(true))),
+            sub(field("ZoominSliderLevel", res("ZoomIt_Slider_InitialMagnification.Header"), Kind::Slider { default: 3., min: 0., max: 5., step: 1. })),
+            sub(field("zoom-faq", res("ZoomIt_ZoomFAQ.Text"), Kind::Faq(None))),
+            group(res("ZoomIt_LiveZoomGroup.Header")),
+            open(field("LiveZoomToggleKey", res("ZoomIt_LiveZoom_Shortcut.Header"), Kind::Keys(ctrl(b'4')))),
+            sub(field("live-faq", res("ZoomIt_LiveZoom_Shortcut_Draw"), Kind::Faq(Some(("LiveZoomToggleKey", ctrl(b'4')))))),
+            group(res("ZoomIt_DrawGroup.Header")),
+            open(field("DrawToggleKey", res("ZoomIt_Draw_Shortcut.Header"), Kind::Keys(ctrl(b'2')))),
+            sub(field("draw-faq", res("ZoomIt_DrawFAQ.Text"), Kind::Faq(None))),
+            group(res("ZoomIt_TypeGroup.Header")),
+            open(field("Font", res("ZoomIt_Type_TextFont.Header"), Kind::Font(res("ZoomIt_Type_Font_Button.Content")))),
+            sub(field("type-faq", res("ZoomIt_TypeFAQ.Text"), Kind::Faq(None))),
+            group(res("ZoomIt_BreakGroup.Header")),
+            open(field("BreakTimerKey", res("ZoomIt_Break_Shortcut.Header"), Kind::Keys(ctrl(b'3')))),
+            sub(field("BreakTimeout", res("ZoomIt_Break_Timeout.Header"), Kind::Number { default: 10, min: 1, max: 99 })),
+            sub(field("ShowExpiredTime", res("ZoomIt_Break_ShowExpiredTime.Content"), Kind::Check(true))),
+            sub(field("BreakPlaySoundFile", res("ZoomIt_Break_PlaySoundsFile.Content"), Kind::Check(false))),
+            sub(only(field("BreakSoundFile", res("ZoomIt_Break_SoundFile.Header"), Kind::File(res("ZoomIt_Break_SoundFile_BrowseButton.Content"))), "BreakPlaySoundFile", 0, 1)),
+            sub(field("BreakOpacity", res("ZoomIt_Break_TimerOpacity.Header"), Kind::Slider { default: 100., min: 1., max: 100., step: 1. })),
+            sub(field("BreakTimerPosition", res("ZoomIt_Break_TimerPosition.Header"), Kind::Choice { default: 4, options: &[res("ZoomIt_Break_TimerPosition_TopLeftCorner.Content"), res("ZoomIt_Break_TimerPosition_TopCenter.Content"), res("ZoomIt_Break_TimerPosition_TopRightCorner.Content"), res("ZoomIt_Break_TimerPosition_Left.Content"), res("ZoomIt_Break_TimerPosition_Center.Content"), res("ZoomIt_Break_TimerPosition_Right.Content"), res("ZoomIt_Break_TimerPosition_BottomLeftCorner.Content"), res("ZoomIt_Break_TimerPosition_BottomCenter.Content"), res("ZoomIt_Break_TimerPosition_BottomRightCorner.Content")] })),
+            sub(field("background", res("ZoomIt_Break_ShowBackgroundBitmap.Header"), Kind::Background(&[res("ZoomIt_Break_BackgroundImage_None.Content"), res("ZoomIt_Break_ShowFadedDesktop.Content"), res("ZoomIt_Break_ShowImageFile.Content")]))),
+            sub(only(field("BreakBackgroundFile", res("ZoomIt_Break_BackgroundFile.Header"), Kind::File(res("ZoomIt_Break_BackgroundFile_BrowseButton.Content"))), "BreakShowBackgroundFile", 0, 1)),
+            sub(only(field("BreakBackgroundStretch", res("ZoomIt_Break_BackgroundStretch.Content"), Kind::Check(false)), "BreakShowBackgroundFile", 0, 1)),
+            sub(field("break-faq", res("ZoomIt_BreakFAQ.Text"), Kind::Faq(None))),
+            group(res("ZoomIt_SnipGroup.Header")),
+            field("SnipToggleKey", res("ZoomIt_Snip_Shortcut.Header"), Kind::Keys(ctrl(b'6'))),
+            field("SnipSaveToggleKey", res("ZoomIt_SnipSave_Shortcut.Header"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: true, alt: false, key: b'6' })),
+            card("SnipCopyToClipboard", res("ZoomIt_SnipCopyToClipboard.Header"), res("ZoomIt_SnipCopyToClipboard.Description"), Kind::Switch(false)),
+            card("SnipOcrToggleKey", res("ZoomIt_SnipOcr_Shortcut.Header"), res("ZoomIt_SnipOcr_Shortcut.Description"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: false, alt: true, key: b'6' })),
         ],
     },
 ];

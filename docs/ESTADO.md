@@ -25,6 +25,8 @@ Referencia: PowerToys, commit `bc4e1883` (26-12-2026).
 | Variables de entorno | Se vuelve a leer al activar la ventana. Las variables existentes se copian a un perfil de una en una. |
 | Registry Preview | Sin colores de sintaxis ni arrastrar archivos; límite de 1 MB (10 MB en el original). No se ofrece como programa predeterminado para `.reg`. |
 | Command Not Found | No busca `pwsh-preview`. |
+| Workspaces | El lanzador y el colocador de ventanas son un solo proceso sin elevar: no mueve ventanas de administrador salvo que ToysRust lo sea. Los accesos directos usan el icono de la aplicación, no el compuesto. El aviso de programas sin firmar es más sencillo. |
+| ZoomIt | Zoom fijo, dibujo, cronómetro de descanso, zoom en vivo y recortes (copiar, guardar, texto), con los ajustes del registro que usa PowerToys. Sin grabación, DemoType, panorama, espejo, dictado, webcam, WebP, descanso en la segunda pantalla ni bloqueo del equipo. Los dibujos son vectores (no se pixelan al ampliar). La fuente del texto se toma del registro pero no hay diálogo para elegirla. |
 | Peek | Sin vista web: el HTML sale como código y los SVG no dibujan su texto. El texto no se puede seleccionar. Faltan SQLite, las carpetas especiales y el gráfico de uso de las unidades. Los PDF no se liberan hasta cerrar la ventana. |
 | Screen Ruler | – |
 | Shortcut Guide | Sin transparencias ni animaciones. Toma las listas de atajos de un PowerToys instalado o de `Assets\ShortcutGuide\Manifests` junto al `.exe`; sin ellas sale vacía. |
@@ -46,11 +48,9 @@ Comparación con los 36 interruptores de módulos de PowerToys (`EnabledModules.
 |---|---:|---|
 | Advanced Paste: IA, acciones propias y conversión de audio y vídeo | – | Sin empezar |
 | Vistas previas y miniaturas del Explorador | 8.700 | Mediano; exige una DLL COM |
-| Workspaces | 22.600 | Mediano |
 | Power Display | 24.900 | Mediano; depende del monitor |
 | Mouse Without Borders | 32.100 | Grande; hacen falta dos equipos para probarlo |
 | PowerToys Run | 48.100 | Grande |
-| ZoomIt | 75.800 | Grande |
 | Command Palette | 208.600 | El mayor; con extensiones de terceros |
 | Anfitrión: actualizaciones e instalador | – | Sin empezar |
 

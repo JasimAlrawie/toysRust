@@ -49,13 +49,15 @@ fn default_folder() -> PathBuf {
     PathBuf::from(documents.unwrap_or_default()).join("PowerToys").join("Backup")
 }
 
-pub(super) fn pick_folder(owner: isize) -> Receiver<PathBuf> {
+/// The system's dialog on a thread of its own, for a folder or for a file.
+pub(super) fn pick(owner: isize, folder: bool) -> Receiver<PathBuf> {
     let (send, receive) = channel();
     std::thread::spawn(move || unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let chosen = || -> Result<PathBuf> {
             let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
-            dialog.SetOptions(dialog.GetOptions()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)?;
+            let folders = if folder { FOS_PICKFOLDERS } else { Default::default() };
+            dialog.SetOptions(dialog.GetOptions()? | folders | FOS_FORCEFILESYSTEM)?;
             dialog.Show(Some(HWND(owner as _)))?;
             let name = dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
             let path = name.to_string().unwrap_or_default();
@@ -238,7 +240,7 @@ impl Settings {
             let at = cards::card(ui, c, &Card { desc: &shown, control, ..Card::new(res("General_SettingsBackupAndRestoreLocationText.Header")) });
             // Writing the registry is left to the real instance.
             if ui.button(id_of(2, "backup-folder"), at, change, None, Button::Standard, !self.data.private) {
-                self.host_page.picking = Some(pick_folder(sys::host().0 as isize));
+                self.host_page.picking = Some(pick(sys::host().0 as isize, true));
             }
             cards::close(c);
         }
