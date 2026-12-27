@@ -1,5 +1,5 @@
 //! FancyZones' data files, in PowerToys' own format. No Win32 here.
-use crate::{settings::Store, zones::{CustomLayout, Guid, LayoutData, ZoneSet, int}};
+use crate::{settings::Store, zones::{CustomLayout, Guid, Kind, LayoutData, ZoneSet, int}};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, io, path::{Path, PathBuf}};
 
@@ -53,6 +53,10 @@ const HOTKEYS: &str = "layout-hotkeys.json";
 const DEFAULTS: &str = "default-layouts.json";
 const HISTORY: &str = "app-zone-history.json";
 const DESKTOP: &str = "last-used-virtual-desktop.json";
+const TEMPLATES: &str = "layout-templates.json";
+
+/// The templates, in the order of layout-templates.json.
+pub const TEMPLATE_KINDS: [Kind; 6] = [Kind::Blank, Kind::Focus, Kind::Columns, Kind::Rows, Kind::Grid, Kind::PriorityGrid];
 
 pub struct ZoneStore {
     dir: PathBuf,
@@ -190,6 +194,75 @@ impl ZoneStore {
             None => 0,
         };
         self.custom(ids[i]).map(|c| c.data)
+    }
+
+    // ---- what only the editor writes --------------------------------------
+
+    /// The layout of new monitors.
+    pub fn default_layout(&self, vertical: bool) -> LayoutData {
+        let kind = if vertical { Kind::Rows } else { Kind::PriorityGrid };
+        self.defaults[vertical as usize].unwrap_or(LayoutData { kind, ..Default::default() })
+    }
+    pub fn set_default(&mut self, vertical: bool, data: LayoutData) -> io::Result<()> {
+        self.defaults[vertical as usize] = Some(data);
+        let one = |(i, d): (usize, &Option<LayoutData>)| {
+            let mut layout = d.as_ref()?.to_json();
+            // Templates have no id there.
+            if d.as_ref()?.kind != Kind::Custom {
+                layout["uuid"] = "".into();
+            }
+            Some(json!({"monitor-configuration": if i == 0 { "horizontal" } else { "vertical" }, "layout": layout}))
+        };
+        let all: Vec<Value> = self.defaults.iter().enumerate().filter_map(one).collect();
+        self.write(DEFAULTS, &json!({"default-layouts": all}))
+    }
+    /// Adds or replaces a custom layout, keeping every other entry as it is, even those we cannot read.
+    pub fn save_custom(&mut self, layout: &CustomLayout) -> io::Result<()> {
+        self.edit_custom(layout.data.uuid, Some(layout.to_json()))
+    }
+    pub fn remove_custom(&mut self, id: Guid) -> io::Result<()> {
+        self.edit_custom(id, None)
+    }
+    fn edit_custom(&mut self, id: Guid, entry: Option<Value>) -> io::Result<()> {
+        Store::update(&self.dir.join(CUSTOM), |v| {
+            let mut all = v["custom-layouts"].as_array().cloned().unwrap_or_default();
+            let at = all.iter().position(|c| c["uuid"].as_str().and_then(Guid::parse) == Some(id));
+            match (at, entry) {
+                (Some(i), Some(e)) => all[i] = e,
+                (Some(i), None) => _ = all.remove(i),
+                (None, e) => all.extend(e),
+            }
+            v["custom-layouts"] = all.into();
+        })?;
+        self.refresh();
+        Ok(())
+    }
+    pub fn save_hotkeys(&mut self) -> io::Result<()> {
+        let all: Vec<Value> = self.hotkeys.iter().map(|(k, id)| json!({"key": k, "layout-id": id.to_string()})).collect();
+        self.write(HOTKEYS, &json!({"layout-hotkeys": all}))
+    }
+    /// What the user last chose in each template.
+    pub fn templates(&self) -> [LayoutData; 6] {
+        let file = Store::read(&self.dir.join(TEMPLATES)).unwrap_or(Value::Null);
+        TEMPLATE_KINDS.map(|kind| {
+            let plain = LayoutData { kind, ..Default::default() };
+            let default = if kind == Kind::Blank { LayoutData { zone_count: 0, radius: 0, ..plain } } else { plain };
+            let Some(v) = list(&file, "layout-templates").find(|v| v["type"] == kind.name()) else { return default };
+            let n = |k: &str, d: i32| int(&v[k]).unwrap_or(d);
+            let (spacing, show_spacing) = if matches!(kind, Kind::Blank | Kind::Focus) { (default.spacing, default.show_spacing) } else { (n("spacing", default.spacing), v["show-spacing"].as_bool().unwrap_or(default.show_spacing)) };
+            LayoutData { spacing, show_spacing, zone_count: n("zone-count", default.zone_count), radius: n("sensitivity-radius", default.radius), ..default }
+        })
+    }
+    pub fn save_templates(&self, templates: &[LayoutData; 6]) -> io::Result<()> {
+        let one = |d: &LayoutData| {
+            let mut v = json!({"type": d.kind.name(), "zone-count": d.zone_count, "sensitivity-radius": d.radius});
+            if !matches!(d.kind, Kind::Blank | Kind::Focus) {
+                v["show-spacing"] = d.show_spacing.into();
+                v["spacing"] = d.spacing.into();
+            }
+            v
+        };
+        self.write(TEMPLATES, &json!({"layout-templates": templates.iter().map(one).collect::<Vec<_>>()}))
     }
 
     /// Follows changes of the virtual desktops: `current` is the active one, `all` those that exist.

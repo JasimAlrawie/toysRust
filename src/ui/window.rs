@@ -36,6 +36,9 @@ pub struct Options {
     pub on_signal: fn(HANDLE),
 }
 
+/// The part of the screen being covered, and the frame and style to go back to.
+type Cover = ((i32, i32, i32, i32), RECT, isize);
+
 struct Window {
     ui: Ui,
     view: Box<dyn View>,
@@ -45,6 +48,8 @@ struct Window {
     /// Windows draws its backdrop behind what we leave transparent.
     backdrop: bool,
     themed: Option<(bool, bool)>,
+    full: Option<Cover>,
+    hidden: bool,
 }
 
 thread_local!(static WINDOW: RefCell<Option<Window>> = const { RefCell::new(None) });
@@ -111,6 +116,10 @@ impl Window {
             // The acrylic behind a panel is lighter than a window, so it is toned down.
             back = back.alpha(if self.flyout { 0.6 } else { 0. });
         }
+        if self.full.is_some() {
+            // Dimmed, with the screen still visible behind.
+            back = Argb { a: 120, r: 0, g: 0, b: 0 };
+        }
         // A lost graphics device is replaced once; if that fails too, the next paint tries again.
         for _ in 0..2 {
             if self.renderer.is_none() {
@@ -141,6 +150,43 @@ impl Window {
                 }
             }
         }
+    }
+
+    /// What must be done to the window after the view asked to cover the screen, or to stop.
+    fn reframe(&mut self, hwnd: HWND) -> Option<Box<dyn FnOnce()>> {
+        let want = self.ui.full;
+        if want == self.full.map(|f| f.0) {
+            return None;
+        }
+        let mut old = RECT::default();
+        let _ = unsafe { GetWindowRect(hwnd, &mut old) };
+        let (frame, style) = self.full.map_or((old, unsafe { GetWindowLongPtrW(hwnd, GWL_STYLE) }), |f| (f.1, f.2));
+        self.full = want.map(|w| (w, frame, style));
+        // Painting it again restores the backdrop.
+        self.themed = None;
+        if want.is_some() {
+            self.backdrop = false;
+        }
+        let hidden = self.hidden;
+        // Outside the borrow, because these send messages.
+        Some(Box::new(move || unsafe {
+            let (mut x, y, w, h, style) = match want {
+                Some((l, t, r, b)) => (l, t, r - l, b - t, (WS_POPUP | WS_VISIBLE).0 as isize),
+                None => (frame.left, frame.top, frame.right - frame.left, frame.bottom - frame.top, style),
+            };
+            if hidden {
+                x = -20_000;
+            }
+            if want.is_some() {
+                set_attribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_NONE);
+            }
+            set_attribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, if want.is_some() { DWMWCP_DONOTROUND } else { DWMWCP_DEFAULT });
+            SetWindowLongPtrW(hwnd, GWL_STYLE, style);
+            let above = if want.is_some() && !hidden { HWND_TOPMOST } else { HWND_NOTOPMOST };
+            let flags = SWP_FRAMECHANGED | if hidden { SWP_NOACTIVATE } else { SET_WINDOW_POS_FLAGS(0) };
+            let _ = SetWindowPos(hwnd, Some(above), x, y, w, h, flags);
+            let _ = InvalidateRect(Some(hwnd), None, false);
+        }))
     }
 
     fn resized(&mut self, hwnd: HWND) {
@@ -207,7 +253,7 @@ fn hit_test(hwnd: HWND, screen: POINT, normal: LRESULT) -> LRESULT {
     let mut p = screen;
     let _ = unsafe { ScreenToClient(hwnd, &mut p) };
     let hit = with(|w| {
-        if w.flyout {
+        if w.flyout || w.full.is_some() {
             return HTCLIENT;
         }
         let at = (p.x as f32 / w.ui.scale, p.y as f32 / w.ui.scale);
@@ -236,7 +282,7 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
     };
     match msg {
         WM_NCCALCSIZE if wp.0 != 0 => {
-            if with(|w| w.flyout).unwrap_or(false) {
+            if with(|w| w.flyout || w.full.is_some()).unwrap_or(false) {
                 return LRESULT(0);
             }
             // The normal frame, except that our title bar takes the place of Windows'.
@@ -260,6 +306,9 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         WM_PAINT => {
             let _ = unsafe { ValidateRect(Some(hwnd), None) };
             with(|w| w.paint(hwnd));
+            if let Some(Some(change)) = with(|w| w.reframe(hwnd)) {
+                change();
+            }
             let active = with(|w| {
                 access::update(hwnd, &w.ui);
                 w.ui.active_window
@@ -274,6 +323,11 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         }
         WM_DPICHANGED => {
             let r = unsafe { &*(lp.0 as *const RECT) };
+            // A window that covers a monitor keeps doing so.
+            let r = match with(|w| w.full).flatten() {
+                Some(((left, top, right, bottom), ..)) if !with(|w| w.hidden).unwrap_or(false) => &RECT { left, top, right, bottom },
+                _ => r,
+            };
             let _ = unsafe { SetWindowPos(hwnd, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE) };
             with(|w| w.resized(hwnd));
             repaint(hwnd);
@@ -475,7 +529,7 @@ pub fn run(o: Options, th: Theme, view: Box<dyn View>) -> Result<()> {
         if RegisterClassW(&wc) == 0 {
             return Err(Error::from_thread());
         }
-        WINDOW.set(Some(Window { ui, view, renderer: None, min: o.min, flyout: o.flyout.is_some(), backdrop: false, themed: None }));
+        WINDOW.set(Some(Window { ui, view, renderer: None, min: o.min, flyout: o.flyout.is_some(), backdrop: false, themed: None, full: None, hidden: o.hidden }));
         let style = if o.flyout.is_some() { WS_POPUP } else { WS_OVERLAPPEDWINDOW };
         let mut ex = WS_EX_NOREDIRECTIONBITMAP;
         if o.flyout.is_some() {

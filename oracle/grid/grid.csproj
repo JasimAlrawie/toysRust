@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs PowerToys' own GridData.cs and MagneticSnap.cs to record the expected output of the grid editor. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- -p:PowerToys=... when the sources are elsewhere. -->
+    <PowerToys Condition="'$(PowerToys)' == ''">../../PowerToys</PowerToys>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="$(PowerToys)/src/modules/fancyzones/editor/FancyZonesEditor/GridData.cs" />
+    <Compile Include="$(PowerToys)/src/modules/fancyzones/editor/FancyZonesEditor/MagneticSnap.cs" />
+  </ItemGroup>
+</Project>

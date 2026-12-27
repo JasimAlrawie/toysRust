@@ -547,6 +547,16 @@ pub fn panel_cursor(hwnd: HWND, name: Option<PCWSTR>) {
     }
 }
 
+/// A balloon from the tray icon of `host`.
+pub fn notify(host: HWND, title: &str, text: &str) {
+    let mut data = NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: host, uID: 1, uFlags: NIF_INFO, dwInfoFlags: NIIF_WARNING, ..Default::default() };
+    // One less, for the final zero.
+    let copy = |to: &mut [u16], from: &str| to.iter_mut().rev().skip(1).rev().zip(from.encode_utf16()).for_each(|(to, from)| *to = from);
+    copy(&mut data.szInfoTitle, title);
+    copy(&mut data.szInfo, text);
+    let _ = unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) };
+}
+
 pub fn window_text(hwnd: HWND) -> String {
     let mut buf = [0u16; 255];
     let n = unsafe { GetWindowTextW(hwnd, &mut buf) };

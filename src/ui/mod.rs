@@ -161,6 +161,10 @@ pub struct Ui {
     pub clipboard: Clipboard,
     /// The view asks for the window to close.
     pub close: bool,
+    /// The view wants to cover this area of the screen, without any frame: left, top, right, bottom.
+    pub full: Option<(i32, i32, i32, i32)>,
+    /// The view draws something that follows the pointer. Cleared at every pass.
+    pub follow: bool,
     /// Multiplies the opacity of what is drawn.
     pub fade: f32,
     /// Name and description of the next control, for assistive programs.
@@ -223,6 +227,8 @@ impl Ui {
             now: 0.,
             clipboard: Clipboard::System,
             close: false,
+            full: None,
+            follow: false,
             fade: 1.,
             label: Default::default(),
             event: None,
@@ -266,6 +272,7 @@ impl Ui {
         self.cut.clear();
         (self.layer, self.fade, self.moving, self.wake, self.caret) = (0, 1., false, None, None);
         self.clips = vec![rect(0., 0., self.size.0, self.size.1)];
+        self.follow = false;
         self.popups.iter_mut().for_each(|p| p.shown = false);
         self.text.next_frame();
         view.view(self);
@@ -340,7 +347,7 @@ impl Ui {
             self.send(view, Ev::Drag { id: self.active, at: pt });
             return true;
         }
-        changed
+        changed || self.follow
     }
     pub fn mouse_down(&mut self, view: &mut dyn View, pt: (f32, f32), shift: bool) {
         self.mouse_move(view, pt);
@@ -515,6 +522,9 @@ impl Ui {
         let r = f(self);
         self.scopes.pop();
         r
+    }
+    pub fn pointer(&self) -> (f32, f32) {
+        self.mouse
     }
     pub fn clip_rect(&self) -> Rect {
         *self.clips.last().unwrap()
