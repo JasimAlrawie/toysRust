@@ -50,6 +50,8 @@ thread_local! {
     static QUEUE: RefCell<VecDeque<Event>> = const { RefCell::new(VecDeque::new()) };
     static BINDS: RefCell<Vec<Bind>> = const { RefCell::new(Vec::new()) };
     static WATCH_KEYS: Cell<bool> = const { Cell::new(false) };
+    /// Modules (one bit each) that see every key for a while, besides those that always do.
+    static KEY_WATCHERS: Cell<u32> = const { Cell::new(0) };
     /// Module that currently owns clicks and Esc/Enter/Space (the color picker), if any.
     static CAPTURE: Cell<bool> = const { Cell::new(false) };
     /// A window is being dragged: Shift and Ctrl are reported, and Shift is kept from the window.
@@ -87,6 +89,10 @@ pub fn set_binds(b: Vec<Bind>) {
 }
 pub fn watch_keys(on: bool) {
     WATCH_KEYS.set(on);
+}
+pub fn watch_keys_for(module: usize, on: bool) {
+    let bits = KEY_WATCHERS.get();
+    KEY_WATCHERS.set(if on { bits | 1 << module } else { bits & !(1 << module) });
 }
 pub fn capture_input(on: bool) {
     CAPTURE.set(on);
@@ -190,7 +196,7 @@ unsafe extern "system" fn keyboard_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LR
     let is = |k: &[VIRTUAL_KEY]| k.iter().any(|k| k.0 as u32 == vk);
     let shift = is(&[VK_SHIFT, VK_LSHIFT, VK_RSHIFT]);
     let dragging = DRAG_KEYS.get() && (shift || is(&[VK_CONTROL, VK_LCONTROL, VK_RCONTROL]));
-    if WATCH_KEYS.get() || dragging {
+    if WATCH_KEYS.get() || KEY_WATCHERS.get() != 0 || dragging {
         push(Event::Key { vk, down });
     }
     if dragging && shift && down { LRESULT(1) } else { pass() }

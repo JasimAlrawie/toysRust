@@ -9,7 +9,7 @@ use windows::{
         Foundation::*,
         Graphics::Gdi::*,
         System::{DataExchange::*, Memory::*, Power::*, ProcessStatus::*, Threading::*},
-        UI::{HiDpi::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
+        UI::{Accessibility::NotifyWinEvent, HiDpi::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
     },
     core::*,
 };
@@ -181,12 +181,17 @@ impl Drop for Program {
     }
 }
 
+/// Only one test may use the desktop at a time.
+static DESKTOP: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[test]
 #[ignore = "uses the real desktop"]
 fn whole_program() {
-    unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2).unwrap() };
+    let _desktop = DESKTOP.lock();
+    // Fails if another test already set it.
+    let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     let dir = std::env::temp_dir().join(format!("toysrust-live-{}", std::process::id()));
-    let on = |awake: bool, cross: bool| json!({"enabled": {"AlwaysOnTop": true, "Awake": awake, "ColorPicker": true, "FindMyMouse": true, "MouseHighlighter": true, "MousePointerCrosshairs": cross}, "keep": "me"});
+    let on = |awake: bool, cross: bool| json!({"enabled": {"AlwaysOnTop": true, "Awake": awake, "ColorPicker": true, "FindMyMouse": true, "MouseHighlighter": true, "MousePointerCrosshairs": cross, "FancyZones": false}, "keep": "me"});
     let child = Command::new(env!("CARGO_BIN_EXE_toysrust"));
     let start = |dir: &PathBuf, mut c: Command| Program { child: c.arg("--settings-dir").arg(dir).spawn().unwrap(), dir: dir.clone() };
 
@@ -345,7 +350,16 @@ fn whole_program() {
     signal(PIN);
     until("pinned again", || ex(w, WS_EX_TOPMOST));
     p.report("before exit");
-    let host = unsafe { FindWindowW(w!("ToysRust.Host"), None) }.unwrap();
+    // The one of this process: another test may have left one closing.
+    let mut host = HWND::default();
+    while let Ok(h) = unsafe { FindWindowExW(None, Some(host), w!("ToysRust.Host"), None) } {
+        host = h;
+        let mut owner = 0;
+        unsafe { GetWindowThreadProcessId(h, Some(&mut owner)) };
+        if owner == pid {
+            break;
+        }
+    }
     unsafe { PostMessageW(Some(host), WM_CLOSE, WPARAM(0), LPARAM(0)).unwrap() };
     let mut p = p;
     until("clean exit", || p.child.try_wait().unwrap().is_some_and(|s| s.success()));
@@ -359,4 +373,181 @@ fn whole_program() {
     assert_eq!(log, "", "errors were logged");
     std::fs::remove_dir_all(&dir).unwrap();
     std::fs::remove_dir_all(dir.with_extension("log.d")).unwrap();
+}
+
+/// Keys held by the test. Always released, even if it fails.
+struct Held(VIRTUAL_KEY);
+impl Held {
+    fn send(&self, flags: KEYBD_EVENT_FLAGS) {
+        let i = INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: self.0, dwFlags: flags, ..Default::default() } } };
+        unsafe { SendInput(&[i], size_of::<INPUT>() as i32) };
+    }
+    fn new(k: VIRTUAL_KEY) -> Self {
+        let h = Self(k);
+        h.send(KEYBD_EVENT_FLAGS(0));
+        h
+    }
+}
+impl Drop for Held {
+    fn drop(&mut self) {
+        self.send(KEYEVENTF_KEYUP);
+    }
+}
+
+/// Zones without gaps and fully opaque, so screenshots of the monitor show nothing else.
+/// Dragging is announced with the same events Windows sends, without moving the window.
+#[test]
+#[ignore = "uses the real desktop"]
+fn fancy_zones() {
+    let _desktop = DESKTOP.lock();
+    // Fails if another test already set it.
+    let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+    let dir = std::env::temp_dir().join(format!("toysrust-live-zones-{}", std::process::id()));
+    let write = |path: &str, v: Value| {
+        let p = dir.join(path);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, v.to_string()).unwrap();
+    };
+    let off = ["AlwaysOnTop", "Awake", "ColorPicker", "FindMyMouse", "MouseHighlighter", "MousePointerCrosshairs"];
+    let mut enabled: serde_json::Map<String, Value> = off.iter().map(|m| (m.to_string(), json!(false))).collect();
+    enabled.insert("FancyZones".into(), json!(true));
+    write("settings.json", json!({"enabled": enabled}));
+    let none = json!({"win": false, "ctrl": false, "alt": false, "shift": false, "code": 0});
+    // Zones without Shift: the real FancyZones, which wants it, stays out of the way.
+    let settings = [("shiftDrag", json!(false)), ("overrideSnapHotkeys", json!(true)), ("mouseWheelLayoutSwitch", json!(true)), ("windowSwitching", json!(false)), ("quickLayoutSwitch", json!(false)),
+        ("makeDraggedWindowTransparent", json!(false)), ("systemTheme", json!(false)), ("highlight_opacity", json!(100)), ("zoneColor", json!("#102030")), ("zoneHighlightColor", json!("#FF8000")),
+        ("zoneBorderColor", json!("#FFFFFF")), ("zoneNumberColor", json!("#FFFF00")), ("editor_hotkey", none)];
+    write("FancyZones/settings.json", json!({"properties": settings.into_iter().map(|(k, v)| (format!("fancyzones_{k}"), json!({"value": v}))).collect::<serde_json::Map<_, _>>()}));
+    let columns = json!({"type": "columns", "zone-count": 3, "show-spacing": false, "spacing": 0});
+    write("FancyZones/default-layouts.json", json!({"default-layouts": [{"monitor-configuration": "horizontal", "layout": columns}, {"monitor-configuration": "vertical", "layout": columns}]}));
+    let two = |id: &str, name: &str, a: i32| json!({"uuid": id, "name": name, "type": "grid", "info": {"rows": 1, "columns": 2, "rows-percentage": [10000], "columns-percentage": [a, 10000 - a], "cell-child-map": [[0, 1]], "show-spacing": false, "spacing": 0, "sensitivity-radius": 20}});
+    write("FancyZones/custom-layouts.json", json!({"custom-layouts": [two("{00000000-0000-0000-0000-00000000000A}", "Áncora & Co", 3000), two("{00000000-0000-0000-0000-00000000000B}", "Halves", 5000)]}));
+
+    wait_for_idle();
+    let user_window = unsafe { GetForegroundWindow() };
+    let mut old = POINT::default();
+    unsafe { GetCursorPos(&mut old).unwrap() };
+    let child = Command::new(env!("CARGO_BIN_EXE_toysrust")).arg("--settings-dir").arg(&dir).spawn().unwrap();
+    let p = Program { child, dir: dir.clone() };
+    let pid = p.child.id();
+    pump(1500);
+    p.report("fancy zones idle");
+    let w = window();
+    pump(300);
+    let work = unsafe {
+        let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &mut mi).unwrap();
+        mi.rcWork
+    };
+    let (width, height) = (work.right - work.left, work.bottom - work.top);
+    let to = |x: i32, y: i32| move_mouse(work.left + width * x / 100, work.top + height * y / 100);
+    let event = |e: u32| unsafe { NotifyWinEvent(e, w, OBJID_WINDOW.0, 0) };
+    let frame = || {
+        let mut r = RECT::default();
+        unsafe { windows::Win32::Graphics::Dwm::DwmGetWindowAttribute(w, windows::Win32::Graphics::Dwm::DWMWA_EXTENDED_FRAME_BOUNDS, &mut r as *mut _ as *mut _, 16).unwrap() };
+        r
+    };
+    // Left and right edges of the visible frame, in percent of the work area; it must also be full height.
+    let fills = |a: i32, b: i32| {
+        let r = frame();
+        let near = |v: i32, want: i32| (v - want).abs() <= 1;
+        near(r.left, work.left + width * a / 300) && near(r.right, work.left + width * b / 300) && near(r.top, work.top) && near(r.bottom, work.bottom)
+    };
+    let marks = || unsafe { GetPropW(w, w!("FancyZones_zones-private")) }.0 as usize;
+    let shown = || overlays(pid).len() == 1;
+
+    // A dragged window is always in front; the zones go right behind it.
+    focus(w);
+    // Drag to the third column.
+    to(50, 90);
+    pump(100);
+    event(EVENT_SYSTEM_MOVESIZESTART);
+    until("zones shown", shown);
+    pump(400);
+    let px = shot(work, "zones");
+    let at = |px: &dyn Fn(i32, i32) -> u32, x: i32| px(width * x / 100, height * 95 / 100);
+    assert_eq!((at(&px, 10), at(&px, 45), at(&px, 90)), (0x102030, 0xFF8000, 0x102030), "middle zone highlighted");
+    let number = (width * 5 / 6 - 40..width * 5 / 6 + 40).flat_map(|x| (height / 2 - 50..height / 2 + 50).map(move |y| (x, y))).filter(|(x, y)| px(*x, *y) == 0xFFFF00).count();
+    println!("zone number: {number} pixels");
+    assert!(number > 200, "number of the third zone not drawn");
+    p.report("zones shown");
+    to(90, 90);
+    pump(200);
+    let px = shot(work, "zones-moved");
+    assert_eq!((at(&px, 45), at(&px, 90)), (0x102030, 0xFF8000), "highlight follows the pointer");
+    event(EVENT_SYSTEM_MOVESIZEEND);
+    until("window fills the third zone", || fills(200, 300));
+    assert_eq!(marks(), 0b100);
+    until("zones hidden", || overlays(pid).is_empty());
+    p.report("window snapped");
+
+    // Several zones with Ctrl.
+    to(10, 90);
+    event(EVENT_SYSTEM_MOVESIZESTART);
+    until("zones shown again", shown);
+    assert_eq!(marks(), 0, "released when the drag starts");
+    {
+        let _ctrl = Held::new(VK_CONTROL);
+        pump(150);
+        to(50, 90);
+        pump(200);
+        event(EVENT_SYSTEM_MOVESIZEEND);
+        until("window fills two zones", || fills(0, 200));
+    }
+    assert_eq!(marks(), 0b011);
+
+    // Win+arrow goes to the next zone.
+    focus(w);
+    pump(100);
+    assert_eq!(unsafe { GetForegroundWindow() }, w, "test window lost focus; do not touch the PC while this runs");
+    {
+        let _win = Held::new(VK_LWIN);
+        key(VK_RIGHT);
+        pump(50);
+    }
+    until("arrow moves to the second zone", || fills(100, 200));
+
+    // The wheel changes the layout while dragging and shows its name.
+    to(10, 90);
+    event(EVENT_SYSTEM_MOVESIZESTART);
+    until("zones shown for the wheel", shown);
+    pump(200);
+    let mi = MOUSEINPUT { mouseData: -120i32 as u32, dwFlags: MOUSEEVENTF_WHEEL, ..Default::default() };
+    unsafe { SendInput(&[INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi } }], size_of::<INPUT>() as i32) };
+    pump(600);
+    let px = shot(work, "zones-wheel");
+    // The window is in the middle third, in front of the zones.
+    assert_eq!((at(&px, 25), at(&px, 80)), (0xFF8000, 0x102030), "first custom layout: 30 % and 70 %");
+    event(EVENT_SYSTEM_MOVESIZEEND);
+    until("window fills 30 %", || fills(0, 90));
+
+    // Layouts edited by another program are applied; ours keeps the file valid.
+    let file = dir.join("FancyZones/applied-layouts.json");
+    let mut applied: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    for l in applied["applied-layouts"].as_array_mut().unwrap() {
+        l["applied-layout"]["uuid"] = json!("{00000000-0000-0000-0000-00000000000B}");
+        l["applied-layout"]["type"] = json!("custom");
+    }
+    std::fs::write(&file, applied.to_string()).unwrap();
+    pump(600);
+    to(90, 90);
+    event(EVENT_SYSTEM_MOVESIZESTART);
+    until("zones shown after the change", shown);
+    pump(200);
+    event(EVENT_SYSTEM_MOVESIZEEND);
+    until("window fills the right half", || fills(150, 300));
+
+    // A window closed in the middle of a drag.
+    event(EVENT_SYSTEM_MOVESIZESTART);
+    until("zones shown before closing", shown);
+    unsafe { DestroyWindow(w).unwrap() };
+    until("zones hidden when the window closes", || overlays(pid).is_empty());
+    p.report("fancy zones at the end");
+    unsafe { SetCursorPos(old.x, old.y).unwrap() };
+    focus(user_window);
+    drop(p);
+    let log = std::fs::read_to_string(dir.with_extension("log.d").join("toysrust.log")).unwrap_or_default();
+    std::fs::remove_dir_all(&dir).unwrap();
+    std::fs::remove_dir_all(dir.with_extension("log.d")).unwrap();
+    assert!(log.is_empty(), "errors in the log:\n{log}");
 }

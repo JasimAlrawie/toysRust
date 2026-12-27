@@ -6,7 +6,7 @@ Reimplementación de [Microsoft PowerToys](https://github.com/microsoft/PowerToy
 - **Sustituto directo.** Lee y escribe la misma configuración (`%LOCALAPPDATA%\Microsoft\PowerToys`) y responde a los mismos eventos con nombre. No arranca si PowerToys está abierto.
 - **Un `.exe` de unos 480 KB**, sin instalador ni dependencias.
 
-Estado: 6 módulos portados. Lo que falta está en [docs/ESTADO.md](docs/ESTADO.md).
+Estado: 7 módulos portados. Lo que falta está en [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Consumo en reposo
 
@@ -53,6 +53,7 @@ cargo test --release --test live -- --ignored --nocapture   # el programa real e
 ```
 
 - `color_oracle` compara los formatos de Color Picker con lo que devuelve el C# original. El programa que graba esos resultados está en `oracle/` y necesita el SDK de .NET.
+- `zones_oracle` compara los diseños, la zona bajo el puntero y los movimientos de FancyZones con el C++ original (`oracle/zones/build.sh` regenera sus respuestas).
 - `live` toma el foco unos segundos. Espera a que el PC lleve 20 s sin uso y no afecta a un PowerToys abierto.
 
 `oracle/` y el trabajo de porte usan una copia de referencia en `PowerToys/` (ignorada por git), en el commit `bc4e1883ba70751c937d0da3dc10166436ded72b`:

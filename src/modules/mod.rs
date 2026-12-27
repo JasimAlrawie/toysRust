@@ -7,6 +7,7 @@ mod button_lock;
 mod color_picker;
 mod crosshairs;
 mod cursor_wrap;
+mod fancy_zones;
 mod find_my_mouse;
 mod grab_and_move;
 mod hide_cursor;
@@ -78,6 +79,13 @@ pub const ALL: &[Info] = &[
         signals: &["ShowColorPickerEvent-8c46be2a-3e05-4186-b56b-4ae986ef2525"],
     },
     Info {
+        key: "FancyZones",
+        title: "FancyZones",
+        default_on: true,
+        create: |cx| Box::new(fancy_zones::FancyZones::new(cx)),
+        signals: &["FancyZones-ToggleEditorEvent-1e174338-06a3-472b-874d-073b21c62f14"],
+    },
+    Info {
         key: "FindMyMouse",
         title: "Find My Mouse",
         default_on: true,
@@ -121,6 +129,4 @@ const fn keys(win: bool, ctrl: bool, shift: bool, alt: bool, key: u8) -> Hotkey 
 }
 
 pub use awake::{set_mode as awake_set_mode, toggle_display as awake_toggle_display};
-pub fn awake_menu() -> &'static [(i32, i32, &'static str, &'static str)] {
-    &awake::MENU
-}
+pub use awake::menu as awake_menu;

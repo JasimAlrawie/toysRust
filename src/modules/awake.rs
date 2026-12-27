@@ -1,5 +1,5 @@
 use super::*;
-use crate::{logic, sys};
+use crate::{app::tr, logic, sys};
 use serde_json::json;
 use std::time::{SystemTime, UNIX_EPOCH};
 use windows::Win32::System::Power::*;
@@ -129,10 +129,33 @@ pub fn toggle_display(store: &Store) -> std::io::Result<()> {
         s["properties"]["keepDisplayOn"] = json!(!on);
     })
 }
-pub const MENU: [(i32, i32, &str, &str); 5] = [
-    (PASSIVE, 0, "Off (use the power plan)", "Desactivado (según el plan de energía)"),
-    (INDEFINITE, 0, "Keep awake indefinitely", "Mantener activo indefinidamente"),
-    (TIMED, 30, "Keep awake for 30 minutes", "Mantener activo 30 minutos"),
-    (TIMED, 60, "Keep awake for 1 hour", "Mantener activo 1 hora"),
-    (TIMED, 120, "Keep awake for 2 hours", "Mantener activo 2 horas"),
-];
+/// Tray entries: mode, minutes and text. The times come from `customTrayTimes` (name -> seconds), as in PowerToys.
+pub fn menu(p: &Props) -> Vec<(i32, i32, String)> {
+    let mut items = vec![
+        (PASSIVE, 0, tr("Off (use the power plan)", "Desactivado (según el plan de energía)").to_string()),
+        (INDEFINITE, 0, tr("Keep awake indefinitely", "Mantener activo indefinidamente").to_string()),
+    ];
+    let custom: Vec<(String, i32)> = p.0["properties"]["customTrayTimes"].as_object().into_iter().flatten().filter_map(|(name, s)| Some((name.clone(), s.as_u64()?.div_ceil(60).min(i32::MAX as u64) as i32))).filter(|t| t.1 > 0).collect();
+    let times = if custom.is_empty() {
+        [(30, tr("Keep awake for 30 minutes", "Mantener activo 30 minutos")), (60, tr("Keep awake for 1 hour", "Mantener activo 1 hora")), (120, tr("Keep awake for 2 hours", "Mantener activo 2 horas"))].map(|(m, t)| (t.to_string(), m)).to_vec()
+    } else {
+        custom
+    };
+    items.extend(times.into_iter().map(|(name, minutes)| (TIMED, minutes, name)));
+    items
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tray_times_from_settings() {
+        let none = json!({"properties": {}});
+        let times: Vec<i32> = menu(&Props(&none)).iter().map(|m| m.1).collect();
+        assert_eq!(times, [0, 0, 30, 60, 120]);
+        let custom = json!({"properties": {"customTrayTimes": {"Meeting": 2700, "Lunch break": 61, "Never": 0}}});
+        let items = menu(&Props(&custom));
+        assert_eq!(items[2..], [(TIMED, 45, "Meeting".to_string()), (TIMED, 2, "Lunch break".to_string())]);
+    }
+}
