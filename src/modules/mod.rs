@@ -1,10 +1,12 @@
 use crate::{settings::{Hotkey, Props, Store}, sys::Event};
 use std::rc::Rc;
 
+mod advanced_paste;
 mod always_on_top;
 mod awake;
 mod button_lock;
 mod color_picker;
+mod crop_and_lock;
 mod crosshairs;
 mod cursor_wrap;
 mod fancy_zones;
@@ -14,6 +16,8 @@ mod hide_cursor;
 mod highlighter;
 mod mouse_jump;
 mod window_cycle;
+mod light_switch;
+mod text_extractor;
 
 /// What a module gets at creation. Timer ids and hook bits are derived from `index`.
 #[derive(Clone)]
@@ -118,6 +122,39 @@ pub const ALL: &[Info] = &[
     Info { key: "AltWindowCycle", title: "Alt Window Cycle", default_on: false, create: |cx| Box::new(window_cycle::WindowCycle::new(cx)), signals: &[] },
     Info { key: "GrabAndMove", title: "Grab And Move", default_on: false, create: |cx| Box::new(grab_and_move::GrabAndMove::new(cx)), signals: &[] },
     Info { key: "MouseJump", title: "Mouse Jump", default_on: false, create: |cx| Box::new(mouse_jump::MouseJump::new(cx)), signals: &["MouseJumpEvent-aa0be051-3396-4976-b7ba-1a9cc7d236a5"] },
+    Info {
+        key: "LightSwitch",
+        title: "Light Switch",
+        default_on: false,
+        create: |cx| Box::new(light_switch::LightSwitch::new(cx)),
+        signals: &["PowerToys-LightSwitch-ToggleEvent-d8dc2f29-8c94-4ca1-8c5f-3e2b1e3c4f5a"],
+    },
+    Info {
+        key: "TextExtractor",
+        title: "Text Extractor",
+        default_on: false,
+        create: |cx| Box::new(text_extractor::TextExtractor::new(cx)),
+        signals: &["PowerOCREvent-dc864e06-e1af-4ecc-9078-f98bee745e3a"],
+    },
+    Info {
+        key: "CropAndLock",
+        title: "Crop And Lock",
+        default_on: false,
+        create: |cx| Box::new(crop_and_lock::CropAndLock::new(cx)),
+        signals: &[
+            "PowerToysCropAndLockReparentEvent-6060860a-76a1-44e8-8d0e-6355785e9c36",
+            "PowerToysCropAndLockThumbnailEvent-1637be50-da72-46b2-9220-b32b206b2434",
+            "PowerToysCropAndLockScreenshotEvent-ff077ab2-8360-4bd1-864a-637389d35593",
+            "PowerToysCropAndLockExitEvent-d995d409-7b70-482b-bad6-e7c8666f375a",
+        ],
+    },
+    Info {
+        key: "AdvancedPaste",
+        title: "Advanced Paste",
+        default_on: false,
+        create: |_| Box::new(advanced_paste::AdvancedPaste::default()),
+        signals: &[],
+    },
 ];
 
 pub fn index_of(key: &str) -> usize {

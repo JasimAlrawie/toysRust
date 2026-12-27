@@ -1,0 +1,233 @@
+use super::*;
+use crate::{app::log_err, schedule::{self, Config, Mode, Schedule, World}, sys::{self, Event}, win::{self, THEME_KEY}};
+use serde_json::json;
+use windows::{
+    Win32::{
+        Foundation::*,
+        System::{Registry::*, SystemInformation::{GetLocalTime, GetSystemTime}, Threading::*, Time::*},
+        UI::WindowsAndMessaging::*,
+    },
+    core::*,
+};
+
+const THEMES: [PCWSTR; 2] = [w!("SystemUsesLightTheme"), w!("AppsUseLightTheme")];
+const NIGHT_LIGHT: PCWSTR = w!(
+    r"Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current\default$windows.data.bluelightreduction.bluelightreductionstate\windows.data.bluelightreduction.bluelightreductionstate"
+);
+/// `FILETIME` units in a minute.
+const MINUTE: i64 = 600_000_000;
+
+fn filetime(t: &SYSTEMTIME) -> i64 {
+    let mut f = FILETIME::default();
+    let _ = unsafe { SystemTimeToFileTime(t, &mut f) };
+    (f.dwHighDateTime as i64) << 32 | f.dwLowDateTime as i64
+}
+fn systemtime(t: i64) -> SYSTEMTIME {
+    let mut s = SYSTEMTIME::default();
+    let _ = unsafe { FileTimeToSystemTime(&FILETIME { dwLowDateTime: t as u32, dwHighDateTime: (t >> 32) as u32 }, &mut s) };
+    s
+}
+/// Local minutes.
+fn now() -> i64 {
+    filetime(&unsafe { GetLocalTime() }) / MINUTE
+}
+/// Takes daylight saving time into account.
+fn to_utc(local: i64) -> i64 {
+    let mut utc = SYSTEMTIME::default();
+    let _ = unsafe { TzSpecificLocalTimeToSystemTime(None, &systemtime(local), &mut utc) };
+    filetime(&utc)
+}
+
+/// Fires our timer 1 whenever Night Light changes.
+struct NightWatch {
+    key: HKEY,
+    event: HANDLE,
+}
+impl NightWatch {
+    fn new(cx: &Cx) -> Result<Self> {
+        let mut key = HKEY::default();
+        unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, NIGHT_LIGHT, None, KEY_NOTIFY, &mut key) }.ok()?;
+        let event = match unsafe { CreateEventW(None, false, false, None) } {
+            Ok(e) => e,
+            Err(e) => {
+                let _ = unsafe { RegCloseKey(key) };
+                return Err(e);
+            }
+        };
+        sys::watch_handle(event, cx.timer(1));
+        let watch = Self { key, event };
+        watch.arm()?;
+        Ok(watch)
+    }
+    /// Each notification is for one change only.
+    fn arm(&self) -> Result<()> {
+        unsafe { RegNotifyChangeKeyValue(self.key, false, REG_NOTIFY_CHANGE_LAST_SET, Some(self.event), true) }.ok()
+    }
+}
+impl Drop for NightWatch {
+    fn drop(&mut self) {
+        sys::unwatch_handle(self.event);
+        unsafe {
+            let _ = RegCloseKey(self.key);
+            let _ = CloseHandle(self.event);
+        }
+    }
+}
+
+struct Windows {
+    store: Rc<Store>,
+    private: bool,
+}
+
+fn write_theme(theme: usize, light: bool) -> Result<()> {
+    let write = |name: PCWSTR, v: u32| unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, THEME_KEY, name, REG_DWORD.0, Some(&v as *const _ as *const _), 4) }.ok();
+    write(THEMES[theme], light as u32)?;
+    // The light taskbar cannot show the accent color.
+    if theme == schedule::SYSTEM && light { write(w!("ColorPrevalence"), 0) } else { Ok(()) }
+}
+
+/// Tells every window. It takes a while, as each of them repaints before answering.
+fn announce(system_light: bool) {
+    std::thread::spawn(move || {
+        let send = |msg, text: PCWSTR| unsafe { SendMessageTimeoutW(HWND_BROADCAST, msg, WPARAM(0), LPARAM(text.0 as isize), SMTO_ABORTIFHUNG, 5000, None) };
+        send(WM_SETTINGCHANGE, w!("ImmersiveColorSet"));
+        send(WM_THEMECHANGED, PCWSTR::null());
+        if system_light {
+            send(WM_DWMCOLORIZATIONCOLORCHANGED, PCWSTR::null());
+        }
+    });
+}
+
+impl World for Windows {
+    fn themes(&self) -> [Option<bool>; 2] {
+        THEMES.map(win::light_theme)
+    }
+    fn set_themes(&mut self, light: [Option<bool>; 2]) {
+        for (theme, light) in light.iter().enumerate().filter_map(|(i, l)| Some((i, (*l)?))) {
+            log_err("change theme", write_theme(theme, light));
+        }
+        announce(light[schedule::SYSTEM] == Some(true));
+    }
+    fn night_light(&self) -> Option<bool> {
+        let mut data = [0u8; 4096];
+        let mut size = data.len() as u32;
+        unsafe { RegGetValueW(HKEY_CURRENT_USER, NIGHT_LIGHT, w!("Data"), RRF_RT_REG_BINARY, None, Some(data.as_mut_ptr() as *mut _), Some(&mut size)) }.ok().ok()?;
+        schedule::night_light_on(&data[..size as usize])
+    }
+    fn sun(&mut self, place: (f64, f64), day: i64) -> (i32, i32) {
+        // At noon, so it is right even on the day that daylight saving time starts or ends.
+        let noon = (day * 24 + 12) * 60 * MINUTE;
+        let date = systemtime(noon);
+        let (light, dark) = schedule::sun_times(place, (date.wYear as i32, date.wMonth as i32, date.wDay as i32), ((to_utc(noon) - noon) / MINUTE) as i32);
+        // PowerToys' settings window shows them.
+        let path = self.store.module_path("LightSwitch");
+        let saved = Store::read(&path).is_ok_and(|v| (Props(&v).int("lightTime", -1, -1..=1439), Props(&v).int("darkTime", -1, -1..=1439)) == (light, dark));
+        if !saved {
+            log_err("save sun times", Store::update(&path, |s| {
+                s["properties"]["lightTime"] = json!({ "value": light });
+                s["properties"]["darkTime"] = json!({ "value": dark });
+            }));
+        }
+        (light, dark)
+    }
+    fn applied(&mut self, light: bool) {
+        if self.private {
+            return;
+        }
+        let name = if light {
+            w!("Local\\PowerToysLightSwitch-LightThemeEvent-50077121-2ffc-4841-9c86-ab1bd3f9baca")
+        } else {
+            w!("Local\\PowerToysLightSwitch-DarkThemeEvent-b3a835c0-eaa2-49b0-b8eb-f793e3df3368")
+        };
+        unsafe {
+            // It only exists while Power Display is running.
+            if let Ok(e) = OpenEventW(EVENT_MODIFY_STATE, false, name) {
+                let _ = SetEvent(e);
+                let _ = CloseHandle(e);
+            }
+        }
+    }
+}
+
+pub struct LightSwitch {
+    cx: Cx,
+    hotkey: Hotkey,
+    config: Config,
+    schedule: Schedule,
+    world: Windows,
+    night: Option<NightWatch>,
+}
+
+impl LightSwitch {
+    pub fn new(cx: Cx) -> Self {
+        let world = Windows { store: cx.store.clone(), private: cx.private };
+        Self { cx, hotkey: Hotkey::default(), config: Config::default(), schedule: Schedule::default(), world, night: None }
+    }
+    /// Sleeps until the next scheduled change.
+    fn arm(&self) {
+        let timer = self.cx.timer(0);
+        let now = now();
+        let Some(minutes) = self.schedule.next(now) else { return sys::kill_timer(timer) };
+        let left = (to_utc((now + minutes) * MINUTE) - filetime(&unsafe { GetSystemTime() })) / 10_000;
+        // At least a moment, in case the target falls in the hour that daylight saving time skips.
+        sys::set_timer(timer, left.clamp(1000, i32::MAX as i64) as u32);
+    }
+}
+
+impl Module for LightSwitch {
+    fn configure(&mut self, p: &Props) {
+        self.hotkey = p.hotkey("toggle-theme-hotkey", keys(true, true, true, false, b'D'));
+        let mode = match p.str("scheduleMode") {
+            Some("FixedHours") => Mode::FixedHours,
+            Some("SunsetToSunrise") => Mode::SunsetToSunrise,
+            Some("FollowNightLight") => Mode::FollowNightLight,
+            _ => Mode::Off,
+        };
+        // We write the sun times ourselves: that is not a change of settings.
+        let time = |key, default| if mode == Mode::SunsetToSunrise { 0 } else { p.int(key, default, 0..=1439) };
+        self.config = Config {
+            mode,
+            place: Config::parse_place(p.str("latitude").unwrap_or(""), p.str("longitude").unwrap_or("")),
+            light: time("lightTime", 480),
+            dark: time("darkTime", 1200),
+            sunrise_offset: p.int("sunrise_offset", 0, -1439..=1439),
+            sunset_offset: p.int("sunset_offset", 0, -1439..=1439),
+            system: p.bool("changeSystem", true),
+            apps: p.bool("changeApps", true),
+        };
+        if mode != Mode::FollowNightLight {
+            self.night = None;
+        } else if self.night.is_none() {
+            self.night = NightWatch::new(&self.cx).map_err(|e| log_err("watch Night Light", Err(e))).ok();
+        }
+        self.schedule.update(self.config, now(), &mut self.world);
+        self.arm();
+    }
+    fn hotkeys(&self) -> Vec<(u8, Hotkey, bool)> {
+        vec![(0, self.hotkey, false)]
+    }
+    fn event(&mut self, ev: &Event) {
+        match *ev {
+            Event::Hotkey { .. } => self.schedule.toggle(now(), &mut self.world),
+            Event::Timer(t) if t == self.cx.timer(1) => {
+                if let Some(n) = &self.night {
+                    log_err("watch Night Light", n.arm());
+                }
+                self.schedule.night_light_changed(now(), &mut self.world);
+            }
+            Event::ClockChange => {
+                self.schedule.forget_sun();
+                self.schedule.update(self.config, now(), &mut self.world);
+            }
+            Event::Timer(_) | Event::PowerResume | Event::ThemeChange => self.schedule.update(self.config, now(), &mut self.world),
+            _ => return,
+        }
+        self.arm();
+    }
+}
+
+impl Drop for LightSwitch {
+    fn drop(&mut self) {
+        sys::kill_timer(self.cx.timer(0));
+    }
+}

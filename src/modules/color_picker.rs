@@ -1,12 +1,11 @@
 use super::*;
 use crate::sys::Event;
-use crate::{app::log_err, color::{self, Rgb}, sys};
+use crate::{app::log_err, color::{self, Rgb}, sys, win};
 use serde_json::{Value, json};
 use windows::{
     Win32::{
         Foundation::*,
         Graphics::{Dwm::*, Gdi::*},
-        System::Registry::*,
         UI::{HiDpi::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
     },
     core::*,
@@ -183,19 +182,13 @@ fn popup() -> Result<HWND> {
     Ok(hwnd)
 }
 
-fn dark_theme() -> bool {
-    let (mut light, mut size) = (0u32, 4u32);
-    let key = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
-    unsafe { RegGetValueW(HKEY_CURRENT_USER, key, w!("AppsUseLightTheme"), RRF_RT_REG_DWORD, None, Some(&mut light as *mut _ as *mut _), Some(&mut size)) }.is_ok() && light == 0
-}
-
 impl ColorPicker {
     pub fn new(cx: Cx) -> Self {
         Self { cx, hotkey: Hotkey::default(), format: String::new(), clicks: [1, 1, 2], history: 20, session: None }
     }
     fn open(&mut self) -> Result<()> {
         let session = Session {
-            label: popup()?, pixel: Canvas::new(1, 1), zoom: None, color: Rgb(0, 0, 0), text: String::new(), dark: dark_theme(), pos: None, size: (0, 0), finishing: false,
+            label: popup()?, pixel: Canvas::new(1, 1), zoom: None, color: Rgb(0, 0, 0), text: String::new(), dark: win::light_theme(w!("AppsUseLightTheme")) == Some(false), pos: None, size: (0, 0), finishing: false,
         };
         self.session = Some(session);
         sys::capture_input(true);

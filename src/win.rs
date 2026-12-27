@@ -6,7 +6,7 @@ use windows::{
         Foundation::*,
         Graphics::Dwm::*,
         Security::*,
-        System::{Com::*, Threading::*},
+        System::{Com::*, Registry::*, Threading::*},
         UI::{Shell::*, WindowsAndMessaging::*},
     },
     core::*,
@@ -45,6 +45,14 @@ pub fn corner_radius(w: HWND) -> i32 {
         Some(DWMWCP_ROUNDSMALL) => 4,
         _ => 0,
     }
+}
+
+pub const THEME_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
+/// Whether Windows (`SystemUsesLightTheme`) or the apps (`AppsUseLightTheme`) use the light theme.
+pub fn light_theme(value: PCWSTR) -> Option<bool> {
+    let (mut light, mut size) = (0u32, 4u32);
+    unsafe { RegGetValueW(HKEY_CURRENT_USER, THEME_KEY, value, RRF_RT_REG_DWORD, None, Some(&mut light as *mut _ as *mut _), Some(&mut size)) }.ok().ok()?;
+    (light <= 1).then_some(light == 1)
 }
 
 /// Visible top-level windows, front to back.
