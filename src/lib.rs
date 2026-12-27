@@ -15,4 +15,6 @@ pub mod modules;
 #[cfg(windows)]
 pub mod rename;
 #[cfg(windows)]
+pub mod resize;
+#[cfg(windows)]
 pub mod sys;
