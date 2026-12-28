@@ -875,7 +875,7 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
         toggle(&root, private);
         return Ok(());
     }
-    let system = Rc::new(run::os::System { root: root.clone(), apps: Default::default() });
+    let system = Rc::new(run::os::System { root: root.clone(), apps: Default::default(), later: Default::default() });
     let host = Rc::new(super::os::Windows::new(system.clone()));
     let mut view = Palette::new(root, private, host.clone());
     view.forget = Some(Box::new(move || host.forget()));

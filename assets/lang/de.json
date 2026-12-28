@@ -868,5 +868,12 @@
   "Open profiles in the quake window" : "Profile im Quake-Fenster öffnen",
   "Open settings (Ctrl+Shift+S)" : "Einstellungen öffnen (Strg+Umschalt+S)",
   "PowerToys Utility" : "PowerToys-Dienstprogramm",
-  "Show hidden profiles" : "Ausgeblendete Profile anzeigen"
+  "Show hidden profiles" : "Ausgeblendete Profile anzeigen",
+  "Search files and folders" : "Dateien und Ordner suchen",
+  "Windows Search" : "Windows-Suche",
+  "Disable non-indexed files warning" : "Warnung zu nicht indizierten Dateien deaktivieren",
+  "Excluded patterns" : "Ausgeschlossene Muster",
+  "Files and folders matching a pattern are not shown. Add one pattern per line." : "Dateien und Ordner, die einem Muster entsprechen, werden nicht angezeigt. Ein Muster pro Zeile.",
+  "Warning: Not all files are indexed." : "Warnung: Nicht alle Dateien sind indiziert.",
+  "Click to go to Windows Search settings to fix." : "Klicken Sie, um dies in den Windows-Sucheinstellungen zu beheben."
 }

@@ -200,11 +200,13 @@ fn reads_this_computer() {
     use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
     let apps = os::installed();
-    let system = os::System { root: std::env::temp_dir(), apps: std::cell::RefCell::new(std::rc::Rc::new(apps)) };
+    let system = os::System { root: std::env::temp_dir(), apps: std::cell::RefCell::new(std::rc::Rc::new(apps)), later: Default::default() };
     use plugins::Host;
     assert!(system.apps().iter().any(|a| !a.aumid.is_empty()));
     assert!(!system.windows().is_empty() && system.services().len() > 20);
     assert!(system.registry("HKEY_CURRENT_USER", "Software").is_some_and(|k| !k.0.is_empty()));
     assert!(system.list("C:\\").is_some_and(|l| !l.is_empty()) && system.kind("C:\\Windows") == Some(true));
+    println!("index: {} files, partly {}", system.files("notepad", &[]).len(), system.partly_indexed());
+    println!("terminals: {:?}", system.terminals().iter().map(|t| super::terminal::profiles(&t.settings).len()).collect::<Vec<_>>());
     println!("{} apps, {} windows, {} services, browser {:?}", system.apps().len(), system.windows().len(), system.services().len(), system.browser().name);
 }

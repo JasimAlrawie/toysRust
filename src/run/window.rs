@@ -33,7 +33,7 @@ pub fn class(private: bool) -> PCWSTR {
 }
 
 macro_rules! pictures {
-    ($($name:literal),*) => {
+    ($($name:literal),* $(,)?) => {
         &[$(($name, include_bytes!(concat!("../../assets/run/", $name, ".dark.png")) as &[u8], include_bytes!(concat!("../../assets/run/", $name, ".light.png")) as &[u8])),*]
     };
 }
@@ -46,7 +46,7 @@ macro_rules! utilities {
 const PICTURES: &[(&str, &[u8], &[u8])] = pictures!(
     "app", "calculator", "folder", "file", "shell", "uri", "info", "WebSearch", "timeDate", "time", "calendar", "unitconverter", "ValueGenerator",
     "WindowsSettings", "reg", "service", "history", "shutdown", "restart", "logoff", "lock", "sleep", "recyclebin", "firmwareSettings",
-    "PowerToys", "WindowsTerminal"
+    "PowerToys", "WindowsTerminal", "indexer", "Warning",
 );
 /// Icons of PowerToys' utilities, the same in both themes.
 const UTILITIES: &[(&str, &[u8])] = utilities!("ColorPicker", "FancyZones", "Hosts", "ScreenRuler", "TextExtractor", "ShortcutGuide", "RegistryPreview", "CropAndLock", "EnvironmentVariables", "Workspaces");
@@ -120,6 +120,9 @@ impl Launcher {
             self.query.clear();
         }
         self.put = None;
+        if let Some((_, system)) = &self.loading {
+            system.later.forget();
+        }
         self.refresh();
         if let Some(reload) = &self.reload {
             reload();
@@ -488,10 +491,16 @@ impl View for Launcher {
                 self.hide(ui);
             }
             Notice::Signal => {
-                if let Some((receive, system)) = &self.loading
-                    && let Some(apps) = receive.try_iter().last()
-                {
+                let Some((receive, system)) = &self.loading else { return };
+                let apps = receive.try_iter().last();
+                // A slow plugin has answered, or the applications are listed.
+                let answered = system.later.poll();
+                if let Some(apps) = apps {
                     *system.apps.borrow_mut() = Rc::new(apps);
+                } else if !answered {
+                    return;
+                }
+                {
                     // Without disturbing what the user chose.
                     let chosen = self.items.get(self.selected).map(Item::record_key);
                     self.refresh();
@@ -601,7 +610,7 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
             log_err("write the settings", Store::write(&path, &doc));
         }
     }
-    let system = Rc::new(os::System { root: root.clone(), apps: Default::default() });
+    let system = Rc::new(os::System { root: root.clone(), apps: Default::default(), later: Default::default() });
     let mut view = Launcher::new(root, system.clone());
     view.private = private;
     let loaded = unsafe { CreateEventW(None, false, false, None) }?;
@@ -619,6 +628,9 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
     };
     reload();
     view.reload = Some(Box::new(reload));
+    system.later.wake_with(|event| {
+        let _ = unsafe { SetEvent(HANDLE(event as *mut _)) };
+    }, wake);
     view.loading = Some((receiver, system));
     let theme = Theme::load(match view.cfg.theme {
         1 => Mode::Light,

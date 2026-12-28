@@ -1,5 +1,5 @@
 //! The plugins: what each one answers. The system is asked through `Host`, so tests can fake it.
-use super::{Action, Extra, Icon, PluginId, Item, PluginCfg, Power, Query, Spec, Verb, calc, matcher, powertoys, terminal, timedate, timedate::Moment, units, values};
+use super::{Action, Extra, Icon, PluginId, Item, PluginCfg, Power, Query, Spec, Verb, calc, matcher, powertoys, search, terminal, timedate, timedate::Moment, units, values};
 use crate::app::tr;
 use std::rc::Rc;
 
@@ -64,6 +64,14 @@ pub trait Host {
     fn terminals(&self) -> Vec<terminal::Terminal> {
         vec![]
     }
+    /// (path, name) from Windows' index; empty while it is being searched.
+    fn files(&self, _text: &str, _excluded: &[String]) -> Vec<(String, String)> {
+        vec![]
+    }
+    /// Whether some of the computer is left out of the index.
+    fn partly_indexed(&self) -> bool {
+        false
+    }
 }
 
 #[derive(Clone, Default)]
@@ -93,6 +101,7 @@ pub fn query(spec: &Spec, cfg: &PluginCfg, q: &Query, host: &dyn Host) -> Vec<It
         PluginId::Service => services(search, &host.services()),
         // Needs the other plugins: see `history` in the parent.
         PluginId::History => vec![],
+        PluginId::Indexer => indexer(search, &cfg.lines("ExcludedPatterns"), !flag("DisableDriveDetectionWarning"), host),
         PluginId::PowerToys => powertoys::query(search, &host.general()),
         PluginId::Terminal => terminal::query(search, &host.terminals(), flag("OpenNewTab"), flag("OpenQuake"), flag("ShowHiddenProfiles")),
     }
@@ -120,16 +129,16 @@ pub(super) fn extra(glyph: char, title: &'static str, key: (u16, bool, bool), ac
     Extra { glyph, title, key, action }
 }
 
-fn open_folder(path: &str) -> Extra {
+pub(super) fn open_folder(path: &str) -> Extra {
     extra('\u{E838}', tr("Open containing folder (Ctrl+Shift+E)", "Abrir la carpeta que lo contiene (Ctrl+Mayús+E)"), (b'E' as u16, true, true), Action::run("explorer.exe", format!("/select,\"{path}\""), Verb::Open))
 }
 
-fn console(dir: &str) -> Extra {
+pub(super) fn console(dir: &str) -> Extra {
     let open = Action::Open { file: "cmd.exe".into(), args: String::new(), dir: dir.into(), verb: Verb::Open, hidden: false };
     extra('\u{E756}', tr("Open in console (Ctrl+Shift+C)", "Abrir en la consola (Ctrl+Mayús+C)"), (b'C' as u16, true, true), open)
 }
 
-fn run_as(open: &dyn Fn(Verb) -> Action) -> [Extra; 2] {
+pub(super) fn run_as(open: &dyn Fn(Verb) -> Action) -> [Extra; 2] {
     [
         extra('\u{E7EF}', tr("Run as administrator (Ctrl+Shift+Enter)", "Ejecutar como administrador (Ctrl+Mayús+Intro)"), (13, true, true), open(Verb::Admin)),
         extra('\u{E7EE}', tr("Run as different user (Ctrl+Shift+U)", "Ejecutar como otro usuario (Ctrl+Mayús+U)"), (b'U' as u16, true, true), open(Verb::OtherUser)),
@@ -186,6 +195,15 @@ pub fn calculator(search: &str, english_in: bool, english_out: bool, trig: i64, 
         }
         _ => vec![],
     }
+}
+
+fn indexer(text: &str, excluded: &[String], warn: bool, host: &dyn Host) -> Vec<Item> {
+    if search::reserved(text) {
+        return vec![];
+    }
+    let mut out: Vec<Item> = (warn && host.partly_indexed()).then(search::warning).into_iter().collect();
+    out.extend(search::items(&host.files(text, excluded), |p| host.kind(p) == Some(true)));
+    out
 }
 
 fn converter(search: &str, decimal: char) -> Vec<Item> {

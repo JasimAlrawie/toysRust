@@ -1,9 +1,13 @@
 //! PowerToys Run: the launcher. The files are PowerToys' own (`PowerToys Run\settings.json` and its
 //! `Settings` folder), so both programs share options and history. The window is a process of its own.
 pub mod calc;
+#[cfg(windows)]
+mod com;
+pub mod later;
 pub mod matcher;
 pub mod plugins;
 pub mod powertoys;
+pub mod search;
 pub mod terminal;
 pub mod timedate;
 pub mod units;
@@ -164,6 +168,7 @@ pub enum PluginId {
     History,
     PowerToys,
     Terminal,
+    Indexer,
 }
 
 pub struct Spec {
@@ -224,6 +229,10 @@ pub const PLUGINS: &[Spec] = &[
         switch("OpenNewTab", false, "Open profiles in a new tab", "Abrir los perfiles en una pestaña nueva"),
         Opt { desc: ("Open profiles in the Windows Terminal quake window", "Abrir los perfiles en la ventana desplegable (quake) de Terminal"), ..switch("OpenQuake", false, "Open profiles in the quake window", "Abrir los perfiles en la ventana desplegable") },
         switch("ShowHiddenProfiles", false, "Show hidden profiles", "Mostrar perfiles ocultos"),
+    ] },
+    Spec { id: PluginId::Indexer, guid: "2140FC9819AD43A3A616E2735815C27C", file_name: "Windows Indexer", name: ("Windows Search", "Búsqueda de Windows"), about: ("Search files and folders", "Buscar archivos y carpetas"), keyword: "?", on: true, global: true, icon: "indexer", options: &[
+        switch("DisableDriveDetectionWarning", false, "Disable non-indexed files warning", "Desactivar el aviso de archivos sin indexar"),
+        Opt { key: "ExcludedPatterns", label: ("Excluded patterns", "Patrones excluidos"), desc: ("Files and folders matching a pattern are not shown. Add one pattern per line.", "No se muestran los archivos y carpetas que coincidan con un patrón. Un patrón por línea."), kind: OptKind::Lines },
     ] },
 ];
 

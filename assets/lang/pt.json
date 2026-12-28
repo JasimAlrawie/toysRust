@@ -868,5 +868,12 @@
   "Open profiles in the quake window" : "Abrir os perfis na janela quake",
   "Open settings (Ctrl+Shift+S)" : "Abrir as configurações (Ctrl+Shift+S)",
   "PowerToys Utility" : "Utilitário do PowerToys",
-  "Show hidden profiles" : "Mostrar perfis ocultos"
+  "Show hidden profiles" : "Mostrar perfis ocultos",
+  "Search files and folders" : "Pesquisar arquivos e pastas",
+  "Windows Search" : "Pesquisa do Windows",
+  "Disable non-indexed files warning" : "Desativar o aviso de arquivos não indexados",
+  "Excluded patterns" : "Padrões excluídos",
+  "Files and folders matching a pattern are not shown. Add one pattern per line." : "Arquivos e pastas que correspondem a um padrão não são exibidos. Um padrão por linha.",
+  "Warning: Not all files are indexed." : "Aviso: nem todos os arquivos estão indexados.",
+  "Click to go to Windows Search settings to fix." : "Clique para abrir as configurações de pesquisa do Windows e corrigir."
 }

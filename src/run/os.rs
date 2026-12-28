@@ -1,10 +1,11 @@
 //! The real computer: what the plugins ask about it, and what a chosen result does to it.
-use super::{Action, KEY, Power, Verb, plugins::*, terminal::Terminal, timedate::{Moment, moment}};
+use super::{Action, KEY, Power, Verb, com, later::Later, plugins::*, terminal::Terminal, timedate::{Moment, moment}};
 use crate::{app::{log_err, tr}, settings::Store, sys, win, workspaces::desktop};
 use serde_json::{Value, json};
 use std::{cell::RefCell, path::{Path, PathBuf}, rc::Rc};
 use windows::{
     Win32::{
+        Storage::FileSystem::GetLogicalDrives,
         Foundation::*,
         Globalization::*,
         Graphics::Dwm::DWMWA_CLOAKED,
@@ -18,6 +19,7 @@ pub struct System {
     /// The settings folder.
     pub root: PathBuf,
     pub apps: RefCell<Rc<Vec<App>>>,
+    pub later: Later,
 }
 
 /// PowerToys' history of chosen results.
@@ -229,6 +231,18 @@ impl Host for System {
     }
     fn general(&self) -> Value {
         Store::read(&Store { root: self.root.clone() }.general_path()).unwrap_or_default()
+    }
+    fn files(&self, text: &str, excluded: &[String]) -> Vec<(String, String)> {
+        let question = format!("{text}\0{}", excluded.join("\r"));
+        let (text, excluded) = (text.to_string(), excluded.to_vec());
+        self.later.ask("files", &question, move || com::files(&text, &excluded))
+    }
+    fn partly_indexed(&self) -> bool {
+        let mut all = 0u32;
+        let mut size = 4;
+        let _ = unsafe { RegGetValueW(HKEY_LOCAL_MACHINE, w!(r"Software\Microsoft\Windows Search\Gather\Windows\SystemIndex"), w!("EnableFindMyFiles"), RRF_RT_REG_DWORD, None, Some(&mut all as *mut _ as *mut _), Some(&mut size)) };
+        // With a single drive there is nothing to warn about.
+        all == 0 && unsafe { GetLogicalDrives() }.count_ones() > 1
     }
     fn terminals(&self) -> Vec<Terminal> {
         let packages = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("Packages");

@@ -868,5 +868,12 @@
   "Open profiles in the quake window" : "在 quake 窗口中打开配置文件",
   "Open settings (Ctrl+Shift+S)" : "打开设置 (Ctrl+Shift+S)",
   "PowerToys Utility" : "PowerToys 实用工具",
-  "Show hidden profiles" : "显示隐藏的配置文件"
+  "Show hidden profiles" : "显示隐藏的配置文件",
+  "Search files and folders" : "搜索文件和文件夹",
+  "Windows Search" : "Windows 搜索",
+  "Disable non-indexed files warning" : "禁用未编入索引文件的警告",
+  "Excluded patterns" : "排除的模式",
+  "Files and folders matching a pattern are not shown. Add one pattern per line." : "与模式匹配的文件和文件夹不会显示。每行一个模式。",
+  "Warning: Not all files are indexed." : "警告：并非所有文件都已编入索引。",
+  "Click to go to Windows Search settings to fix." : "点击打开 Windows 搜索设置进行修复。"
 }

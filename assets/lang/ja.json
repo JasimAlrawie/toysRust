@@ -868,5 +868,12 @@
   "Open profiles in the quake window" : "プロファイルを quake ウィンドウで開く",
   "Open settings (Ctrl+Shift+S)" : "設定を開く (Ctrl+Shift+S)",
   "PowerToys Utility" : "PowerToys ユーティリティ",
-  "Show hidden profiles" : "非表示のプロファイルを表示する"
+  "Show hidden profiles" : "非表示のプロファイルを表示する",
+  "Search files and folders" : "ファイルとフォルダーを検索する",
+  "Windows Search" : "Windows 検索",
+  "Disable non-indexed files warning" : "インデックスのないファイルの警告を無効にする",
+  "Excluded patterns" : "除外パターン",
+  "Files and folders matching a pattern are not shown. Add one pattern per line." : "パターンに一致するファイルとフォルダーは表示されません。1 行に 1 つのパターンを入力します。",
+  "Warning: Not all files are indexed." : "警告: すべてのファイルがインデックスに登録されているわけではありません。",
+  "Click to go to Windows Search settings to fix." : "クリックして Windows 検索の設定を開き、修正します。"
 }
