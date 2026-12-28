@@ -17,6 +17,7 @@ The "What's new" window shows this file. Newest first, each release headed `## v
 
 ### Fixes
 
+- **Installing** works with the file as it is downloaded: it no longer has to be called `toysrust.exe`.
 - **Opened by hand,** ToysRust shows its window, also when it was already running.
 - **Touchpads:** Shortcut Guide follows small turns, and the brightness, the magnifiers of Color Picker and ZoomIt and the tolerance of Screen Ruler move little by little.
 - **Large text** shrinks to fit before it is cut.
