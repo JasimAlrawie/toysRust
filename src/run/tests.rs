@@ -11,7 +11,7 @@ impl Host for Fake {
         Rc::new(vec![app("Notepad", r"C:\Windows\notepad.exe", false), app("Calculator", r"C:\Program Files\WindowsApps\calc", true), app("Visual Studio Code", r"C:\Apps\Code.exe", false)])
     }
     fn windows(&self) -> Vec<Win> {
-        vec![Win { hwnd: 7, title: "notes.txt - Notepad".into(), path: r"C:\Windows\notepad.exe".into(), pid: 40 }]
+        vec![Win { hwnd: 7, title: "notes.txt - Notepad".into(), path: r"C:\Windows\notepad.exe".into(), pid: 40, ..Default::default() }]
     }
     fn services(&self) -> Vec<Service> {
         vec![Service { name: "Spooler".into(), display: "Print Spooler".into(), running: true, start: 2 }]
@@ -181,6 +181,7 @@ fn system_things_are_only_described() {
     let asks = Config::read(&json!({"plugins": [{"Id": PLUGINS[index(PluginId::System)].guid, "AdditionalOptions": [{"Key": "ConfirmSystemCommands", "Value": true}]}]}));
     assert!(matches!(&run_query("shut down", &asks, &Fake, &json!({}))[0].action, Action::Confirm(_, a) if **a == Action::Power(Power::Shutdown)));
     let walker = &ask("< notes")[0];
+    assert_eq!((walker.sub.as_str(), walker.menu.len()), ("Running: notepad.exe", 2));
     assert_eq!((&walker.action, walker.menu[0].action.clone()), (&Action::Switch(7), Action::CloseWindow(7)));
     let spooler = &ask("! spool")[0];
     assert_eq!(spooler.menu.len(), 3);

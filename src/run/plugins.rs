@@ -12,12 +12,40 @@ pub struct App {
     pub packaged: bool,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct Win {
     pub hwnd: isize,
     pub title: String,
     pub path: String,
     pub pid: u32,
+    /// Belongs to the process of the desktop and the taskbar.
+    pub shell: bool,
+    /// Runs with more rights than us.
+    pub elevated: bool,
+    pub hung: bool,
+    /// On a virtual desktop that is not showing.
+    pub elsewhere: bool,
+    /// Name of its virtual desktop, if there are several.
+    pub desktop: Option<String>,
+}
+
+/// Options of the Window Walker.
+#[derive(Clone, Copy)]
+pub struct Walker {
+    pub visible_only: bool,
+    pub pid: bool,
+    pub desktop: bool,
+    pub confirm: bool,
+    pub tree: bool,
+    pub stay: bool,
+    pub hide_kill: bool,
+    pub hide_info: bool,
+}
+
+impl Default for Walker {
+    fn default() -> Self {
+        Self { visible_only: false, pid: false, desktop: true, confirm: true, tree: false, stay: false, hide_kill: false, hide_info: false }
+    }
 }
 
 #[derive(Clone)]
@@ -96,7 +124,10 @@ pub fn query(spec: &Spec, cfg: &PluginCfg, q: &Query, host: &dyn Host) -> Vec<It
         PluginId::Calculator => calculator(search, flag("InputUseEnglishFormat"), flag("OutputUseEnglishFormat"), cfg.choice(spec, "TrigMode"), host.decimal()),
         PluginId::Folder => folder(search, host),
         PluginId::Shell => shell(search, cfg.choice(spec, "ShellCommandExecution"), flag("LeaveShellOpen"), host),
-        PluginId::WindowWalker => windows(search, keyed, &host.windows()),
+        PluginId::WindowWalker => {
+            let o = Walker { visible_only: flag("ResultsFromVisibleDesktopOnly"), pid: flag("SubtitleShowPid"), desktop: flag("SubtitleShowDesktopName"), confirm: flag("ConfirmKillProcess"), tree: flag("KillProcessTree"), stay: flag("OpenAfterKillAndClose"), hide_kill: flag("HideKillProcessOnElevatedProcesses"), hide_info: flag("HideExplorerSettingInfo") };
+            windows(search, keyed, &host.windows(), o)
+        }
         PluginId::WebSearch => web(search, keyed, flag("NotGlobalIfUri"), &host.browser()),
         PluginId::Uri => uri(search, keyed, host),
         PluginId::System => system(search, flag("ConfirmSystemCommands"), flag("SeparateResultEmptyRB"), host.uefi()),
@@ -388,26 +419,49 @@ pub fn shell(search: &str, shell: i64, leave: bool, host: &dyn Host) -> Vec<Item
     out
 }
 
-pub fn windows(search: &str, keyed: bool, all: &[Win]) -> Vec<Item> {
-    all.iter()
+pub fn windows(search: &str, keyed: bool, all: &[Win], o: Walker) -> Vec<Item> {
+    let mut explorer = false;
+    let mut out: Vec<Item> = all
+        .iter()
+        .filter(|w| !(o.visible_only && w.elsewhere))
         .filter_map(|w| {
             let process = file_name(&w.path);
             let score = matcher::score(search, &w.title).max(matcher::score(search, process));
             if score == 0 && !(keyed && search.is_empty()) {
                 return None;
             }
-            let sub = format!("{process} ({}) - {}", w.pid, tr("Window", "Ventana"));
+            explorer |= w.shell && process.eq_ignore_ascii_case("explorer.exe");
+            let mut sub = format!("{}: {process}", tr("Running", "En ejecución"));
+            if o.pid {
+                sub += &format!(" ({})", w.pid);
+            }
+            if w.hung {
+                sub += &format!(" [{}]", tr("Not responding", "No responde"));
+            }
+            if let Some(desktop) = w.desktop.as_ref().filter(|_| o.desktop) {
+                sub += &format!(" - {}: {desktop}", tr("Desktop", "Escritorio"));
+            }
             let mut item = Item::new(w.title.clone(), sub, "info", score, Action::Switch(w.hwnd));
             if !w.path.is_empty() {
                 item.icon = Icon::Shell(w.path.clone());
             }
-            item.menu = vec![
-                extra('\u{E8BB}', tr("Close window (Ctrl+F4)", "Cerrar la ventana (Ctrl+F4)"), (0x73, true, false), Action::CloseWindow(w.hwnd)),
-                extra('\u{E74D}', tr("Kill process (Ctrl+Delete)", "Finalizar el proceso (Ctrl+Supr)"), (0x2E, true, false), Action::Confirm(format!("{} {process} ({})?", tr("Kill", "¿Finalizar"), w.pid), Box::new(Action::Kill(w.pid)))),
-            ];
+            let stay = |a: Action| if o.stay { Action::KeepOpen(Box::new(a)) } else { a };
+            item.menu = vec![extra('\u{E8BB}', tr("Close window (Ctrl+F4)", "Cerrar la ventana (Ctrl+F4)"), (0x73, true, false), stay(Action::CloseWindow(w.hwnd)))];
+            // The shell cannot be ended, and the frame of Store applications holds all of them.
+            if !(w.shell || process.eq_ignore_ascii_case("ApplicationFrameHost.exe") || (w.elevated && o.hide_kill)) {
+                let kill = if o.tree { Action::KillTree(w.pid) } else { Action::Kill(w.pid) };
+                let kill = if o.confirm { Action::Confirm(format!("{} {process} ({})?", tr("Kill", "¿Finalizar"), w.pid), Box::new(kill)) } else { kill };
+                item.menu.push(extra('\u{E74D}', tr("Kill process (Ctrl+Delete)", "Finalizar el proceso (Ctrl+Supr)"), (0x2E, true, false), stay(kill)));
+            }
             Some(item)
         })
-        .collect()
+        .collect();
+    if explorer && keyed && !o.hide_info {
+        let title = tr("Info: Killing the Explorer process isn't possible.", "Información: no se puede finalizar el proceso del Explorador.");
+        let sub = tr("Folder windows do not run in separate processes. (Click to open Explorer properties.)", "Las ventanas de carpetas no se ejecutan en procesos separados. (Haga clic para abrir las propiedades del Explorador.)");
+        out.push(Item::new(title, sub, "info", 100_000, Action::run("rundll32.exe", "shell32.dll,Options_RunDLL 7", Verb::Open)));
+    }
+    out
 }
 
 /// The address the text stands for, as PowerToys' `ExtendedUriParser`: (address, is a web page).

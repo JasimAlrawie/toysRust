@@ -884,5 +884,21 @@
   "SSH remote machine" : "Máquina remota SSH",
   "VS Code Workspaces" : "Workspaces do VS Code",
   "Workspace in" : "Workspace em",
-  "Search your OneNote notebooks (needs the desktop app)" : "Pesquisar nos blocos de anotações do OneNote (requer o aplicativo de área de trabalho)"
+  "Search your OneNote notebooks (needs the desktop app)" : "Pesquisar nos blocos de anotações do OneNote (requer o aplicativo de área de trabalho)",
+  "Be careful: ending a whole process tree can make applications crash." : "Cuidado: encerrar uma árvore de processos inteira pode travar aplicativos.",
+  "Desktop" : "Área de trabalho",
+  "Does not work while the confirmation above is on." : "Não funciona enquanto a confirmação acima estiver ativada.",
+  "Folder windows do not run in separate processes. (Click to open Explorer properties.)" : "As janelas de pastas não são executadas em processos separados. (Clique para abrir as propriedades do Explorador.)",
+  "Hide \"kill process\" button if additional permissions required" : "Ocultar o botão “encerrar processo” se forem necessárias permissões adicionais",
+  "Hide Explorer process information" : "Ocultar informações do processo do Explorador",
+  "Info: Killing the Explorer process isn't possible." : "Informação: não é possível encerrar o processo do Explorador.",
+  "Kill process and its child processes" : "Encerrar o processo e seus processos filhos",
+  "Not responding" : "Não está respondendo",
+  "Only shown with at least two desktops." : "Exibido somente com pelo menos duas áreas de trabalho.",
+  "Request confirmation when killing a process" : "Pedir confirmação ao encerrar um processo",
+  "Show desktop name in the subtitle" : "Mostrar o nome da área de trabalho no subtítulo",
+  "Show only results from visible desktop" : "Mostrar somente resultados da área de trabalho visível",
+  "Show process id in the subtitle" : "Mostrar a ID do processo no subtítulo",
+  "Stay open after closing windows and killing processes" : "Permanecer aberto após fechar janelas e encerrar processos",
+  "This message is only shown when searching with a direct activation command." : "Esta mensagem só é exibida ao pesquisar com um comando de ativação direta."
 }

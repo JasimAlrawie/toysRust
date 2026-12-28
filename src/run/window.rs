@@ -182,11 +182,14 @@ impl Launcher {
             self.used = doc.clone();
         });
         log_err("save the history", saved);
-        if self.cfg.clear_on_launch {
+        let stays = matches!(action, Action::KeepOpen(_));
+        if self.cfg.clear_on_launch && !stays {
             self.set_query(String::new());
         }
         self.done = Some(action.clone());
-        self.hide(ui);
+        if !stays {
+            self.hide(ui);
+        }
         let (root, private) = (self.root.clone(), self.private);
         ui.after.push(Box::new(move || os::perform(&action, &root, private)));
     }

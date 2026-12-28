@@ -884,5 +884,21 @@
   "SSH remote machine" : "SSH リモート マシン",
   "VS Code Workspaces" : "VS Code ワークスペース",
   "Workspace in" : "ワークスペースの場所:",
-  "Search your OneNote notebooks (needs the desktop app)" : "OneNote のノートブックを検索する (デスクトップ アプリが必要)"
+  "Search your OneNote notebooks (needs the desktop app)" : "OneNote のノートブックを検索する (デスクトップ アプリが必要)",
+  "Be careful: ending a whole process tree can make applications crash." : "注意: プロセス ツリー全体を終了すると、アプリがクラッシュする可能性があります。",
+  "Desktop" : "デスクトップ",
+  "Does not work while the confirmation above is on." : "上の確認が有効な間は機能しません。",
+  "Folder windows do not run in separate processes. (Click to open Explorer properties.)" : "フォルダー ウィンドウは別々のプロセスで実行されていません。(クリックしてエクスプローラーのプロパティを開きます)",
+  "Hide \"kill process\" button if additional permissions required" : "追加の権限が必要な場合は「プロセスの終了」ボタンを表示しない",
+  "Hide Explorer process information" : "エクスプローラー プロセスの情報を表示しない",
+  "Info: Killing the Explorer process isn't possible." : "情報: エクスプローラーのプロセスは終了できません。",
+  "Kill process and its child processes" : "プロセスとその子プロセスを終了する",
+  "Not responding" : "応答なし",
+  "Only shown with at least two desktops." : "デスクトップが 2 つ以上ある場合にのみ表示されます。",
+  "Request confirmation when killing a process" : "プロセスを終了するときに確認する",
+  "Show desktop name in the subtitle" : "サブタイトルにデスクトップ名を表示する",
+  "Show only results from visible desktop" : "表示中のデスクトップの結果のみを表示する",
+  "Show process id in the subtitle" : "サブタイトルにプロセス ID を表示する",
+  "Stay open after closing windows and killing processes" : "ウィンドウを閉じたりプロセスを終了した後も開いたままにする",
+  "This message is only shown when searching with a direct activation command." : "このメッセージは、直接アクティブ化コマンドで検索した場合にのみ表示されます。"
 }

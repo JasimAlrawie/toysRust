@@ -884,5 +884,21 @@
   "SSH remote machine" : "Computer remoto SSH",
   "VS Code Workspaces" : "Aree di lavoro di VS Code",
   "Workspace in" : "Area di lavoro in",
-  "Search your OneNote notebooks (needs the desktop app)" : "Cerca nei blocchi appunti di OneNote (richiede l’app desktop)"
+  "Search your OneNote notebooks (needs the desktop app)" : "Cerca nei blocchi appunti di OneNote (richiede l’app desktop)",
+  "Be careful: ending a whole process tree can make applications crash." : "Attenzione: terminare un intero albero di processi può causare l’arresto anomalo delle applicazioni.",
+  "Desktop" : "Desktop",
+  "Does not work while the confirmation above is on." : "Non funziona se la conferma sopra è attivata.",
+  "Folder windows do not run in separate processes. (Click to open Explorer properties.)" : "Le finestre delle cartelle non vengono eseguite in processi separati. (Fai clic per aprire le proprietà di Esplora file.)",
+  "Hide \"kill process\" button if additional permissions required" : "Nascondi il pulsante «termina processo» se sono necessarie autorizzazioni aggiuntive",
+  "Hide Explorer process information" : "Nascondi le informazioni sul processo di Esplora file",
+  "Info: Killing the Explorer process isn't possible." : "Info: non è possibile terminare il processo di Esplora file.",
+  "Kill process and its child processes" : "Termina il processo e i relativi processi figlio",
+  "Not responding" : "Non risponde",
+  "Only shown with at least two desktops." : "Mostrato solo con almeno due desktop.",
+  "Request confirmation when killing a process" : "Chiedi conferma quando si termina un processo",
+  "Show desktop name in the subtitle" : "Mostra il nome del desktop nel sottotitolo",
+  "Show only results from visible desktop" : "Mostra solo i risultati del desktop visibile",
+  "Show process id in the subtitle" : "Mostra l’ID processo nel sottotitolo",
+  "Stay open after closing windows and killing processes" : "Resta aperto dopo aver chiuso finestre e terminato processi",
+  "This message is only shown when searching with a direct activation command." : "Questo messaggio viene mostrato solo cercando con un comando di attivazione diretta."
 }

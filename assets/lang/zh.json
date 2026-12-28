@@ -884,5 +884,21 @@
   "SSH remote machine" : "SSH 远程计算机",
   "VS Code Workspaces" : "VS Code 工作区",
   "Workspace in" : "工作区位于",
-  "Search your OneNote notebooks (needs the desktop app)" : "搜索 OneNote 笔记本（需要桌面应用）"
+  "Search your OneNote notebooks (needs the desktop app)" : "搜索 OneNote 笔记本（需要桌面应用）",
+  "Be careful: ending a whole process tree can make applications crash." : "请注意：结束整个进程树可能导致应用崩溃。",
+  "Desktop" : "桌面",
+  "Does not work while the confirmation above is on." : "启用上面的确认时此项不起作用。",
+  "Folder windows do not run in separate processes. (Click to open Explorer properties.)" : "文件夹窗口未在单独的进程中运行。（单击打开资源管理器属性。）",
+  "Hide \"kill process\" button if additional permissions required" : "需要额外权限时隐藏“结束进程”按钮",
+  "Hide Explorer process information" : "隐藏资源管理器进程信息",
+  "Info: Killing the Explorer process isn't possible." : "提示：无法结束资源管理器进程。",
+  "Kill process and its child processes" : "结束进程及其子进程",
+  "Not responding" : "未响应",
+  "Only shown with at least two desktops." : "仅在至少有两个桌面时显示。",
+  "Request confirmation when killing a process" : "结束进程时要求确认",
+  "Show desktop name in the subtitle" : "在副标题中显示桌面名称",
+  "Show only results from visible desktop" : "仅显示当前可见桌面的结果",
+  "Show process id in the subtitle" : "在副标题中显示进程 ID",
+  "Stay open after closing windows and killing processes" : "关闭窗口和结束进程后保持打开",
+  "This message is only shown when searching with a direct activation command." : "仅在使用直接激活命令搜索时显示此消息。"
 }

@@ -884,5 +884,21 @@
   "SSH remote machine" : "SSH-Remotecomputer",
   "VS Code Workspaces" : "VS Code-Arbeitsbereiche",
   "Workspace in" : "Arbeitsbereich in",
-  "Search your OneNote notebooks (needs the desktop app)" : "OneNote-Notizbücher durchsuchen (erfordert die Desktop-App)"
+  "Search your OneNote notebooks (needs the desktop app)" : "OneNote-Notizbücher durchsuchen (erfordert die Desktop-App)",
+  "Be careful: ending a whole process tree can make applications crash." : "Vorsicht: Das Beenden eines ganzen Prozessbaums kann Anwendungen abstürzen lassen.",
+  "Desktop" : "Desktop",
+  "Does not work while the confirmation above is on." : "Funktioniert nicht, solange die obige Bestätigung aktiviert ist.",
+  "Folder windows do not run in separate processes. (Click to open Explorer properties.)" : "Ordnerfenster werden nicht in separaten Prozessen ausgeführt. (Klicken, um die Explorer-Eigenschaften zu öffnen.)",
+  "Hide \"kill process\" button if additional permissions required" : "Schaltfläche „Prozess beenden“ ausblenden, wenn zusätzliche Berechtigungen nötig sind",
+  "Hide Explorer process information" : "Informationen zum Explorer-Prozess ausblenden",
+  "Info: Killing the Explorer process isn't possible." : "Info: Der Explorer-Prozess kann nicht beendet werden.",
+  "Kill process and its child processes" : "Prozess und seine untergeordneten Prozesse beenden",
+  "Not responding" : "Reagiert nicht",
+  "Only shown with at least two desktops." : "Wird nur bei mindestens zwei Desktops angezeigt.",
+  "Request confirmation when killing a process" : "Beim Beenden eines Prozesses nachfragen",
+  "Show desktop name in the subtitle" : "Desktopnamen im Untertitel anzeigen",
+  "Show only results from visible desktop" : "Nur Ergebnisse des sichtbaren Desktops anzeigen",
+  "Show process id in the subtitle" : "Prozess-ID im Untertitel anzeigen",
+  "Stay open after closing windows and killing processes" : "Nach dem Schließen von Fenstern und Beenden von Prozessen geöffnet bleiben",
+  "This message is only shown when searching with a direct activation command." : "Diese Meldung wird nur bei der Suche mit einem direkten Aktivierungsbefehl angezeigt."
 }

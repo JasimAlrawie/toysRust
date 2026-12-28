@@ -73,6 +73,10 @@ pub enum Action {
     Switch(isize),
     CloseWindow(isize),
     Kill(u32),
+    /// The process and the ones it started.
+    KillTree(u32),
+    /// Does it and leaves the launcher open.
+    KeepOpen(Box<Action>),
     Power(Power),
     /// Asks before doing it.
     Confirm(String, Box<Action>),
@@ -212,7 +216,16 @@ pub const PLUGINS: &[Spec] = &[
         Opt { key: "ShellCommandExecution", label: ("Command execution", "Ejecución de comandos"), desc: ("", ""), kind: OptKind::Choice(2, &[(2, ("Find executable and run it", "Buscar el ejecutable y ejecutarlo")), (0, ("Command Prompt", "Símbolo del sistema")), (1, ("PowerShell", "PowerShell")), (6, ("PowerShell 7", "PowerShell 7")), (5, ("Windows Terminal (cmd)", "Terminal de Windows (cmd)")), (3, ("Windows Terminal (PowerShell)", "Terminal de Windows (PowerShell)")), (4, ("Windows Terminal (PowerShell 7)", "Terminal de Windows (PowerShell 7)"))]) },
         switch("LeaveShellOpen", false, "Keep the shell open", "Dejar la consola abierta"),
     ] },
-    Spec { id: PluginId::WindowWalker, guid: "F737A9223560B3C6833B5FFB8CDF78E5", file_name: "Window Walker", name: ("Window Walker", "Ventanas abiertas"), about: ("Switch between open windows", "Cambiar entre ventanas abiertas"), keyword: "<", on: true, global: true, icon: "info", options: &[] },
+    Spec { id: PluginId::WindowWalker, guid: "F737A9223560B3C6833B5FFB8CDF78E5", file_name: "Window Walker", name: ("Window Walker", "Ventanas abiertas"), about: ("Switch between open windows", "Cambiar entre ventanas abiertas"), keyword: "<", on: true, global: true, icon: "info", options: &[
+        switch("ResultsFromVisibleDesktopOnly", false, "Show only results from visible desktop", "Mostrar solo resultados del escritorio visible"),
+        switch("SubtitleShowPid", false, "Show process id in the subtitle", "Mostrar el id. de proceso en el subtítulo"),
+        Opt { desc: ("Only shown with at least two desktops.", "Solo se muestra si hay al menos dos escritorios."), ..switch("SubtitleShowDesktopName", true, "Show desktop name in the subtitle", "Mostrar el nombre del escritorio en el subtítulo") },
+        switch("ConfirmKillProcess", true, "Request confirmation when killing a process", "Pedir confirmación al finalizar un proceso"),
+        Opt { desc: ("Be careful: ending a whole process tree can make applications crash.", "Cuidado: finalizar todo un árbol de procesos puede hacer fallar aplicaciones."), ..switch("KillProcessTree", false, "Kill process and its child processes", "Finalizar el proceso y sus procesos secundarios") },
+        Opt { desc: ("Does not work while the confirmation above is on.", "No funciona mientras la confirmación anterior esté activada."), ..switch("OpenAfterKillAndClose", false, "Stay open after closing windows and killing processes", "Seguir abierto tras cerrar ventanas y finalizar procesos") },
+        switch("HideKillProcessOnElevatedProcesses", false, "Hide \"kill process\" button if additional permissions required", "Ocultar el botón para finalizar si hacen falta más permisos"),
+        Opt { desc: ("This message is only shown when searching with a direct activation command.", "Este mensaje solo aparece al buscar con una palabra clave."), ..switch("HideExplorerSettingInfo", false, "Hide Explorer process information", "Ocultar la información del proceso del Explorador") },
+    ] },
     Spec { id: PluginId::WebSearch, guid: "9F1B49201C3F4BF781CAAD5CD88EA4DC", file_name: "Web Search", name: ("Web Search", "Búsqueda web"), about: ("Search the web with your default browser", "Buscar en la web con el navegador predeterminado"), keyword: "??", on: true, global: true, icon: "WebSearch", options: &[
         switch("NotGlobalIfUri", false, "Hide in global results if the query is a web address", "Ocultar en los resultados globales si es una dirección web"),
     ] },

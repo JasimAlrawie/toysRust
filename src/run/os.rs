@@ -9,7 +9,7 @@ use windows::{
         Foundation::*,
         Globalization::*,
         Graphics::Dwm::DWMWA_CLOAKED,
-        System::{Com::*, Power::SetSuspendState, Registry::*, Services::*, Shutdown::LockWorkStation, SystemInformation::*, Threading::*, Time::*},
+        System::{Com::*, Diagnostics::ToolHelp::*, Power::SetSuspendState, Registry::*, Services::*, Shutdown::LockWorkStation, SystemInformation::*, Threading::*, Time::*},
         UI::{Shell::*, WindowsAndMessaging::*},
     },
     core::*,
@@ -106,11 +106,66 @@ fn system_time(m: &Moment) -> SYSTEMTIME {
     SYSTEMTIME { wYear: m.year as u16, wMonth: m.month as u16, wDay: m.day as u16, wHour: m.hour as u16, wMinute: m.minute as u16, wSecond: m.second as u16, wMilliseconds: m.ms as u16, wDayOfWeek: 0 }
 }
 
+/// (id, name) of the virtual desktops, in order.
+fn desktop_names() -> Vec<(u128, String)> {
+    let base = r"Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops";
+    let mut ids = [0u8; 16 * 64];
+    let mut size = ids.len() as u32;
+    let key = sys::wide(base);
+    if unsafe { RegGetValueW(HKEY_CURRENT_USER, PCWSTR(key.as_ptr()), w!("VirtualDesktopIDs"), RRF_RT_REG_BINARY, None, Some(ids.as_mut_ptr() as *mut _), Some(&mut size)) }.is_err() {
+        return vec![];
+    }
+    ids[..size as usize]
+        .as_chunks::<16>()
+        .0
+        .iter()
+        .enumerate()
+        .map(|(i, raw)| {
+            let id = GUID::from_values(u32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]), u16::from_le_bytes([raw[4], raw[5]]), u16::from_le_bytes([raw[6], raw[7]]), raw[8..].try_into().unwrap());
+            let name = read_string(HKEY_CURRENT_USER, &format!(r"{base}\Desktops\{{{id:?}}}"), "Name").filter(|n| !n.is_empty());
+            (id.to_u128(), name.unwrap_or_else(|| format!("{} {}", tr("Desktop", "Escritorio"), i + 1)))
+        })
+        .collect()
+}
+
+fn kill(pid: u32) {
+    log_err("kill the process", unsafe {
+        OpenProcess(PROCESS_TERMINATE, false, pid).and_then(|p| {
+            let done = TerminateProcess(p, 1);
+            let _ = CloseHandle(p);
+            done
+        })
+    });
+}
+
+/// The process and all that descend from it.
+fn family(pid: u32) -> Vec<u32> {
+    let mut parents = vec![];
+    unsafe {
+        let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return vec![pid] };
+        let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut more = Process32FirstW(snapshot, &mut e).is_ok();
+        while more {
+            parents.push((e.th32ProcessID, e.th32ParentProcessID));
+            more = Process32NextW(snapshot, &mut e).is_ok();
+        }
+        let _ = CloseHandle(snapshot);
+    }
+    let mut all = vec![pid];
+    let mut i = 0;
+    while i < all.len() {
+        let children: Vec<u32> = parents.iter().filter(|p| p.1 == all[i] && !all.contains(&p.0)).map(|p| p.0).collect();
+        all.extend(children);
+        i += 1;
+    }
+    all
+}
+
 /// An application window, as Alt+Tab would list it.
 fn listed(w: HWND) -> bool {
     let ex = win::ex_style(w);
     let owned = unsafe { GetWindow(w, GW_OWNER) }.is_ok_and(|o| !o.is_invalid());
-    !ex.contains(WS_EX_TOOLWINDOW) && (!owned || ex.contains(WS_EX_APPWINDOW)) && win::dwm::<u32>(w, DWMWA_CLOAKED).unwrap_or(0) == 0 && win::class(w) != "Windows.UI.Core.CoreWindow"
+    !ex.contains(WS_EX_TOOLWINDOW) && (!owned || ex.contains(WS_EX_APPWINDOW)) && win::class(w) != "Windows.UI.Core.CoreWindow"
 }
 
 impl Host for System {
@@ -119,13 +174,24 @@ impl Host for System {
     }
     fn windows(&self) -> Vec<Win> {
         let own = std::process::id();
+        let shell = win::thread_and_process(unsafe { GetShellWindow() }).1;
+        let desktops = desktop_names();
         win::visible_windows()
             .into_iter()
-            .filter(|&w| listed(w))
             .filter_map(|w| {
+                let cloaked = win::dwm::<u32>(w, DWMWA_CLOAKED).unwrap_or(0) != 0;
+                // Cloaked windows of another desktop are listed, the other hidden ones are not.
+                let elsewhere = cloaked && !win::on_current_desktop(w);
+                if !listed(w) || (cloaked && !elsewhere) {
+                    return None;
+                }
                 let title = sys::window_text(w);
                 let (_, pid) = win::thread_and_process(w);
-                (!title.is_empty() && pid != own).then(|| Win { hwnd: w.0 as isize, title, path: sys::process_path(w), pid })
+                if title.is_empty() || pid == own {
+                    return None;
+                }
+                let desktop = (desktops.len() > 1).then(|| win::desktop_id(w).and_then(|id| desktops.iter().find(|d| d.0 == id)).map(|d| d.1.clone())).flatten();
+                Some(Win { hwnd: w.0 as isize, title, path: sys::process_path(w), pid, shell: pid == shell, elevated: win::out_of_reach(w), hung: unsafe { IsHungAppWindow(w) }.as_bool(), elsewhere, desktop })
             })
             .collect()
     }
@@ -362,13 +428,9 @@ pub fn perform(action: &Action, root: &Path, private: bool) {
         }
         Action::Switch(w) => win::activate(HWND(*w as *mut _)),
         Action::CloseWindow(w) => log_err("close the window", unsafe { PostMessageW(Some(HWND(*w as *mut _)), WM_CLOSE, WPARAM(0), LPARAM(0)) }),
-        Action::Kill(pid) => log_err("kill the process", unsafe {
-            OpenProcess(PROCESS_TERMINATE, false, *pid).and_then(|p| {
-                let done = TerminateProcess(p, 1);
-                let _ = CloseHandle(p);
-                done
-            })
-        }),
+        Action::Kill(pid) => kill(*pid),
+        Action::KillTree(pid) => family(*pid).into_iter().for_each(kill),
+        Action::KeepOpen(then) => perform(then, root, private),
         Action::Power(p) => match p {
             Power::Shutdown => execute("shutdown.exe", "/s /hybrid /t 0", "", Verb::Open, true),
             Power::Restart => execute("shutdown.exe", "/g /t 0", "", Verb::Open, true),

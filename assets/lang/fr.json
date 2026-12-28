@@ -884,5 +884,21 @@
   "SSH remote machine" : "Machine distante SSH",
   "VS Code Workspaces" : "Espaces de travail VS Code",
   "Workspace in" : "Espace de travail dans",
-  "Search your OneNote notebooks (needs the desktop app)" : "Rechercher dans vos blocs-notes OneNote (nécessite l’application de bureau)"
+  "Search your OneNote notebooks (needs the desktop app)" : "Rechercher dans vos blocs-notes OneNote (nécessite l’application de bureau)",
+  "Be careful: ending a whole process tree can make applications crash." : "Attention : arrêter toute une arborescence de processus peut faire planter des applications.",
+  "Desktop" : "Bureau",
+  "Does not work while the confirmation above is on." : "Ne fonctionne pas tant que la confirmation ci-dessus est activée.",
+  "Folder windows do not run in separate processes. (Click to open Explorer properties.)" : "Les fenêtres de dossiers ne s’exécutent pas dans des processus distincts. (Cliquez pour ouvrir les propriétés de l’Explorateur.)",
+  "Hide \"kill process\" button if additional permissions required" : "Masquer le bouton « arrêter le processus » si des autorisations supplémentaires sont nécessaires",
+  "Hide Explorer process information" : "Masquer les informations sur le processus de l’Explorateur",
+  "Info: Killing the Explorer process isn't possible." : "Info : il n’est pas possible d’arrêter le processus de l’Explorateur.",
+  "Kill process and its child processes" : "Arrêter le processus et ses processus enfants",
+  "Not responding" : "Ne répond pas",
+  "Only shown with at least two desktops." : "Affiché uniquement avec au moins deux bureaux.",
+  "Request confirmation when killing a process" : "Demander confirmation avant d’arrêter un processus",
+  "Show desktop name in the subtitle" : "Afficher le nom du bureau dans le sous-titre",
+  "Show only results from visible desktop" : "Afficher uniquement les résultats du bureau visible",
+  "Show process id in the subtitle" : "Afficher l’ID de processus dans le sous-titre",
+  "Stay open after closing windows and killing processes" : "Rester ouvert après la fermeture de fenêtres et l’arrêt de processus",
+  "This message is only shown when searching with a direct activation command." : "Ce message n’est affiché que lors d’une recherche avec une commande d’activation directe."
 }
