@@ -29,7 +29,7 @@
 <p align="center">
   <a href="https://github.com/iagoesteevezz/toysRust/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/iagoesteevezz/toysRust?label=version&labelColor=232326&color=f2742e"></a>
   <a href="https://github.com/iagoesteevezz/toysRust/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/iagoesteevezz/toysRust/total?labelColor=232326&color=3d3d44"></a>
-  <img alt="Windows 11 x64 and ARM64" src="https://img.shields.io/badge/Windows_11-x64_%7C_ARM64-3d3d44?labelColor=232326">
+  <img alt="Windows 11 x64" src="https://img.shields.io/badge/Windows_11-x64-3d3d44?labelColor=232326">
   <img alt="Written in Rust" src="https://img.shields.io/badge/written_in-Rust-3d3d44?labelColor=232326&logo=rust">
   <a href="https://github.com/iagoesteevezz/toysRust/releases/latest"><img alt="Every release is scanned on VirusTotal: the reports are at the end of its notes" src="https://img.shields.io/badge/VirusTotal-every_release_scanned-3d3d44?labelColor=232326"></a>
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-3d3d44?labelColor=232326"></a>
@@ -150,7 +150,7 @@ Every utility has its section in [the guide](docs/utilities.md): shortcut, optio
 
 ## Install
 
-1. Download `toysrust-…-x64.exe` (`toysrust-…-arm64.exe` on an ARM PC) from the [latest release](https://github.com/iagoesteevezz/toysRust/releases/latest).
+1. Download `toysrust-…-x64.exe` from the [latest release](https://github.com/iagoesteevezz/toysRust/releases/latest).
 2. Close PowerToys from its tray icon, if you have it. The two do not run together.
 3. Open the file. To keep it, choose **Install on this computer** in Settings › General.
 
@@ -213,7 +213,7 @@ git -C PowerToys checkout bc4e1883ba70751c937d0da3dc10166436ded72b
 
 #### Releases
 
-The tag is the version (`v0.3.2`) and the files are the program with the File Explorer DLL inside, `toysrust-0.3.2-x64.exe` and `toysrust-0.3.2-arm64.exe`. Pushing the tag is all it takes: [the release workflow](.github/workflows/release.yml) builds it on GitHub, attests where it was built, sends it to VirusTotal ([virustotal.yml](.github/workflows/virustotal.yml), with the `VT_API_KEY` secret), and publishes it with the notes of its CHANGELOG entry.
+The tag is the version (`v0.3.2`) and the file is the program with the File Explorer DLL inside, `toysrust-0.3.2-x64.exe`. Pushing the tag is all it takes: [the release workflow](.github/workflows/release.yml) builds it on GitHub, attests where it was built, sends it to VirusTotal ([virustotal.yml](.github/workflows/virustotal.yml), with the `VT_API_KEY` secret), and publishes it with the notes of its CHANGELOG entry.
 
 ```powershell
 git tag v0.3.2; git push origin v0.3.2

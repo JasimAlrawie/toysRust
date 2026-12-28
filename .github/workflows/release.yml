@@ -41,10 +41,11 @@ jobs:
           fi
 
       # The program carries the File Explorer DLL inside, so the release is one file per processor.
+      # A tag publishes x64; a build by hand makes the ARM64 one too.
       - name: Build
         run: |
           mkdir -p dist
-          for arch in x86_64:x64 aarch64:arm64; do
+          for arch in x86_64:x64 $([ "$GITHUB_REF_TYPE" = tag ] || echo aarch64:arm64); do
             target="${arch%:*}-pc-windows-gnullvm"
             cargo build --release --locked --target "$target" -p toysrust-explorer
             TOYSRUST_EXPLORER_DLL="$(cygpath -w "$PWD/target/$target/release/toysrust_explorer.dll")" cargo build --release --locked --target "$target" -p toysrust
