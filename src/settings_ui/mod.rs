@@ -17,6 +17,7 @@ mod oobe;
 mod pages;
 mod panel;
 mod perf;
+mod power_display;
 mod run_plugins;
 mod search;
 mod shell;

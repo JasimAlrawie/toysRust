@@ -13,6 +13,7 @@ pub enum Dialog {
     Sets { chosen: Vec<bool>, query: String },
     /// Light Switch's location.
     Location(super::light_switch::Form),
+    Power(super::power_display::Form),
 }
 
 pub(super) fn owner() -> Id {
