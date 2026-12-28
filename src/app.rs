@@ -6,7 +6,7 @@ use windows::{
     Win32::{
         Foundation::*,
         Storage::FileSystem::*,
-        System::{Com::*, RemoteDesktop::*, Threading::*},
+        System::{Com::*, Console::*, RemoteDesktop::*, Threading::*},
         UI::{HiDpi::*, Input::KeyboardAndMouse::GetDoubleClickTime, Shell::*, WindowsAndMessaging::*},
     },
     core::*,
@@ -51,6 +51,36 @@ fn message(text: &str) {
     let text = sys::wide(text);
     unsafe { MessageBoxW(None, PCWSTR(text.as_ptr()), w!("ToysRust"), MB_ICONINFORMATION) };
 }
+
+/// We have no console of our own: the text goes where our output was sent, to the console we were
+/// started from, or to a box.
+pub fn say(text: &str) {
+    let sent = unsafe { GetStdHandle(STD_OUTPUT_HANDLE) }.is_ok_and(|h| matches!(unsafe { GetFileType(h) }, FILE_TYPE_DISK | FILE_TYPE_PIPE));
+    if sent && writeln!(std::io::stdout(), "{text}").is_ok() {
+        return;
+    }
+    if unsafe { AttachConsole(ATTACH_PARENT_PROCESS) }.is_ok() {
+        let line: Vec<u16> = format!("\r\n{text}\r\n").encode_utf16().collect();
+        if unsafe { GetStdHandle(STD_OUTPUT_HANDLE) }.is_ok_and(|h| unsafe { WriteConsoleW(h, &line, None, None) }.is_ok()) {
+            return;
+        }
+    }
+    message(text);
+}
+
+const USAGE: &str = "\
+toysrust                      Start ToysRust, with its icon in the tray
+toysrust --settings           Open the settings
+toysrust --tour               Take the tour
+toysrust --whats-new          Show what changed in each version
+toysrust --awake --help       Keep the computer awake, with its own options
+toysrust --install            Install it for this user
+    --startup, --no-startup   Start it with Windows, or not
+    --quiet                   Ask nothing
+toysrust --uninstall          Uninstall it
+toysrust --settings-dir DIR   Use the settings of another folder
+toysrust --version            Show the version
+toysrust --help               Show this text";
 
 struct App {
     store: Rc<Store>,
@@ -457,9 +487,10 @@ pub fn run() {
     // The installer: true to install, false to uninstall; without questions; start with Windows.
     let (mut setup, mut quiet, mut startup): (Option<bool>, bool, Option<bool>) = (None, false, None);
     let (mut launched, mut page) = (None, None);
-    let usage = "toysrust [--settings] [--settings-dir DIR]";
     while let Some(a) = args.next() {
         match a.to_str() {
+            Some("--help" | "-h" | "-?" | "/?") => return say(USAGE),
+            Some("--version" | "-V") => return say(concat!("ToysRust ", env!("CARGO_PKG_VERSION"))),
             Some("--settings") => window = Some(Window::Settings),
             // Everything that follows is its.
             Some("--peek") => peeked = Some(args.by_ref().collect::<Vec<_>>()),
@@ -498,7 +529,7 @@ pub fn run() {
             Some(flag) if let Some(e) = Editor::from_flag(flag) => window = Some(Window::Editor(e)),
             Some(a) if launched.is_some() => launched.get_or_insert_with(Vec::new).push(a.to_string()),
             _ if tool.is_some() || matches!(window, Some(Window::Editor(_))) => paths.push(file_windows::fix_path(a)),
-            _ => return message(usage),
+            _ => return say(USAGE),
         }
     }
     let local = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default());
