@@ -1228,5 +1228,18 @@
   "Top center" : "上中央",
   "Turn off every microphone of the computer with a shortcut, in any call, and see that it is off." : "どの通話中でも、ショートカットでコンピューターのすべてのマイクをオフにし、オフであることを確認できます。",
   "While it is muted" : "ミュート中",
-  "Works in every app, without opening it" : "アプリを開かなくても、すべてのアプリで使えます"
+  "Works in every app, without opening it" : "アプリを開かなくても、すべてのアプリで使えます",
+  "Active Window" : "アクティブ ウィンドウ",
+  "Appearance" : "外観",
+  "Border around the active window" : "アクティブ ウィンドウの枠線",
+  "Color" : "色",
+  "Darken the rest of the screen" : "画面の残りを暗くする",
+  "How dark (%)" : "暗さ (%)",
+  "Put a border around the window you are using, and darken the rest if you like." : "使用中のウィンドウに枠線を付け、必要に応じて残りを暗くします。",
+  "Round corners" : "角を丸くする",
+  "Thickness (px)" : "太さ (px)",
+  "Turn on or off" : "オン/オフの切り替え",
+  "Until ToysRust starts again" : "ToysRust を次に起動するまで",
+  "Use the accent color of Windows" : "Windows のアクセント カラーを使う",
+  "Windows of these apps get no border and darken nothing" : "これらのアプリのウィンドウには枠線を付けず、ほかも暗くしません"
 }

@@ -457,6 +457,14 @@ const SCENES: &[(&str, Scene)] = &[
         p.glyph('\u{E720}', 26., 118., 56., WHITE);
         p.line((102., 72.), (134., 40.), RED, 4.);
     }),
+    ("ActiveWindow", |p| {
+        p.window(12., 12., 66., 44.);
+        p.window(86., 50., 62., 40.);
+        p.fill(0., 0., 160., 100., 0., BLACK.alpha(0.45));
+        p.window(42., 26., 78., 50.);
+        p.text(50., 45., &[60., 46., 54.], p.ink.alpha(0.4));
+        p.stroke(40., 24., 82., 54., 6., BLUE, 3.);
+    }),
     ("ZoomIt", |p| {
         p.window(16., 14., 112., 72.);
         p.text(26., 36., &[86., 66., 90., 52., 74., 40.], p.ink.alpha(0.25));

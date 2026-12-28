@@ -1228,5 +1228,18 @@
   "Top center" : "En haut au centre",
   "Turn off every microphone of the computer with a shortcut, in any call, and see that it is off." : "Coupez tous les micros de l’ordinateur avec un raccourci, dans n’importe quel appel, et voyez qu’ils sont coupés.",
   "While it is muted" : "Tant qu’il est coupé",
-  "Works in every app, without opening it" : "Fonctionne dans toutes les applications, sans les ouvrir"
+  "Works in every app, without opening it" : "Fonctionne dans toutes les applications, sans les ouvrir",
+  "Active Window" : "Fenêtre active",
+  "Appearance" : "Apparence",
+  "Border around the active window" : "Bordure autour de la fenêtre active",
+  "Color" : "Couleur",
+  "Darken the rest of the screen" : "Assombrir le reste de l’écran",
+  "How dark (%)" : "Assombrissement (%)",
+  "Put a border around the window you are using, and darken the rest if you like." : "Entourez d’une bordure la fenêtre que vous utilisez et, si vous le souhaitez, assombrissez le reste.",
+  "Round corners" : "Coins arrondis",
+  "Thickness (px)" : "Épaisseur (px)",
+  "Turn on or off" : "Activer ou désactiver",
+  "Until ToysRust starts again" : "Jusqu’au prochain démarrage de ToysRust",
+  "Use the accent color of Windows" : "Utiliser la couleur d’accentuation de Windows",
+  "Windows of these apps get no border and darken nothing" : "Les fenêtres de ces applications n’ont pas de bordure et n’assombrissent rien"
 }
