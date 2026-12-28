@@ -1020,7 +1020,7 @@ fn painting_only_what_changed_looks_the_same() {
         ui.mouse_move(&mut view, ((frame * 37 % 1100) as f32, (frame * 23 % 800) as f32));
         match frame {
             20 => view.page = Page::Home,
-            30 => ui.wheel((700., 500.), -3.),
+            30 => ui.wheel((700., 500.), -3., -1.),
             40 => view.start_tour(),
             90 | 120 => drop(ui.key(&mut view, 0x0D, Mods::default())),
             _ => {}

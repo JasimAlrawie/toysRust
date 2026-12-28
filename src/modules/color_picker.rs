@@ -121,6 +121,7 @@ impl Zoom {
 }
 
 struct Session {
+    wheel: crate::logic::Notches,
     label: HWND,
     pixel: Canvas,
     zoom: Option<Zoom>,
@@ -230,6 +231,7 @@ impl ColorPicker {
     }
     fn open(&mut self) -> Result<()> {
         let session = Session {
+            wheel: Default::default(),
             label: popup()?, pixel: Canvas::new(1, 1), zoom: None, color: Rgb(0, 0, 0), text: String::new(), caption: String::new(), dark: win::light_theme(w!("AppsUseLightTheme")) == Some(false), pos: None, size: (0, 0), finishing: false,
         };
         self.session = Some(session);
@@ -275,9 +277,13 @@ impl ColorPicker {
         }
         s.draw(pt);
     }
-    fn zoom(&mut self, closer: bool) -> Result<()> {
+    fn zoom(&mut self, delta: i32) -> Result<()> {
         let Some(s) = &mut self.session else { return Ok(()) };
-        let level = (s.zoom.as_ref().map_or(0, |z| z.level) + if closer { 1 } else { -1 }).min(MAX_ZOOM);
+        let notches = s.wheel.turn(delta);
+        if notches == 0 {
+            return Ok(());
+        }
+        let level = (s.zoom.as_ref().map_or(0, |z| z.level) + notches).min(MAX_ZOOM);
         if level <= 0 {
             s.drop_zoom();
         } else if let Some(z) = &mut s.zoom {
@@ -342,7 +348,7 @@ impl Module for ColorPicker {
             (Event::Timer(t), Some(false)) if t == self.cx.timer(0) => self.sample(),
             (Event::Mouse { msg, wheel, .. }, Some(false)) => match msg {
                 WM_MOUSEMOVE => self.sample(),
-                WM_MOUSEWHEEL if wheel != 0 => log_err("color picker", self.zoom(wheel > 0)),
+                WM_MOUSEWHEEL => log_err("color picker", self.zoom(wheel as i32)),
                 WM_LBUTTONDOWN => self.act(self.clicks[0]),
                 WM_MBUTTONDOWN => self.act(self.clicks[1]),
                 WM_RBUTTONUP => {

@@ -10,6 +10,20 @@ pub fn is_app_excluded(path_upper: &str, title_upper: &str, excluded: &[String])
     })
 }
 
+/// Whole notches of a wheel. Touchpads send many small turns, which only count once they add up to one.
+#[derive(Clone, Copy, Default)]
+pub struct Notches(i32);
+
+impl Notches {
+    pub fn turn(&mut self, delta: i32) -> i32 {
+        // Part of a notch in the other direction does not count.
+        self.0 = if (self.0 < 0) != (delta < 0) { 0 } else { self.0 } + delta;
+        let whole = self.0 / 120;
+        self.0 %= 120;
+        whole
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tap {
     Nothing,
@@ -216,6 +230,14 @@ pub fn step_opacity(current_percent: i32, delta: i32) -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn small_turns_add_up_to_notches() {
+        let mut n = Notches::default();
+        assert_eq!((n.turn(120), n.turn(-240), n.turn(360)), (1, -2, 3), "a mouse");
+        assert_eq!((0..60).map(|_| n.turn(4)).sum::<i32>(), 2, "a touchpad");
+        assert_eq!((n.turn(110), n.turn(-20), n.turn(-100)), (0, 0, -1), "turning back starts again");
+    }
 
     #[test]
     fn exclusion_matches_file_name_not_folders() {

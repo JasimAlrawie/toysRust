@@ -32,6 +32,7 @@ pub struct Screen {
     timer: usize,
     armed: bool,
     dragging: bool,
+    wheel: crate::logic::Notches,
     /// Live draw, with the pointer reaching the programs below.
     pub passing: bool,
     /// The first half of a character outside the basic plane.
@@ -52,7 +53,7 @@ impl Screen {
         })?;
         sys::on_crash(module, Some(super::crash));
         let shape = session.mode;
-        let mut me = Self { hwnd, session, area, painter: Painter::new(capture, font), renderer, timer, armed: false, dragging: false, passing: false, surrogate: 0, shape };
+        let mut me = Self { hwnd, session, area, painter: Painter::new(capture, font), renderer, timer, armed: false, dragging: false, wheel: Default::default(), passing: false, surrogate: 0, shape };
         me.cursor();
         // Drawn before it is shown, so nothing flashes.
         me.draw()?;
@@ -171,10 +172,11 @@ impl Screen {
             }
             WM_RBUTTONDOWN => s.right_down(sys::now()),
             WM_MOUSEWHEEL => {
-                let delta = (wp >> 16) as i16 as i32;
-                // Part of a notch counts as one, as in ZoomIt.
-                let steps = delta.signum() * (delta.abs() + 119) / 120;
-                s.wheel(steps, wp & 8 != 0, sys::now());
+                // ZoomIt counts part of a notch as one, which makes a touchpad jump.
+                let steps = self.wheel.turn((wp >> 16) as i16 as i32);
+                if steps != 0 {
+                    s.wheel(steps, wp & 8 != 0, sys::now());
+                }
             }
             WM_KEYDOWN => {
                 let mods = Mods { ctrl: sys::is_down(VK_CONTROL), shift: sys::is_down(VK_SHIFT), tab: sys::is_down(VK_TAB) };

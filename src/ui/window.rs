@@ -437,8 +437,8 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         WM_MOUSEWHEEL => {
             let mut lines = 3u32;
             let _ = unsafe { SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, Some(&mut lines as *mut _ as *mut _), Default::default()) };
-            let turn = (wp.0 >> 16) as i16 as f32 / 120. * lines.min(20) as f32;
-            input(hwnd, |ui, _| ui.wheel(from_screen(point(lp)), turn));
+            let notches = (wp.0 >> 16) as i16 as f32 / 120.;
+            input(hwnd, |ui, _| ui.wheel(from_screen(point(lp)), notches * lines.min(20) as f32, notches));
         }
         WM_KEYDOWN | WM_SYSKEYDOWN => {
             let mut used = false;

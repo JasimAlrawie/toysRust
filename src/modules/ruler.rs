@@ -332,6 +332,7 @@ impl Screen {
 }
 
 struct Session {
+    wheel: crate::logic::Notches,
     tool: Tool,
     tolerance: Tolerance,
     screens: Vec<Screen>,
@@ -404,7 +405,7 @@ impl Session {
         let bounds = self.tool == Tool::Bounds;
         match msg {
             WM_MOUSEWHEEL if !bounds => {
-                let step = if ((wp >> 16) as i16) < 0 { -TOLERANCE_STEP } else { TOLERANCE_STEP };
+                let step = self.wheel.turn((wp >> 16) as i16 as i32) * TOLERANCE_STEP;
                 self.tolerance.value = (self.tolerance.value as i32 + step).clamp(0, 255) as u8;
                 if let Some(w) = &self.watcher {
                     w.tolerance.store(self.tolerance.value, Relaxed);
@@ -659,7 +660,7 @@ impl Ruler {
             // The toolbar stays usable, above the windows that cover the screens.
             let _ = unsafe { SetWindowPos(bar.view.hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
             let watcher = continuous.then(|| Watcher::new(screens.iter().map(|s| s.m.area).collect(), bar.area, self.options.tolerance, self.cx.timer(T_FOUND)));
-            let mut session = Session { tool, tolerance: self.options.tolerance, screens, current: None, watcher };
+            let mut session = Session { tool, tolerance: self.options.tolerance, wheel: Default::default(), screens, current: None, watcher };
             session.track(&self.options, &bar.area)?;
             self.session = Some(session);
         }
