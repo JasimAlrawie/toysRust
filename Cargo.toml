@@ -1,6 +1,6 @@
 [package]
 name = "toysrust"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 description = "PowerToys-compatible Windows utilities in a single small Rust process"
@@ -15,12 +15,17 @@ exclude = [".worktrees", "PowerToys"]
 serde_json = { version = "1", features = ["preserve_order"] }
 miniz_oxide = "0.9" # deflate, for the zip files of PowerToys' settings backups
 windows-numerics = "0.101"
+# Used by the generated bindings of Command Palette's extension SDK; `windows` already brings them.
+windows-collections = "0.101"
+windows-future = "0.101"
+# Lossless WebP screenshots in ZoomIt; Windows can only read that format.
+image-webp = "0.2"
 windows-core = "0.101" # used by the code that `#[implement]` generates
 
 [dependencies.windows]
 version = "0.101"
 features = [
-  "ApplicationModel_DataTransfer", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture", "Foundation", "Foundation_Collections", "Foundation_Numerics", "Globalization", "Graphics", "Graphics_Imaging", "Media_Ocr", "Storage_Streams", "System", "UI", "UI_Composition", "UI_Composition_Desktop",
+  "ApplicationModel", "ApplicationModel_AppExtensions", "ApplicationModel_DataTransfer", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture", "Foundation", "Foundation_Collections", "Foundation_Numerics", "Globalization", "Graphics", "Graphics_Imaging", "Media_MediaProperties", "Media_Ocr", "Media_Transcoding", "Storage_Streams", "System", "UI", "UI_Composition", "UI_Composition_Desktop", "Graphics_Effects",
   "UI_ViewManagement", "Data_Pdf", "Devices_Geolocation", "Storage", "Win32_Media_MediaFoundation", "Win32_UI_Shell_PropertiesSystem", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock",
   "Win32_Devices_Display", "Win32_Devices_FunctionDiscovery", "Win32_Foundation", "Win32_Graphics_Direct2D", "Win32_Graphics_Direct2D_Common", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_DirectComposition", "Win32_Graphics_DirectWrite", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Graphics_Imaging", "Win32_Media_Audio", "Win32_Security",
   "Wdk_System_Threading", "Win32_Security_Cryptography", "Win32_Security_WinTrust", "Win32_Storage_Packaging_Appx",

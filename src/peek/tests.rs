@@ -80,9 +80,9 @@ fn files(name: &str) -> (PathBuf, Vec<PathBuf>) {
 fn load_one(path: &Path) -> (load::Details, Content, Option<(u64, u64, u64)>) {
     let (mail, inbox, _) = mailbox();
     let job = load::Job { mail, latest: Default::default(), id: 0 };
-    let limits = load::Limits { text_bytes: 1 << 20, format_json: true };
+    let limits = load::Limits { text_bytes: 1 << 20, format_json: true, web: false, wrap: false, font: 14. };
     let path = path.to_path_buf();
-    std::thread::spawn(move || load::load(job, Some(path), "name".into(), limits)).join().unwrap();
+    std::thread::spawn(move || load::load(job, Some(path), None, "name".into(), limits)).join().unwrap();
     let (mut details, mut content, mut size) = (Default::default(), None, None);
     for (_, found) in inbox.try_iter() {
         match found {
@@ -127,6 +127,51 @@ fn each_kind_of_file_gets_its_preview() {
     assert!(matches!(folder.1, Content::Card { .. }));
     assert_eq!(folder.2, Some((5, 1, 1)));
     fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn web_files_and_databases() {
+    let root = std::env::temp_dir().join(format!("toysrust-peek-web-{}", std::process::id()));
+    fs::create_dir_all(&root).unwrap();
+    let db = root.join("a.db");
+    make_database(&db);
+    let load = |path: &Path, web: bool| {
+        let (mail, inbox, _) = mailbox();
+        let job = load::Job { mail, latest: Default::default(), id: 0 };
+        let limits = load::Limits { text_bytes: 1 << 20, format_json: false, web, wrap: false, font: 14. };
+        let path = path.to_path_buf();
+        std::thread::spawn(move || load::load(job, Some(path), None, "name".into(), limits)).join().unwrap();
+        inbox.try_iter().filter_map(|(_, f)| if let Found::Content(c) = f { Some(c) } else { None }).next().unwrap()
+    };
+    for (name, text) in [("a.html", "<p>x"), ("a.svg", "<svg/>"), ("a.md", "# t"), ("a.rs", "fn main() {}"), ("a.pdf", "%PDF-1.4")] {
+        fs::write(root.join(name), text).unwrap();
+        let Content::Web { url, folder } = load(&root.join(name), true) else { panic!("{name}") };
+        assert!(url.starts_with("file:///") && folder.ends_with('/'), "{url} {folder}");
+    }
+    let Content::Markdown(blocks) = load(&db, false) else { panic!("database") };
+    let shown = format!("{blocks:?}");
+    for part in ["Heading(3, Rich { text: \"t\"", "id INTEGER", "name TEXT", "hello", "NULL", "BLOB"] {
+        assert!(shown.contains(part), "{part} in {shown}");
+    }
+    let _ = fs::remove_dir_all(root);
+}
+
+fn make_database(path: &Path) {
+    use std::ffi::c_void;
+    use windows::core::{s, w};
+    type Open = unsafe extern "system" fn(*const u8, *mut *mut c_void) -> i32;
+    type Exec = unsafe extern "system" fn(*mut c_void, *const u8, usize, usize, usize) -> i32;
+    type Close = unsafe extern "system" fn(*mut c_void) -> i32;
+    let dll = w!("winsqlite3.dll");
+    unsafe {
+        let open: Open = crate::ui::gfx::import(dll, s!("sqlite3_open")).unwrap();
+        let exec: Exec = crate::ui::gfx::import(dll, s!("sqlite3_exec")).unwrap();
+        let close: Close = crate::ui::gfx::import(dll, s!("sqlite3_close")).unwrap();
+        let mut db = std::ptr::null_mut();
+        assert_eq!(open(format!("{}\0", path.display()).as_ptr(), &mut db), 0);
+        assert_eq!(exec(db, c"CREATE TABLE t(id INTEGER PRIMARY KEY, name TEXT); INSERT INTO t VALUES(1,'hello'),(2,NULL),(3,x'0102');".as_ptr().cast(), 0, 0, 0), 0);
+        close(db);
+    }
 }
 
 #[test]

@@ -1,6 +1,7 @@
 //! What Windows draws by itself: video, through Media Foundation, and the preview handlers that
 //! programs such as Office install. They need an ordinary window, which ours is not (child windows
 //! are hidden behind what we draw), so each gets a borderless one that our window owns.
+use super::web::Web;
 use crate::{app::log_err, sys, ui::gfx::import};
 use std::path::Path;
 use windows::{
@@ -63,13 +64,13 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
     unsafe { DefWindowProcW(hwnd, msg, wp, lp) }
 }
 
-fn create(owner: HWND, black: bool) -> Result<HWND> {
+fn create(owner: HWND, black: bool, activation: WINDOW_EX_STYLE) -> Result<HWND> {
     unsafe {
         let brush = HBRUSH(GetStockObject(if black { BLACK_BRUSH } else { WHITE_BRUSH }).0);
         // The first registration wins; the colour is then repainted by whoever fills it.
         let name = if black { CLASS } else { w!("ToysRust.PeekHandler") };
         RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(proc), hInstance: sys::instance(), lpszClassName: name, hbrBackground: brush, ..Default::default() });
-        CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, name, w!(""), WS_POPUP | WS_CLIPCHILDREN, 0, 0, 1, 1, Some(owner), None, Some(sys::instance()), None)
+        CreateWindowExW(WS_EX_TOOLWINDOW | activation, name, w!(""), WS_POPUP | WS_CLIPCHILDREN, 0, 0, 1, 1, Some(owner), None, Some(sys::instance()), None)
     }
 }
 
@@ -93,23 +94,38 @@ pub struct Host {
     window: HWND,
     pub video: Option<Player>,
     preview: Option<IPreviewHandler>,
+    web: Option<Web>,
     area: RECT,
 }
 
 impl Host {
     pub fn video(owner: HWND, path: &Path) -> Result<Host> {
-        let window = create(owner, true)?;
-        let mut host = Host { window, video: None, preview: None, area: RECT::default() };
+        let window = create(owner, true, WS_EX_NOACTIVATE)?;
+        let mut host = Host { window, video: None, preview: None, web: None, area: RECT::default() };
         host.video = Some(Player::new(path, Some(window))?);
         Ok(host)
     }
 
     /// `area` is where it goes on the screen.
     pub fn handler(owner: HWND, path: &Path, clsid: &GUID, area: RECT) -> Result<Host> {
-        let mut host = Host { window: create(owner, false)?, video: None, preview: None, area: RECT::default() };
+        let mut host = Host { window: create(owner, false, WS_EX_NOACTIVATE)?, video: None, preview: None, web: None, area: RECT::default() };
         host.place(area);
         host.preview = Some(handler(clsid, path, host.window, RECT { left: 0, top: 0, right: area.right - area.left, bottom: area.bottom - area.top })?);
         Ok(host)
+    }
+
+    /// The web view. It takes the focus when clicked, so that its text can be selected and copied.
+    pub fn web(owner: HWND, url: String, folder: String, area: RECT) -> Result<Host> {
+        let window = create(owner, false, WINDOW_EX_STYLE(0))?;
+        let mut host = Host { window, video: None, preview: None, web: None, area: RECT::default() };
+        host.place(area);
+        host.web = Some(Web::new(owner, window, url, folder)?);
+        Ok(host)
+    }
+
+    /// The web view did not start.
+    pub fn failed(&self) -> bool {
+        self.web.as_ref().is_some_and(Web::failed)
     }
 
     /// Moves it over this part of the screen; an empty one hides it.
@@ -128,6 +144,9 @@ impl Host {
             if let Some(p) = &self.preview {
                 log_err("resize preview", p.SetRect(&RECT { left: 0, top: 0, right: w, bottom: h }));
             }
+            if let Some(web) = &self.web {
+                web.resize(w, h);
+            }
             if let Some(v) = &self.video {
                 let _ = v.media.UpdateVideo();
             }
@@ -139,6 +158,7 @@ impl Drop for Host {
     fn drop(&mut self) {
         unsafe {
             self.video = None;
+            self.web = None;
             if let Some(p) = self.preview.take() {
                 let _ = p.Unload();
             }

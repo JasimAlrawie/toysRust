@@ -157,3 +157,47 @@ fn placement_and_descriptions() {
     assert_eq!(describe("é", name_of), "(U+00E9) LATIN SMALL LETTER E WITH ACUTE");
     assert_eq!(describe("°C", |_| "n".into()), "°: (U+00B0) - C: (U+0043): n, n");
 }
+
+/// Shows the bar over stripes and takes its picture from the screen, with acrylic and with glass.
+#[test]
+#[ignore = "needs a desktop: shows windows"]
+fn bar_materials() {
+    use super::{Bar, QuickAccent};
+    use crate::{modules::Cx, prefs, settings::Store, settings_ui::tests::capture, sys};
+    use windows::Win32::{Foundation::*, System::Com::*, UI::{HiDpi::*, WindowsAndMessaging::*}};
+    let root = std::env::temp_dir().join(format!("toysrust-accent-{}", std::process::id()));
+    unsafe {
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok().unwrap();
+    }
+    sys::create_host().unwrap();
+    for material in ["default", "glass", "none"] {
+        prefs::apply(&serde_json::json!({"material": material}));
+        let cx = Cx { index: 0, store: std::rc::Rc::new(Store { root: root.clone() }), private: true };
+        let mut module = QuickAccent::new(cx);
+        module.description = true;
+        let characters: Vec<String> = ["é", "è", "ê", "ë", "ē"].map(String::from).into();
+        let descriptions = characters.iter().map(|c| super::picker::describe(c, name_of)).collect();
+        module.bar = Some(Bar { characters, descriptions, selected: Some(1), shift_at_start: false, foreground: HWND::default(), window: None, drawing: None });
+        module.position = "Center".into();
+        module.show().unwrap();
+        let window = module.bar.as_ref().unwrap().window.unwrap();
+        unsafe {
+            let mut r = RECT::default();
+            GetWindowRect(window, &mut r).unwrap();
+            let behind = capture::stripes(r);
+            SetWindowPos(window, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE).unwrap();
+            let end = sys::now() + 1000;
+            let mut msg = MSG::default();
+            while sys::now() < end {
+                while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                    DispatchMessageW(&msg);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            capture::screen(&format!("accent-{material}"), RECT { left: r.left - 30, top: r.top - 30, right: r.right + 30, bottom: r.bottom + 30 });
+            DestroyWindow(behind).unwrap();
+        }
+    }
+    prefs::apply(&serde_json::Value::Null);
+}

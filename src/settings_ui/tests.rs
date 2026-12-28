@@ -274,6 +274,116 @@ pub(crate) mod capture {
         thread.join().unwrap();
     }
 
+    /// The General page (with `TOYSRUST_FLYOUT`, the Quick Access panel) with each material of
+    /// `TOYSRUST_MATERIALS`, shown over stripes and taken from
+    /// the screen, as Windows' backdrops are not in `PrintWindow`. The window is on top for a moment.
+    #[test]
+    #[ignore = "needs a desktop: shows windows"]
+    fn materials() {
+        use windows::Win32::UI::WindowsAndMessaging::*;
+        let root = temp("materials");
+        let light = std::env::var_os("TOYSRUST_LIGHT").is_some();
+        for kind in std::env::var("TOYSRUST_MATERIALS").unwrap_or_else(|_| "default,none,mica,mica_alt,acrylic,glass".into()).split(',') {
+            let own = json!({"material": kind, "glass_opacity": 0});
+            Store::write(&crate::prefs::path(&root), &own).unwrap();
+            crate::prefs::load(&root);
+            let path = root.clone();
+            let class: &'static [u16] = sys::wide(&format!("ToysRust.Material.{kind}")).leak();
+            let flyout = std::env::var_os("TOYSRUST_FLYOUT").is_some();
+            let thread = std::thread::spawn(move || unsafe {
+                let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+                CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok().unwrap();
+                let data = Data::new(path, true);
+                let (size, view): (_, Box<dyn View>) = if flyout {
+                    (panel::size(), Box::new(panel::Panel::new(data, HWND::default())))
+                } else {
+                    let mut view = Settings::new(data, HWND::default());
+                    view.page = Page::General;
+                    ((1000., 800.), Box::new(view))
+                };
+                let options = window::Options { class: PCWSTR(class.as_ptr()), title: "material".into(), size, min: (100., 100.), icon: HICON::default(), flyout: flyout.then_some(RECT::default()), hidden: false, signal: None, on_signal: |_| {} };
+                let theme = if light { Theme::plain(false, Argb::rgb(0x005FB8)) } else { Theme::plain(true, Argb::rgb(0x4CC2FF)) };
+                window::run(options, theme, view).unwrap();
+            });
+            unsafe {
+                let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+                let w = loop {
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                    if let Ok(w) = FindWindowW(PCWSTR(class.as_ptr()), None) {
+                        break w;
+                    }
+                    assert!(!thread.is_finished(), "no window");
+                };
+                std::thread::sleep(std::time::Duration::from_millis(500));
+                let mut r = RECT::default();
+                GetWindowRect(w, &mut r).unwrap();
+                let stripes = stripes(r);
+                SetWindowPos(w, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE).unwrap();
+                let _ = SetForegroundWindow(w);
+                // Its backdrop only shows while it is the active one.
+                SendMessageW(w, WM_NCACTIVATE, Some(WPARAM(1)), None);
+                // `TOYSRUST_WHEEL` notches down the page.
+                if let Some(n) = std::env::var("TOYSRUST_WHEEL").ok().and_then(|n| n.parse::<i32>().ok()) {
+                    let at = ((r.left + r.right) / 2) as u16 as u32 | (((r.top + r.bottom) / 2) as u32) << 16;
+                    SendMessageW(w, WM_MOUSEWHEEL, Some(WPARAM(((-120 * n) as u16 as usize) << 16)), Some(LPARAM(at as isize)));
+                }
+                std::thread::sleep(std::time::Duration::from_millis(1200));
+                screen(&format!("material-{kind}{}", if light { "-light" } else { "" }), r);
+                DestroyWindow(stripes).unwrap();
+                PostMessageW(Some(w), WM_CLOSE, WPARAM(0), LPARAM(0)).unwrap();
+            }
+            thread.join().unwrap();
+        }
+        crate::prefs::apply(&Value::Null);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// A topmost window of color bands around `r`, so that nothing of the desktop is in a picture.
+    pub unsafe fn stripes(r: RECT) -> HWND {
+        use windows::Win32::UI::WindowsAndMessaging::*;
+        unsafe {
+            let (width, height) = (r.right - r.left + 80, r.bottom - r.top + 80);
+            let w = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, w!("STATIC"), w!(""), WS_POPUP | WS_VISIBLE, r.left - 40, r.top - 40, width, height, None, None, None, None).unwrap();
+            let dc = GetDC(Some(w));
+            for (i, color) in [0x3C45E8u32, 0x34B1F2, 0x66A82F, 0xF97F2D, 0xC64E8E, 0xFFFFFF, 0x000000].iter().cycle().take((width / 90 + 1) as usize).enumerate() {
+                let brush = CreateSolidBrush(COLORREF(*color));
+                FillRect(dc, &RECT { left: i as i32 * 90, top: 0, right: i as i32 * 90 + 90, bottom: height }, brush);
+                let _ = DeleteObject(brush.into());
+            }
+            ReleaseDC(Some(w), dc);
+            // Nothing left to paint: it would wipe the bands.
+            let _ = ValidateRect(Some(w), None);
+            w
+        }
+    }
+
+    /// Saves what the screen shows in `r`.
+    pub unsafe fn screen(name: &str, r: RECT) {
+        unsafe {
+            let (width, height) = (r.right - r.left, r.bottom - r.top);
+            let header = BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: width, biHeight: -height, biPlanes: 1, biBitCount: 32, ..Default::default() };
+            let dc = CreateCompatibleDC(None);
+            let mut bits = std::ptr::null_mut();
+            let bmp = CreateDIBSection(Some(dc), &BITMAPINFO { bmiHeader: header, ..Default::default() }, DIB_RGB_COLORS, &mut bits, None, 0).unwrap();
+            SelectObject(dc, bmp.into());
+            let from = GetDC(None);
+            BitBlt(dc, 0, 0, width, height, Some(from), r.left, r.top, SRCCOPY | CAPTUREBLT).unwrap();
+            ReleaseDC(None, from);
+            let _ = GdiFlush();
+            let px = std::slice::from_raw_parts(bits as *const u8, (width * height * 4) as usize);
+            let mut file = b"BM".to_vec();
+            for v in [54 + px.len() as u32, 0, 54] {
+                file.extend(v.to_le_bytes());
+            }
+            file.extend(std::slice::from_raw_parts(&header as *const _ as *const u8, 40));
+            file.extend(px);
+            let target = std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/target")), PathBuf::from);
+            fs::write(target.join(format!("capture-{name}.bmp")), file).unwrap();
+            let _ = DeleteDC(dc);
+            let _ = DeleteObject(bmp.into());
+        }
+    }
+
     /// The pages of `TOYSRUST_PAGES` (module keys and `Mouse`), tall and with everything on.
     #[test]
     #[ignore = "needs a desktop: opens windows off screen"]
@@ -282,7 +392,7 @@ pub(crate) mod capture {
         let on: serde_json::Map<_, _> = ALL.iter().map(|m| (m.key.to_string(), json!(true))).collect();
         Store::write(&root.join("settings.json"), &json!({"enabled": on})).unwrap();
         for key in std::env::var("TOYSRUST_PAGES").unwrap_or_default().split(',').filter(|k| !k.is_empty()) {
-            let page = if key == "Mouse" { Page::Mouse } else { of_module(key) };
+            let page = Page::named(key).unwrap_or_else(|| panic!("{key}"));
             let height = std::env::var("TOYSRUST_HEIGHT").ok().and_then(|h| h.parse().ok()).unwrap_or(1500.);
             let root = root.clone();
             let name: &'static str = format!("page-{}", key.replace(' ', "")).leak();
@@ -676,5 +786,28 @@ fn toysrust_options_go_to_their_own_file_and_recent_pages_are_offered() {
     assert!(ui.nodes.iter().any(|n| n.name == "Always On Top" && matches!(n.role, Role::ListItem(true))));
     click(&mut ui, &mut view, "Always On Top");
     assert_eq!(view.page, of_module("AlwaysOnTop"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn a_material_is_chosen_and_glass_offers_its_sliders() {
+    let root = temp("material");
+    let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
+    view.page = Page::General;
+    let mut ui = start(&mut view, (1000., 4000.));
+    let slider = |ui: &Ui| ui.nodes.iter().any(|n| n.name.starts_with("Frost"));
+    assert!(!slider(&ui));
+    click(&mut ui, &mut view, "Window material");
+    click(&mut ui, &mut view, "Glass");
+    ui.pass(&mut view);
+    assert_eq!(Store::read(&crate::prefs::path(&root)).unwrap(), json!({"material": "glass"}));
+    assert!(slider(&ui));
+    for width in [1000., 600.] {
+        ui.size.0 = width;
+        ui.pass(&mut view);
+        assert!(ui.cut.is_empty(), "{:?}", ui.cut);
+    }
+    // The other tests expect the defaults.
+    crate::prefs::apply(&Value::Null);
     fs::remove_dir_all(root).unwrap();
 }

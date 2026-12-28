@@ -1,7 +1,8 @@
 //! The per-user installer, as PowerToys' one: the program and its Explorer DLL in
 //! `%LOCALAPPDATA%\Programs\ToysRust`, a Start menu shortcut, an entry in Windows' list of apps and,
-//! if wanted, start with Windows. Uninstalling removes all of it and keeps the settings. No administrator.
-use crate::{explorer_ids::HANDLERS, file_explorer::{self, DLL}, lang::res, settings_ui::autostart, shell_menu::{self, Menu}, sys, app::{log_err, tr}};
+//! if wanted, start with Windows. Uninstalling removes all of it and keeps the settings. No administrator, except to
+//! remove Mouse Without Borders' service if the user installed it.
+use crate::{explorer_ids::HANDLERS, file_explorer::{self, DLL}, lang::res, mwb::service, settings_ui::autostart, shell_menu::{self, Menu}, sys, app::{log_err, tr}};
 use std::{ffi::c_void, fs, io, path::{Path, PathBuf}};
 use windows::{
     Win32::{
@@ -273,6 +274,15 @@ pub fn run_install(quiet: bool, startup: Option<bool>, replaced: Option<HWND>) -
     Ok(())
 }
 
+/// The lock screen service runs as SYSTEM from Program Files: it must not outlive the program, and
+/// only an administrator can remove it. Refusing leaves everything installed, to try again.
+fn remove_service(installed: bool, elevate: impl FnOnce(&[String]) -> bool) -> io::Result<()> {
+    if installed && !elevate(&[service::REMOVE.into()]) {
+        return Err(io::Error::other(tr("Administrator rights are needed to remove the lock screen service. Nothing was uninstalled.", "Hacen falta permisos de administrador para quitar el servicio de la pantalla de bloqueo. No se ha desinstalado nada.")));
+    }
+    Ok(())
+}
+
 /// `--uninstall [--quiet]`, as Windows' list of apps calls it.
 pub fn run_uninstall(quiet: bool) -> io::Result<()> {
     let target = Target::user();
@@ -283,6 +293,8 @@ pub fn run_uninstall(quiet: bool) -> io::Result<()> {
     // Our own folder cannot go while it is the current one.
     std::env::set_current_dir(&temp)?;
     stop(&target.exe());
+    // After `stop`, which would end the elevated copy too if we were elevated.
+    remove_service(service::installed(), sys::run_as_administrator)?;
     let left = uninstall(&target, &temp)?;
     remove_data();
     if !left.is_empty() {
@@ -323,6 +335,13 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(200));
         }
         assert!(!file.exists());
+    }
+
+    #[test]
+    fn the_service_is_removed_elevated_only_if_installed() {
+        assert!(remove_service(false, |_| panic!("asked for nothing")).is_ok());
+        assert!(remove_service(true, |args| args == ["--mwb-service-remove"]).is_ok());
+        assert!(remove_service(true, |_| false).is_err());
     }
 
     #[test]

@@ -423,6 +423,16 @@ fn elevates(root: &std::path::Path) -> bool {
 /// The resident process starts itself again with `--settings` or `--panel RECT` to show a window, so
 /// that all a window needs is gone when it is closed; `--host` then says which window is the resident one.
 pub fn run() {
+    // Mouse Without Borders' service mode: before anything of the user's is read.
+    if let Some(done) = crate::mwb::service::dispatch(&std::env::args_os().skip(1).collect::<Vec<_>>()) {
+        if let Err(e) = done {
+            // Only installing and removing are run by someone who can read it.
+            if std::env::args().any(|a| a == crate::mwb::service::INSTALL || a == crate::mwb::service::REMOVE) {
+                message(&format!("ToysRust: {e}"));
+            }
+        }
+        return;
+    }
     let mut args = std::env::args_os().skip(1);
     let (mut private, mut window, mut host) = (None, None, HWND::default());
     let mut launcher = false;
@@ -430,7 +440,9 @@ pub fn run() {
     let mut display = None;
     // Command Palette: true for its settings window.
     let mut palette: Option<bool> = None;
+    let mut dock = false;
     let (mut tool, mut paths, mut peeked) = (None, vec![], None);
+    let mut trimmed = None;
     let (mut replaced, mut restarted) = (None, false);
     let mut awake: Option<Vec<String>> = None;
     // The installer: true to install, false to uninstall; without questions; start with Windows.
@@ -442,6 +454,7 @@ pub fn run() {
             Some("--settings") => window = Some(Window::Settings),
             // Everything that follows is its.
             Some("--peek") => peeked = Some(args.by_ref().collect::<Vec<_>>()),
+            Some(crate::modules::zoomit::record::trim::FLAG) => trimmed = args.next().map(PathBuf::from),
             Some("--zones") => window = Some(Window::Zones),
             Some("--oobe") => window = Some(Window::Oobe),
             Some("--whats-new") => window = Some(Window::WhatsNew),
@@ -468,6 +481,7 @@ pub fn run() {
             Some(crate::power_display::process::SHOW) if display.is_some() => display = Some(true),
             Some(crate::cmdpal::FLAG) => palette = Some(false),
             Some(crate::cmdpal::SETTINGS_FLAG) => palette = Some(true),
+            Some(crate::cmdpal::DOCK_FLAG) => dock = true,
             Some("--awake") => awake = Some(args.by_ref().map(|a| a.to_string_lossy().into_owned()).collect()),
             Some("--replace") if let Some(h) = args.next().and_then(|a| a.to_str()?.parse::<usize>().ok()) => replaced = Some(HWND(h as *mut _)),
             Some(flag) if let Some(t) = Tool::from_flag(flag) => tool = Some(t),
@@ -482,7 +496,7 @@ pub fn run() {
     let _ = std::fs::create_dir_all(&log_dir);
     let log = log_dir.join("toysrust.log");
     // A window adds to the log of the resident process.
-    if setup.is_none() && window.is_none() && tool.is_none() && awake.is_none() && peeked.is_none() && launched.is_none() && !launcher && display.is_none() && palette.is_none() {
+    if setup.is_none() && window.is_none() && tool.is_none() && awake.is_none() && peeked.is_none() && launched.is_none() && !launcher && display.is_none() && palette.is_none() && !dock && trimmed.is_none() {
         let _ = std::fs::remove_file(&log);
     }
     let _ = LOG.set(log);
@@ -504,7 +518,11 @@ pub fn run() {
         }
         return;
     }
-    let result = if let Some(settings) = palette {
+    let result = if let Some(video) = trimmed {
+        prepare().and_then(|_| crate::modules::zoomit::record::trim::run(video, load_icon(icon_size())?))
+    } else if dock {
+        prepare().and_then(|_| crate::cmdpal::dock::run(root, is_private, load_icon(icon_size())?))
+    } else if let Some(settings) = palette {
         let open = if settings { crate::cmdpal::settings_window::run } else { crate::cmdpal::window::run };
         prepare().and_then(|_| open(root, is_private, load_icon(icon_size())?))
     } else if launcher {

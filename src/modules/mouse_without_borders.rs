@@ -8,7 +8,7 @@ use crate::{
         machines::{Area, Screens},
         net::Post,
         options::Options,
-        status_path,
+        service, status_path,
     },
     settings::{Props, Store},
     sys::{self, Event},
@@ -33,6 +33,7 @@ const T_WAKE: usize = 0;
 const T_TICK: usize = 1;
 const T_CLIPBOARD: usize = 2;
 const T_PROBE: usize = 3;
+const T_UNLOCKED: usize = 4;
 const CF_UNICODETEXT: u32 = 13;
 const CF_HDROP: u32 = 15;
 const CF_DIB: u32 = 8;
@@ -40,7 +41,7 @@ const CF_DIB: u32 = 8;
 type Found = Arc<Mutex<Option<PathBuf>>>;
 
 /// This PC, as the engine sees it.
-struct Pc {
+pub(crate) struct Pc {
     /// The probe window and what it saw.
     probe: Option<HWND>,
     found: Found,
@@ -152,6 +153,11 @@ impl Desk for Pc {
 }
 
 impl Pc {
+    /// For the service's agent, which only moves the pointer and types.
+    pub(crate) fn headless() -> Self {
+        Self { probe: None, found: Default::default(), probe_timer: 0, wake_timer: 0, sequence: 0 }
+    }
+
     fn end_probe(&mut self) {
         sys::kill_timer(self.probe_timer);
         if let Some(w) = self.probe.take() {
@@ -347,6 +353,8 @@ pub struct MouseWithoutBorders {
     /// made meanwhile in the file is not undone.
     known: Value,
     status: Value,
+    /// The service has the ports meanwhile.
+    locked: bool,
 }
 
 /// The computer's name, as PowerToys sends it.
@@ -386,7 +394,7 @@ impl MouseWithoutBorders {
         sys::on_crash(cx.index, Some(hide_cursor::restore));
         sys::set_timer(cx.timer(T_TICK), 60_000);
         sys::set_timer(cx.timer(T_CLIPBOARD), 500);
-        Self { cx, engine: Default::default(), wake, hooked: false, known: Value::Null, status: Value::Null }
+        Self { cx, engine: Default::default(), wake, hooked: false, known: Value::Null, status: Value::Null, locked: false }
     }
 
     fn start(&self, opts: Options) -> Engine<Pc> {
@@ -498,7 +506,18 @@ impl Module for MouseWithoutBorders {
         match *ev {
             // PowerToys' named events, in the order of `signals`.
             Event::Hotkey { id: 0, .. } => self.with(Engine::toggle_easy_mouse),
-            Event::Hotkey { id: 1, .. } | Event::PowerResume => self.with(Engine::start),
+            Event::Hotkey { id: 1, .. } | Event::PowerResume if !self.locked => self.with(Engine::start),
+            Event::SessionLock(true) if !self.cx.private && service::installed() => {
+                self.locked = true;
+                self.with(Engine::stop);
+            }
+            // A moment for the service's agent to let go of the ports.
+            Event::SessionLock(false) if self.locked => sys::set_timer(self.cx.timer(T_UNLOCKED), 1500),
+            Event::Timer(id) if id == self.cx.timer(T_UNLOCKED) => {
+                sys::kill_timer(id);
+                self.locked = false;
+                self.with(Engine::start);
+            }
             Event::Timer(id) if id == self.cx.timer(T_WAKE) => {
                 // A one shot request from the drag probe comes by the same id.
                 sys::kill_timer(id);
@@ -522,7 +541,7 @@ impl Module for MouseWithoutBorders {
 impl Drop for MouseWithoutBorders {
     fn drop(&mut self) {
         self.hook(false);
-        [T_TICK, T_CLIPBOARD].iter().for_each(|&t| sys::kill_timer(self.cx.timer(t)));
+        [T_TICK, T_CLIPBOARD, T_UNLOCKED].iter().for_each(|&t| sys::kill_timer(self.cx.timer(t)));
         if let Some(mut e) = self.engine.borrow_mut().take() {
             e.desk.end_probe();
         }

@@ -1,18 +1,18 @@
 //! Reading files, off the window's thread: each file looked at gets a thread of its own, which
 //! sends what it finds and gives up as soon as another file is chosen.
-use super::{kind::{self, Kind}, markdown, raster::{pixels, wic}, shell::{self, Entry, Pixels}};
+use super::{database, kind::{self, Kind}, markdown, page, web, raster::{pixels, wic}, shell::{self, Entry, Pixels}};
 pub use super::raster::page;
 use crate::{app::tr, file_windows::Mail, sys};
-use std::{io::Read, path::{Path, PathBuf}, sync::{Arc, atomic::{AtomicU64, Ordering}}};
+use std::{hash::{Hash, Hasher}, io::Read, path::{Path, PathBuf}, sync::{Arc, atomic::{AtomicU64, Ordering}}};
 use windows::{
     Data::Pdf::PdfDocument,
     Storage::StorageFile,
     Win32::{
         Foundation::{GENERIC_READ, PROPERTYKEY},
         Graphics::Imaging::*,
-        Storage::FileSystem::GetDiskFreeSpaceExW,
+        Storage::FileSystem::{GetDiskFreeSpaceExW, GetDriveTypeW, GetVolumeInformationW},
         System::Com::*,
-        UI::Shell::{IShellItem2, SIGDN_NORMALDISPLAY},
+        UI::Shell::{IShellItem, IShellItem2, SHCreateItemFromParsingName, SHQUERYRBINFO, SHQueryRecycleBinW},
     },
     core::*,
 };
@@ -31,6 +31,10 @@ const ANIMATION: u64 = 256 << 20;
 pub struct Limits {
     pub text_bytes: u64,
     pub format_json: bool,
+    /// Web files, Markdown and code go to the web view; only where it is installed.
+    pub web: bool,
+    pub wrap: bool,
+    pub font: f32,
 }
 
 /// What is known about any file, for the tooltip and the card.
@@ -45,11 +49,13 @@ pub struct Details {
 
 pub enum Content {
     /// Icon and details; `note` says why there is nothing better.
-    Card { icon: Option<Pixels>, note: String },
+    Card { icon: Option<Pixels>, note: String, used: Option<f32> },
     /// Frames with how long each one stays, and the size of the original.
     Image { frames: Vec<(Pixels, u32)>, size: (u32, u32) },
     Svg { data: Vec<u8>, size: (f32, f32) },
     Text(Vec<String>),
+    /// A page for the web view, which may load what is under `folder`.
+    Web { url: String, folder: String },
     Markdown(Vec<markdown::Block>),
     /// Sizes of the pages in device-independent pixels.
     Pdf { document: PdfDocument, pages: Vec<(f32, f32)> },
@@ -210,16 +216,39 @@ fn head(path: &Path, most: u64) -> std::io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn text(path: &Path, name: String, size: u64, limits: Limits) -> Option<Content> {
+fn lines(path: &Path, name: &str, size: u64, limits: Limits) -> Option<Vec<String>> {
     if size > limits.text_bytes {
         return None;
     }
     let mut text = kind::decode_text(&head(path, limits.text_bytes).ok()?)?;
-    let ext = kind::extension(&name);
+    let ext = kind::extension(name);
     if ext == "json" && limits.format_json && let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
         text = format!("{v:#}");
     }
-    Some(Content::Text(text.lines().map(str::to_string).collect()))
+    Some(text.lines().map(str::to_string).collect())
+}
+
+/// The web view's address of the folder of `path`.
+fn folder_url(path: &Path) -> Option<String> {
+    web::file_url(path.parent()?).map(|u| u.trim_end_matches('/').to_string() + "/")
+}
+
+/// Writes a page made here and tells the web view to open it.
+fn made(path: &Path, html: impl FnOnce(&str) -> String) -> Option<Content> {
+    let folder = folder_url(path)?;
+    let temp = web::temp();
+    std::fs::create_dir_all(&temp).ok()?;
+    let mut hasher = std::hash::DefaultHasher::new();
+    path.hash(&mut hasher);
+    let file = temp.join(format!("{:x}.html", hasher.finish()));
+    std::fs::write(&file, html(&folder)).ok()?;
+    Some(Content::Web { url: web::file_url(&file)?, folder })
+}
+
+fn text(path: &Path, name: String, size: u64, limits: Limits) -> Option<Content> {
+    let lines = lines(path, &name, size, limits)?;
+    let web = limits.web.then(|| made(path, |base| page::code(&lines, &name, base, limits.font, limits.wrap))).flatten();
+    Some(web.unwrap_or(Content::Text(lines)))
 }
 
 /// The preview handler registered for this extension, such as those of Office.
@@ -261,11 +290,53 @@ fn folder_size(job: &Job, path: &Path) {
     job.send(Found::FolderSize(bytes, files, folders, true));
 }
 
-fn drive_space(path: &Path) -> Option<String> {
+/// What Peek says of a drive, and how full it is.
+fn drive(path: &Path, label: &str) -> Option<(String, f32)> {
     let wide = sys::wide(&path.to_string_lossy());
+    let root = PCWSTR(wide.as_ptr());
     let (mut total, mut free) = (0, 0);
-    unsafe { GetDiskFreeSpaceExW(PCWSTR(wide.as_ptr()), None, Some(&mut total), Some(&mut free)) }.ok()?;
-    Some(format!("{}: {}\n{}: {}", tr("Capacity", "Capacidad"), kind::size_text(total), tr("Free", "Libre"), kind::size_text(free)))
+    unsafe { GetDiskFreeSpaceExW(root, None, Some(&mut total), Some(&mut free)) }.ok()?;
+    let mut system = [0u16; 32];
+    let _ = unsafe { GetVolumeInformationW(root, None, None, None, None, Some(&mut system)) };
+    let system = String::from_utf16_lossy(&system);
+    let kind = match unsafe { GetDriveTypeW(root) } {
+        2 => tr("Removable drive", "Unidad extraíble"),
+        3 => tr("Local disk", "Disco local"),
+        4 => tr("Network drive", "Unidad de red"),
+        5 => tr("Optical drive", "Unidad óptica"),
+        6 => tr("RAM disk", "Disco RAM"),
+        _ => tr("Unknown", "Desconocido"),
+    };
+    let used = total.saturating_sub(free);
+    let note = format!(
+        "{label}\n{}: {kind}\n{}: {}\n{}: {}\n{}: {}\n{}: {}",
+        tr("Type", "Tipo"),
+        tr("File system", "Sistema de archivos"),
+        system.trim_end_matches('\0'),
+        tr("Capacity", "Capacidad"),
+        kind::size_text(total),
+        tr("Used", "Usado"),
+        kind::size_text(used),
+        tr("Free", "Libre"),
+        kind::size_text(free),
+    );
+    Some((note, if total > 0 { used as f32 / total as f32 } else { 0. }))
+}
+
+/// The card of what has no path: This PC, the Recycle Bin and the like.
+fn special(parsing: Option<&str>, label: String) -> Content {
+    let item = parsing.and_then(|p| {
+        let wide = sys::wide(p);
+        unsafe { SHCreateItemFromParsingName::<_, _, IShellItem>(PCWSTR(wide.as_ptr()), None::<&IBindCtx>) }.ok()
+    });
+    let mut note = label;
+    if parsing.is_some_and(|p| p.eq_ignore_ascii_case("::{645FF040-5081-101B-9F08-00AA002F954E}")) {
+        let mut info = SHQUERYRBINFO { cbSize: size_of::<SHQUERYRBINFO>() as u32, ..Default::default() };
+        if unsafe { SHQueryRecycleBinW(None, &mut info) }.is_ok() {
+            note += &format!("\n{}: {}\n{}: {} {}", tr("Size", "Tamaño"), kind::size_text(info.i64Size as u64), tr("Contains", "Contiene"), { info.i64NumItems }, tr("files", "archivos"));
+        }
+    }
+    Content::Card { icon: item.and_then(|i| shell::thumbnail(&i, 256)), note, used: None }
 }
 
 fn details(path: &Path) -> Details {
@@ -286,6 +357,17 @@ fn content(path: &Path, size: u64, limits: Limits) -> std::result::Result<Conten
     let nothing = || String::new();
     let told = |e: Error| e.message();
     let shell_item = || shell::item(path).map_err(told);
+    // What the web view shows as it is.
+    if limits.web && (matches!(kind::of(&name), Kind::Svg | Kind::Pdf) || matches!(ext.as_str(), "html" | "htm"))
+        && let (Some(url), Some(folder)) = (web::file_url(path), folder_url(path))
+    {
+        return Ok(Content::Web { url, folder });
+    }
+    if matches!(ext.as_str(), "db" | "sqlite" | "sqlite3") && head(path, 16).is_ok_and(|h| h == database::HEADER) {
+        let blocks = database::read(path)?;
+        let web = limits.web.then(|| made(path, |base| page::markdown(&blocks, base, limits.font))).flatten();
+        return Ok(web.unwrap_or(Content::Markdown(blocks)));
+    }
     let found = match kind::of(&name) {
         Kind::Image => image(path).or_else(|e| {
             // Some formats have no decoder here but a thumbnail.
@@ -297,7 +379,11 @@ fn content(path: &Path, size: u64, limits: Limits) -> std::result::Result<Conten
             let size = kind::decode_text(&data).and_then(|t| kind::svg_size(&t)).unwrap_or((512., 512.));
             Content::Svg { data, size }
         }),
-        Kind::Markdown if size <= MARKDOWN_LIMIT => head(path, size).ok().and_then(|b| kind::decode_text(&b)).map(|t| Content::Markdown(markdown::parse(&t))),
+        Kind::Markdown if size <= MARKDOWN_LIMIT => head(path, size).ok().and_then(|b| kind::decode_text(&b)).map(|t| {
+            let blocks = markdown::parse(&t);
+            let web = limits.web.then(|| made(path, |base| page::markdown(&blocks, base, limits.font))).flatten();
+            web.unwrap_or(Content::Markdown(blocks))
+        }),
         Kind::Markdown | Kind::Text => text(path, name, size, limits),
         Kind::Pdf => return pdf(path).map_err(told),
         Kind::Video => Some(Content::Video),
@@ -328,26 +414,26 @@ fn content(path: &Path, size: u64, limits: Limits) -> std::result::Result<Conten
 }
 
 /// Reads `item` and sends what it finds. Runs on a thread of its own.
-pub fn load(job: Job, path: Option<PathBuf>, label: String, limits: Limits) {
+pub fn load(job: Job, path: Option<PathBuf>, parsing: Option<String>, label: String, limits: Limits) {
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
     let card = |path: Option<&Path>, note: String| {
         let item = path.and_then(|p| shell::item(p).ok());
-        Content::Card { icon: item.and_then(|i| shell::thumbnail(&i, 256)), note }
+        Content::Card { icon: item.and_then(|i| shell::thumbnail(&i, 256)), note, used: None }
     };
-    // Things without a path, such as the Recycle Bin, only have a name.
-    let Some(path) = path else { return job.send(Found::Content(card(None, label))) };
+    let Some(path) = path else { return job.send(Found::Content(special(parsing.as_deref(), label))) };
     let details = details(&path);
     let size = details.size;
     job.send(Found::Details(details));
     match size {
         _ if path.is_dir() => {
-            let note = if path.parent().is_none() { drive_space(&path) } else { None };
-            let is_drive = note.is_some();
-            let shown = note.or_else(|| shell::item(&path).ok().and_then(|i| shell::name(&i, SIGDN_NORMALDISPLAY))).unwrap_or(label);
-            job.send(Found::Content(card(Some(&path), if is_drive { shown } else { String::new() })));
-            if !is_drive {
-                folder_size(&job, &path);
+            if path.parent().is_none()
+                && let Some((note, used)) = drive(&path, &label)
+            {
+                let item = shell::item(&path).ok();
+                return job.send(Found::Content(Content::Card { icon: item.and_then(|i| shell::thumbnail(&i, 256)), note, used: Some(used) }));
             }
+            job.send(Found::Content(card(Some(&path), String::new())));
+            folder_size(&job, &path);
         }
         None => job.send(Found::Content(card(None, tr("The file cannot be opened.", "No se puede abrir el archivo.").into()))),
         Some(size) => {

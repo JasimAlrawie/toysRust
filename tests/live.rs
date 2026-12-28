@@ -799,7 +799,8 @@ fn other_modules() {
             c.arg(&keys);
         }
         let mut ui = c.spawn().unwrap();
-        let find = || visible(ui.id()).into_iter().find(|(_, c)| c.starts_with("ToysRust."));
+        // Peek's preview hosts are owned pop-ups of the same process: close the Peek window itself.
+        let find = || visible(ui.id()).into_iter().find(|(_, c)| c.starts_with("ToysRust.") && !c.starts_with("ToysRust.PeekH"));
         check(&format!("{flag} opens"), soon(|| find().is_some()));
         pump(800);
         if let Some((h, _)) = find() {

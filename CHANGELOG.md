@@ -3,6 +3,22 @@
 The "What's new" window shows this file. Newest first, each release headed `## version - yyyy-mm-dd`;
 `###` headings, `-` lists and `**bold**` are understood.
 
+## 0.2.0 - 2026-12-28
+
+### New
+
+- **Glass and acrylic:** choose the material of the windows and of the flyouts in General: as PowerToys, none, Mica, Mica Alt, Acrylic or an adjustable Glass (tint, frost, saturation and opacity), optionally solid when maximized. It turns solid by itself when Windows transparency is off, in high contrast or on battery saver. The Quick Accent bar has its acrylic background.
+- **Peek:** HTML, Markdown, PDF, SVG and code files are shown in a web view (when WebView2 is installed), plus SQLite files, drives and special folders.
+- **Command Palette:** third-party extensions and the dock.
+- **ZoomIt:** trim recorded videos and save screenshots as WebP.
+- **Mouse Without Borders:** an optional service to keep sharing the mouse and keyboard on the lock and sign-in screens. It is off unless you turn it on, and uninstalling ToysRust removes it.
+- **Install and updates:** `toysrust.exe --install` (or "Install on this computer" in General) installs ToysRust for your user, without administrator rights. The installed copy checks the GitHub releases once a day and can download and install them.
+
+### Differences with PowerToys
+
+- The only network connection is the daily check for updates of the installed copy; no diagnostic data is sent.
+- What is still missing of each utility is listed in `docs/ESTADO.md` of the repository.
+
 ## 0.1.0 - 2026-12-28
 
 PowerToys rewritten in Rust: the same utilities, settings files and shortcuts, in a small program
