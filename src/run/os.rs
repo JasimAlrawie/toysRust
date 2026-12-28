@@ -1,11 +1,11 @@
 //! The real computer: what the plugins ask about it, and what a chosen result does to it.
 use super::{Action, KEY, Power, Verb, adapters, com, later::Later, network::Adapter, onenote, plugins::*, sqlite, vscode, terminal::Terminal, timedate::{Moment, moment}};
-use crate::{app::{log_err, tr}, settings::Store, sys, win, workspaces::desktop};
+use crate::{app::{log_err, tr}, settings::Store, sys, ui::gfx::Image, win, workspaces::desktop};
 use serde_json::{Value, json};
 use std::{cell::RefCell, path::{Path, PathBuf}, rc::Rc};
 use windows::{
     Win32::{
-        Storage::FileSystem::GetLogicalDrives,
+        Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives},
         Foundation::*,
         Globalization::*,
         Graphics::Dwm::DWMWA_CLOAKED,
@@ -20,6 +20,55 @@ pub struct System {
     pub root: PathBuf,
     pub apps: RefCell<Rc<Vec<App>>>,
     pub later: Later,
+    /// What is asked of network folders: a slow or missing server must not freeze the window.
+    pub far: Later,
+}
+
+/// `DRIVE_REMOTE`, which the bindings lack.
+const REMOTE: u32 = 4;
+
+/// Whether a path is on another computer.
+fn is_far(path: &str) -> bool {
+    let b = path.as_bytes();
+    if path.starts_with("\\\\") {
+        return !path.starts_with(r"\\?\") && !path.starts_with(r"\\.\");
+    }
+    b.get(1) == Some(&b':') && b[0].is_ascii_alphabetic() && unsafe { GetDriveTypeW(PCWSTR(sys::wide(&format!("{}\\", &path[..2])).as_ptr())) } == REMOTE
+}
+
+fn entries(dir: &str) -> Option<Vec<(String, bool)>> {
+    use std::os::windows::fs::MetadataExt;
+    let entries = std::fs::read_dir(dir).ok()?;
+    Some(entries.flatten().take(5000).filter_map(|e| {
+        let meta = e.metadata().ok()?;
+        // Hidden and system files.
+        (meta.file_attributes() & 0x6 == 0).then(|| (e.file_name().to_string_lossy().into_owned(), meta.is_dir()))
+    }).collect())
+}
+
+fn is_dir(path: &str) -> Option<bool> {
+    std::fs::metadata(path).ok().map(|m| m.is_dir())
+}
+
+/// A picture as threads can hand it over.
+type Pixels = ((u32, u32), Vec<u32>);
+
+impl System {
+    pub fn new(root: PathBuf) -> Self {
+        Self { root, apps: Default::default(), later: Default::default(), far: Default::default() }
+    }
+
+    /// The picture `make` gives for a file. None while it is being fetched from another computer.
+    pub fn picture(&self, path: &str, make: impl FnOnce(&str) -> Option<Image> + Send + 'static) -> Option<Option<Image>> {
+        if !self.far.threaded() || !is_far(path) {
+            return Some(make(path));
+        }
+        let asked = path.to_string();
+        let answer: Option<Option<Pixels>> = self.far.ask("picture", path, move || {
+            Some(com::with_com(|| make(&asked).map(|i| (i.size, i.pixels.to_vec()))))
+        });
+        answer.map(|p| p.map(|(size, pixels)| Image { size, pixels: Rc::new(pixels) }))
+    }
 }
 
 /// PowerToys' history of chosen results.
@@ -171,6 +220,7 @@ fn listed(w: HWND) -> bool {
 impl Host for System {
     fn hold(&self, on: bool) {
         self.later.hold.set(on);
+        self.far.hold.set(on);
     }
     fn apps(&self) -> Rc<Vec<App>> {
         self.apps.borrow().clone()
@@ -255,18 +305,19 @@ impl Host for System {
         keys.sort_by_key(|k| k.to_lowercase());
         Some((keys, values))
     }
-    // shortcut: listing a slow network folder freezes the launcher; move to a thread if it bites.
     fn list(&self, dir: &str) -> Option<Vec<(String, bool)>> {
-        use std::os::windows::fs::MetadataExt;
-        let entries = std::fs::read_dir(dir).ok()?;
-        Some(entries.flatten().take(5000).filter_map(|e| {
-            let meta = e.metadata().ok()?;
-            // Hidden and system files.
-            (meta.file_attributes() & 0x6 == 0).then(|| (e.file_name().to_string_lossy().into_owned(), meta.is_dir()))
-        }).collect())
+        if !self.far.threaded() || !is_far(dir) {
+            return entries(dir);
+        }
+        let asked = dir.to_string();
+        self.far.ask("list", dir, move || entries(&asked))
     }
     fn kind(&self, path: &str) -> Option<bool> {
-        std::fs::metadata(path).ok().map(|m| m.is_dir())
+        if !self.far.threaded() || !is_far(path) {
+            return is_dir(path);
+        }
+        let asked = path.to_string();
+        self.far.ask("kind", path, move || is_dir(&asked))
     }
     fn env(&self) -> Vec<(String, String)> {
         std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned())).filter(|v| !v.0.is_empty()).collect()

@@ -201,7 +201,8 @@ fn reads_this_computer() {
     use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
     let apps = os::installed();
-    let system = os::System { root: std::env::temp_dir(), apps: std::cell::RefCell::new(std::rc::Rc::new(apps)), later: Default::default() };
+    let system = os::System::new(std::env::temp_dir());
+    *system.apps.borrow_mut() = Rc::new(apps);
     use plugins::Host;
     assert!(system.apps().iter().any(|a| !a.aumid.is_empty()));
     assert!(!system.windows().is_empty() && system.services().len() > 20);
@@ -213,4 +214,23 @@ fn reads_this_computer() {
     println!("index: {} files, partly {}", system.files("notepad", &[]).len(), system.partly_indexed());
     println!("terminals: {:?}", system.terminals().iter().map(|t| super::terminal::profiles(&t.settings).len()).collect::<Vec<_>>());
     println!("{} apps, {} windows, {} services, browser {:?}", system.apps().len(), system.windows().len(), system.services().len(), system.browser().name);
+}
+
+#[test]
+fn network_folders_are_asked_on_a_thread() {
+    use std::path::Path;
+    let system = os::System::new(std::env::temp_dir());
+    system.far.wake_with(|_| {}, 0);
+    // This computer is answered at once.
+    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+    assert_eq!(system.kind(here.to_str().unwrap()), Some(true));
+    assert!(system.list(here.to_str().unwrap()).is_some_and(|l| l.contains(&("Cargo.toml".into(), false))));
+    assert_eq!(system.picture(r"C:\none", |_| None).map(|p| p.is_none()), Some(true));
+    // Another one is waited for.
+    let far = r"\\127.0.0.1\ToysRust-none\file";
+    assert_eq!(system.picture(far, |_| Some(crate::ui::gfx::Image { size: (1, 1), pixels: Rc::new(vec![7]) })).map(|_| ()), None);
+    while !system.far.poll() {
+        std::thread::yield_now();
+    }
+    assert_eq!(system.picture(far, |_| None).flatten().map(|i| i.pixels.to_vec()), Some(vec![7]));
 }

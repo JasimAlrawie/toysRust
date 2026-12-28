@@ -7,7 +7,6 @@ use crate::{
     settings::Store,
     sys,
     ui::{gfx::*, theme::{Mode, Theme}, widgets::*, window, *},
-    workspaces::desktop,
 };
 use serde_json::Value;
 use std::{collections::HashMap, path::{Path, PathBuf}, rc::Rc, sync::mpsc};
@@ -298,6 +297,9 @@ impl Palette {
 
     /// Shown again after having been hidden.
     fn shown(&mut self) {
+        if let Some((_, system)) = &self.loading {
+            system.far.forget();
+        }
         if let Some(forget) = &self.forget {
             forget();
         }
@@ -518,14 +520,7 @@ impl Palette {
             Art::Image(icon) => {
                 let px = (size * ui.scale).round() as i32;
                 let dark = ui.th.dark;
-                let image = self
-                    .icons
-                    .entry((icon.clone(), dark))
-                    .or_insert_with(|| match icon {
-                        Icon::Picture(name) => run::window::picture(name, dark),
-                        Icon::Shell(path) => desktop::icon(path, "", px).or_else(|| run::window::picture("app", dark)),
-                    })
-                    .clone();
+                let image = run::window::image(&mut self.icons, self.loading.as_ref().map(|l| &*l.1), icon, dark, px, false);
                 if let Some(image) = image {
                     ui.image(rect(cx - size / 2., cy - size / 2., size, size), &image);
                 }
@@ -937,10 +932,15 @@ impl View for Palette {
             }
             Notice::Signal => {
                 self.replies(ui);
-                if let Some((receive, system)) = &self.loading
-                    && let Some(apps) = receive.try_iter().last()
-                {
+                let Some((receive, system)) = &self.loading else { return };
+                let apps = receive.try_iter().last();
+                // A network folder has answered, or the applications are listed.
+                let answered = system.far.poll();
+                let listed = apps.is_some();
+                if let Some(apps) = apps {
                     *system.apps.borrow_mut() = Rc::new(apps);
+                }
+                if answered || listed {
                     self.refresh_in_place();
                 }
             }
@@ -1053,7 +1053,7 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
         toggle(&root, private);
         return Ok(());
     }
-    let system = Rc::new(run::os::System { root: root.clone(), apps: Default::default(), later: Default::default() });
+    let system = Rc::new(run::os::System::new(root.clone()));
     let host = Rc::new(super::os::Windows::new(system.clone()));
     let mut view = Palette::new(root, private, host.clone());
     view.forget = Some(Box::new(move || host.forget()));
@@ -1080,6 +1080,9 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
     };
     reload();
     view.reload = Some(Box::new(reload));
+    system.far.wake_with(|event| {
+        let _ = unsafe { SetEvent(HANDLE(event as *mut _)) };
+    }, wake);
     view.loading = Some((receiver, system));
     if let Ok(id) = std::env::var(COMMAND_ENV) {
         // Only its page is opened: nothing runs before the window is there to ask.
