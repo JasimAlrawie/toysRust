@@ -3,6 +3,12 @@
 The "What's new" window shows this file. Newest first, each release headed `## version - yyyy-mm-dd`;
 `###` headings, `-` lists and `**bold**` are understood.
 
+## 0.3.2 - 2026-12-28
+
+### Fixes
+
+- **Glass:** the opacity goes all the way down to 0 %. It used to stop at around 70 % without saying so; now a note tells you when texts may be hard to read.
+
 ## 0.3.1 - 2026-12-28
 
 ### Fixes

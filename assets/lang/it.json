@@ -1025,7 +1025,7 @@
   "Windows" : "Finestre",
   "Pop-ups" : "A comparsa",
   "Sample text" : "Testo di esempio",
-  "Raised to {} % so that texts stay readable." : "Portata al {} % perché i testi restino leggibili.",
+  "Below {} %, texts may be hard to read over some backgrounds." : "Sotto il {} %, i testi possono essere difficili da leggere su alcuni sfondi.",
   "Frost" : "Smerigliatura",
   "Extra blur of what is behind." : "Sfocatura aggiuntiva di ciò che sta dietro.",
   "Tint strength" : "Intensità della tinta",

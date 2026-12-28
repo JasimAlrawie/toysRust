@@ -1025,7 +1025,7 @@
   "Windows" : "ウィンドウ",
   "Pop-ups" : "ポップアップ",
   "Sample text" : "サンプル テキスト",
-  "Raised to {} % so that texts stay readable." : "文字が読めるように {} % に引き上げています。",
+  "Below {} %, texts may be hard to read over some backgrounds." : "{} % 未満では、背景によって文字が読みにくくなることがあります。",
   "Frost" : "すりガラス",
   "Extra blur of what is behind." : "背後をさらにぼかします。",
   "Tint strength" : "色合いの強さ",

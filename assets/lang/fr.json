@@ -1025,7 +1025,7 @@
   "Windows" : "Fenêtres",
   "Pop-ups" : "Contextuels",
   "Sample text" : "Texte d'exemple",
-  "Raised to {} % so that texts stay readable." : "Portée à {} % pour que les textes restent lisibles.",
+  "Below {} %, texts may be hard to read over some backgrounds." : "En dessous de {} %, les textes peuvent être difficiles à lire sur certains fonds.",
   "Frost" : "Givre",
   "Extra blur of what is behind." : "Flou supplémentaire de ce qui est derrière.",
   "Tint strength" : "Intensité de la teinte",
