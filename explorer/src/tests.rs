@@ -262,8 +262,6 @@ fn makes_thumbnails_and_previews() {
         save(&format!("message-{what:?}"), &picture);
     }
     std::fs::remove_dir_all(dir).unwrap();
-    // Left open, what Windows loaded to draw the PDF can fail as the process ends.
-    unsafe { CoUninitialize() };
 }
 
 #[test]
