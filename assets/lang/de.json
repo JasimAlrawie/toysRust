@@ -977,5 +977,13 @@
   "Show the dock" : "Dock anzeigen",
   "Screen edge" : "Bildschirmrand",
   "Bottom" : "Unten",
-  "Command Palette dock" : "Dock der Befehlspalette"
+  "Command Palette dock" : "Dock der Befehlspalette",
+  "Zoomed WebP" : "WebP vergrößert",
+  "Actual size WebP" : "WebP in Originalgröße",
+  "Trim video" : "Video zuschneiden",
+  "Trim…" : "Zuschneiden…",
+  "Trim" : "Zuschneiden",
+  "Start" : "Anfang",
+  "Play" : "Wiedergeben",
+  "Pause" : "Anhalten"
 }

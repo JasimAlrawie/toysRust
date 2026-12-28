@@ -977,5 +977,13 @@
   "Show the dock" : "ドックを表示する",
   "Screen edge" : "画面の端",
   "Bottom" : "下",
-  "Command Palette dock" : "コマンド パレットのドック"
+  "Command Palette dock" : "コマンド パレットのドック",
+  "Zoomed WebP" : "拡大した WebP",
+  "Actual size WebP" : "実際のサイズの WebP",
+  "Trim video" : "ビデオのトリミング",
+  "Trim…" : "トリミング…",
+  "Trim" : "トリミング",
+  "Start" : "開始",
+  "Play" : "再生",
+  "Pause" : "一時停止"
 }

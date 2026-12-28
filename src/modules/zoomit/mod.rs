@@ -29,7 +29,7 @@ mod live;
 mod mirror;
 mod paint;
 mod panorama;
-mod record;
+pub(crate) mod record;
 mod screen;
 mod session;
 mod tray;

@@ -4,7 +4,7 @@ mod content;
 mod database;
 mod draw;
 pub mod highlight;
-mod host;
+pub(crate) mod host;
 pub mod kind;
 mod load;
 pub mod markdown;

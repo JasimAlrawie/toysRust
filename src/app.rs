@@ -387,6 +387,7 @@ pub fn run() {
     let mut palette: Option<bool> = None;
     let mut dock = false;
     let (mut tool, mut paths, mut peeked) = (None, vec![], None);
+    let mut trimmed = None;
     let (mut replaced, mut restarted) = (None, false);
     let mut awake: Option<Vec<String>> = None;
     let (mut launched, mut page) = (None, None);
@@ -396,6 +397,7 @@ pub fn run() {
             Some("--settings") => window = Some(Window::Settings),
             // Everything that follows is its.
             Some("--peek") => peeked = Some(args.by_ref().collect::<Vec<_>>()),
+            Some(crate::modules::zoomit::record::trim::FLAG) => trimmed = args.next().map(PathBuf::from),
             Some("--zones") => window = Some(Window::Zones),
             Some("--oobe") => window = Some(Window::Oobe),
             Some("--whats-new") => window = Some(Window::WhatsNew),
@@ -432,7 +434,7 @@ pub fn run() {
     let _ = std::fs::create_dir_all(&log_dir);
     let log = log_dir.join("toysrust.log");
     // A window adds to the log of the resident process.
-    if window.is_none() && tool.is_none() && awake.is_none() && peeked.is_none() && launched.is_none() && !launcher && display.is_none() && palette.is_none() && !dock {
+    if window.is_none() && tool.is_none() && awake.is_none() && peeked.is_none() && launched.is_none() && !launcher && display.is_none() && palette.is_none() && !dock && trimmed.is_none() {
         let _ = std::fs::remove_file(&log);
     }
     let _ = LOG.set(log);
@@ -440,7 +442,9 @@ pub fn run() {
     let is_private = private.is_some();
     let root = private.unwrap_or_else(|| local.join("Microsoft").join("PowerToys"));
     crate::lang::load(&root);
-    let result = if dock {
+    let result = if let Some(video) = trimmed {
+        prepare().and_then(|_| crate::modules::zoomit::record::trim::run(video, load_icon(icon_size())?))
+    } else if dock {
         prepare().and_then(|_| crate::cmdpal::dock::run(root, is_private, load_icon(icon_size())?))
     } else if let Some(settings) = palette {
         let open = if settings { crate::cmdpal::settings_window::run } else { crate::cmdpal::window::run };

@@ -977,5 +977,13 @@
   "Show the dock" : "Mostrar o dock",
   "Screen edge" : "Borda da tela",
   "Bottom" : "Inferior",
-  "Command Palette dock" : "Dock da Paleta de Comandos"
+  "Command Palette dock" : "Dock da Paleta de Comandos",
+  "Zoomed WebP" : "WebP ampliado",
+  "Actual size WebP" : "WebP em tamanho real",
+  "Trim video" : "Cortar vídeo",
+  "Trim…" : "Cortar…",
+  "Trim" : "Cortar",
+  "Start" : "Início",
+  "Play" : "Reproduzir",
+  "Pause" : "Pausar"
 }

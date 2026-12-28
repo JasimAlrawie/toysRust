@@ -977,5 +977,13 @@
   "Show the dock" : "Mostra il dock",
   "Screen edge" : "Bordo dello schermo",
   "Bottom" : "In basso",
-  "Command Palette dock" : "Dock del riquadro comandi"
+  "Command Palette dock" : "Dock del riquadro comandi",
+  "Zoomed WebP" : "WebP ingrandito",
+  "Actual size WebP" : "WebP a dimensioni reali",
+  "Trim video" : "Ritaglia video",
+  "Trim…" : "Ritaglia…",
+  "Trim" : "Ritaglia",
+  "Start" : "Inizio",
+  "Play" : "Riproduci",
+  "Pause" : "Pausa"
 }

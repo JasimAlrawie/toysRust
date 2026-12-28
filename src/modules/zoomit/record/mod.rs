@@ -16,10 +16,12 @@ use windows::{
     },
     core::*,
 };
+use windows_core::{Ref, implement};
 
 mod audio;
 mod capture;
 mod encode;
+pub mod trim;
 
 pub use capture::Source;
 
@@ -264,7 +266,59 @@ pub fn suggested_name(folder: &Path, last: &str, gif: bool, now: (u16, u16, u16,
     name
 }
 
-fn ask(last: &str, gif: bool) -> Result<Option<PathBuf>> {
+enum Answer {
+    Save(PathBuf),
+    Trim,
+    Discard,
+}
+
+const TRIM: u32 = 1;
+
+/// The "Trim" button of the save dialog closes it and says so.
+#[implement(IFileDialogEvents, IFileDialogControlEvents)]
+struct TrimButton(Arc<AtomicBool>);
+
+impl IFileDialogControlEvents_Impl for TrimButton_Impl {
+    fn OnItemSelected(&self, _: Ref<IFileDialogCustomize>, _: u32, _: u32) -> Result<()> {
+        Ok(())
+    }
+    fn OnButtonClicked(&self, dialog: Ref<IFileDialogCustomize>, _: u32) -> Result<()> {
+        self.0.store(true, Ordering::Relaxed);
+        dialog.ok()?.cast::<IFileDialog>().and_then(|d| unsafe { d.Close(E_ABORT) })
+    }
+    fn OnCheckButtonToggled(&self, _: Ref<IFileDialogCustomize>, _: u32, _: BOOL) -> Result<()> {
+        Ok(())
+    }
+    fn OnControlActivating(&self, _: Ref<IFileDialogCustomize>, _: u32) -> Result<()> {
+        Ok(())
+    }
+}
+
+impl IFileDialogEvents_Impl for TrimButton_Impl {
+    fn OnFileOk(&self, _: Ref<IFileDialog>) -> Result<()> {
+        Ok(())
+    }
+    fn OnFolderChanging(&self, _: Ref<IFileDialog>, _: Ref<IShellItem>) -> Result<()> {
+        Ok(())
+    }
+    fn OnFolderChange(&self, _: Ref<IFileDialog>) -> Result<()> {
+        Ok(())
+    }
+    fn OnSelectionChange(&self, _: Ref<IFileDialog>) -> Result<()> {
+        Ok(())
+    }
+    fn OnShareViolation(&self, _: Ref<IFileDialog>, _: Ref<IShellItem>) -> Result<FDE_SHAREVIOLATION_RESPONSE> {
+        Ok(FDESVR_DEFAULT)
+    }
+    fn OnTypeChange(&self, _: Ref<IFileDialog>) -> Result<()> {
+        Ok(())
+    }
+    fn OnOverwrite(&self, _: Ref<IFileDialog>, _: Ref<IShellItem>) -> Result<FDE_OVERWRITE_RESPONSE> {
+        Ok(FDEOR_DEFAULT)
+    }
+}
+
+fn ask(last: &str, gif: bool) -> Result<Answer> {
     unsafe {
         let dialog: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)?;
         dialog.SetOptions(dialog.GetOptions()? | FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT)?;
@@ -287,13 +341,20 @@ fn ask(last: &str, gif: bool) -> Result<Option<PathBuf>> {
                 dialog.SetFolder(&item)?;
             }
         }
+        let trim = Arc::new(AtomicBool::new(false));
+        // Trimming re-encodes a video; a GIF has no such encoder.
+        if !gif {
+            dialog.cast::<IFileDialogCustomize>()?.AddPushButton(TRIM, PCWSTR(sys::wide(tr("Trim…", "Recortar…")).as_ptr()))?;
+            let events: IFileDialogEvents = TrimButton(trim.clone()).into();
+            dialog.Advise(&events)?;
+        }
         if dialog.Show(None).is_err() {
-            return Ok(None);
+            return Ok(if trim.load(Ordering::Relaxed) { Answer::Trim } else { Answer::Discard });
         }
         let chosen = dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
         let path = chosen.to_string().ok().map(PathBuf::from);
         CoTaskMemFree(Some(chosen.0 as _));
-        Ok(path)
+        Ok(path.map_or(Answer::Discard, Answer::Save))
     }
 }
 
@@ -305,9 +366,27 @@ pub fn save(temporary: PathBuf, gif: bool, key: String, busy: Arc<AtomicBool>) {
     std::thread::spawn(move || {
         let run = || -> Result<()> {
             unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()? };
-            let Some(path) = ask(Config::load(&key).text("RecordingSaveLocation"), gif)? else {
-                let _ = std::fs::remove_file(&temporary);
-                return Ok(());
+            let mut temporary = temporary.clone();
+            let path = loop {
+                match ask(Config::load(&key).text("RecordingSaveLocation"), gif)? {
+                    Answer::Save(path) => break path,
+                    Answer::Trim => {
+                        let Some(range) = trim::ask(&temporary) else { continue };
+                        let shorter = temporary.with_extension("trimmed.mp4");
+                        match trim::cut(&temporary, &shorter, range) {
+                            Ok(()) => {
+                                let _ = std::fs::remove_file(&temporary);
+                                temporary = shorter;
+                            }
+                            // The whole recording is still there to save.
+                            Err(e) => log_err("trim the recording", Err(e)),
+                        }
+                    }
+                    Answer::Discard => {
+                        let _ = std::fs::remove_file(&temporary);
+                        return Ok(());
+                    }
+                }
             };
             // Another drive cannot take a move.
             std::fs::rename(&temporary, &path)
@@ -362,6 +441,29 @@ mod tests {
         assert_eq!(stereo, [15, 15, -20, -20]);
         assert_eq!(endpoint_id(r"\\?\SWD#MMDEVAPI#{0.0.1.00000000}.{ab}#{2eef81be-33fa-4800-9670-1cd474972c3f}"), "{0.0.1.00000000}.{ab}");
         assert_eq!(endpoint_id("{0.0.1.00000000}.{ab}"), "{0.0.1.00000000}.{ab}");
+    }
+
+    #[test]
+    fn trims_a_recording() {
+        let folder = Folder::new("trim");
+        let path = folder.0.join("v.mp4");
+        let mut mp4 = Mp4::new(&path, (128, 96), 30, false).unwrap();
+        for i in 0..90 {
+            mp4.video(Some(&vec![i * 2; 128 * 96]), i as i64 * 333_333, 333_333).unwrap();
+        }
+        mp4.finish().unwrap();
+        let shorter = folder.0.join("t.mp4");
+        trim::cut(&path, &shorter, (1., 2.)).unwrap();
+        let length = |p: &Path| unsafe {
+            use windows::Win32::Media::MediaFoundation::*;
+            MFStartup(MF_VERSION, MFSTARTUP_LITE).unwrap();
+            let name = sys::wide(&p.to_string_lossy());
+            let reader = MFCreateSourceReaderFromURL(PCWSTR(name.as_ptr()), None).unwrap();
+            let value = reader.GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE.0 as u32, &MF_PD_DURATION).unwrap();
+            u64::try_from(&value).unwrap() as f64 / 1e7
+        };
+        let (whole, part) = (length(&path), length(&shorter));
+        assert!((whole - 3.).abs() < 0.2 && (part - 1.).abs() < 0.2, "{whole} {part}");
     }
 
     #[test]
