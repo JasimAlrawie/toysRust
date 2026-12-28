@@ -1031,5 +1031,8 @@
   "Extra blur of what is behind." : "Flou supplémentaire de ce qui est derrière.",
   "Tint strength" : "Intensité de la teinte",
   "Tint color" : "Couleur de la teinte",
-  "Administrator rights are needed to remove the lock screen service. Nothing was uninstalled." : "Les droits d'administrateur sont nécessaires pour supprimer le service de l'écran de verrouillage. Rien n'a été désinstallé."
+  "Administrator rights are needed to remove the lock screen service. Nothing was uninstalled." : "Les droits d'administrateur sont nécessaires pour supprimer le service de l'écran de verrouillage. Rien n'a été désinstallé.",
+  "Do you want to install it now? ToysRust will restart." : "Voulez-vous l’installer maintenant ? ToysRust va redémarrer.",
+  "Do you want to open the settings to download it?" : "Voulez-vous ouvrir les paramètres pour la télécharger ?",
+  "A new version is available:" : "Une nouvelle version est disponible :"
 }

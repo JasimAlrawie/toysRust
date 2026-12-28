@@ -1031,5 +1031,8 @@
   "Extra blur of what is behind." : "对背后内容进行额外模糊。",
   "Tint strength" : "色调强度",
   "Tint color" : "色调颜色",
-  "Administrator rights are needed to remove the lock screen service. Nothing was uninstalled." : "São precisos direitos de administrador para remover o serviço do ecrã de bloqueio. Nada foi desinstalado."
+  "Administrator rights are needed to remove the lock screen service. Nothing was uninstalled." : "São precisos direitos de administrador para remover o serviço do ecrã de bloqueio. Nada foi desinstalado.",
+  "Do you want to install it now? ToysRust will restart." : "要立即安装吗？ToysRust 将重新启动。",
+  "Do you want to open the settings to download it?" : "要打开设置以下载它吗？",
+  "A new version is available:" : "有新版本可用："
 }

@@ -1031,5 +1031,8 @@
   "Extra blur of what is behind." : "背後をさらにぼかします。",
   "Tint strength" : "色合いの強さ",
   "Tint color" : "色合い",
-  "Administrator rights are needed to remove the lock screen service. Nothing was uninstalled." : "删除锁屏服务需要管理员权限。未卸载任何内容。"
+  "Administrator rights are needed to remove the lock screen service. Nothing was uninstalled." : "删除锁屏服务需要管理员权限。未卸载任何内容。",
+  "Do you want to install it now? ToysRust will restart." : "今すぐインストールしますか? ToysRust は再起動します。",
+  "Do you want to open the settings to download it?" : "ダウンロードするために設定を開きますか?",
+  "A new version is available:" : "新しいバージョンがあります:"
 }
