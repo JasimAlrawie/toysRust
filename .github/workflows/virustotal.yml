@@ -28,6 +28,8 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ inputs.tag }}
     steps:
+      - uses: actions/checkout@v4
+
       - run: gh release download "$TAG" --pattern '*.exe' --dir dist
 
       - uses: crazy-max/ghaction-virustotal@v4
@@ -49,3 +51,9 @@ jobs:
           done
           cat notes.md
           gh release edit "$TAG" --notes-file notes.md
+
+      - name: What the engines say
+        run: bash .github/scan.sh
+        env:
+          ANALYSIS: ${{ steps.vt.outputs.analysis }}
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
