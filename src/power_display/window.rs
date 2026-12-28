@@ -1,0 +1,688 @@
+//! Power Display's flyout: PowerToys' `MainWindow.xaml`. It only asks; a `Worker` talks to the
+//! monitors, so the window never waits for them.
+use super::{
+    caps,
+    data::{self, Profile, Settings},
+    engine::{self, Feature, Monitor},
+};
+use crate::{
+    app::{log_err, tr},
+    settings::Store,
+    ui::{gfx::*, widgets::*, *},
+};
+use serde_json::{Value, json};
+use std::{path::PathBuf, sync::mpsc};
+use windows::Win32::UI::WindowsAndMessaging::*;
+
+pub const WIDTH: f32 = 348.;
+const MAX_HEIGHT: f32 = 650.;
+const BAR: f32 = 48.;
+const EDGE: f32 = 16.;
+const HEADER: f32 = 24.;
+const SLIDER: f32 = 32.;
+
+/// What the flyout wants from the monitors.
+#[derive(Debug, PartialEq)]
+pub enum Cmd {
+    /// Looks for monitors again, after `delay` seconds. `restore` sets back what was saved.
+    Discover { max_compat: bool, restore: bool, delay: u32 },
+    Set(String, Feature, u32),
+}
+
+/// What the worker found, or what the monitors are really at after a change failed.
+pub enum Reply {
+    Monitors(Vec<Monitor>),
+}
+
+pub struct Flyout {
+    pub root: PathBuf,
+    pub private: bool,
+    pub settings: Settings,
+    pub monitors: Vec<Monitor>,
+    profiles: Vec<Profile>,
+    pub scanning: bool,
+    /// Where the "All displays" slider is.
+    linked_at: u32,
+    individual: bool,
+    send: Box<dyn Fn(Cmd)>,
+    receive: Option<mpsc::Receiver<Reply>>,
+    /// A LightSwitch theme that arrived before the monitors were found.
+    theme: Option<bool>,
+    /// The tallest the window may be.
+    pub max_height: f32,
+    /// How tall the content is, and the height of the list that is open.
+    pub wanted: f32,
+    list_height: f32,
+    /// Whether this is a real window that can be moved and hidden.
+    pub real: bool,
+}
+
+impl Flyout {
+    pub fn new(root: PathBuf, private: bool, send: Box<dyn Fn(Cmd)>, receive: Option<mpsc::Receiver<Reply>>) -> Self {
+        let mut me = Self { root, private, settings: Settings::read(&Value::Null), monitors: vec![], profiles: vec![], scanning: true, linked_at: 50, individual: false, send, receive, theme: None, max_height: MAX_HEIGHT, wanted: 0., list_height: 0., real: false };
+        me.read();
+        me
+    }
+
+    /// Settings and profiles as they are on disk now.
+    pub fn read(&mut self) {
+        match Settings::load(&self.root) {
+            Ok(s) => self.settings = s,
+            // Being written right now: the last settings stay.
+            Err(e) => log_err("read the settings", Err(e)),
+        }
+        self.profiles = data::load_profiles(&self.root);
+    }
+
+    pub fn discover(&mut self, restore: bool, delay: u32) {
+        self.scanning = true;
+        (self.send)(Cmd::Discover { max_compat: self.settings.max_compat, restore, delay });
+    }
+
+    /// Takes what the worker sent.
+    pub fn take(&mut self) {
+        while let Some(Reply::Monitors(found)) = self.receive.as_ref().and_then(|r| r.try_recv().ok()) {
+            self.found(found);
+        }
+    }
+
+    pub fn found(&mut self, found: Vec<Monitor>) {
+        self.monitors = found;
+        self.scanning = false;
+        if let Some(seed) = engine::linked_seed(&self.monitors, &self.settings) {
+            self.linked_at = seed;
+        }
+        if let Some(dark) = self.theme.take() {
+            self.theme_changed(dark);
+        }
+    }
+
+    fn set(&mut self, id: &str, f: Feature, v: u32) {
+        let Some(m) = self.monitors.iter_mut().find(|m| m.id == id) else { return };
+        if m.value(f) != v {
+            m.put(f, v);
+            (self.send)(Cmd::Set(id.into(), f, v));
+        }
+    }
+
+    fn apply(&mut self, changes: Vec<(String, Feature, u32)>) {
+        for (id, f, v) in changes {
+            if let Some(m) = self.monitors.iter_mut().find(|m| m.id == id) {
+                m.put(f, v);
+                (self.send)(Cmd::Set(id, f, v));
+            }
+        }
+    }
+
+    fn save(&self, key: &str, v: Value) {
+        log_err("save the settings", data::save_property(&self.root, key, v));
+    }
+
+    pub fn apply_profile(&mut self, id: u64) {
+        let Some(profile) = self.profiles.iter().find(|p| p.id == id) else { return };
+        let changes = engine::profile_changes(&self.monitors, &self.settings, &profile.monitors);
+        // A profile gives each monitor its own levels.
+        if self.settings.linked {
+            self.settings.linked = false;
+            self.save("linked_levels_active", json!(false));
+        }
+        self.apply(changes);
+    }
+
+    /// LightSwitch changed the theme: applies the profile chosen for it, if one was.
+    pub fn theme_changed(&mut self, dark: bool) {
+        if self.scanning {
+            self.theme = Some(dark);
+            return;
+        }
+        let store = Store { root: self.root.clone() };
+        let Ok(doc) = Store::read(&store.module_path("LightSwitch")) else { return };
+        let p = crate::settings::Props(&doc);
+        let (enable, id) = if dark { ("enableDarkModeProfile", "darkModeProfileId") } else { ("enableLightModeProfile", "lightModeProfileId") };
+        if p.bool(enable, false) {
+            self.profiles = data::load_profiles(&self.root);
+            let id = p.int(id, 0, 0..=i32::MAX);
+            self.apply_profile(id as u64);
+        }
+    }
+
+    /// The wheel over the tray icon.
+    pub fn wheel(&mut self, up: bool, primary: &str) {
+        let delta = if up { self.settings.wheel_step } else { -self.settings.wheel_step };
+        let changes = engine::wheel_changes(&self.monitors, &self.settings, primary, delta);
+        self.apply(changes);
+        if let Some(seed) = engine::linked_seed(&self.monitors, &self.settings) {
+            self.linked_at = seed;
+        }
+    }
+
+    fn linkable(&self) -> Vec<&Monitor> {
+        self.monitors.iter().filter(|m| !m.hidden(&self.settings) && m.supports(Feature::Brightness)).collect()
+    }
+
+    fn set_linked(&mut self, percent: u32) {
+        self.linked_at = percent;
+        let ids: Vec<String> = self.linkable().iter().filter(|m| !self.settings.excluded(&m.id)).map(|m| m.id.clone()).collect();
+        ids.iter().for_each(|id| self.set(id, Feature::Brightness, percent));
+    }
+
+    fn toggle_link(&mut self) {
+        self.settings.linked = !self.settings.linked;
+        self.save("linked_levels_active", json!(self.settings.linked));
+        if self.settings.linked
+            && let Some(seed) = engine::linked_seed(&self.monitors, &self.settings)
+        {
+            self.set_linked(seed);
+        }
+    }
+
+    fn toggle_excluded(&mut self, id: &str) {
+        let list = &mut self.settings.excluded;
+        match list.iter().position(|e| data::same_id(e, id)) {
+            Some(i) => _ = list.remove(i),
+            None => list.push(id.into()),
+        }
+        let list = json!(list);
+        self.save("excluded_from_sync_monitor_ids", list);
+    }
+
+    pub fn hide(&self, ui: &mut Ui) {
+        ui.close_popup();
+        if self.real {
+            ui.after.push(Box::new(|| unsafe {
+                let _ = ShowWindow(crate::sys::host(), SW_HIDE);
+            }));
+        }
+    }
+
+    /// Name, with its number when there is more than one monitor.
+    fn title(&self, m: &Monitor) -> String {
+        if self.monitors.len() > 1 { format!("{} {}", m.name, m.number) } else { m.name.clone() }
+    }
+
+    /// The open list of `owner`: a header and rows, the chosen one marked. Returns the row picked.
+    /// Rows without a number are headings.
+    fn list(&mut self, ui: &mut Ui, owner: Id, anchor: Rect, rows: &[(String, Option<usize>, bool)]) -> Option<usize> {
+        if !ui.is_open(owner) {
+            return None;
+        }
+        let row_h = |r: &(String, Option<usize>, bool)| if r.1.is_some() { ROW } else { 24. };
+        let full: f32 = rows.iter().map(row_h).sum::<f32>() + 8.;
+        self.list_height = full.min(self.max_height - 16.);
+        let width = rows.iter().map(|r| ui.measure(&r.0, BODY) + 56.).fold(180., f32::max).min(WIDTH - 16.);
+        let at = ui.place(anchor, width, self.list_height);
+        let hit = ui.popup(owner, |ui, t| {
+            ui.fade = t;
+            ui.fill(at, 8., ui.th.flyout);
+            ui.stroke(at, 8., ui.th.flyout_line, 1.);
+            let mut hit = None;
+            ui.scroll_area(id_of(owner, "list"), at.inset(0., 4.), |ui, top| {
+                let mut y = top;
+                for (i, row) in rows.iter().enumerate() {
+                    match row.1 {
+                        None => {
+                            ui.say(&row.0, CAPTION, at.x + 16., y + 12., at.w - 32., ui.th.ink2);
+                        }
+                        Some(n) => {
+                            let r = rect(at.x + 4., y, at.w - 8., ROW);
+                            if ui.list_item(id_of(owner, i), r, None, &row.0, row.2, owner) {
+                                hit = Some(n);
+                            }
+                            if row.2 {
+                                ui.icon('\u{E73E}', 12., r.right() - 16., r.cy(), ui.th.ink);
+                            }
+                        }
+                    }
+                    y += row_h(row);
+                }
+                y
+            });
+            hit
+        });
+        let hit = hit.flatten();
+        if hit.is_some() {
+            ui.close_popup();
+        }
+        hit
+    }
+
+    /// A small button with only a glyph; returns whether it was pressed.
+    fn glyph(ui: &mut Ui, id: Id, r: Rect, glyph: char, name: &str, enabled: bool) -> bool {
+        ui.label = (name.into(), String::new());
+        let pressed = ui.button(id, r, "", Some(glyph), Kind::Subtle, enabled);
+        ui.label = Default::default();
+        ui.tip(id, name);
+        pressed
+    }
+
+    fn slider_row(&self, ui: &mut Ui, id: Id, r: Rect, glyph: char, name: &str, value: u32) -> Option<u32> {
+        ui.icon(glyph, 16., r.x + 10., r.cy(), ui.th.ink);
+        let track = rect(r.x + 28., r.y, r.w - 28., r.h);
+        let step = self.settings.wheel_step.max(1) as f64;
+        // The wheel over a slider moves it.
+        let over = !ui.any_popup() && track.has(ui.pointer());
+        let turned = if over && ui.spin != 0. { Some((value as f64 + ui.spin.signum() as f64 * step).clamp(0., 100.)) } else { None };
+        let new = ui.slider(id, track, value as f64, Span { min: 0., max: 100., step: 1. }, true).or(turned);
+        ui.tip(id, &format!("{name}: {value}%"));
+        new.map(|v| v.round() as u32).filter(|v| *v != value)
+    }
+
+    /// A labelled box that opens a list, as a combo box.
+    fn combo(&mut self, ui: &mut Ui, id: Id, r: Rect, value: &str, name: &str) {
+        let st = ui.node(id, r, Role::Combo { open: ui.is_open(id), value: value.into() }, name, true, 0);
+        ui.fill(r, 5., if st.hover { ui.th.control_hover } else { ui.th.control });
+        ui.stroke(r, 5., ui.th.control_line, 1.);
+        ui.say(value, BODY, r.x + 12., r.cy(), r.w - 36., ui.th.ink);
+        ui.icon('\u{E70D}', 10., r.right() - 14., r.cy(), ui.th.ink2);
+        ui.ring(st, r, 5.);
+        if ui.clicked(id) {
+            ui.open(id, true);
+        }
+    }
+
+    fn card(&mut self, ui: &mut Ui, m: &Monitor, y: f32) -> f32 {
+        let x = EDGE;
+        let w = WIDTH - 2. * EDGE;
+        let (inner_x, inner_w) = (x + 8., w - 16.);
+        let s = self.settings.clone();
+        let key = |name: &str| id_of(1, (name, &m.id));
+        let has_color = m.shown(Feature::ColorTemperature, &s) && !m.caps.values(caps::COLOR_PRESET).is_empty();
+        let has_input = m.shown(Feature::InputSource, &s) && !m.caps.values(caps::INPUT_SOURCE).is_empty();
+        let has_power = m.shown(Feature::PowerState, &s) && !m.caps.values(caps::POWER_MODE).is_empty();
+        let sliders = [(Feature::Brightness, '\u{EC8A}', tr("Brightness", "Brillo")), (Feature::Contrast, '\u{E7A1}', tr("Contrast", "Contraste")), (Feature::Volume, '\u{E994}', tr("Volume", "Volumen"))];
+        let sliders: Vec<_> = sliders.into_iter().filter(|(f, ..)| m.shown(*f, &s)).collect();
+        let rows = sliders.len() + m.shown(Feature::RefreshRate, &s) as usize + m.shown(Feature::Rotation, &s) as usize;
+        let height = 8. + 32. + rows as f32 * (SLIDER + 8.) + 8.;
+        let r = rect(x, y, w, height);
+        ui.fill(r, 8., ui.th.card);
+        ui.stroke(r, 8., ui.th.card_line, 1.);
+
+        let top = y + 8.;
+        // The monitor with its number.
+        ui.icon(if m.internal { '\u{E7F8}' } else { '\u{E7F4}' }, 20., inner_x + 10., top + 16., ui.th.ink);
+        ui.centered(&m.number.to_string(), CAPTION, rect(inner_x, top + 8., 20., 14.), ui.th.ink);
+        let mut right = inner_x + inner_w;
+        if has_input || has_power {
+            right -= 32.;
+            let id = key("more");
+            let at = rect(right, top, 32., 32.);
+            if Self::glyph(ui, id, at, '\u{E712}', tr("More options", "Más opciones"), true) {
+                ui.open(id, true);
+            }
+            let mut list = vec![];
+            let mut choices = vec![];
+            for (on, f, code, header) in [(has_input, Feature::InputSource, caps::INPUT_SOURCE, tr("Input source", "Fuente de entrada")), (has_power, Feature::PowerState, caps::POWER_MODE, tr("Power state", "Estado de energía"))] {
+                if !on {
+                    continue;
+                }
+                list.push((header.to_string(), None, false));
+                for &v in m.caps.values(code) {
+                    list.push((data::value_label(&s.mappings, &m.id, code, v), Some(choices.len()), m.value(f) == v));
+                    choices.push((f, v));
+                }
+            }
+            if let Some(i) = self.list(ui, id, at, &list) {
+                self.set(&m.id, choices[i].0, choices[i].1);
+            }
+        }
+        if has_color {
+            right -= 36.;
+            let id = key("color");
+            let at = rect(right, top, 32., 32.);
+            if Self::glyph(ui, id, at, '\u{E790}', tr("Color temperature", "Temperatura de color"), true) {
+                ui.open(id, true);
+            }
+            let values = m.caps.values(caps::COLOR_PRESET).to_vec();
+            let mut list = vec![(tr("Color temperature", "Temperatura de color").to_string(), None, false)];
+            list.extend(values.iter().enumerate().map(|(i, &v)| (data::value_label(&s.mappings, &m.id, caps::COLOR_PRESET, v), Some(i), m.color == v)));
+            if let Some(i) = self.list(ui, id, at, &list) {
+                self.set(&m.id, Feature::ColorTemperature, values[i]);
+            }
+        }
+        if s.linked && m.supports(Feature::Brightness) {
+            right -= 36.;
+            let id = key("sync");
+            let at = rect(right, top, 32., 32.);
+            let out = s.excluded(&m.id);
+            let name = if out { tr("Include this display in linked brightness", "Incluir esta pantalla en el brillo vinculado") } else { tr("Exclude from linked brightness", "Excluir del brillo vinculado") };
+            if Self::glyph(ui, id, at, ' ', name, true) {
+                self.toggle_excluded(&m.id);
+            }
+            ui.icon('\u{E71B}', 16., at.cx(), at.cy(), if out { ui.th.ink2 } else { ui.th.accent });
+            if out {
+                ui.line((at.cx() - 6., at.cy() + 6.), (at.cx() + 6., at.cy() - 6.), ui.th.ink2, 2.);
+            }
+        }
+        let title = self.title(m);
+        ui.say(&title, BODY, inner_x + 28., top + 16., right - inner_x - 32., ui.th.ink);
+
+        let mut row = top + 32. + 8.;
+        for (f, glyph, name) in sliders {
+            let id = key(name);
+            ui.label = (format!("{title}: {name}"), String::new());
+            let at = rect(inner_x, row, inner_w, SLIDER);
+            if let Some(v) = self.slider_row(ui, id, at, glyph, name, m.value(f)) {
+                self.set(&m.id, f, v);
+                if f == Feature::Brightness && self.settings.linked && !self.settings.excluded(&m.id) {
+                    // A monitor moved by hand in linked mode leaves the group, as in PowerToys.
+                    self.toggle_excluded(&m.id);
+                }
+            }
+            ui.label = Default::default();
+            row += SLIDER + 8.;
+        }
+        if m.shown(Feature::RefreshRate, &s) {
+            ui.icon('\u{E7F4}', 14., inner_x + 10., row + 16., ui.th.ink);
+            let label = tr("Refresh rate", "Frecuencia de actualización");
+            ui.say(label, BODY, inner_x + 28., row + 16., inner_w - 28. - 116., ui.th.ink);
+            let id = key("rate");
+            let at = rect(inner_x + inner_w - 112., row, 112., SLIDER);
+            self.combo(ui, id, at, &format!("{} Hz", m.mode.rate), label);
+            let rates = m.mode.rates.clone();
+            let list: Vec<_> = rates.iter().enumerate().map(|(i, v)| (format!("{v} Hz"), Some(i), m.mode.rate == *v)).collect();
+            if let Some(i) = self.list(ui, id, at, &list) {
+                self.set(&m.id, Feature::RefreshRate, rates[i]);
+            }
+            row += SLIDER + 8.;
+        }
+        if m.shown(Feature::Rotation, &s) {
+            ui.icon('\u{E7AD}', 14., inner_x + 10., row + 16., ui.th.ink);
+            let names = [tr("Landscape", "Horizontal"), tr("Portrait", "Vertical"), tr("Landscape (flipped)", "Horizontal (volteado)"), tr("Portrait (flipped)", "Vertical (volteado)")];
+            let id = key("rotation");
+            let at = rect(inner_x + 28., row, inner_w - 28., SLIDER);
+            self.combo(ui, id, at, names[m.mode.orientation.min(3) as usize], tr("Rotation", "Rotación"));
+            let list: Vec<_> = names.iter().enumerate().map(|(i, n)| (n.to_string(), Some(i), m.mode.orientation == i as u32)).collect();
+            if let Some(i) = self.list(ui, id, at, &list) {
+                self.set(&m.id, Feature::Rotation, i as u32);
+            }
+        }
+        y + height + 16.
+    }
+
+    fn all_displays(&mut self, ui: &mut Ui, y: f32) -> f32 {
+        let (x, w) = (EDGE, WIDTH - 2. * EDGE);
+        let r = rect(x, y, w, 8. + 36. + 8. + SLIDER + 8.);
+        ui.fill(r, 8., ui.th.card);
+        ui.stroke(r, 8., ui.th.card_line, 1.);
+        ui.icon('\u{E975}', 16., x + 18., y + 26., ui.th.ink);
+        ui.say(tr("All displays", "Todas las pantallas"), BODY, x + 36., y + 18., w - 44., ui.th.ink);
+        let out = self.linkable().iter().filter(|m| self.settings.excluded(&m.id)).count();
+        let linked = self.linkable().len() - out;
+        let mut text = format!("{linked} {}", tr("linked", "vinculadas"));
+        if out > 0 {
+            text += &format!(" • {out} {}", tr("excluded", "excluidas"));
+        }
+        ui.say(&text, CAPTION, x + 36., y + 36., w - 44., ui.th.ink2);
+        let at = rect(x + 8., y + 52., w - 16., SLIDER);
+        let name = tr("All displays brightness", "Brillo de todas las pantallas");
+        ui.label = (name.into(), String::new());
+        if let Some(v) = self.slider_row(ui, ui.id("all"), at, '\u{EC8A}', name, self.linked_at) {
+            self.set_linked(v);
+        }
+        ui.label = Default::default();
+        r.bottom() + 16.
+    }
+
+    /// Everything above the status bar; returns where it ends.
+    fn content(&mut self, ui: &mut Ui, top: f32) -> f32 {
+        let y = top + EDGE;
+        if self.scanning {
+            // PowerToys' ring: dots that chase each other.
+            let turn = (ui.now / 100.) as usize;
+            for i in 0..8 {
+                let a = i as f32 * std::f32::consts::TAU / 8.;
+                let (cx, cy) = (WIDTH / 2. + a.cos() * 10., y + 12. + a.sin() * 10.);
+                let alpha = 0.2 + 0.8 * ((i + 8 - turn % 8) % 8) as f32 / 7.;
+                ui.fill(rect(cx - 2., cy - 2., 4., 4.), 2., ui.th.accent.alpha(alpha));
+            }
+            ui.wake_at(ui.now + 100.);
+            ui.centered(tr("Scanning monitors..", "Buscando monitores.."), CAPTION, rect(0., y + 40., WIDTH, 16.), ui.th.ink2);
+            return y + 56. + EDGE;
+        }
+        let monitors: Vec<Monitor> = self.monitors.iter().filter(|m| !m.hidden(&self.settings)).cloned().collect();
+        if monitors.is_empty() {
+            let h = ui.info(EDGE, y, WIDTH - 2. * EDGE, Tone::Info, tr("No monitors detected", "No se detectó ningún monitor"));
+            return y + h + EDGE;
+        }
+        let mut y = y;
+        if self.settings.linked {
+            y = self.all_displays(ui, y);
+            let name = tr("Individual displays", "Pantallas individuales");
+            let id = ui.id("individual");
+            let r = rect(EDGE, y - 8., WIDTH - 2. * EDGE, HEADER);
+            let st = ui.node(id, r, Role::Expander(self.individual), name, true, 0);
+            let end = ui.say(name, BODY, r.x, r.cy(), r.w, ui.th.ink);
+            ui.icon(if self.individual { '\u{E70E}' } else { '\u{E70D}' }, 12., r.x + end + 14., r.cy(), ui.th.ink2);
+            let from = r.x + end + 28.;
+            ui.line((from, r.cy()), (r.right(), r.cy()), ui.th.line, 1.);
+            ui.ring(st, r, 4.);
+            if ui.clicked(id) {
+                self.individual = !self.individual;
+            }
+            y = r.bottom() + 8.;
+            if !self.individual {
+                return y + 8.;
+            }
+        }
+        for m in &monitors {
+            y = self.card(ui, m, y);
+        }
+        y
+    }
+
+    fn bar(&mut self, ui: &mut Ui, y: f32) {
+        ui.line((0., y), (WIDTH, y), ui.th.line, 1.);
+        let cy = y + BAR / 2.;
+        let button = |x| rect(x, cy - 16., 32., 32.);
+        if self.settings.profile_switcher && !self.profiles.is_empty() {
+            let id = ui.id("profiles");
+            let at = button(12.);
+            if Self::glyph(ui, id, at, '\u{E748}', tr("Profiles", "Perfiles"), !self.scanning) {
+                self.profiles = data::load_profiles(&self.root);
+                ui.open(id, true);
+            }
+            let mut list = vec![(tr("Profiles", "Perfiles").to_string(), None, false)];
+            list.extend(self.profiles.iter().enumerate().map(|(i, p)| (p.name.clone(), Some(i), false)));
+            if let Some(i) = self.list(ui, id, at, &list) {
+                let id = self.profiles[i].id;
+                self.apply_profile(id);
+            }
+        }
+        let mut x = WIDTH - 12. - 32.;
+        let id = ui.id("settings");
+        if Self::glyph(ui, id, button(x), '\u{E713}', tr("Settings", "Configuración"), true) {
+            if self.real {
+                open_settings(&self.root, self.private);
+            }
+            self.hide(ui);
+        }
+        x -= 36.;
+        let id = ui.id("refresh");
+        let at = button(x);
+        let name = tr("Rescan connected monitors", "Volver a buscar monitores");
+        if Self::glyph(ui, id, at, '\u{E777}', name, !self.scanning) {
+            if self.settings.identify_button {
+                ui.open(id, true);
+            } else {
+                self.discover(false, 0);
+            }
+        }
+        let list = [(tr("Refresh", "Actualizar").to_string(), Some(0), false), (tr("Identify monitors", "Identificar monitores").to_string(), Some(1), false)];
+        match self.list(ui, id, at, &list) {
+            Some(0) => self.discover(false, 0),
+            Some(_) => {
+                if self.real {
+                    let shown = self.monitors.iter().map(|m| (m.gdi.clone(), m.number)).collect();
+                    ui.after.push(Box::new(move || super::process::identify(shown)));
+                }
+            }
+            None => {}
+        }
+        x -= 36.;
+        if self.settings.linked || self.linkable().len() >= 2 {
+            let id = ui.id("link");
+            let at = button(x);
+            if self.settings.linked {
+                ui.fill(at, 5., ui.th.chosen);
+            }
+            let name = tr("Link brightness across monitors", "Vincular el brillo de los monitores");
+            if Self::glyph(ui, id, at, '\u{E71B}', name, !self.scanning) {
+                self.toggle_link();
+            }
+        }
+    }
+}
+
+impl View for Flyout {
+    fn view(&mut self, ui: &mut Ui) {
+        self.list_height = 0.;
+        let area = rect(0., 0., WIDTH, (ui.size.1 - BAR).max(0.));
+        let mut content = 0.;
+        let id = ui.id("content");
+        ui.scroll_area(id, area, |ui, top| {
+            let end = self.content(ui, top);
+            content = end - top;
+            end
+        });
+        self.bar(ui, area.bottom());
+        ui.spin = 0.;
+        let content = content.max(100. - BAR);
+        let open = if self.list_height > 0. { self.list_height + 64. } else { 0. };
+        self.wanted = (content + BAR).max(open).min(self.max_height).ceil();
+        if self.real && (self.wanted - ui.size.1).abs() > 1. {
+            let height = self.wanted;
+            ui.after.push(Box::new(move || super::process::place(height)));
+        }
+    }
+
+    fn notice(&mut self, ui: &mut Ui, n: Notice) {
+        match n {
+            Notice::Signal => self.take(),
+            Notice::Active(false) => ui.keep = true,
+            // Escape only hides it.
+            Notice::Closing if self.real => {
+                ui.keep = true;
+                self.hide(ui);
+            }
+            Notice::Message(text) => super::process::message(self, ui, &text),
+            Notice::SystemColors => ui.th = crate::ui::theme::Theme::load(crate::ui::theme::Mode::System),
+            _ => {}
+        }
+    }
+}
+
+/// Opens the settings window at Power Display's page, or takes the open one there.
+pub fn open_settings(root: &std::path::Path, private: bool) {
+    let class = if private { windows::core::w!("ToysRust.Settings-private") } else { windows::core::w!("ToysRust.Settings") };
+    unsafe {
+        if let Ok(window) = FindWindowW(class, None) {
+            super::process::send_to(window, data::KEY);
+            let _ = ShowWindow(window, SW_RESTORE);
+            let _ = SetForegroundWindow(window);
+            return;
+        }
+    }
+    let Ok(exe) = std::env::current_exe() else { return };
+    let mut command = std::process::Command::new(exe);
+    command.arg("--settings").env("TOYSRUST_PAGE", data::KEY);
+    if private {
+        command.arg("--settings-dir").arg(root);
+    }
+    match command.spawn() {
+        Ok(child) => drop(unsafe { AllowSetForegroundWindow(child.id()) }),
+        Err(e) => log_err("open the settings", Err(e)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{power_display::engine::tests::Fake, settings::Argb, ui::theme::Theme};
+    use std::{cell::RefCell, rc::Rc};
+
+    type Sent = Rc<RefCell<Vec<Cmd>>>;
+
+    fn all_on(root: &std::path::Path, linked: bool) -> (Flyout, Sent) {
+        let found = engine::discover(&mut Fake::desk(), false);
+        let monitors: Vec<Value> = found.iter().map(|m| json!({"id": m.id, "enableContrast": true, "enableVolume": true, "enableColorTemperature": true, "enableInputSource": true, "enablePowerState": true, "enableRefreshRate": true, "enableRotation": true})).collect();
+        Store::write(&Store { root: root.into() }.module_path(data::KEY), &json!({"properties": {"monitors": monitors, "linked_levels_active": linked}})).unwrap();
+        data::save_profile(root, &Profile { id: 0, name: "Night".into(), monitors: vec![data::ProfileMonitor { id: found[1].id.clone(), brightness: Some(10), contrast: None, volume: None, color_temperature: Some(5) }] }).unwrap();
+        let sent = Sent::default();
+        let to = sent.clone();
+        let mut view = Flyout::new(root.into(), true, Box::new(move |c| to.borrow_mut().push(c)), None);
+        view.found(found);
+        (view, sent)
+    }
+
+    fn temp(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("toysrust-pd-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    fn click(ui: &mut Ui, view: &mut Flyout, name: &str) {
+        let id = ui.nodes.iter().find(|n| n.name == name && n.enabled).unwrap_or_else(|| panic!("no {name}: {:?}", ui.nodes.iter().map(|n| &n.name).collect::<Vec<_>>())).id;
+        ui.click(view, id);
+        ui.pass(view);
+    }
+
+    fn start(view: &mut Flyout) -> Ui {
+        let mut ui = Ui::new(Theme::plain(true, Argb::rgb(0x4CC2FF))).unwrap();
+        ui.size = (WIDTH, 2000.);
+        ui.motion = false;
+        view.max_height = 2000.;
+        ui.pass(view);
+        ui
+    }
+
+    #[test]
+    fn linking_excluding_and_profiles() {
+        let root = temp("flyout");
+        let (mut view, sent) = all_on(&root, false);
+        let mut ui = start(&mut view);
+        let sets = |sent: &Sent| sent.borrow_mut().drain(..).filter(|c| matches!(c, Cmd::Set(..))).count();
+        assert_eq!(sets(&sent), 0, "showing changes nothing");
+        // Linking takes all to the level of the first.
+        click(&mut ui, &mut view, tr("Link brightness across monitors", "Vincular el brillo de los monitores"));
+        assert!(view.settings.linked && Settings::load(&root).unwrap().linked);
+        let level = view.monitors[0].brightness;
+        assert!(view.monitors.iter().all(|m| m.brightness == level));
+        assert_eq!(sets(&sent), 2);
+        // A profile gives each its own again.
+        click(&mut ui, &mut view, tr("Profiles", "Perfiles"));
+        click(&mut ui, &mut view, "Night");
+        assert!(!view.settings.linked);
+        assert_eq!(view.monitors[1].brightness, 10);
+        assert_eq!(sets(&sent), 2);
+        assert!(!ui.any_popup());
+        // The LightSwitch theme applies the chosen profile, and only if enabled.
+        let id = view.profiles[0].id;
+        let light = |on| Store::write(&Store { root: root.clone() }.module_path("LightSwitch"), &json!({"properties": {"enableDarkModeProfile": {"value": on}, "darkModeProfileId": {"value": id}}})).unwrap();
+        view.monitors[1].brightness = 90;
+        light(false);
+        view.theme_changed(true);
+        assert_eq!(sets(&sent), 0);
+        light(true);
+        view.theme_changed(true);
+        assert_eq!(view.monitors[1].brightness, 10);
+        assert!(ui.cut.is_empty(), "{:?}", ui.cut);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// `cargo test capture_flyout -- --ignored`
+    #[test]
+    #[ignore = "needs a desktop: opens windows off screen"]
+    fn capture_flyout() {
+        for (name, linked) in [("power-display", false), ("power-display-linked", true)] {
+            let root = temp(name);
+            let height = {
+                let (mut view, _) = all_on(&root, linked);
+                start(&mut view);
+                view.wanted
+            };
+            let at = root.clone();
+            crate::settings_ui::tests::capture::shot(name, (WIDTH, height), true, move || Box::new(all_on(&at, linked).0));
+            let _ = std::fs::remove_dir_all(root);
+        }
+    }
+}
