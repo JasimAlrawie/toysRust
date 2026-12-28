@@ -217,13 +217,11 @@ git -C PowerToys checkout bc4e1883ba70751c937d0da3dc10166436ded72b
 
 #### Releases
 
-The tag is the version (`v0.3.1`) and the file is the program with the File Explorer DLL inside, `toysrust-0.3.1-x64.exe`. A zip with both files is attached too while copies of 0.1.0 or 0.2.0 remain, as they only understand that.
+The tag is the version (`v0.3.2`) and the file is the program with the File Explorer DLL inside, `toysrust-0.3.2-x64.exe`. Pushing the tag is all it takes: [the release workflow](.github/workflows/release.yml) builds it on GitHub, attests where it was built, sends it to VirusTotal when the `VT_API_KEY` secret is set, and publishes it with the notes of its CHANGELOG entry.
 
 ```powershell
-cargo build --release -p toysrust-explorer
-$env:TOYSRUST_EXPLORER_DLL = "$PWD\target\release\toysrust_explorer.dll"; cargo build --release -p toysrust; Remove-Item Env:TOYSRUST_EXPLORER_DLL
-Copy-Item target/release/toysrust.exe toysrust-0.3.1-x64.exe
-Compress-Archive target/release/toysrust.exe, target/release/toysrust_explorer.dll toysrust-0.3.1-x64.zip
+git tag v0.3.2; git push origin v0.3.2
+gh attestation verify toysrust-0.3.2-x64.exe --repo iagoesteevezz/toysRust   # anyone can check a download
 ```
 
 #### Pictures of this page
