@@ -836,4 +836,18 @@ mod tests {
             });
         }
     }
+
+    /// `cargo test --release film_ -- --ignored`: films for the README.
+    #[test]
+    #[ignore = "needs a desktop: opens windows off screen"]
+    fn film_run() {
+        use crate::settings_ui::tests::capture::{Do, film};
+        for (name, text) in [("run-calc", "= 6*7"), ("run-note", "note")] {
+            film(name, (WIDTH, 360.), true, 3600, &[(900, Do::Type(text))], move || {
+                let mut view = open(&std::env::temp_dir(), "");
+                view.quit = true;
+                Box::new(view)
+            });
+        }
+    }
 }

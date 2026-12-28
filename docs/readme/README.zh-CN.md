@@ -1,0 +1,184 @@
+<p align="center">
+  <a href="../../README.md">English</a> ·
+  <a href="README.es.md">Español</a> ·
+  <a href="README.fr.md">Français</a> ·
+  <a href="README.de.md">Deutsch</a> ·
+  <a href="README.it.md">Italiano</a> ·
+  <a href="README.pt-BR.md">Português (Brasil)</a> ·
+  <a href="README.ja.md">日本語</a> ·
+  <b>简体中文</b>
+</p>
+
+<img alt="ToysRust: 用 Rust 重写的 PowerToys 实用工具,只占用极少的内存。" src="cover.webp" width="100%">
+
+<p align="center">
+  <b>用 Rust 重写的 PowerToys 实用工具,只占用极少的内存。</b><br>
+  37 个实用工具,相同的设置文件,相同的快捷键,只用一个小巧的进程。<br>
+  关闭 PowerToys,打开 ToysRust,接着用就行。
+</p>
+
+<table align="center">
+  <tr>
+    <td align="center" width="25%"><h3>3.6 MB</h3>启用 15 个工具时的内存<br><sub>PowerToys:255 MB</sub></td>
+    <td align="center" width="25%"><h3>1</h3>个后台进程<br><sub>PowerToys:测量时为 4 个</sub></td>
+    <td align="center" width="25%"><h3>6 MB</h3>磁盘占用<br><sub>PowerToys:1,062 MB</sub></td>
+    <td align="center" width="25%"><h3>37</h3>个实用工具<br><sub>支持 8 种语言</sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  <a href="https://github.com/iagoesteevezz/toysRust/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/iagoesteevezz/toysRust?label=version&labelColor=232326&color=f2742e"></a>
+  <a href="https://github.com/iagoesteevezz/toysRust/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/iagoesteevezz/toysRust/total?labelColor=232326&color=3d3d44"></a>
+  <img alt="Windows 11 x64" src="https://img.shields.io/badge/Windows_11-x64-3d3d44?labelColor=232326">
+  <img alt="Written in Rust" src="https://img.shields.io/badge/written_in-Rust-3d3d44?labelColor=232326&logo=rust">
+  <a href="../../LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-3d3d44?labelColor=232326"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/iagoesteevezz/toysRust/releases/latest"><img alt="下载 Windows 版" src="https://img.shields.io/badge/下载_Windows_版-F2742E?style=for-the-badge&logoColor=white"></a>
+</p>
+
+<table align="center">
+  <tr>
+    <td align="center" width="33%"><a href="tour.webp"><img alt="设置窗口导览" src="tour.webp" width="100%"></a><br><sub>设置窗口导览</sub></td>
+    <td align="center" width="33%"><a href="launcher.webp"><img alt="边输入边搜索的 Command Palette" src="launcher.webp" width="100%"></a><br><sub>边输入边搜索的 Command Palette</sub></td>
+    <td align="center" width="33%"><a href="welcome.webp"><img alt="欢迎指南" src="welcome.webp" width="100%"></a><br><sub>欢迎指南</sub></td>
+  </tr>
+</table>
+
+> [!WARNING]
+> **打开时 Windows 可能会发出警告。** 程序尚未签名,SmartScreen 可能会显示“Windows 已保护你的电脑”。如果你是从本页面下载的,请选择**更多信息 › 仍要运行**。
+
+> [!IMPORTANT]
+> **请只从本仓库的 [Releases](https://github.com/iagoesteevezz/toysRust/releases) 下载 ToysRust。** GitHub 会在每个文件旁显示其 SHA-256。已安装的版本也从那里更新。
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><b>轻量</b><br>关闭的工具等于不存在:不占内存,没有钩子,没有窗口。每个窗口关闭后都会释放它用过的一切。</td>
+    <td width="33%" valign="top"><b>直接替代</b><br>读写与 PowerToys 相同的设置。你的区域、快捷键和重映射的按键从一开始就在,换回去也仍然在。</td>
+    <td width="33%" valign="top"><b>免费且私密</b><br>没有账户,没有广告,没有遥测。已安装的版本每天向 GitHub 查询一次新版本。MIT 许可证。</td>
+  </tr>
+</table>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="home-dark.webp">
+  <img alt="设置窗口,跟随 Windows 的浅色或深色主题。" src="home-light.webp" width="100%">
+</picture>
+
+<sub>设置窗口,跟随 Windows 的浅色或深色主题。</sub>
+
+## 有多轻
+
+<img alt="空闲内存:ToysRust 全部 3.6 MB;PowerToys Awake 14.1 MB,Always On Top 18.4 MB,主程序 92.4 MB,Color Picker 130.2 MB" src="compare-memory.webp" width="100%">
+
+ToysRust **启用 15 个工具时占用 3.6 MB 专用内存**。在 PowerToys 中,仅 Color Picker、Always On Top 和 Awake 就占用 162.7 MB(各自一个进程),主程序另占 92.4 MB。处理器时间没有实质差别:空闲时两者都几乎为零。
+
+<img alt="磁盘占用:ToysRust 6 MB,PowerToys 1,062 MB" src="compare-disk.webp" width="100%">
+
+<details>
+<summary><b>全部测量结果及测量方法</b></summary>
+
+电脑:AMD Ryzen 5 7600X,32 GB 内存,Windows 11 Pro。2026 年 12 月。
+
+| 进程 | 专用内存 | 线程 |
+|---|---:|---:|
+| **ToysRust 0.3.1**,启用 15 个工具 | **3.6 MB** | **5** |
+| PowerToys 0.103 主程序 | 92.4 MB | 49 |
+| PowerToys.AlwaysOnTop | 18.4 MB | 3 |
+| PowerToys.Awake | 14.1 MB | 14 |
+| PowerToys.ColorPickerUI | 130.2 MB | 42 |
+
+- ToysRust:日常使用中的已安装版本,空闲 60 秒,处理器时间 0 ms。其工作集(包含与其他程序共享的内存)为 28.9 MB。打开设置时,该窗口另占 56.3 MB,关闭后释放。
+- PowerToys:前一天在同一台电脑上空闲 50 秒。每个进程的处理器时间不到 20 ms。
+- 这并非精确对比:两个程序启用的工具并不相同,而且 PowerToys 主程序负责其中多个工具。
+- 磁盘:该电脑上的 PowerToys 文件夹有 2,929 个文件。
+
+</details>
+
+## ToysRust 与 PowerToys 对比
+
+|  | ToysRust | PowerToys |
+|---|---|---|
+| 空闲内存 | **3.6 MB** | 255 MB |
+| 后台进程 | **1 个** | 多个,取决于启用的工具 |
+| 磁盘占用 | **6 MB** | 1,062 MB |
+| 设置文件 | 相同 | 相同 |
+| 玻璃和亚克力窗口 | **有,可调节** | 无 |
+| 遥测 | **无** | 可选 |
+| Advanced Paste 中的 AI | 无,有意为之 | **有** |
+| PowerToys Run 第三方插件 | 不支持 | **支持** |
+| 发布者签名 | 暂无 | **有** |
+| ARM 版 Windows | 不支持 | **支持** |
+| 成熟度 | 全新项目,难免有不足 | **多年历史,数百万用户** |
+
+## 功能
+
+每个工具在[指南](../utilities.md)(英文)中都有一节:快捷键、选项以及与 PowerToys 的区别。
+
+**窗口** — 吸附到区域,置顶,裁剪,或一次打开整套工作环境。
+
+<sub><a href="../utilities.md#always-on-top">Always On Top</a> · <a href="../utilities.md#fancyzones">FancyZones</a> · <a href="../utilities.md#workspaces">Workspaces</a> · <a href="../utilities.md#window-hopper">Window Hopper</a> · <a href="../utilities.md#grab-and-move">Grab And Move</a> · <a href="../utilities.md#crop-and-lock">Crop And Lock</a></sub>
+
+**工具** — 查找并启动任何内容,取色,复制屏幕上的文字,测量,放大和录制。
+
+<sub><a href="../utilities.md#command-palette">Command Palette</a> · <a href="../utilities.md#powertoys-run">PowerToys Run</a> · <a href="../utilities.md#color-picker">Color Picker</a> · <a href="../utilities.md#text-extractor">Text Extractor</a> · <a href="../utilities.md#screen-ruler">Screen Ruler</a> · <a href="../utilities.md#zoomit">ZoomIt</a> · <a href="../utilities.md#shortcut-guide">Shortcut Guide</a> · <a href="../utilities.md#awake">Awake</a> · <a href="../utilities.md#light-switch">Light Switch</a> · <a href="../utilities.md#power-display">Power Display</a></sub>
+
+**键盘和鼠标** — 重映射按键,输入重音字符,找到指针,或用一个鼠标控制多台电脑。
+
+<sub><a href="../utilities.md#keyboard-manager">Keyboard Manager</a> · <a href="../utilities.md#quick-accent">Quick Accent</a> · <a href="../utilities.md#advanced-paste">Advanced Paste</a> · <a href="../utilities.md#mouse-without-borders">Mouse Without Borders</a> · <a href="../utilities.md#find-my-mouse">Find My Mouse</a> · <a href="../utilities.md#mouse-highlighter">Mouse Highlighter</a> · <a href="../utilities.md#mouse-pointer-crosshairs">Mouse Pointer Crosshairs</a> · <a href="../utilities.md#cursor-wrap">Cursor Wrap</a> · <a href="../utilities.md#mouse-button-lock">Mouse Button Lock</a> · <a href="../utilities.md#auto-hide-cursor">Auto Hide Cursor</a> · <a href="../utilities.md#mouse-jump">Mouse Jump</a></sub>
+
+**文件** — 一键预览,批量重命名或调整大小,查看谁正在占用文件。
+
+<sub><a href="../utilities.md#peek">Peek</a> · <a href="../utilities.md#powerrename">PowerRename</a> · <a href="../utilities.md#image-resizer">Image Resizer</a> · <a href="../utilities.md#file-locksmith">File Locksmith</a> · <a href="../utilities.md#new">New+</a> · <a href="../utilities.md#file-explorer-add-ons">File Explorer add-ons</a></sub>
+
+**系统** — 用于编辑 Windows 深处设置的编辑器。
+
+<sub><a href="../utilities.md#hosts-file-editor">Hosts File Editor</a> · <a href="../utilities.md#environment-variables">Environment Variables</a> · <a href="../utilities.md#registry-preview">Registry Preview</a> · <a href="../utilities.md#command-not-found">Command Not Found</a></sub>
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img alt="FancyZones:布局和区域编辑器" src="zones.webp" width="100%"><br><sub>FancyZones:布局和区域编辑器</sub></td>
+    <td width="50%" valign="top"><img alt="Color Picker:历史记录、调整和格式" src="colors.webp" width="100%"><br><sub>Color Picker:历史记录、调整和格式</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img alt="PowerRename 和 Peek" src="files.webp" width="100%"><br><sub>PowerRename 和 Peek</sub></td>
+    <td width="50%" valign="top"><img alt="Workspaces 和 Power Display" src="displays.webp" width="100%"><br><sub>Workspaces 和 Power Display</sub></td>
+  </tr>
+</table>
+
+## 安装
+
+1. 从[最新版本](https://github.com/iagoesteevezz/toysRust/releases/latest)下载 `toysrust-…-x64.exe`。
+2. 如果装有 PowerToys,请从通知区域图标退出它。两者不能同时运行。
+3. 打开该文件。若要安装,请在 Settings › General 中选择 **Install on this computer**(界面初始为英文)。
+
+<details>
+<summary><b>更新、静默安装和卸载</b></summary>
+
+- 只为当前用户安装,无需管理员权限,位于 `%LOCALAPPDATA%\Programs\ToysRust`,并在“开始”菜单中创建快捷方式。
+- 已安装的版本每天检查一次新版本,安装前会先询问。
+- 在终端中:`toysrust.exe --install`;不询问则用 `toysrust.exe --install --quiet`。
+- 卸载:使用 Windows 的“已安装的应用”或 `toysrust.exe --uninstall`。你的设置会保留。
+- 需要 64 位 Windows 11。未在 Windows 10 上测试。
+
+</details>
+
+## 快速上手
+
+ToysRust 位于通知区域。点击图标会打开快速访问,其中有你的工具及其开关;再点一下即可进入设置。欢迎指南会介绍每个工具。
+
+界面语言初始为英文,可在 Settings › General 中改为简体中文。窗口材质(Mica、亚克力或玻璃)、强调色和动画也在那里设置。
+
+## 现状
+
+37 个工具均已具备,并有近 400 项自动测试,其中一些与从 PowerToys 本身记录的结果进行了比对。但 ToysRust 还很年轻,许多情况尚未在日常使用中检验。各工具仍缺少的内容见[指南](../utilities.md)。
+
+发现问题或有想法?[告诉我们](https://github.com/iagoesteevezz/toysRust/issues/new)。如需自行编译,请参阅[英文 README](../../README.md#build-from-source)。
+
+## 致谢
+
+感谢 [PowerToys](https://github.com/microsoft/PowerToys) 团队和社区,本项目移植自他们的成果;也感谢 [rustyfiles](https://github.com/gelenmedya/rustyfiles),它启发了我们的设置窗口和这份 README。
+
+## 许可证
+
+[MIT](../../LICENSE)。部分内容移植自 PowerToys(© Microsoft Corporation,同为 MIT 许可):见 [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)。ToysRust 是独立项目,与 Microsoft 无关。
