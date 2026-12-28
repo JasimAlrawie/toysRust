@@ -40,3 +40,8 @@ Settings plugin, under the same license.
 The icons in `assets/icons` are those of the settings window of Microsoft PowerToys, and the ones in
 `assets/modules` are its pictures of the utilities, made smaller. Copyright (c) Microsoft
 Corporation, used under the MIT License above.
+
+## Command Palette extension SDK
+
+`assets/cmdpal/Microsoft.CommandPalette.Extensions.winmd` comes from Microsoft PowerToys, and
+`src/cmdpal/sdk.rs` is generated from it; both are under the PowerToys license above.

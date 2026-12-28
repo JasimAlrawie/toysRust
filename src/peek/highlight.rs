@@ -4,6 +4,9 @@ use super::kind::extension;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Token { Comment, Text, Number, Keyword, Name }
 
+/// All of them, for writing their colours.
+pub const TOKENS: [Token; 5] = [Token::Comment, Token::Text, Token::Number, Token::Keyword, Token::Name];
+
 impl Token {
     /// 0xRRGGBB, as Visual Studio Code paints it.
     pub fn colour(self, dark: bool) -> u32 {

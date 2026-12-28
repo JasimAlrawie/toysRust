@@ -1,7 +1,7 @@
 //! The top of `MouseWithoutBordersPage.xaml`, the security key and the device layout; the options
 //! below them are an entry of `pages.rs`.
 use super::{cards::{Art, Card, Col}, *};
-use crate::mwb::{self, engine::ENCRYPTED, machines::{MAX_MACHINE, same}, options::Options, wire};
+use crate::mwb::{self, engine::ENCRYPTED, machines::{MAX_MACHINE, same}, options::Options, service, wire};
 use crate::ui::widgets::{Kind as Button, Tone};
 use windows::Win32::UI::Input::KeyboardAndMouse::{VK_LEFT, VK_RIGHT};
 
@@ -18,6 +18,8 @@ pub struct Form {
     drag: Option<(usize, (f32, f32))>,
     status: Value,
     read_at: f64,
+    /// The lock screen service is registered.
+    service: bool,
 }
 
 /// The colors of PowerToys' borders.
@@ -69,11 +71,13 @@ impl Settings {
         let me = crate::modules::mouse_without_borders::machine_name();
         if ui.now >= self.mwb.read_at {
             self.mwb.status = Store::read(&mwb::status_path(self.data.private)).unwrap_or(Value::Null);
+            self.mwb.service = service::installed();
             self.mwb.read_at = ui.now + 1000.;
         }
         ui.wake_at(self.mwb.read_at);
         self.mwb_pairing(ui, c, top, i, &o, &me, enabled);
         self.mwb_layout(ui, c, top, i, &o, &me, enabled);
+        self.mwb_service(ui, c, enabled);
         ui.label = Default::default();
     }
 
@@ -140,6 +144,23 @@ impl Settings {
         if ui.button(ui.id("copy name"), rect(at.right() - 32., at.y, 32., at.h), "", Some('\u{E8C8}'), Button::Subtle, enabled) {
             sys::set_clipboard(me);
         }
+    }
+
+    /// The service that lets the other PCs in at the lock and login screens.
+    fn mwb_service(&mut self, ui: &mut Ui, c: &mut Col, enabled: bool) {
+        let title = tr("Control this PC from the lock and login screens", "Controlar este equipo desde las pantallas de bloqueo e inicio de sesión");
+        let desc = tr("Installs a Windows service (asks for administrator rights). It takes only mouse and keyboard. Turn it off and on again after pairing, moving devices or updating ToysRust.", "Instala un servicio de Windows (pide permisos de administrador). Solo recibe ratón y teclado. Desactívalo y vuelve a activarlo después de emparejar, mover equipos o actualizar ToysRust.");
+        // Tests and private folders never touch the machine's services.
+        let enabled = enabled && !self.data.private;
+        let control = cards::switch_width(ui);
+        let at = cards::card(ui, c, &Card { desc, enabled, control, ..Card::new(title) });
+        let on = self.mwb.service;
+        ui.label = (title.to_string(), desc.to_string());
+        if cards::switch(ui, ui.id("mwb service"), at, on, enabled) {
+            let args = if on { vec![service::REMOVE.into()] } else { vec![service::INSTALL.into(), self.data.store.root.to_string_lossy().into_owned()] };
+            sys::run_as_administrator(&args);
+        }
+        ui.label = Default::default();
     }
 
     #[allow(clippy::too_many_arguments)]

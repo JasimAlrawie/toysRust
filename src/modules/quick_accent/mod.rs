@@ -1,6 +1,7 @@
 //! Quick Accent: hold a letter and press Space or an arrow to type one of its accented forms.
-use super::{Cx, Module, color_picker::Canvas};
-use crate::{app::log_err, comp, win, settings::{Props, Store}, sys::{self, Event, HookKey, KeyRemap, WinEventHook}};
+use super::{Cx, Module};
+use crate::{app::log_err, comp, material::{self, Kind}, prefs, win, settings::{Argb, Props, Store}, sys::{self, Event, HookKey, KeyRemap, WinEventHook}};
+use crate::ui::{gfx::{BODY, Cmd, Renderer, Style, TextEngine, Wrap, rect}, glass::{self, Glass}, theme::{Mode, Theme}};
 use gesture::{Action, Gesture, LEFT, SPACE, Timing, World};
 use serde_json::{Value, json};
 use std::{cell::RefCell, rc::Rc};
@@ -9,7 +10,7 @@ use windows::{
     Win32::{
         Foundation::*,
         Globalization::{U_ZERO_ERROR, U_UNICODE_CHAR_NAME, u_charName},
-        Graphics::{Dwm::*, Gdi::*},
+        Graphics::{DirectWrite::DWRITE_TEXT_ALIGNMENT_CENTER, Dwm::*, Gdi::*},
         UI::{HiDpi::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
     },
     core::*,
@@ -93,10 +94,23 @@ struct Bar {
     shift_at_start: bool,
     foreground: HWND,
     window: Option<HWND>,
+    /// What draws it, made with the window.
+    drawing: Option<Drawing>,
+}
+
+struct Drawing {
+    renderer: Renderer,
+    text: TextEngine,
+    /// The glass it is made of; None is solid.
+    look: Option<material::Glass>,
+    /// Kept for as long as the window.
+    _glass: Option<Glass>,
 }
 
 impl Drop for Bar {
     fn drop(&mut self) {
+        // What draws in the window goes before it.
+        self.drawing = None;
         if let Some(w) = self.window {
             let _ = unsafe { DestroyWindow(w) };
         }
@@ -181,7 +195,7 @@ impl QuickAccent {
             return;
         }
         let descriptions = if self.description { characters.iter().map(|c| picker::describe(c, name_of)).collect() } else { vec![] };
-        self.bar = Some(Bar { characters, descriptions, selected: None, shift_at_start: shift, foreground: unsafe { GetForegroundWindow() }, window: None });
+        self.bar = Some(Bar { characters, descriptions, selected: None, shift_at_start: shift, foreground: unsafe { GetForegroundWindow() }, window: None, drawing: None });
         sys::set_timer(self.cx.timer(1), delay.max(1));
     }
 
@@ -227,12 +241,20 @@ impl QuickAccent {
     /// Puts the bar on the screen of the active window.
     fn show(&mut self) -> Result<()> {
         let Some(bar) = &mut self.bar else { return Ok(()) };
-        let hwnd = sys::create_overlay(WS_EX_TOPMOST, RECT::default())?;
+        let hwnd = sys::create_overlay(WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP, RECT::default())?;
         // Its name for assistive programs, as PowerToys'.
         let _ = unsafe { SetWindowTextW(hwnd, w!("Quick Accent")) };
         bar.window = Some(hwnd);
         let round = DWMWCP_ROUND;
         let _ = unsafe { DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &round as *const _ as *const _, 4) };
+        // Acrylic, as PowerToys' bar, unless another material or a solid one was chosen.
+        let theme = Theme::load(Mode::System);
+        let choice = prefs::material();
+        let kind = choice.now(true, false, theme.contrast || material::system_plain());
+        let look = material::layer(kind, true, choice.glass);
+        let mut glass = None;
+        let look = look.filter(|g| glass::dress(hwnd, Kind::Glass, g.frost, g.saturation, &mut glass));
+        bar.drawing = Some(Drawing { renderer: Renderer::for_window(hwnd, (1, 1))?, text: TextEngine::new()?, look, _glass: glass });
         self.paint();
         Ok(())
     }
@@ -249,9 +271,9 @@ impl QuickAccent {
     }
 
     /// Sizes, places and draws the window, if it is up.
-    fn paint(&self) {
-        let Some(bar) = &self.bar else { return };
-        let Some(hwnd) = bar.window else { return };
+    fn paint(&mut self) {
+        let Some(bar) = &mut self.bar else { return };
+        let (Some(hwnd), Some(d)) = (bar.window, &mut bar.drawing) else { return };
         unsafe {
             let mut info = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
             let _ = GetGUIThreadInfo(0, &mut info);
@@ -262,23 +284,17 @@ impl QuickAccent {
             let _ = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dx, &mut dy);
             let (work, dpi) = (screen.rcWork, dx as f64 / 96.);
             let s = |v: f64| (v * dpi).round() as i32;
-            let font = |size: f64| CreateFontW(-s(size), 0, 0, 0, FW_NORMAL.0 as i32, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, 0, w!("Segoe UI"));
-            let (big, small) = (font(18.), font(12.));
+            let big = Style { size: 18., wrap: Wrap::No, ..BODY };
+            let small = Style { size: 12., wrap: Wrap::No, ..BODY };
 
             // Two lines of margin, border and rounding around the items.
             let chrome = MARGIN * 2. + 3.;
             let mut widest = 0.;
             if self.description {
-                let measure = Canvas::new(1, 1);
-                let old = SelectObject(measure.dc, small.into());
-                for d in &bar.descriptions {
-                    let text: Vec<u16> = d.encode_utf16().collect();
-                    let mut extent = SIZE::default();
-                    let _ = GetTextExtentPoint32W(measure.dc, &text, &mut extent);
+                for text in &bar.descriptions {
                     // It can take two lines.
-                    widest = f64::max(widest, extent.cx as f64 / dpi / 2. + 24. + chrome);
+                    widest = f64::max(widest, d.text.layout(text, small, 1e5).w as f64 / 2. + 24. + chrome);
                 }
-                SelectObject(measure.dc, old);
             }
             let size = (
                 picker::width(bar.characters.len(), ITEM, chrome, widest, (work.right - work.left) as f64 / dpi - 150.),
@@ -286,73 +302,61 @@ impl QuickAccent {
             );
             let (x, y) = picker::place(&self.position, (work.left as f64, work.top as f64, (work.right - work.left) as f64, (work.bottom - work.top) as f64), size, dpi);
             let (w, h) = (s(size.0 - MARGIN * 2.), s(size.1 - MARGIN - 16.));
+            let (vw, vh) = ((w as f64 / dpi) as f32, (h as f64 / dpi) as f32);
 
+            let theme = Theme::load(Mode::System);
             let dark = win::light_theme(w!("AppsUseLightTheme")) == Some(false);
             let (back, fore, faint, line) = if dark { (0x2B2B2B, 0xFFFFFF, 0xC5C5C5, 0x404040) } else { (0xF9F9F9, 0x1A1A1A, 0x5F5F5F, 0xE0E0E0) };
             let thumb_color = if dark { 0x9F9F9F } else { 0x8A8A8A };
-            let accent = comp::ui_color(if dark { UIColorType::AccentLight2 } else { UIColorType::AccentDark1 })
-                .map_or(0xC06700, |c| c.r as u32 | (c.g as u32) << 8 | (c.b as u32) << 16);
-            let canvas = Canvas::new(w, h);
-            let fill = |r: RECT, c: u32| {
-                let brush = CreateSolidBrush(COLORREF(c));
-                FillRect(canvas.dc, &r, brush);
-                let _ = DeleteObject(brush.into());
+            let [mut back, mut fore, mut faint, line, thumb_color] = [back, fore, faint, line, thumb_color].map(Argb::rgb);
+            let mut accent = comp::ui_color(if dark { UIColorType::AccentLight2 } else { UIColorType::AccentDark1 }).unwrap_or(Argb::rgb(0x0067C0));
+            let mut on_accent = Argb::rgb(if dark { 0 } else { 0xFFFFFF });
+            if theme.contrast {
+                (back, fore, faint, accent, on_accent) = (theme.back, theme.ink, theme.ink, theme.accent, theme.on_accent);
+            }
+            let under = match d.look {
+                Some(g) => {
+                    faint = material::over(material::glass_inks(dark).0, back);
+                    material::glass_back(g, dark, back, Argb { a: 0, ..back }).0
+                }
+                None => back,
             };
-            fill(RECT { left: 0, top: 0, right: w, bottom: h }, back);
-            SetBkMode(canvas.dc, TRANSPARENT);
-            let old = SelectObject(canvas.dc, big.into());
 
             // Centered; if they do not fit, scrolled so the selection is in view.
-            let item = s(ITEM);
-            let all = item * bar.characters.len() as i32;
-            let start = if all <= w { (w - all) / 2 } else { -(bar.selected.map_or(0, |i| i as i32 * item + item / 2 - w / 2)).clamp(0, all - w) };
+            let item = ITEM as f32;
+            let all = item * bar.characters.len() as f32;
+            let start = if all <= vw { (vw - all) / 2. } else { -(bar.selected.map_or(0., |i| i as f32 * item + item / 2. - vw / 2.)).clamp(0., all - vw) };
+            let mut cmds = vec![];
             for (i, c) in bar.characters.iter().enumerate() {
-                let left = start + i as i32 * item;
+                let left = start + i as f32 * item;
                 let chosen = bar.selected == Some(i);
                 if chosen {
-                    let brush = CreateSolidBrush(COLORREF(accent));
-                    let (old_brush, old_pen) = (SelectObject(canvas.dc, brush.into()), SelectObject(canvas.dc, GetStockObject(NULL_PEN)));
-                    let _ = RoundRect(canvas.dc, left + s(7.), s(7.), left + item - s(7.) + 1, item - s(7.) + 1, s(8.), s(8.));
-                    SelectObject(canvas.dc, old_brush);
-                    SelectObject(canvas.dc, old_pen);
-                    let _ = DeleteObject(brush.into());
+                    cmds.push(Cmd::Fill { r: rect(left + 7., 7., item - 14., item - 14.), radius: 4., c: accent });
                 }
-                SetTextColor(canvas.dc, COLORREF(if !chosen { fore } else if dark { 0 } else { 0xFFFFFF }));
-                let mut text: Vec<u16> = c.encode_utf16().collect();
-                let mut cell = RECT { left, top: 0, right: left + item, bottom: item };
-                DrawTextW(canvas.dc, &mut text, &mut cell, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_NOCLIP);
+                let l = d.text.layout(c, big, item * 2.);
+                cmds.push(Cmd::Text { x: left + (item - l.w) / 2., y: (item - l.h) / 2., l, c: if chosen { on_accent } else { fore } });
             }
 
             // The thin scroll bar of a list that does not fit.
-            if all > w {
-                let track = w - s(16.);
-                let thumb = (track * w / all).max(s(30.));
-                let left = s(8.) + (track - thumb) * -start / (all - w);
-                fill(RECT { left, top: item + s(1.), right: left + thumb, bottom: item + s(1.) + s(2.) }, thumb_color);
+            if all > vw {
+                let track = vw - 16.;
+                let thumb = (track * vw / all).max(30.);
+                let left = 8. + (track - thumb) * -start / (all - vw);
+                cmds.push(Cmd::Fill { r: rect(left, item + 1., thumb, 2.), radius: 0., c: thumb_color });
             }
 
             if self.description {
-                let top = s(ROW - MARGIN - 16.);
-                fill(RECT { left: 0, top, right: w, bottom: top + 1 }, line);
-                if let Some(d) = bar.selected.and_then(|i| bar.descriptions.get(i)) {
-                    SelectObject(canvas.dc, small.into());
-                    SetTextColor(canvas.dc, COLORREF(faint));
-                    let mut text: Vec<u16> = d.encode_utf16().collect();
-                    let flags = DT_CENTER | DT_WORDBREAK | DT_NOPREFIX;
-                    let mut area = RECT { left: s(8.), top: 0, right: w - s(8.), bottom: 0 };
-                    DrawTextW(canvas.dc, &mut text, &mut area, flags | DT_CALCRECT);
-                    let y = top + (h - top - area.bottom).max(0) / 2;
-                    let mut area = RECT { left: s(8.), top: y, right: w - s(8.), bottom: h };
-                    DrawTextW(canvas.dc, &mut text, &mut area, flags | DT_END_ELLIPSIS);
+                let top = (ROW - MARGIN - 16.) as f32;
+                cmds.push(Cmd::Fill { r: rect(0., top, vw, 1.), radius: 0., c: line });
+                if let Some(text) = bar.selected.and_then(|i| bar.descriptions.get(i)) {
+                    let l = d.text.layout(text, small.wrap(Wrap::Words), vw - 16.);
+                    let _ = l.raw.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                    let y = top + (vh - top - l.h).max(0.) / 2.;
+                    cmds.push(Cmd::Text { x: 8., y, l, c: faint });
                 }
             }
-            SelectObject(canvas.dc, old);
             let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), x.round() as i32 + s(MARGIN), y.round() as i32 + s(MARGIN), w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOREDRAW);
-            let dc = GetDC(Some(hwnd));
-            let _ = BitBlt(dc, 0, 0, w, h, Some(canvas.dc), 0, 0, SRCCOPY);
-            ReleaseDC(Some(hwnd), dc);
-            let _ = DeleteObject(big.into());
-            let _ = DeleteObject(small.into());
+            log_err("draw the accent bar", d.renderer.resize((w as u32, h as u32)).and_then(|_| d.renderer.draw(&[cmds], under, dpi as f32)));
         }
     }
 }

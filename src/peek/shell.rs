@@ -123,6 +123,11 @@ pub fn name(item: &IShellItem, kind: SIGDN) -> Option<String> {
 }
 
 /// The path of a file or folder on disk; None for things like the Recycle Bin.
+/// How the shell names what has no path, such as `::{645FF040-…}`.
+pub fn parsing_name(item: &IShellItem) -> Option<String> {
+    name(item, windows::Win32::UI::Shell::SIGDN_DESKTOPABSOLUTEPARSING)
+}
+
 pub fn path_of(item: &IShellItem) -> Option<PathBuf> {
     name(item, SIGDN_FILESYSPATH).map(PathBuf::from)
 }

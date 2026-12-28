@@ -135,6 +135,14 @@ pub fn last_folder(last: &str) -> Option<PathBuf> {
     }
 }
 
+/// Lossless, as ZoomIt writes it.
+pub fn webp(picture: &Picture) -> Result<Vec<u8>> {
+    let rgb: Vec<u8> = picture.pixels.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();
+    let mut out = vec![];
+    image_webp::WebPEncoder::new(&mut out).encode(&rgb, picture.size.0, picture.size.1, image_webp::ColorType::Rgb8).map_err(|e| Error::new(E_FAIL, e.to_string()))?;
+    Ok(out)
+}
+
 /// Asks where to save and saves, on a thread of its own, then remembers the place in the settings.
 /// `zoomed` is the screen as shown, `actual` without the magnification.
 pub fn save(zoomed: Picture, actual: Picture, key: String, done: impl FnOnce() + Send + 'static) {
@@ -149,6 +157,8 @@ pub fn save(zoomed: Picture, actual: Picture, key: String, done: impl FnOnce() +
                     (tr("Actual size PNG", "PNG a tamaño real"), "*.png"),
                     (tr("Zoomed JPG", "JPG ampliado"), "*.jpg"),
                     (tr("Actual size JPG", "JPG a tamaño real"), "*.jpg"),
+                    (tr("Zoomed WebP", "WebP ampliado"), "*.webp"),
+                    (tr("Actual size WebP", "WebP a tamaño real"), "*.webp"),
                 ];
                 let wide: Vec<_> = types.iter().map(|(a, b)| (sys::wide(a), sys::wide(b))).collect();
                 let specs: Vec<_> = wide.iter().map(|(a, b)| COMDLG_FILTERSPEC { pszName: PCWSTR(a.as_ptr()), pszSpec: PCWSTR(b.as_ptr()) }).collect();
@@ -175,14 +185,18 @@ pub fn save(zoomed: Picture, actual: Picture, key: String, done: impl FnOnce() +
                 let chosen = dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
                 let mut path = PathBuf::from(chosen.to_string().unwrap_or_default());
                 CoTaskMemFree(Some(chosen.0 as _));
-                let filter = dialog.GetFileTypeIndex()?.clamp(1, 4) - 1;
-                let (actual_size, jpg) = (filter % 2 == 1, filter >= 2);
-                let ours = path.extension().is_none_or(|e| ["png", "jpg", "jpeg"].iter().any(|k| e.eq_ignore_ascii_case(k)));
+                let filter = dialog.GetFileTypeIndex()?.clamp(1, 6) - 1;
+                let (actual_size, kind) = (filter % 2 == 1, ["png", "jpg", "webp"][filter as usize / 2]);
+                let ours = path.extension().is_none_or(|e| ["png", "jpg", "jpeg", "webp"].iter().any(|k| e.eq_ignore_ascii_case(k)));
                 if ours {
-                    path.set_extension(if jpg { "jpg" } else { "png" });
+                    path.set_extension(kind);
                 }
                 let picture = if actual_size { actual } else { zoomed };
-                clip::encode(&(picture.pixels, picture.size), &path, jpg.then_some(95))?;
+                if kind == "webp" {
+                    std::fs::write(&path, webp(&picture)?).map_err(|e| Error::new(E_FAIL, e.to_string()))?;
+                } else {
+                    clip::encode(&(picture.pixels, picture.size), &path, (kind == "jpg").then_some(95))?;
+                }
                 // Read again: the settings may have changed while the dialog was open.
                 let mut config = Config::load(&key);
                 config.set_text("ScreenshotSaveLocation", path.to_string_lossy().into_owned());
@@ -241,6 +255,29 @@ mod tests {
                 clip::encode(&(p.pixels.clone(), p.size), &Path::new(&folder).join(format!("{name}.png")), None).unwrap();
             }
         }
+    }
+
+    /// Windows reads back what is written.
+    #[test]
+    fn writes_webp_without_loss() {
+        let p = picture(40, 30);
+        let file = std::env::temp_dir().join(format!("toysrust-zoomit-{}.webp", std::process::id()));
+        std::fs::write(&file, webp(&p).unwrap()).unwrap();
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        let wide = sys::wide(&file.to_string_lossy());
+        unsafe {
+            use windows::Win32::Graphics::Imaging::*;
+            let factory: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).unwrap();
+            // The decoder is a Windows component that some editions lack.
+            if let Ok(decoder) = factory.CreateDecoderFromFilename(PCWSTR(wide.as_ptr()), None, GENERIC_READ, WICDecodeMetadataCacheOnDemand) {
+                let converter = factory.CreateFormatConverter().unwrap();
+                converter.Initialize(&decoder.GetFrame(0).unwrap(), &GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, None, 0., WICBitmapPaletteTypeCustom).unwrap();
+                let mut bytes = vec![0u8; 40 * 30 * 4];
+                converter.CopyPixels(std::ptr::null(), 160, &mut bytes).unwrap();
+                assert_eq!(bytes.as_chunks::<4>().0.iter().map(|b| u32::from_le_bytes(*b)).collect::<Vec<_>>(), p.pixels);
+            }
+        }
+        let _ = std::fs::remove_file(file);
     }
 
     #[test]

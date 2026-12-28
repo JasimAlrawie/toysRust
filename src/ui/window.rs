@@ -1,6 +1,6 @@
 //! The real window around a `View`: messages, title bar, backdrop, painting and the message loop.
-use super::{access, gfx::Renderer, hotkey, theme::Theme, *};
-use crate::{app::log_err, sys};
+use super::{access, gfx::Renderer, glass::{self, Glass}, hotkey, theme::Theme, *};
+use crate::{app::log_err, material::{self, Kind}, prefs, sys};
 use std::{cell::RefCell, mem::size_of_val};
 use windows::{
     Win32::{
@@ -45,9 +45,12 @@ struct Window {
     renderer: Option<Renderer>,
     min: (f32, f32),
     flyout: bool,
-    /// Windows draws its backdrop behind what we leave transparent.
-    backdrop: bool,
-    themed: Option<(bool, bool)>,
+    /// What shows behind what we leave transparent; `Solid` is nothing.
+    material: Kind,
+    glass: Option<Glass>,
+    /// What the glass is made of.
+    look: material::Glass,
+    themed: Option<(bool, Kind, u8, u8)>,
     full: Option<Cover>,
     hidden: bool,
 }
@@ -88,18 +91,34 @@ fn set_attribute<T>(hwnd: HWND, which: DWMWINDOWATTRIBUTE, v: T) -> bool {
 impl Window {
     /// Matches the frame and the backdrop to the theme the view chose.
     fn dress(&mut self, hwnd: HWND) {
-        let look = (self.ui.th.dark, self.ui.th.contrast);
+        let choice = prefs::material();
+        let plain = self.ui.th.contrast || self.full.is_some() || material::system_plain();
+        let kind = choice.now(self.flyout, self.ui.maximized, plain);
+        let layer = material::layer(kind, self.flyout, choice.glass);
+        self.look = layer.unwrap_or(choice.glass);
+        let kind = if layer.is_some() { Kind::Glass } else { kind };
+        let (frost, saturation) = layer.map_or((0, 0), |g| (g.frost, g.saturation));
+        let look = (self.ui.th.dark, kind, frost, saturation);
         if self.themed.replace(look) == Some(look) {
             return;
         }
         set_attribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, BOOL::from(look.0));
-        let kind = match (look.1, self.flyout) {
-            (true, _) => DWMSBT_NONE,
-            (_, true) => DWMSBT_TRANSIENTWINDOW,
-            _ => DWMSBT_MAINWINDOW,
-        };
         // Fails before Windows 11 22H2: then the background is solid.
-        self.backdrop = set_attribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, kind) && !look.1;
+        self.material = if glass::dress(hwnd, kind, frost, saturation, &mut self.glass) { kind } else { Kind::Solid };
+    }
+
+    /// The color under everything that is drawn.
+    fn background(&self) -> Argb {
+        let th = &self.ui.th;
+        match self.material {
+            // Dimmed, with the screen still visible behind.
+            _ if self.full.is_some() => Argb { a: 120, r: 0, g: 0, b: 0 },
+            Kind::Mica | Kind::MicaAlt => th.back.alpha(0.),
+            // Acrylic is lighter than a window, so it is toned down.
+            Kind::Acrylic => th.back.alpha(0.6),
+            Kind::Glass => material::glass_back(self.look, th.dark, th.back, th.card).0,
+            Kind::Solid | Kind::Default => th.back,
+        }
     }
 
     fn paint(&mut self, hwnd: HWND) {
@@ -107,19 +126,25 @@ impl Window {
         if unsafe { IsIconic(hwnd) }.as_bool() {
             return;
         }
+        // Over glass the faint texts are stronger.
+        let had = self.material;
+        let inks = (had == Kind::Glass).then(|| {
+            let th = &mut self.ui.th;
+            let (ink2, ink3) = material::glass_inks(th.dark);
+            (std::mem::replace(&mut th.ink2, ink2), std::mem::replace(&mut th.ink3, ink3))
+        });
         self.ui.pass(&mut *self.view);
         self.ui.drop_recorder();
+        if let Some((ink2, ink3)) = inks {
+            (self.ui.th.ink2, self.ui.th.ink3) = (ink2, ink3);
+        }
         self.dress(hwnd);
+        // The pass used the inks of the material that was there.
+        if (had == Kind::Glass) != (self.material == Kind::Glass) {
+            repaint(hwnd);
+        }
         let size = ((self.ui.size.0 * self.ui.scale).round() as u32, (self.ui.size.1 * self.ui.scale).round() as u32);
-        let mut back = self.ui.th.back;
-        if self.backdrop {
-            // The acrylic behind a panel is lighter than a window, so it is toned down.
-            back = back.alpha(if self.flyout { 0.6 } else { 0. });
-        }
-        if self.full.is_some() {
-            // Dimmed, with the screen still visible behind.
-            back = Argb { a: 120, r: 0, g: 0, b: 0 };
-        }
+        let back = self.background();
         // A lost graphics device is replaced once; if that fails too, the next paint tries again.
         for _ in 0..2 {
             if self.renderer.is_none() {
@@ -165,7 +190,7 @@ impl Window {
         // Painting it again restores the backdrop.
         self.themed = None;
         if want.is_some() {
-            self.backdrop = false;
+            self.material = Kind::Solid;
         }
         let hidden = self.hidden;
         // Outside the borrow, because these send messages.
@@ -253,7 +278,8 @@ fn hit_test(hwnd: HWND, screen: POINT, normal: LRESULT) -> LRESULT {
     let mut p = screen;
     let _ = unsafe { ScreenToClient(hwnd, &mut p) };
     let hit = with(|w| {
-        if w.flyout || w.full.is_some() {
+        // Hidden ones are never dragged; Command Palette's dock is one of them until it places itself.
+        if w.flyout || w.hidden || w.full.is_some() {
             return HTCLIENT;
         }
         let at = (p.x as f32 / w.ui.scale, p.y as f32 / w.ui.scale);
@@ -438,6 +464,10 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         }
         WM_ACTIVATE => {
             let on = wp.0 & 0xFFFF != 0;
+            // A window kept alive between uses takes what was changed meanwhile.
+            if on {
+                prefs::refresh();
+            }
             let flyout = with(|w| w.flyout) == Some(true);
             input(hwnd, |ui, v| {
                 ui.active_window = on;
@@ -542,7 +572,7 @@ pub fn run(o: Options, th: Theme, view: Box<dyn View>) -> Result<()> {
         if RegisterClassW(&wc) == 0 {
             return Err(Error::from_thread());
         }
-        WINDOW.set(Some(Window { ui, view, renderer: None, min: o.min, flyout: o.flyout.is_some(), backdrop: false, themed: None, full: None, hidden: o.hidden }));
+        WINDOW.set(Some(Window { ui, view, renderer: None, min: o.min, flyout: o.flyout.is_some(), material: Kind::Solid, glass: None, look: Default::default(), themed: None, full: None, hidden: o.hidden }));
         let style = if o.flyout.is_some() { WS_POPUP } else { WS_OVERLAPPEDWINDOW };
         let mut ex = WS_EX_NOREDIRECTIONBITMAP;
         if o.flyout.is_some() {
