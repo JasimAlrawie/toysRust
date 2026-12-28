@@ -1214,5 +1214,19 @@
   "Task View" : "任务视图",
   "Top left" : "左上",
   "Top right" : "右上",
-  "Turn off the screen" : "关闭屏幕"
+  "Turn off the screen" : "关闭屏幕",
+  "A small icon says that the microphone is off" : "小图标表示麦克风已关闭",
+  "Bottom center" : "底部居中",
+  "Microphone off" : "麦克风已关闭",
+  "Microphone on" : "麦克风已打开",
+  "Mute Microphone" : "麦克风静音",
+  "Mute or unmute" : "静音或取消静音",
+  "Never" : "从不",
+  "Only for a moment" : "仅短暂显示",
+  "Sign on the screen" : "屏幕提示",
+  "There is no microphone" : "没有麦克风",
+  "Top center" : "顶部居中",
+  "Turn off every microphone of the computer with a shortcut, in any call, and see that it is off." : "在任何通话中使用快捷键关闭电脑的所有麦克风，并可看到已关闭的提示。",
+  "While it is muted" : "静音期间",
+  "Works in every app, without opening it" : "适用于所有应用，无需打开应用"
 }

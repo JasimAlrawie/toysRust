@@ -446,6 +446,17 @@ const SCENES: &[(&str, Scene)] = &[
         p.text(76., 48., &[40., 30.], p.ink.alpha(0.4));
         p.cursor(25., 15., 20.);
     }),
+    ("MicMute", |p| {
+        p.window(14., 16., 92., 66.);
+        for (i, c) in [BLUE, GREEN, VIOLET, AMBER].into_iter().enumerate() {
+            let (x, y) = (22. + 40. * (i % 2) as f32, 32. + 23. * (i / 2) as f32);
+            p.fill(x, y, 36., 19., 3., c.alpha(0.35));
+            p.dot(x + 18., y + 9.5, 5., c);
+        }
+        p.dot(118., 56., 26., BLACK.alpha(0.85));
+        p.glyph('\u{E720}', 26., 118., 56., WHITE);
+        p.line((102., 72.), (134., 40.), RED, 4.);
+    }),
     ("ZoomIt", |p| {
         p.window(16., 14., 112., 72.);
         p.text(26., 36., &[86., 66., 90., 52., 74., 40.], p.ink.alpha(0.25));

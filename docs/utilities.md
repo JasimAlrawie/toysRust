@@ -99,6 +99,14 @@ Rest the pointer in a corner of the screen and something happens: Task View, the
 - Options: what each corner does (nothing, until you choose), the delay, and whether it also works while an app fills the screen.
 - With several screens, only the corners where the desktop ends count, so moving from one screen to another triggers nothing. Nothing happens either while a button of the mouse is held.
 
+## Mute Microphone
+
+Turns off every microphone of the computer with one shortcut, whatever app is using it, and turns them on again the same way.
+
+- Shortcut: `Win+Shift+A`.
+- Options: the sign on the screen (while it is muted, only for a moment, or never) and its position.
+- A microphone connected while they are off is muted too. If you turn one on somewhere else, the sign goes away. Closing ToysRust turns them on again.
+
 ## Mouse Without Borders
 
 Uses one mouse and keyboard on several of your computers, and shares clipboard and files.

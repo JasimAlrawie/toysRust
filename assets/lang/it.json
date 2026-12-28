@@ -1214,5 +1214,19 @@
   "Task View" : "Visualizzazione attività",
   "Top left" : "In alto a sinistra",
   "Top right" : "In alto a destra",
-  "Turn off the screen" : "Spegni lo schermo"
+  "Turn off the screen" : "Spegni lo schermo",
+  "A small icon says that the microphone is off" : "Una piccola icona indica che il microfono è spento",
+  "Bottom center" : "In basso al centro",
+  "Microphone off" : "Microfono spento",
+  "Microphone on" : "Microfono attivo",
+  "Mute Microphone" : "Disattiva microfono",
+  "Mute or unmute" : "Disattiva o riattiva",
+  "Never" : "Mai",
+  "Only for a moment" : "Solo per un momento",
+  "Sign on the screen" : "Avviso sullo schermo",
+  "There is no microphone" : "Nessun microfono",
+  "Top center" : "In alto al centro",
+  "Turn off every microphone of the computer with a shortcut, in any call, and see that it is off." : "Spegni tutti i microfoni del computer con una scorciatoia, in qualsiasi chiamata, e vedi che sono spenti.",
+  "While it is muted" : "Finché è disattivato",
+  "Works in every app, without opening it" : "Funziona in tutte le app, senza aprirle"
 }

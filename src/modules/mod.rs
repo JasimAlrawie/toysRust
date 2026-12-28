@@ -20,6 +20,8 @@ mod find_my_mouse;
 mod grab_and_move;
 mod hide_cursor;
 mod highlighter;
+mod mic_mute;
+mod plate;
 mod hot_corners;
 pub mod mouse_jump;
 pub mod mouse_without_borders;
@@ -270,6 +272,7 @@ pub const ALL: &[Info] = &[
         signals: &[crate::cmdpal::SHOW_EVENT, crate::cmdpal::EXIT_EVENT],
     },
     Info { key: "HotCorners", title: "Hot Corners", default_on: false, create: |cx| Box::new(hot_corners::HotCorners::new(cx)), signals: &[] },
+    Info { key: "MicMute", title: "Mute Microphone", default_on: false, create: |cx| Box::new(mic_mute::MicMute::new(cx)), signals: &["ToysRust-MicMuteEvent-3f0b8c55-2c0e-4a53-9d0c-7a1f5e6b2d48"] },
     Info { key: zoomit::KEY, title: "ZoomIt", default_on: false, create: |cx| Box::new(zoomit::ZoomIt::new(cx)), signals: zoomit::SIGNALS },
 ];
 

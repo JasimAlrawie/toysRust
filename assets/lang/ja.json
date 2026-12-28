@@ -1214,5 +1214,19 @@
   "Task View" : "タスク ビュー",
   "Top left" : "左上",
   "Top right" : "右上",
-  "Turn off the screen" : "画面をオフにする"
+  "Turn off the screen" : "画面をオフにする",
+  "A small icon says that the microphone is off" : "マイクがオフであることを小さなアイコンで示します",
+  "Bottom center" : "下中央",
+  "Microphone off" : "マイク オフ",
+  "Microphone on" : "マイク オン",
+  "Mute Microphone" : "マイクのミュート",
+  "Mute or unmute" : "ミュートの切り替え",
+  "Never" : "表示しない",
+  "Only for a moment" : "少しの間だけ",
+  "Sign on the screen" : "画面の表示",
+  "There is no microphone" : "マイクがありません",
+  "Top center" : "上中央",
+  "Turn off every microphone of the computer with a shortcut, in any call, and see that it is off." : "どの通話中でも、ショートカットでコンピューターのすべてのマイクをオフにし、オフであることを確認できます。",
+  "While it is muted" : "ミュート中",
+  "Works in every app, without opening it" : "アプリを開かなくても、すべてのアプリで使えます"
 }
