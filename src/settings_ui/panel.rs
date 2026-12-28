@@ -48,7 +48,7 @@ fn grow(height: f32) {
 }
 
 /// What a utility is for in one line, with its shortcut under it: shown when the pointer rests on it.
-fn reminder(module: usize, keys: &str) -> String {
+pub fn reminder(module: usize, keys: &str) -> String {
     let about = catalog::own(catalog::about(module).lines().next().unwrap_or_default());
     [about, keys].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n")
 }
@@ -89,10 +89,22 @@ pub struct Quick {
     keys: String,
 }
 
-/// The utilities of "Quick access" that are on.
+/// The keys of `QUICK` in the order the user chose, each with whether it is shown. One the user never
+/// touched goes after the others.
+pub fn arranged(own: &Value) -> Vec<(&'static str, bool)> {
+    let list = |what: &str| own["quick_access"][what].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>();
+    let (order, hidden) = (list("order"), list("hidden"));
+    let mut all: Vec<_> = QUICK.iter().map(|q| (q.0, !hidden.contains(&q.0))).collect();
+    all.sort_by_key(|q| order.iter().position(|o| *o == q.0).unwrap_or(usize::MAX));
+    all
+}
+
+/// The utilities of "Quick access" that are on and not hidden.
 pub fn quick(data: &Data) -> Vec<Quick> {
-    QUICK
-        .iter()
+    arranged(&data.own)
+        .into_iter()
+        .filter(|q| q.1)
+        .filter_map(|q| QUICK.iter().find(|w| w.0 == q.0))
         .filter_map(|(key, how, field)| {
             let module = ALL.iter().position(|m| m.key == *key).filter(|i| data.enabled(*i))?;
             let name = if *key == "MouseWithoutBorders" { res("MouseWithoutBorders_ReconnectButton.Text") } else { catalog::name(module) };

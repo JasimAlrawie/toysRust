@@ -1080,5 +1080,7 @@
   "Show again" : "重新显示",
   "Redo" : "重做",
   "All the monitors are hidden. The eye below brings them back." : "所有显示器都已隐藏。点击下方的眼睛图标即可恢复。",
-  "shortcuts" : "个快捷键"
+  "shortcuts" : "个快捷键",
+  "Choose which ones appear, and in what order." : "选择显示哪些图标以及它们的顺序。",
+  "Quick access icons" : "快速访问图标"
 }

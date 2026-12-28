@@ -1080,5 +1080,7 @@
   "Show again" : "再表示",
   "Redo" : "やり直し",
   "All the monitors are hidden. The eye below brings them back." : "すべてのモニターが非表示です。下の目のアイコンで元に戻せます。",
-  "shortcuts" : "個のショートカット"
+  "shortcuts" : "個のショートカット",
+  "Choose which ones appear, and in what order." : "表示するものと順番を選びます。",
+  "Quick access icons" : "クイック アクセスのアイコン"
 }
