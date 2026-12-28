@@ -28,16 +28,19 @@
     <a class="wide" href="#tools" data-t="nav_tools">Utilities</a>
     <a class="wide" href="#install" data-t="nav_install">Install</a>
     <a href="https://github.com/iagoesteevezz/toysRust">GitHub</a>
-    <select id="lang" aria-label="Language">
-      <option value="en">English</option>
-      <option value="es" lang="es">Español</option>
-      <option value="fr" lang="fr">Français</option>
-      <option value="de" lang="de">Deutsch</option>
-      <option value="it" lang="it">Italiano</option>
-      <option value="pt-BR" lang="pt-BR">Português</option>
-      <option value="ja" lang="ja">日本語</option>
-      <option value="zh-CN" lang="zh-CN">简体中文</option>
-    </select>
+    <div id="lang">
+      <button type="button" aria-expanded="false" aria-controls="langs"><span>English</span><svg width="12" height="8" viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.5 1.5 4.5 4.5 4.5-4.5"/></svg></button>
+      <div id="langs">
+        <button type="button" lang="en">English</button>
+        <button type="button" lang="es">Español</button>
+        <button type="button" lang="fr">Français</button>
+        <button type="button" lang="de">Deutsch</button>
+        <button type="button" lang="it">Italiano</button>
+        <button type="button" lang="pt-BR">Português</button>
+        <button type="button" lang="ja">日本語</button>
+        <button type="button" lang="zh-CN">简体中文</button>
+      </div>
+    </div>
   </nav>
   <div class="pitch">
     <h1 data-t="h1">37 Windows tools. One&nbsp;tiny process.</h1>
