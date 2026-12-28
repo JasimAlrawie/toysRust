@@ -1214,5 +1214,19 @@
   "Task View" : "Taskansicht",
   "Top left" : "Oben links",
   "Top right" : "Oben rechts",
-  "Turn off the screen" : "Bildschirm ausschalten"
+  "Turn off the screen" : "Bildschirm ausschalten",
+  "A small icon says that the microphone is off" : "Ein kleines Symbol zeigt, dass das Mikrofon aus ist",
+  "Bottom center" : "Unten in der Mitte",
+  "Microphone off" : "Mikrofon aus",
+  "Microphone on" : "Mikrofon an",
+  "Mute Microphone" : "Mikrofon stummschalten",
+  "Mute or unmute" : "Stummschalten oder einschalten",
+  "Never" : "Nie",
+  "Only for a moment" : "Nur kurz",
+  "Sign on the screen" : "Hinweis auf dem Bildschirm",
+  "There is no microphone" : "Kein Mikrofon vorhanden",
+  "Top center" : "Oben in der Mitte",
+  "Turn off every microphone of the computer with a shortcut, in any call, and see that it is off." : "Alle Mikrofone des Computers mit einem Tastenkürzel ausschalten, in jedem Anruf, und sehen, dass sie aus sind.",
+  "While it is muted" : "Solange es stumm ist",
+  "Works in every app, without opening it" : "Funktioniert in jeder App, ohne sie zu öffnen"
 }

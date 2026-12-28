@@ -242,6 +242,12 @@ const CORNER_ACTIONS: &[Text] = &[
     ("Quick settings", "Configuración rápida"), ("Lock the computer", "Bloquear el equipo"), ("Turn off the screen", "Apagar la pantalla"), ("Command Palette", "Command Palette"),
 ];
 
+/// Where `modules::plate` can be, in its order.
+const PLACES: &[Text] = &[
+    ("Top left", "Arriba a la izquierda"), ("Top center", "Arriba en el centro"), ("Top right", "Arriba a la derecha"),
+    ("Bottom left", "Abajo a la izquierda"), ("Bottom center", "Abajo en el centro"), ("Bottom right", "Abajo a la derecha"),
+];
+
 pub const PAGES: &[Page] = &[
     // The key and the layout, above these, are drawn by `mwb.rs`.
     Page {
@@ -1042,6 +1048,18 @@ pub const PAGES: &[Page] = &[
             group(("Behavior", "Comportamiento")),
             card("delay_ms", ("Delay (ms)", "Espera (ms)"), ("How long the pointer rests in the corner before anything happens", "Cuánto tiempo está el puntero en la esquina antes de que ocurra algo"), Kind::Number { default: 300, min: 0, max: 5000 }),
             card("skip_full_screen", ("Do nothing while an app fills the screen", "No hacer nada mientras una aplicación ocupa toda la pantalla"), ("Games, films and presentations", "Juegos, películas y presentaciones"), Kind::Switch(true)),
+        ],
+    },
+    Page {
+        key: "MicMute",
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[
+            group(res("Shortcut.Header")),
+            card("activation_shortcut", ("Mute or unmute", "Silenciar o activar"), ("Works in every app, without opening it", "Funciona en todas las aplicaciones, sin abrirlas"), Kind::Keys(win(false, true, false, b'A'))),
+            group(("Sign on the screen", "Aviso en pantalla")),
+            card("sign", ("Show it", "Mostrarlo"), ("A small icon says that the microphone is off", "Un icono pequeño dice que el micrófono está apagado"), Kind::Choice { default: 0, options: &[("While it is muted", "Mientras está silenciado"), ("Only for a moment", "Solo un momento"), ("Never", "Nunca")] }),
+            any(field("position", ("Position", "Posición"), Kind::Choice { default: 1, options: PLACES }), "sign", 0, 0b11),
         ],
     },
     // Its plugins are listed below by `run_plugins.rs`. PowerToys' options that would do nothing
