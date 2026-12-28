@@ -1,5 +1,5 @@
 //! "Check for updates" of PowerToys' General page, against the releases of ToysRust on GitHub. A
-//! release carries `toysrust-<version>-<x64|arm64>.zip` with the program and its DLL. The answer is
+//! release carries `toysrust-<version>-<x64|arm64>.exe` (the program with its DLL inside) and, for older copies, a zip of both. The answer is
 //! kept in `UpdateState.json` beside the log, not in PowerToys' file of that name.
 use serde_json::{Value, json};
 use std::{fs, path::{Path, PathBuf}};
@@ -88,14 +88,16 @@ pub fn release(text: &str) -> Option<Release> {
     let v: Value = serde_json::from_str(text).ok()?;
     let tag = v["tag_name"].as_str()?;
     version(tag)?;
-    let asset = v["assets"].as_array().into_iter().flatten().find_map(|a| {
+    let assets: Vec<Asset> = v["assets"].as_array().into_iter().flatten().filter_map(|a| {
         let name = a["name"].as_str()?;
         let lower = name.to_ascii_lowercase();
         let url = a["browser_download_url"].as_str()?;
         let sha256 = a["digest"].as_str()?.strip_prefix("sha256:")?.to_ascii_lowercase();
-        let plain = !name.contains(['\\', '/', ':']) && lower.ends_with(".zip") && lower.contains(ARCH);
+        let plain = !name.contains(['\\', '/', ':']) && (lower.ends_with(".zip") || lower.ends_with(".exe")) && lower.contains(ARCH);
         (plain && url.starts_with(DOWNLOADS) && sha256.len() == 64).then(|| Asset { name: name.into(), url: url.into(), sha256 })
-    });
+    }).collect();
+    // The program alone (it carries its DLL) before a zip of both.
+    let asset = assets.iter().find(|a| a.name.to_ascii_lowercase().ends_with(".exe")).or(assets.first()).cloned();
     let page = v["html_url"].as_str().filter(|u| u.starts_with(PAGE)).unwrap_or(PAGE);
     Some(Release { version: tag.trim_start_matches(['v', 'V']).into(), page: page.into(), asset })
 }
@@ -193,17 +195,22 @@ pub fn check(dir: &Path, fetch: bool, automatic: bool) -> State {
     state
 }
 
-/// Takes the program and its DLL, and nothing else, out of the downloaded zip.
+/// Puts the downloaded program (from a zip, with its DLL), and nothing else, in a folder of its own.
 pub fn unpack(dir: &Path, state: &State) -> Result<PathBuf, String> {
     if state.file.contains(['\\', '/', ':']) {
         return Err("bad file name".into());
     }
     let folder = dir.join(FOLDER);
-    let zip = fs::read(folder.join(&state.file)).map_err(|e| e.to_string())?;
-    let entries = crate::backup::unzip(&zip).ok_or("damaged download")?;
+    let data = fs::read(folder.join(&state.file)).map_err(|e| e.to_string())?;
     let out = folder.join("new");
     let _ = fs::remove_dir_all(&out);
     fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    if state.file.to_ascii_lowercase().ends_with(".exe") {
+        // It carries its DLL and writes it when it installs itself.
+        fs::write(out.join(crate::install::EXE), data).map_err(|e| e.to_string())?;
+        return Ok(out.join(crate::install::EXE));
+    }
+    let entries = crate::backup::unzip(&data).ok_or("damaged download")?;
     for name in [crate::install::EXE, crate::file_explorer::DLL] {
         let (_, data) = entries.iter().find(|e| e.0.eq_ignore_ascii_case(name)).ok_or_else(|| format!("{name} is not in the download"))?;
         fs::write(out.join(name), data).map_err(|e| e.to_string())?;
@@ -244,6 +251,11 @@ mod tests {
         // From elsewhere, or with a name that leaves the folder: never downloaded.
         assert_eq!(release(&answer("v0.2.0", &name, "https://example.com/x.zip")).unwrap().asset, None);
         assert_eq!(release(&answer("v0.2.0", &format!("..\\{name}"), &url)).unwrap().asset, None);
+        // The lone program goes before the zip.
+        let mut both: Value = serde_json::from_str(&answer("v0.2.0", &name, &url)).unwrap();
+        let exe = format!("toysrust-0.2.0-{ARCH}.exe");
+        both["assets"].as_array_mut().unwrap().push(json!({ "name": exe, "browser_download_url": format!("{DOWNLOADS}v0.2.0/{exe}"), "digest": format!("sha256:{}", "cd".repeat(32)) }));
+        assert_eq!(release(&both.to_string()).unwrap().asset.unwrap().name, exe);
     }
 
     #[test]
@@ -260,6 +272,9 @@ mod tests {
         let exe = unpack(&dir, &state).unwrap();
         assert_eq!(fs::read(&exe).unwrap(), b"exe");
         assert_eq!(fs::read_dir(exe.parent().unwrap()).unwrap().count(), 2);
+        fs::write(dir.join(FOLDER).join("b.exe"), b"one").unwrap();
+        let exe = unpack(&dir, &State { file: "b.exe".into(), ..state.clone() }).unwrap();
+        assert_eq!((fs::read(&exe).unwrap(), fs::read_dir(exe.parent().unwrap()).unwrap().count()), (b"one".to_vec(), 1));
         assert!(unpack(&dir, &State { file: "..\\a.zip".into(), ..state }).is_err());
         fs::remove_dir_all(dir).unwrap();
     }
