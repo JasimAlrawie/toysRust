@@ -424,7 +424,7 @@ impl Launcher {
             let buttons = if i == self.selected || over { item.menu.len() } else { 0 };
             let text_w = r.w - 62. - buttons as f32 * 44.;
             let up = if item.sub.is_empty() { 0. } else { 9. };
-            ui.say(&item.title, title, r.x + 52., r.cy() - up, text_w, ui.th.ink);
+            ui.say_bold(&item.title, &item.marks, title, r.x + 52., r.cy() - up, text_w, ui.th.ink);
             ui.say(&item.sub, CAPTION, r.x + 52., r.cy() + 11., text_w, ui.th.ink2);
             for (k, extra) in item.menu.iter().take(buttons).enumerate() {
                 let b = rect(r.right() - 4. - (buttons - k) as f32 * 44., r.cy() - 21., 42., 42.);

@@ -666,11 +666,17 @@ impl Ui {
     }
     /// One line, centered vertically at `cy` and cut if longer than `max_w`. Returns its width.
     pub fn say(&mut self, s: &str, st: Style, x: f32, cy: f32, max_w: f32, c: Argb) -> f32 {
-        let mut l = self.text.layout(s, st, max_w);
+        self.say_bold(s, &[], st, x, cy, max_w, c)
+    }
+    /// The same with semibold runs, each a (start, length) in UTF-16.
+    #[allow(clippy::too_many_arguments)]
+    pub fn say_bold(&mut self, s: &str, bold: &[(u32, u32)], st: Style, x: f32, cy: f32, max_w: f32, c: Argb) -> f32 {
+        let text: Vec<u16> = s.encode_utf16().collect();
+        let mut l = self.text.rich(&text, bold, st, max_w);
         // Larger text than the place was made for gives way, down to its usual size, before it is cut.
         if l.cut && text_scale() > 1. {
-            let fits = (max_w / self.text.layout(s, st, f32::MAX).w * 0.98).max(0.94 / text_scale());
-            l = self.text.layout(s, Style { size: st.size * fits, ..st }, max_w);
+            let fits = (max_w / self.text.rich(&text, bold, st, f32::MAX).w * 0.98).max(0.94 / text_scale());
+            l = self.text.rich(&text, bold, Style { size: st.size * fits, ..st }, max_w);
         }
         if l.cut {
             self.cut.push(s.to_string());
