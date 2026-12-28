@@ -110,7 +110,8 @@ impl Pen<'_> {
         let width = self.s;
         let bounds = rect(self.x, self.y, 160. * self.s, 100. * self.s);
         let color = |c: Argb| D2D1_COLOR_F { r: c.r as f32 / 255., g: c.g as f32 / 255., b: c.b as f32 / 255., a: c.a as f32 / 255. };
-        self.ui.custom(bounds, move |ctx| unsafe {
+        let look: Vec<u32> = points.iter().flat_map(|p| [p.x.to_bits(), p.y.to_bits()]).chain([fill, line].map(|c| u32::from_be_bytes([c.a, c.r, c.g, c.b]))).collect();
+        self.ui.custom_as(bounds, look, move |ctx| unsafe {
             let shape = ctx.GetFactory()?.CreatePathGeometry()?;
             let sink = shape.Open()?;
             sink.BeginFigure(points[0], D2D1_FIGURE_BEGIN_FILLED);

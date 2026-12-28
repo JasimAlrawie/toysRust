@@ -426,7 +426,8 @@ impl Mascot {
         let to = move |p: P| Vector2 { x: cx + (p.0 - 128.) * s, y: floor + (p.1 - FLOOR) * s };
         // With the arms up it is larger than the logo.
         let bounds = rect(cx - size, floor - size * 1.7, size * 2., size * 1.8);
-        ui.custom(bounds, move |ctx| unsafe {
+        let look = (self.q.map(f32::to_bits), [size, cx, floor].map(f32::to_bits));
+        ui.custom_as(bounds, look, move |ctx| unsafe {
             let factory = ctx.GetFactory()?;
             let round = D2D1_STROKE_STYLE_PROPERTIES { startCap: D2D1_CAP_STYLE_ROUND, endCap: D2D1_CAP_STYLE_ROUND, lineJoin: D2D1_LINE_JOIN_ROUND, miterLimit: 10., ..Default::default() };
             let style = factory.CreateStrokeStyle(&round, None)?;
