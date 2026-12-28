@@ -1,0 +1,77 @@
+{
+ "skip": "Vai al contenuto",
+ "nav_memory": "Memoria",
+ "nav_tools": "Utilità",
+ "nav_install": "Installa",
+ "h1": "37 utilità. Un&nbsp;solo minuscolo processo.",
+ "pitch": "ToysRust è PowerToys riscritto in Rust. Conserva impostazioni e scorciatoie, e usa 3,6&nbsp;MB di memoria.",
+ "download": "Scarica per Windows",
+ "free": "Gratuito e open source. Windows&nbsp;11 a 64&nbsp;bit.",
+ "tour_h": "<span>Chiudi PowerToys.</span> <span>Apri ToysRust.</span> <span>Fatto.</span>",
+ "tour_p": "Legge e scrive gli stessi file di impostazioni. Zone, scorciatoie e tasti rimappati ci sono dal primo minuto, e restano se decidi di tornare indietro.",
+ "mem_h": "Questo mattoncino è 3,6&nbsp;MB.",
+ "mem_1": "È tutta la memoria privata che usa ToysRust con 15 utilità attive. Il muro è PowerToys: 255&nbsp;MB, 71 mattoncini uguali.",
+ "mem_2": "Su disco, 6&nbsp;MB contro 1.062. Sul processore non c’è una vera differenza: a riposo sono entrambi quasi a zero.",
+ "mem_note": "Misurato su uno stesso PC, in giorni diversi e senza le stesse utilità attive. <a href='https://github.com/iagoesteevezz/toysRust/blob/main/docs/readme/README.it.md#quanto-è-leggero'>Tutte le misure</a>.",
+ "tools_h": "Tutte le 37 utilità",
+ "honest_h": "Quando conviene PowerToys",
+ "lead": "ToysRust è giovane e ha qualche difetto. Resta con l’originale se ti serve una di queste cose:",
+ "no_ai": "L’IA in Advanced Paste",
+ "no_plugins": "Plugin di terzi per PowerToys Run",
+ "no_arm": "Windows su ARM",
+ "no_sign": "Un programma firmato dal suo autore",
+ "guide": "Cosa cambia in ogni utilità è nella <a href='https://github.com/iagoesteevezz/toysRust/blob/main/docs/utilities.md'>guida</a> (in inglese).",
+ "install_h": "Un file, tre passi",
+ "step_1": "Scarica <code>toysrust-…-x64.exe</code> dall’ultima versione.",
+ "step_2": "Chiudi PowerToys dalla sua icona nell’area di notifica, se lo hai.",
+ "step_3": "Aprilo. Per tenerlo, scegli <b>Install on this computer</b> in Settings › General.",
+ "warn": "Non è ancora firmato, quindi Windows potrebbe avvisarti: <b>Ulteriori informazioni › Esegui comunque</b>. Nessun account, pubblicità o telemetria; la copia installata cerca aggiornamenti su GitHub una volta al giorno.",
+ "source": "Codice sorgente",
+ "bug": "Segnala un problema",
+ "sponsor": "Sostieni",
+ "coffee": "Offrimi un caffè",
+ "legal": "Licenza MIT. ToysRust è un progetto indipendente, non affiliato a Microsoft. Le icone delle utilità e parti del codice provengono da PowerToys, © Microsoft Corporation, licenza MIT.",
+ "tour_alt": "La finestra delle impostazioni di ToysRust: si attiva un’utilità, si apre FancyZones e si cerca mouse",
+ "welcome_alt": "La finestra di benvenuto di ToysRust, con una pila di mattoncini",
+ "piles": "ToysRust: 1 mattoncino. PowerToys: 71 mattoncini.",
+ "groups": [
+  [
+   "Finestre",
+   "Agganciale a zone, tienine una in primo piano o apri un’intera scrivania in un colpo."
+  ],
+  [
+   "Strumenti",
+   "Avvia qualsiasi cosa, preleva un colore, copia il testo dallo schermo, misura, ingrandisci e registra."
+  ],
+  [
+   "Tastiera e mouse",
+   "Rimappa i tasti, scrivi gli accenti, trova il puntatore o controlla più PC con un solo mouse."
+  ],
+  [
+   "File",
+   "Anteprima con un tasto, nomi e dimensioni in blocco, e chi tiene aperto un file."
+  ],
+  [
+   "Sistema",
+   "Editor per ciò che Windows nasconde."
+  ]
+ ],
+ "hints": {
+  "Hold Shift while dragging": "Maiusc mentre trascini",
+  "Hold Alt and drag": "Alt e trascina",
+  "From the tray icon": "Dall’icona nell’area di notifica",
+  "Hold a letter, press Space": "Tieni una lettera e premi Spazio",
+  "One mouse, several PCs": "Un mouse, più PC",
+  "Press Ctrl twice": "Premi Ctrl due volte",
+  "Drag without holding": "Trascina senza tenere premuto",
+  "Hides while you type": "Si nasconde mentre scrivi",
+  "Space, in Explorer": "Spazio, in Esplora file",
+  "Right-click your files": "Clic destro sui tuoi file",
+  "Right-click your pictures": "Clic destro sulle tue immagini",
+  "Right-click a file": "Clic destro su un file",
+  "Right-click a folder": "Clic destro in una cartella",
+  "Previews and thumbnails": "Anteprime e miniature",
+  "Open it from Settings": "Aprilo dalle impostazioni",
+  "In PowerShell": "In PowerShell"
+ }
+}

@@ -6,6 +6,9 @@
 * { box-sizing: border-box; margin: 0 }
 html { scroll-behavior: smooth; background: var(--night) }
 body { font: 400 1.125rem/1.55 Gabarito, "Segoe UI", sans-serif; color: var(--ink); background: var(--paper); overflow-x: clip }
+body:lang(ja) { font-family: Gabarito, "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", sans-serif }
+body:lang(zh) { font-family: Gabarito, "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", sans-serif }
+:is(h1, h2):is(:lang(ja), :lang(zh)) { line-height: 1.15; letter-spacing: 0 }
 ::selection { background: var(--ink); color: var(--yellow) }
 a { color: inherit; text-underline-offset: .2em; text-decoration-thickness: 2px }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 4px; border-radius: 4px }
@@ -36,7 +39,8 @@ img { max-width: 100%; height: auto }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 1.45rem; font-weight: 800; letter-spacing: -.02em; margin-right: auto }
 .brand img { transition: transform .5s var(--out); filter: drop-shadow(0 2px 3px #2a100766) }
 .brand:hover img { transform: translateY(-5px) rotate(-8deg) }
-#lang { font: inherit; color: inherit; background: none; border: 0; padding: 6px 0; cursor: pointer }
+#lang { font: inherit; color: inherit; background: none; border: 0; padding: 6px 0; cursor: pointer; field-sizing: content }
+#lang option { background: #fff; color: var(--ink) }
 .pitch { position: relative; margin: auto 0; padding: 0 var(--pad) 5vh; width: min(100%, 1010px); pointer-events: none }
 .pitch p { font-size: clamp(1.15rem, 1.6vw, 1.45rem); font-weight: 500; line-height: 1.4; max-width: 33ch; margin: 24px 0 32px }
 .go { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 22px }

@@ -1,0 +1,77 @@
+{
+ "skip": "跳到正文",
+ "nav_memory": "内存",
+ "nav_tools": "实用工具",
+ "nav_install": "安装",
+ "h1": "37 个工具,<br>一个小巧的进程。",
+ "pitch": "ToysRust 是用 Rust 重写的 PowerToys。保留你的设置和快捷键,只占用 3.6&nbsp;MB 内存。",
+ "download": "下载 Windows 版",
+ "free": "免费开源。64&nbsp;位 Windows&nbsp;11。",
+ "tour_h": "<span>关闭 PowerToys。</span> <span>打开 ToysRust。</span> <span>完成。</span>",
+ "tour_p": "它读写相同的设置文件。你的区域、快捷键和重映射的按键从一开始就在,决定换回去时也仍然在。",
+ "mem_h": "这块积木是 3.6&nbsp;MB。",
+ "mem_1": "这就是 ToysRust 启用 15 个工具时占用的全部专用内存。那面墙是 PowerToys:255&nbsp;MB,相当于 71 块同样的积木。",
+ "mem_2": "磁盘占用为 6&nbsp;MB 对 1,062&nbsp;MB。处理器时间没有实质差别:空闲时两者都几乎为零。",
+ "mem_note": "在同一台电脑上、不同日期测得,启用的工具并不相同。<a href='https://github.com/iagoesteevezz/toysRust/blob/main/docs/readme/README.zh-CN.md#有多轻'>全部测量结果</a>。",
+ "tools_h": "全部 37 个工具",
+ "honest_h": "什么时候更适合用 PowerToys",
+ "lead": "ToysRust 还很年轻,难免有不足。如果你需要以下任何一项,请继续使用原版:",
+ "no_ai": "Advanced Paste 中的 AI",
+ "no_plugins": "PowerToys Run 第三方插件",
+ "no_arm": "ARM 版 Windows",
+ "no_sign": "由发布者签名的程序",
+ "guide": "每个工具的区别见<a href='https://github.com/iagoesteevezz/toysRust/blob/main/docs/utilities.md'>指南</a>(英文)。",
+ "install_h": "一个文件,三个步骤",
+ "step_1": "从最新版本下载 <code>toysrust-…-x64.exe</code>。",
+ "step_2": "如果装有 PowerToys,请从通知区域图标退出它。",
+ "step_3": "打开该文件。若要安装,请在 Settings › General 中选择 <b>Install on this computer</b>。",
+ "warn": "程序尚未签名,Windows 可能会发出警告:选择<b>更多信息 › 仍要运行</b>。没有账户,没有广告,没有遥测;已安装的版本每天在 GitHub 检查一次更新。",
+ "source": "源代码",
+ "bug": "报告问题",
+ "sponsor": "赞助",
+ "coffee": "请我喝杯咖啡",
+ "legal": "MIT 许可证。ToysRust 是独立项目,与 Microsoft 无关。工具图标和部分代码来自 PowerToys,© Microsoft Corporation,MIT 许可证。",
+ "tour_alt": "ToysRust 的设置窗口:启用一个工具,打开 FancyZones,并搜索 mouse",
+ "welcome_alt": "ToysRust 的欢迎窗口,带有一堆玩具积木",
+ "piles": "ToysRust:1 块积木。PowerToys:71 块积木。",
+ "groups": [
+  [
+   "窗口",
+   "吸附到区域,置顶,或一次打开整套工作环境。"
+  ],
+  [
+   "工具",
+   "启动任何内容,取色,复制屏幕上的文字,测量,放大和录制。"
+  ],
+  [
+   "键盘和鼠标",
+   "重映射按键,输入重音字符,找到指针,或用一个鼠标控制多台电脑。"
+  ],
+  [
+   "文件",
+   "一键预览,批量重命名或调整大小,查看谁正在占用文件。"
+  ],
+  [
+   "系统",
+   "用于编辑 Windows 深处设置的编辑器。"
+  ]
+ ],
+ "hints": {
+  "Hold Shift while dragging": "拖动时按住 Shift",
+  "Hold Alt and drag": "按住 Alt 拖动",
+  "From the tray icon": "从通知区域图标",
+  "Hold a letter, press Space": "按住字母,再按空格",
+  "One mouse, several PCs": "一个鼠标,多台电脑",
+  "Press Ctrl twice": "按两次 Ctrl",
+  "Drag without holding": "无需按住即可拖动",
+  "Hides while you type": "打字时自动隐藏",
+  "Space, in Explorer": "在资源管理器中按空格",
+  "Right-click your files": "右键单击文件",
+  "Right-click your pictures": "右键单击图片",
+  "Right-click a file": "右键单击一个文件",
+  "Right-click a folder": "在文件夹中右键单击",
+  "Previews and thumbnails": "预览和缩略图",
+  "Open it from Settings": "从设置中打开",
+  "In PowerShell": "在 PowerShell 中"
+ }
+}
