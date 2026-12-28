@@ -726,9 +726,11 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
         let sender = sender.clone();
         std::thread::spawn(move || unsafe {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-            if sender.send(os::installed()).is_ok() {
-                let _ = SetEvent(HANDLE(wake as *mut _));
-            }
+            os::installed(|apps| {
+                if sender.send(apps).is_ok() {
+                    let _ = SetEvent(HANDLE(wake as *mut _));
+                }
+            });
             CoUninitialize();
         });
     };

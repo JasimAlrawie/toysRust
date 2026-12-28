@@ -113,7 +113,13 @@ impl Module for HotCorners {
     }
     fn event(&mut self, ev: &Event) {
         match *ev {
-            Event::RawMouse { .. } => self.moved(),
+            Event::RawMouse { buttons, .. } => {
+                self.moved();
+                // It went there to press something, such as the button that closes a window.
+                if buttons != 0 {
+                    sys::kill_timer(self.cx.timer(0));
+                }
+            }
             Event::Timer(t) if t == self.cx.timer(0) => {
                 sys::kill_timer(t);
                 self.act();

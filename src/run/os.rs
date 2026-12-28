@@ -80,21 +80,24 @@ fn shell_path(root: &Path) -> PathBuf {
     root.join(KEY).join(r"Settings\Plugins\Microsoft.Plugin.Shell\ShellPluginSettings.json")
 }
 
-/// The installed applications; slow, so it is run on a thread of its own.
-pub fn installed() -> Vec<App> {
+/// Tells the installed applications, and again with those of the desktop, which may be a slow
+/// folder of the network. It is run on a thread of its own.
+pub fn installed(mut tell: impl FnMut(Vec<App>)) {
     let mut all: Vec<App> = desktop::installed().into_iter().map(|a| App { packaged: !a.package_full_name.is_empty(), name: a.name, path: a.path, args: a.args, aumid: a.aumid }).collect();
+    tell(all.clone());
     for folder in [&FOLDERID_Desktop, &FOLDERID_PublicDesktop] {
         let Ok(found) = (unsafe { SHGetKnownFolderPath(folder, KF_FLAG_DEFAULT, None) }) else { continue };
         let path = unsafe { found.to_string() }.unwrap_or_default();
         unsafe { CoTaskMemFree(Some(found.0 as *const _)) };
         on_desktop(Path::new(&path), 0, &mut 2000, &mut all);
     }
-    all
+    tell(all);
 }
 
 /// Adds the programs and shortcuts of the desktop that `all` lacks.
 // shortcut: two folders deep and 2000 files, PowerToys reads it whole; raise them if someone keeps programs deeper.
 fn on_desktop(dir: &Path, depth: u32, left: &mut u32, all: &mut Vec<App>) {
+    let mut folders = vec![];
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         if *left == 0 {
             return;
@@ -103,15 +106,17 @@ fn on_desktop(dir: &Path, depth: u32, left: &mut u32, all: &mut Vec<App>) {
         let path = entry.path();
         let word = |s: Option<&std::ffi::OsStr>| s.map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         if entry.file_type().is_ok_and(|t| t.is_dir()) {
-            if depth < 2 {
-                on_desktop(&path, depth + 1, left, all);
-            }
+            folders.push(path);
         } else if ["lnk", "url", "exe", "bat", "appref-ms"].contains(&word(path.extension()).to_lowercase().as_str()) {
             let name = word(path.file_stem());
             if !all.iter().any(|a| a.name.to_lowercase() == name.to_lowercase()) {
                 all.push(App { name, path: path.to_string_lossy().into_owned(), ..Default::default() });
             }
         }
+    }
+    // Last: a big one must not leave out what is beside it.
+    if depth < 2 {
+        folders.iter().for_each(|f| on_desktop(f, depth + 1, left, all));
     }
 }
 

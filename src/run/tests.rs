@@ -37,7 +37,7 @@ impl Host for Fake {
         vec![("USERPROFILE".into(), r"C:\Users\me".into()), ("WINDIR".into(), r"C:\Windows".into())]
     }
     fn command(&self, name: &str) -> Option<String> {
-        name.eq_ignore_ascii_case("regedit").then(|| r"C:\Windows\regedit.exe".into())
+        ["regedit", "notepad"].contains(&name).then(|| format!(r"C:\Windows\{name}.exe"))
     }
     fn shell_history(&self) -> Vec<(String, i64)> {
         vec![("ipconfig /all".into(), 2), ("ping localhost".into(), 9)]
@@ -146,8 +146,11 @@ fn programs_offer_their_actions() {
     assert_eq!((&code.action, &code.menu[0].action), (&Action::run(r"C:\Apps\Code.exe", "--new-window my file", Verb::Open), &Action::run(r"C:\Apps\Code.exe", "--new-window my file", Verb::Admin)));
     assert_eq!(code.marks, [(14, 4)]);
     assert_eq!(ask(". calculator -- 1")[0].action, Action::Activate { aumid: "id.Calculator".into(), args: "1".into() });
+    assert_eq!(ask(". calculator -- 1")[0].menu[0].action, Action::run(r"shell:AppsFolder\id.Calculator", "1", Verb::Admin));
     // A command of the path, only by its name.
     assert_eq!((titles(". regedit"), titles(". regedi").len()), (vec!["regedit.exe".to_string()], 0));
+    // Not again when an application is that program.
+    assert_eq!(titles(". notepad"), ["Notepad"]);
     assert_eq!(ask(". regedit /s x")[0].action, Action::run(r"C:\Windows\regedit.exe", "/s x", Verb::Open));
 }
 
@@ -221,7 +224,8 @@ fn system_things_are_only_described() {
 fn reads_this_computer() {
     use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
-    let apps = os::installed();
+    let mut apps = vec![];
+    os::installed(|a| apps = a);
     let system = os::System::new(std::env::temp_dir());
     *system.apps.borrow_mut() = Rc::new(apps);
     use plugins::Host;

@@ -230,7 +230,9 @@ fn program(search: &str, host: &dyn Host) -> Vec<Item> {
     // Only what matches nearly as well as the best.
     let most = out.iter().map(|i| i.score).max().unwrap_or(0);
     out.retain(|i| i.score * 4 > most * 3);
-    if let Some(path) = host.command(name) {
+    let apps = host.apps();
+    let listed = |path: &str| out.iter().any(|i| i.title.eq_ignore_ascii_case(name)) || apps.iter().any(|a| a.args.is_empty() && a.path.eq_ignore_ascii_case(path));
+    if let Some(path) = host.command(name).filter(|p| !listed(p)) {
         // After the applications that match: it is what is left when there is none.
         let score = matcher::score(name, file_name(&path));
         let mut item = Item::new(file_name(&path), tr("Run command", "Ejecutar la orden"), "app", if most > 0 { score.min(most - 1) } else { score }, Action::run(path.clone(), args, Verb::Open));
@@ -266,7 +268,7 @@ pub fn programs(search: &str, args: &str, apps: &[App]) -> Vec<Item> {
             let mut item = Item::new(a.name.clone(), sub, "app", score, open);
             item.icon = Icon::Shell(target.clone());
             if a.packaged {
-                item.menu.push(run_as(&|v| Action::run(target.clone(), "", v))[0].clone());
+                item.menu.push(run_as(&|v| Action::run(target.clone(), args, v))[0].clone());
             } else {
                 // Elevation needs the file itself when there is one.
                 let (file, args) = if is_exe { (&a.path, all_args.as_str()) } else { (&target, args) };
