@@ -1025,7 +1025,7 @@
   "Windows" : "Finestre",
   "Pop-ups" : "A comparsa",
   "Sample text" : "Testo di esempio",
-  "Raised to {} % so that texts stay readable." : "Portata al {} % perché i testi restino leggibili.",
+  "Below {} %, texts may be hard to read over some backgrounds." : "Sotto il {} %, i testi possono essere difficili da leggere su alcuni sfondi.",
   "Frost" : "Smerigliatura",
   "Extra blur of what is behind." : "Sfocatura aggiuntiva di ciò che sta dietro.",
   "Tint strength" : "Intensità della tinta",
@@ -1035,5 +1035,7 @@
   "Do you want to open the settings to download it?" : "Vuoi aprire le impostazioni per scaricarla?",
   "A new version is available:" : "È disponibile una nuova versione:",
   "Documentation" : "Documentazione",
-  "Report a bug" : "Segnala un bug"
+  "Report a bug" : "Segnala un bug",
+  "Some monitors do not report what they can do, so they are left out. They can be asked anyway: they may go black for a moment, and a few react badly until they are turned off and on." : "Alcuni monitor non dicono cosa sanno fare e quindi non compaiono. Si possono interrogare comunque: potrebbero diventare neri per un attimo, e alcuni reagiscono male finché non si spengono e riaccendono.",
+  "Ask them anyway" : "Interrogali comunque"
 }

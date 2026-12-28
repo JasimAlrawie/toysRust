@@ -387,7 +387,11 @@ fn start(root: PathBuf, private: bool) -> Result<()> {
                 // Editors write in several steps; wait for the dust to settle.
                 sys::set_timer(T_RELOAD, 150);
             }
-            n if n < handles.len() => sys::push(signals[n - 1]),
+            n if n < handles.len() => {
+                // Whoever signalled was in front, not us: the window this opens must be able to come up.
+                sys::empty_input();
+                sys::push(signals[n - 1]);
+            }
             n if n < all.len() => sys::push(Event::Timer(watched[n - handles.len()].1)),
             _ => {}
         }

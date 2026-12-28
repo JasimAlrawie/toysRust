@@ -350,7 +350,7 @@ pub(crate) mod capture {
         let root = temp("materials");
         let light = std::env::var_os("TOYSRUST_LIGHT").is_some();
         for kind in std::env::var("TOYSRUST_MATERIALS").unwrap_or_else(|_| "default,none,mica,mica_alt,acrylic,glass".into()).split(',') {
-            let own = json!({"material": kind, "glass_opacity": 0});
+            let own = json!({"material": kind, "glass_opacity": std::env::var("TOYSRUST_OPACITY").ok().and_then(|n| n.parse::<u8>().ok()).unwrap_or(0)});
             Store::write(&crate::prefs::path(&root), &own).unwrap();
             crate::prefs::load(&root);
             let path = root.clone();

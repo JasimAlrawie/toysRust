@@ -1,5 +1,5 @@
 //! The material behind ToysRust's windows and flyouts: which one counts now, and the colors of the
-//! adjustable glass, kept opaque enough for its texts to stay readable over anything.
+//! adjustable glass.
 use crate::settings::Argb;
 use serde_json::Value;
 
@@ -27,13 +27,15 @@ pub struct Glass {
     pub strength: u8,
     /// 0 to 200; 100 leaves colors as they are.
     pub saturation: u8,
-    /// Of the color over the blur, 0 to 100. Raised if texts would not be readable.
+    /// Of the color over the blur, 0 to 100.
     pub opacity: u8,
+    /// Raises the opacity until texts are readable over anything: for the materials that have no such setting.
+    pub readable: bool,
 }
 
 impl Default for Glass {
     fn default() -> Self {
-        Self { frost: 40, tint: 0x3A6EA5, strength: 15, saturation: 125, opacity: 70 }
+        Self { frost: 40, tint: 0x3A6EA5, strength: 15, saturation: 125, opacity: 70, readable: false }
     }
 }
 
@@ -55,7 +57,7 @@ impl Choice {
             window: kind("material"),
             flyout: kind("flyout_material"),
             solid_maximized: v["solid_maximized"].as_bool().unwrap_or(false),
-            glass: Glass { frost: number("glass_frost", d.frost, 100), tint, strength: number("glass_strength", d.strength, 100), saturation: number("glass_saturation", d.saturation, 200), opacity: number("glass_opacity", d.opacity, 100) },
+            glass: Glass { frost: number("glass_frost", d.frost, 100), tint, strength: number("glass_strength", d.strength, 100), saturation: number("glass_saturation", d.saturation, 200), opacity: number("glass_opacity", d.opacity, 100), ..d },
         }
     }
 
@@ -83,7 +85,7 @@ impl Choice {
 /// The glass to draw ourselves for a material, if it is one of ours. Besides Glass, that is any in a
 /// flyout: Windows only draws its own behind framed windows that are active.
 pub fn layer(kind: Kind, flyout: bool, user: Glass) -> Option<Glass> {
-    let preset = |opacity| Glass { frost: 100, strength: 0, saturation: 125, opacity, ..user };
+    let preset = |opacity| Glass { frost: 100, strength: 0, saturation: 125, opacity, readable: true, ..user };
     match kind {
         Kind::Glass => Some(user),
         Kind::Acrylic if flyout => Some(preset(60)),
@@ -120,7 +122,7 @@ pub fn glass_inks(dark: bool) -> (Argb, Argb) {
     if dark { (tone(0xE8, 0xFF), tone(0xB0, 0xFF)) } else { (tone(0xD8, 0), tone(0xB0, 0)) }
 }
 
-/// The color over the blur, and the least opacity (0 to 100) at which texts on a card keep 4.5:1
+/// The color over the blur, and the opacity (0 to 100) from which texts on a card keep 4.5:1
 /// even with the worst thing behind: white for a dark theme, black for a light one.
 pub fn glass_back(g: Glass, dark: bool, back: Argb, card: Argb) -> (Argb, u8) {
     let ink2 = glass_inks(dark).0;
@@ -129,7 +131,8 @@ pub fn glass_back(g: Glass, dark: bool, back: Argb, card: Argb) -> (Argb, u8) {
     // A strong tint of the wrong brightness is toned down, so that the glass can stay see-through.
     let base = (0..=g.strength).rev().map(|s| back.mix(Argb::rgb(g.tint), s as f32 / 100.)).find(|c| readable(worst.mix(*c, 0.85))).unwrap_or(back);
     let floor = (0..=100u8).find(|a| readable(worst.mix(base, *a as f32 / 100.))).unwrap_or(100);
-    (base.alpha(g.opacity.max(floor) as f32 / 100.), floor)
+    let opacity = if g.readable { g.opacity.max(floor) } else { g.opacity };
+    (base.alpha(opacity as f32 / 100.), floor)
 }
 
 /// A picture of a surface of this material over a colorful desktop, as opaque ARGB.
@@ -206,7 +209,7 @@ mod tests {
             let t = Theme::plain(dark, Argb::rgb(0x4CC2FF));
             for tint in [0, 0xFFFFFF, 0xFF0000, 0xFFFF00, 0x0000FF, 0x808080] {
                 for strength in [0, 50, 100] {
-                    let g = Glass { tint, strength, opacity: 0, ..Glass::default() };
+                    let g = Glass { tint, strength, opacity: 0, readable: true, ..Glass::default() };
                     let (c, floor) = glass_back(g, dark, t.back, t.card);
                     assert!(floor < 90, "still see-through: {floor} {tint:06x} {strength}");
                     for behind in [0, 0xFFFFFF] {
@@ -217,6 +220,19 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_chosen_opacity_is_kept() {
+        let t = Theme::plain(true, Argb::rgb(0x4CC2FF));
+        for (opacity, alpha) in [(0, 0), (20, 51), (100, 255)] {
+            let user = Choice::read(&json!({"glass_opacity": opacity})).glass;
+            assert_eq!(glass_back(layer(Kind::Glass, true, user).unwrap(), true, t.back, t.card).0.a, alpha);
+        }
+        // Acrylic has no setting, so it stays readable.
+        let acrylic = layer(Kind::Acrylic, true, Glass::default()).unwrap();
+        let (c, floor) = glass_back(acrylic, true, t.back, t.card);
+        assert!(floor > 60 && c.a >= t.back.alpha(floor as f32 / 100.).a);
     }
 
     #[test]

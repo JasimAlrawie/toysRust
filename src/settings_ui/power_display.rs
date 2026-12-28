@@ -717,7 +717,7 @@ mod tests {
     fn desk(name: &str) -> PathBuf {
         let root = std::env::temp_dir().join(format!("toysrust-pd-page-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        let monitors: Vec<Value> = engine::discover(&mut Fake::desk(), false).iter().map(|m| m.entry("2030-01-01T00:00:00Z")).collect();
+        let monitors: Vec<Value> = engine::discover(&mut Fake::desk(), false).0.iter().map(|m| m.entry("2030-01-01T00:00:00Z")).collect();
         Store::write(&root.join("settings.json"), &json!({"enabled": {"PowerDisplay": true, "LightSwitch": true}})).unwrap();
         data::save_property(&root, "monitors", json!(monitors)).unwrap();
         root

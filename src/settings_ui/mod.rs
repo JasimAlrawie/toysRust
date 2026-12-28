@@ -441,6 +441,8 @@ fn launch(arg: &[&str], root: &std::path::Path, private: bool, host: HWND) {
     if private {
         c.arg("--settings-dir").arg(root);
     }
+    // The resident process, told by an event, has had no input: without its own it cannot hand over the foreground.
+    sys::empty_input();
     match c.spawn() {
         // Lets the new window come to the front.
         Ok(child) => drop(unsafe { AllowSetForegroundWindow(child.id()) }),
@@ -459,12 +461,7 @@ pub fn open_window(which: Window, root: &std::path::Path, private: bool, host: H
         return editors::open(e, root, private, None);
     }
     if let Ok(w) = unsafe { FindWindowW(class_of(which, private), None) } {
-        unsafe {
-            if IsIconic(w).as_bool() {
-                let _ = ShowWindow(w, SW_RESTORE);
-            }
-            let _ = SetForegroundWindow(w);
-        }
+        crate::win::activate(w);
     } else {
         launch(&[argument(which)], root, private, host);
     }

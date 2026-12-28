@@ -31,7 +31,8 @@ pub enum Cmd {
 
 /// What the worker found, or what the monitors are really at after a change failed.
 pub enum Reply {
-    Monitors(Vec<Monitor>),
+    /// With how many were left out for not saying what they can do.
+    Monitors(Vec<Monitor>, usize),
 }
 
 pub struct Flyout {
@@ -39,6 +40,7 @@ pub struct Flyout {
     pub private: bool,
     pub settings: Settings,
     pub monitors: Vec<Monitor>,
+    pub silent: usize,
     profiles: Vec<Profile>,
     pub scanning: bool,
     /// Where the "All displays" slider is.
@@ -59,7 +61,7 @@ pub struct Flyout {
 
 impl Flyout {
     pub fn new(root: PathBuf, private: bool, send: Box<dyn Fn(Cmd)>, receive: Option<mpsc::Receiver<Reply>>) -> Self {
-        let mut me = Self { root, private, settings: Settings::read(&Value::Null), monitors: vec![], profiles: vec![], scanning: true, linked_at: 50, individual: false, send, receive, theme: None, max_height: MAX_HEIGHT, wanted: 0., list_height: 0., real: false };
+        let mut me = Self { root, private, settings: Settings::read(&Value::Null), monitors: vec![], silent: 0, profiles: vec![], scanning: true, linked_at: 50, individual: false, send, receive, theme: None, max_height: MAX_HEIGHT, wanted: 0., list_height: 0., real: false };
         me.read();
         me
     }
@@ -81,7 +83,8 @@ impl Flyout {
 
     /// Takes what the worker sent.
     pub fn take(&mut self) {
-        while let Some(Reply::Monitors(found)) = self.receive.as_ref().and_then(|r| r.try_recv().ok()) {
+        while let Some(Reply::Monitors(found, silent)) = self.receive.as_ref().and_then(|r| r.try_recv().ok()) {
+            self.silent = silent;
             self.found(found);
         }
     }
@@ -423,6 +426,25 @@ impl Flyout {
         r.bottom() + 16.
     }
 
+    /// Says why monitors are missing, and offers to ask them anyway: PowerToys' maximum compatibility
+    /// mode, with its warning, as it can upset some.
+    fn silent_card(&mut self, ui: &mut Ui, y: f32) -> f32 {
+        let text = tr(
+            "Some monitors do not report what they can do, so they are left out. They can be asked anyway: they may go black for a moment, and a few react badly until they are turned off and on.",
+            "Algunos monitores no dicen qué saben hacer y por eso no salen. Se les puede preguntar igualmente: puede que se queden en negro un momento, y unos pocos responden mal hasta que se apagan y se encienden."
+        );
+        let y = y + ui.info(EDGE, y, WIDTH - 2. * EDGE, Tone::Warn, text) + 8.;
+        let label = tr("Ask them anyway", "Preguntarles igualmente");
+        let width = ui.button_width(label, None);
+        let id = ui.id("ask");
+        if ui.button(id, rect(WIDTH - EDGE - width, y, width, 32.), label, None, Kind::Accent, true) {
+            self.settings.max_compat = true;
+            self.save("max_compatibility_mode", json!(true));
+            self.discover(false, 0);
+        }
+        y + 32. + EDGE
+    }
+
     /// Everything above the status bar; returns where it ends.
     fn content(&mut self, ui: &mut Ui, top: f32) -> f32 {
         let y = top + EDGE;
@@ -440,11 +462,13 @@ impl Flyout {
             return y + 56. + EDGE;
         }
         let monitors: Vec<Monitor> = self.monitors.iter().filter(|m| !m.hidden(&self.settings)).cloned().collect();
-        if monitors.is_empty() {
+        let mut y = y;
+        if self.silent > 0 {
+            y = self.silent_card(ui, y);
+        } else if monitors.is_empty() {
             let h = ui.info(EDGE, y, WIDTH - 2. * EDGE, Tone::Info, tr("No monitors detected", "No se detectó ningún monitor"));
             return y + h + EDGE;
         }
-        let mut y = y;
         if self.settings.linked {
             y = self.all_displays(ui, y);
             let name = tr("Individual displays", "Pantallas individuales");
@@ -578,7 +602,7 @@ mod tests {
     type Sent = Rc<RefCell<Vec<Cmd>>>;
 
     fn all_on(root: &std::path::Path, linked: bool) -> (Flyout, Sent) {
-        let found = engine::discover(&mut Fake::desk(), false);
+        let found = engine::discover(&mut Fake::desk(), false).0;
         let monitors: Vec<Value> = found.iter().map(|m| json!({"id": m.id, "enableContrast": true, "enableVolume": true, "enableColorTemperature": true, "enableInputSource": true, "enablePowerState": true, "enableRefreshRate": true, "enableRotation": true})).collect();
         Store::write(&Store { root: root.into() }.module_path(data::KEY), &json!({"properties": {"monitors": monitors, "linked_levels_active": linked}})).unwrap();
         data::save_profile(root, &Profile { id: 0, name: "Night".into(), monitors: vec![data::ProfileMonitor { id: found[1].id.clone(), brightness: Some(10), contrast: None, volume: None, color_temperature: Some(5) }] }).unwrap();
@@ -644,6 +668,28 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
+    fn silent(root: &std::path::Path) -> (Flyout, Sent) {
+        let sent = Sent::default();
+        let to = sent.clone();
+        let mut view = Flyout::new(root.into(), true, Box::new(move |c| to.borrow_mut().push(c)), None);
+        view.silent = 2;
+        view.found(vec![]);
+        (view, sent)
+    }
+
+    #[test]
+    fn silent_monitors_are_explained_and_can_be_asked() {
+        let root = temp("silent");
+        let (mut view, sent) = silent(&root);
+        let mut ui = start(&mut view);
+        assert!(sent.borrow().is_empty(), "nothing is asked without permission");
+        click(&mut ui, &mut view, tr("Ask them anyway", "Preguntarles igualmente"));
+        assert_eq!(*sent.borrow(), [Cmd::Discover { max_compat: true, restore: false, delay: 0 }]);
+        assert!(view.scanning && Settings::load(&root).unwrap().max_compat);
+        assert!(ui.cut.is_empty(), "{:?}", ui.cut);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
     /// `cargo test capture_flyout -- --ignored`
     #[test]
     #[ignore = "needs a desktop: opens windows off screen"]
@@ -659,5 +705,14 @@ mod tests {
             crate::settings_ui::tests::capture::shot(name, (WIDTH, height), true, move || Box::new(all_on(&at, linked).0));
             let _ = std::fs::remove_dir_all(root);
         }
+        let root = temp("shot-silent");
+        let height = {
+            let mut view = silent(&root).0;
+            start(&mut view);
+            view.wanted
+        };
+        let at = root.clone();
+        crate::settings_ui::tests::capture::shot("power-display-silent", (WIDTH, height), true, move || Box::new(silent(&at).0));
+        let _ = std::fs::remove_dir_all(root);
     }
 }

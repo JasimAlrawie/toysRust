@@ -1025,7 +1025,7 @@
   "Windows" : "ウィンドウ",
   "Pop-ups" : "ポップアップ",
   "Sample text" : "サンプル テキスト",
-  "Raised to {} % so that texts stay readable." : "文字が読めるように {} % に引き上げています。",
+  "Below {} %, texts may be hard to read over some backgrounds." : "{} % 未満では、背景によって文字が読みにくくなることがあります。",
   "Frost" : "すりガラス",
   "Extra blur of what is behind." : "背後をさらにぼかします。",
   "Tint strength" : "色合いの強さ",
@@ -1035,5 +1035,7 @@
   "Do you want to open the settings to download it?" : "ダウンロードするために設定を開きますか?",
   "A new version is available:" : "新しいバージョンがあります:",
   "Documentation" : "ドキュメント",
-  "Report a bug" : "バグを報告"
+  "Report a bug" : "バグを報告",
+  "Some monitors do not report what they can do, so they are left out. They can be asked anyway: they may go black for a moment, and a few react badly until they are turned off and on." : "対応機能を報告しないモニターがあるため、表示されていません。直接問い合わせることもできますが、一瞬画面が消えることがあり、まれに電源を入れ直すまで正しく動作しなくなるモニターもあります。",
+  "Ask them anyway" : "それでも問い合わせる"
 }

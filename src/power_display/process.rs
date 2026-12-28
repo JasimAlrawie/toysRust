@@ -96,6 +96,8 @@ struct Worker<H> {
     hw: H,
     root: PathBuf,
     monitors: Vec<Monitor>,
+    /// How many did not say what they can do.
+    silent: usize,
     /// (when, max compatibility, restore)
     scan: Option<(Instant, bool, bool)>,
 }
@@ -109,7 +111,7 @@ impl<H: Hardware> Worker<H> {
             None
         } else {
             // The flyout shows what the monitor is really at.
-            self.scan.is_none().then(|| Reply::Monitors(self.monitors.clone()))
+            self.scan.is_none().then(|| Reply::Monitors(self.monitors.clone(), self.silent))
         }
     }
 
@@ -123,7 +125,7 @@ impl<H: Hardware> Worker<H> {
         let lock = data::lock_path(&self.root);
         // A crash in a driver while looking leaves this behind, and the module is turned off.
         log_err("write the discovery lock", std::fs::create_dir_all(data::dir(&self.root)).and_then(|_| std::fs::write(&lock, data::now())));
-        self.monitors = engine::discover(&mut self.hw, max_compat);
+        (self.monitors, self.silent) = engine::discover(&mut self.hw, max_compat);
         let _ = std::fs::remove_file(&lock);
         let now = data::now();
         match Settings::load(&self.root) {
@@ -143,7 +145,7 @@ impl<H: Hardware> Worker<H> {
             }
             Err(e) => log_err("read the settings", Err(e)),
         }
-        Reply::Monitors(self.monitors.clone())
+        Reply::Monitors(self.monitors.clone(), self.silent)
     }
 
     fn run(mut self, commands: mpsc::Receiver<Cmd>, replies: mpsc::Sender<Reply>, wake: impl Fn()) {
@@ -538,7 +540,7 @@ pub fn run(root: PathBuf, private: bool, icon: HICON, show_now: bool) -> Result<
     let (done, replies) = mpsc::channel();
     let (wake, worker_root) = (event.0 as isize, root.clone());
     std::thread::spawn(move || {
-        let worker = Worker { hw: Real::new(), root: worker_root, monitors: vec![], scan: None };
+        let worker = Worker { hw: Real::new(), root: worker_root, monitors: vec![], silent: 0, scan: None };
         worker.run(to_do, done, move || unsafe {
             let _ = SetEvent(HANDLE(wake as *mut _));
         });
@@ -604,8 +606,8 @@ mod tests {
     fn the_worker_saves_what_it_finds_and_sets_and_restores_it() {
         let root = std::env::temp_dir().join(format!("toysrust-pd-worker-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        let mut worker = Worker { hw: Fake::desk(), root: root.clone(), monitors: vec![], scan: None };
-        let Reply::Monitors(found) = worker.scan(false, false);
+        let mut worker = Worker { hw: Fake::desk(), root: root.clone(), monitors: vec![], silent: 0, scan: None };
+        let Reply::Monitors(found, _) = worker.scan(false, false);
         assert_eq!(found.len(), 3);
         assert!(!data::lock_path(&root).exists());
         assert_eq!(Settings::load(&root).unwrap().monitors.len(), 3);
@@ -613,7 +615,7 @@ mod tests {
         assert!(worker.set(&id, Feature::Brightness, 30).is_none());
         assert_eq!(Store::read(&data::state_path(&root)).unwrap()["monitors"][&id]["brightness"], 30);
         // What cannot be done is answered with the truth.
-        assert!(matches!(worker.set(&id, Feature::InputSource, 99), Some(Reply::Monitors(_))));
+        assert!(matches!(worker.set(&id, Feature::InputSource, 99), Some(Reply::Monitors(..))));
         worker.hw.writes.clear();
         worker.scan(false, true);
         assert_eq!(worker.hw.writes, [(id, 0x10, 24)]);

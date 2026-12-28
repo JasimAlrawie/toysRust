@@ -99,12 +99,7 @@ fn start(editor: Editor, root: &Path, private: bool, admin: bool, file: Option<&
 /// module's "launch as administrator" setting.
 pub fn open(editor: Editor, root: &Path, private: bool, admin: Option<bool>) {
     if let Ok(w) = unsafe { FindWindowW(editor.class(private), None) } {
-        unsafe {
-            if IsIconic(w).as_bool() {
-                let _ = ShowWindow(w, SW_RESTORE);
-            }
-            let _ = SetForegroundWindow(w);
-        }
+        crate::win::activate(w);
         return;
     }
     let admin = admin.unwrap_or_else(|| {
