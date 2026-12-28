@@ -26,10 +26,15 @@ const link = name => GUIDE + name.toLowerCase().replace(/[^a-z0-9 -]/g, "").repl
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 let words = null;
 
-/* Language: English unless the visitor chooses another or the link asks for one (?lang=fr) */
+/* Language: the one of the link (?lang=fr), the one chosen before, the one of the system, or English */
+const picker = document.getElementById("lang"), langs = [...document.querySelectorAll("#langs button")];
 async function speak(code) {
   try { words = code === "en" ? null : await (await fetch(`site/lang/${code}.json`)).json() } catch { code = "en"; words = null }
-  document.documentElement.lang = picker.value = code;
+  document.documentElement.lang = code;
+  for (const b of langs) {
+    b.hidden = b.lang === code;
+    if (b.hidden) picker.querySelector("span").textContent = b.textContent;
+  }
   for (const e of document.querySelectorAll("[data-t]")) {
     e.dataset.en ??= e.innerHTML;
     e.innerHTML = words ? e.dataset.t.split(".").reduce((o, k) => o[k], words) : e.dataset.en;
@@ -42,13 +47,31 @@ async function speak(code) {
     }
   }
 }
-const picker = document.getElementById("lang");
 {
-  let code = new URLSearchParams(location.search).get("lang");
-  try { code ??= localStorage.getItem("toysrust-lang") } catch {}
-  if (code && code !== "en" && [...picker.options].some(o => o.value === code)) addEventListener("DOMContentLoaded", () => speak(code));
-  picker.value = "en";
-  picker.onchange = () => { speak(picker.value); try { localStorage.setItem("toysrust-lang", picker.value) } catch {} };
+  // "pt" and "pt-PT" are served by "pt-BR", "zh" by "zh-CN"
+  const known = code => langs.find(b => b.lang === code || b.lang.split("-")[0] === code?.split("-")[0])?.lang;
+  let saved = null;
+  try { saved = localStorage.getItem("toysrust-lang") } catch {}
+  const code = known(new URLSearchParams(location.search).get("lang")) ?? known(saved) ?? navigator.languages.map(known).find(Boolean) ?? "en";
+  addEventListener("DOMContentLoaded", () => speak(code));
+
+  const [button] = picker.children;
+  const open = yes => { picker.classList.toggle("open", yes); button.setAttribute("aria-expanded", yes) };
+  picker.addEventListener("pointerenter", e => e.pointerType === "mouse" && open(true));
+  picker.addEventListener("pointerleave", e => e.pointerType === "mouse" && open(false));
+  picker.addEventListener("focusout", e => picker.contains(e.relatedTarget) || open(false));
+  picker.addEventListener("keydown", e => { if (e.key === "Escape") { open(false); button.focus() } });
+  document.addEventListener("pointerdown", e => picker.contains(e.target) || open(false));
+  let was = false;
+  button.addEventListener("pointerdown", e => was = e.pointerType !== "mouse" && picker.classList.contains("open"));
+  // With a mouse it is already open, so a click does not close it
+  button.addEventListener("click", e => { open(e.detail ? !was : !picker.classList.contains("open")); was = false });
+  for (const b of langs) b.addEventListener("click", () => {
+    speak(b.lang);
+    try { localStorage.setItem("toysrust-lang", b.lang) } catch {}
+    button.focus({ preventScroll: true });
+    open(false);
+  });
 }
 
 /* Utilities */
