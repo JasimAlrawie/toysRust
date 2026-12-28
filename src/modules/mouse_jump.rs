@@ -14,8 +14,14 @@ fn win(r: Rect) -> RECT {
     RECT { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
 }
 
+/// `GetSysColor`, for the colors the settings name.
+pub fn system_color(n: i32) -> Argb {
+    let v = unsafe { GetSysColor(SYS_COLOR_INDEX(n)) };
+    Argb { a: 255, r: v as u8, g: (v >> 8) as u8, b: (v >> 16) as u8 }
+}
+
 /// The window's picture, with placeholders where the screens will go.
-fn draw(style: &Style, l: &Layout) -> Result<Canvas> {
+pub fn draw(style: &Style, l: &Layout) -> Result<Canvas> {
     let canvas = Canvas::new(l.size.0, l.size.1)?;
     let b = style.border;
     let moved = |r: Rect| Rect::new(r.left + b, r.top + b, r.right + b, r.bottom + b);
@@ -46,19 +52,17 @@ fn bevel(c: &Canvas, r: Rect, depth: i32) -> Result<()> {
     }
     Ok(())
 }
-/// Shrinks a picture of each screen into its place.
-fn capture(canvas: &Canvas, l: &Layout, border: i32, displays: &[Rect]) {
+/// Shrinks what `from` shows of each screen into its place.
+pub fn capture(canvas: &Canvas, l: &Layout, border: i32, displays: &[Rect], from: HDC) {
     unsafe {
-        let screen = GetDC(None);
         SetStretchBltMode(canvas.dc, HALFTONE);
         for (s, d) in l.screens.iter().zip(displays) {
             let c = s.content;
             let to = Rect::new(c.left + border, c.top + border, c.right + border, c.bottom + border);
-            if StretchBlt(canvas.dc, to.left, to.top, to.width(), to.height(), Some(screen), d.left, d.top, d.width(), d.height(), SRCCOPY).as_bool() {
+            if StretchBlt(canvas.dc, to.left, to.top, to.width(), to.height(), Some(from), d.left, d.top, d.width(), d.height(), SRCCOPY).as_bool() {
                 canvas.make_opaque(to);
             }
         }
-        ReleaseDC(None, screen);
     }
 }
 
@@ -84,7 +88,9 @@ impl View {
         let layout = layout(style, &displays, active);
         let origin = position(layout.size, (at.x, at.y), active);
         let canvas = draw(style, &layout)?;
-        capture(&canvas, &layout, style.border, &displays);
+        let screen = unsafe { GetDC(None) };
+        capture(&canvas, &layout, style.border, &displays, screen);
+        unsafe { ReleaseDC(None, screen) };
         let r = Rect::new(origin.0, origin.1, origin.0 + layout.size.0, origin.1 + layout.size.1);
         let hwnd = sys::create_overlay(WS_EX_LAYERED | WS_EX_TOPMOST, win(r))?;
         let me = Self { hwnd, origin, layout, displays, primary, current, _foreground: WinEventHook::new(EVENT_SYSTEM_FOREGROUND, 0) };
@@ -121,31 +127,16 @@ fn jump((x, y): (i32, i32)) {
 pub struct MouseJump {
     cx: Cx,
     hotkey: Hotkey,
-    canvas: (i32, i32),
-    kind: String,
-    colors: [Option<String>; 6],
-    sizes: [i32; 6],
+    settings: serde_json::Value,
     view: Option<View>,
 }
 
 impl MouseJump {
     pub fn new(cx: Cx) -> Self {
-        Self { cx, hotkey: Hotkey::default(), canvas: (1600, 1200), kind: String::new(), colors: Default::default(), sizes: [0; 6], view: None }
+        Self { cx, hotkey: Hotkey::default(), settings: Default::default(), view: None }
     }
     fn style(&self) -> Style {
-        let v = unsafe { GetSysColor(COLOR_HIGHLIGHT) };
-        let highlight = Argb { a: 255, r: v as u8, g: (v >> 8) as u8, b: (v >> 16) as u8 };
-        if self.kind.eq_ignore_ascii_case("compact") {
-            return Style::compact(self.canvas, highlight);
-        }
-        if !self.kind.eq_ignore_ascii_case("custom") {
-            return Style::bezelled(self.canvas, highlight);
-        }
-        let [bg1, bg2, border_color, bezel_color, screen, screen2] = self.colors.each_ref().map(|c| color(c.as_deref(), highlight));
-        let [border, border_depth, padding, bezel, bezel_depth, margin] = self.sizes;
-        // One color alone paints flat.
-        let background = (if bg1.a == 0 { bg2 } else { bg1 }, if bg2.a == 0 { bg1 } else { bg2 });
-        Style { canvas: self.canvas, border, border_depth, border_color, padding, background, margin, bezel, bezel_depth, bezel_color, screen: if screen.a == 0 { screen2 } else { screen } }
+        style(&self.settings, &system_color)
     }
     fn open(&mut self) {
         // The old one must be gone from the screen before we photograph it.
@@ -219,14 +210,7 @@ impl Module for MouseJump {
         if self.hotkey.key == 0 {
             self.hotkey = default;
         }
-        let size = &p.0["properties"]["thumbnail_size"];
-        let side = |k: &str, d: i32| size[k].as_i64().map_or(d, |v| v.clamp(160, 16384) as i32);
-        self.canvas = (side("width", 1600), side("height", 1200));
-        self.kind = p.str("preview_type").unwrap_or_default().to_owned();
-        // What is not in the file is as in the bezelled style, which is what PowerToys writes there.
-        self.colors = [("background_color_1", "#0D57D2"), ("background_color_2", "#0344C0"), ("border_color", "SystemColors.Highlight"), ("bezel_color", "#222222"), ("screen_color_1", "Color.MidnightBlue"), ("screen_color_2", "Color.MidnightBlue")]
-            .map(|(k, d)| Some(p.str(k).unwrap_or(d).to_owned()));
-        self.sizes = [("border_thickness", 6), ("border_3d_depth", 0), ("border_padding", 4), ("bezel_thickness", 15), ("bezel_3d_depth", 3), ("screen_margin", 4)].map(|(k, d)| p.int(k, d, 0..=99));
+        self.settings = p.0.clone();
     }
     fn hotkeys(&self) -> Vec<(u8, Hotkey, bool)> {
         vec![(0, self.hotkey, false)]

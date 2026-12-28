@@ -16,7 +16,7 @@ use windows::{
 };
 
 mod gesture;
-mod picker;
+pub(crate) mod picker;
 #[cfg(test)]
 mod tests;
 
@@ -117,7 +117,7 @@ pub struct QuickAccent {
     _foreground: Option<WinEventHook>,
 }
 
-fn name_of(c: char) -> String {
+pub(crate) fn name_of(c: char) -> String {
     let mut name = [0u8; 128];
     let mut error = U_ZERO_ERROR;
     let n = unsafe { u_charName(c as i32, U_UNICODE_CHAR_NAME, PSTR(name.as_mut_ptr()), name.len() as i32, &mut error) };
@@ -196,6 +196,7 @@ impl QuickAccent {
                 let shift = shift || sys::is_down(VK_SHIFT) && !bar.shift_at_start;
                 bar.selected = Some(picker::select(bar.selected, bar.characters.len(), trigger, shift, from_left));
                 self.paint();
+                self.announce();
             }
             Action::Accept => {
                 if let Some(c) = self.bar.as_ref().and_then(|b| Some(b.characters[b.selected?].clone())) {
@@ -227,11 +228,24 @@ impl QuickAccent {
     fn show(&mut self) -> Result<()> {
         let Some(bar) = &mut self.bar else { return Ok(()) };
         let hwnd = sys::create_overlay(WS_EX_TOPMOST, RECT::default())?;
+        // Its name for assistive programs, as PowerToys'.
+        let _ = unsafe { SetWindowTextW(hwnd, w!("Quick Accent")) };
         bar.window = Some(hwnd);
         let round = DWMWCP_ROUND;
         let _ = unsafe { DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &round as *const _ as *const _, 4) };
         self.paint();
         Ok(())
+    }
+
+    /// Screen readers hear the chosen character, as they do from PowerToys' list.
+    fn announce(&self) {
+        let Some(bar) = &self.bar else { return };
+        let (Some(window), Some(at)) = (bar.window, bar.selected) else { return };
+        let mut text = bar.characters[at].clone();
+        if let Some(d) = bar.descriptions.get(at) {
+            text = format!("{text} {d}");
+        }
+        crate::ui::access::say(window, &text);
     }
 
     /// Sizes, places and draws the window, if it is up.
@@ -275,6 +289,7 @@ impl QuickAccent {
 
             let dark = win::light_theme(w!("AppsUseLightTheme")) == Some(false);
             let (back, fore, faint, line) = if dark { (0x2B2B2B, 0xFFFFFF, 0xC5C5C5, 0x404040) } else { (0xF9F9F9, 0x1A1A1A, 0x5F5F5F, 0xE0E0E0) };
+            let thumb_color = if dark { 0x9F9F9F } else { 0x8A8A8A };
             let accent = comp::ui_color(if dark { UIColorType::AccentLight2 } else { UIColorType::AccentDark1 })
                 .map_or(0xC06700, |c| c.r as u32 | (c.g as u32) << 8 | (c.b as u32) << 16);
             let canvas = Canvas::new(w, h);
@@ -306,6 +321,14 @@ impl QuickAccent {
                 let mut text: Vec<u16> = c.encode_utf16().collect();
                 let mut cell = RECT { left, top: 0, right: left + item, bottom: item };
                 DrawTextW(canvas.dc, &mut text, &mut cell, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_NOCLIP);
+            }
+
+            // The thin scroll bar of a list that does not fit.
+            if all > w {
+                let track = w - s(16.);
+                let thumb = (track * w / all).max(s(30.));
+                let left = s(8.) + (track - thumb) * -start / (all - w);
+                fill(RECT { left, top: item + s(1.), right: left + thumb, bottom: item + s(1.) + s(2.) }, thumb_color);
             }
 
             if self.description {

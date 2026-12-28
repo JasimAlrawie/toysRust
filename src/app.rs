@@ -395,6 +395,7 @@ pub fn run() {
             Some("--zones") => window = Some(Window::Zones),
             Some("--oobe") => window = Some(Window::Oobe),
             Some("--whats-new") => window = Some(Window::WhatsNew),
+            Some("--accent-guide") => window = Some(Window::AccentGuide),
             // The page of the settings to show.
             Some("--page") if let Some(p) = args.next() => page = p.into_string().ok(),
             Some("--keyboard-editor") => window = Some(Window::Keyboard),

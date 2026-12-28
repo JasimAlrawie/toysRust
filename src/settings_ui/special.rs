@@ -11,10 +11,12 @@ pub enum Dialog {
     Size { index: Option<usize>, name: String, fit: usize, unit: usize, width: f64, height: f64 },
     /// Quick Accent's character sets.
     Sets { chosen: Vec<bool>, query: String },
+    /// Light Switch's location.
+    Location(super::light_switch::Form),
     Power(super::power_display::Form),
 }
 
-fn owner() -> Id {
+pub(super) fn owner() -> Id {
     id_of(7, "dialog")
 }
 
@@ -177,7 +179,7 @@ impl Settings {
                         return top + 32.;
                     }
                     // Sets that are not the alphabet of a language.
-                    let special = |n: usize| ["CUR", "IPA", "PI", "ROM", "PIE", "SPECIAL"].contains(&options[n].0);
+                    let special = |n: usize| super::accent_guide::SPECIAL.contains(&options[n].0);
                     for (group, name) in [(false, res("QuickAccent_Group_Language")), (true, res("QuickAccent_Group_Special"))] {
                         let of_group: Vec<usize> = found.iter().copied().filter(|n| special(*n) == group).collect();
                         if of_group.is_empty() {

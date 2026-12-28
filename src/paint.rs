@@ -98,6 +98,15 @@ impl Canvas {
         }
         Ok(())
     }
+    /// The premultiplied pixels, row by row.
+    pub fn pixels(&self) -> &[u32] {
+        let _ = unsafe { GdiFlush() };
+        unsafe { std::slice::from_raw_parts(self.pixels, (self.w * self.h) as usize) }
+    }
+    pub fn set_pixels(&self, from: &[u32]) {
+        let n = from.len().min((self.w * self.h) as usize);
+        unsafe { std::ptr::copy_nonoverlapping(from.as_ptr(), self.pixels, n) };
+    }
     /// Over something opaque.
     pub fn icon(&self, icon: HICON, x: i32, y: i32, size: i32) {
         let _ = unsafe { DrawIconEx(self.dc, x, y, icon, size, size, 0, None, DI_NORMAL) };

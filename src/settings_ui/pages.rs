@@ -60,6 +60,13 @@ pub enum Kind {
     Folder(Text),
     /// Quick Accent's character sets, chosen in a dialog.
     Sets(&'static [(&'static str, Text)]),
+    /// Mouse Jump's window as it would look on two made-up screens.
+    JumpPreview,
+    /// Light Switch's location, chosen in a dialog.
+    Location,
+    /// Light Switch's picture of the day, and the warning that replaces it without a location.
+    Timeline,
+    LocationWarning,
     /// Mouse Highlighter's mode, saved as `spotlight_mode` and `ripple_mode`.
     Highlight,
     /// A button that chooses a file; the card says which one it is.
@@ -210,7 +217,7 @@ const fn custom(f: Field) -> Field {
     only_word(f, "preview_type", "Bezelled", "Custom")
 }
 /// Quick Accent's character sets, with the codes and names of PowerToys.
-const LANGUAGES: &[(&str, Text)] = &[
+pub const LANGUAGES: &[(&str, Text)] = &[
     ("BE_CYRL", res("QuickAccent_SelectedLanguage_Belarusian_Cyrillic")), ("BE", res("QuickAccent_SelectedLanguage_Belarusian")), ("BG", res("QuickAccent_SelectedLanguage_Bulgarian")),
     ("CA", res("QuickAccent_SelectedLanguage_Catalan")), ("CRH", res("QuickAccent_SelectedLanguage_Crimean")), ("HR", res("QuickAccent_SelectedLanguage_Croatian")), ("CUR", res("QuickAccent_SelectedLanguage_Currency")),
     ("CZ", res("QuickAccent_SelectedLanguage_Czech")), ("DK", res("QuickAccent_SelectedLanguage_Danish")), ("NL", res("QuickAccent_SelectedLanguage_Dutch")), ("EPO", res("QuickAccent_SelectedLanguage_Esperanto")), ("EST", res("QuickAccent_SelectedLanguage_Estonian")),
@@ -556,6 +563,7 @@ pub const PAGES: &[Page] = &[
             card("activation_shortcut", res("MouseUtils_MouseJump_ActivationShortcut.Header"), res("MouseUtils_MouseJump_ActivationShortcut.Description"), Kind::Keys(win(false, true, false, b'D'))),
             field("thumbnail_size", res("MouseUtils_MouseJump_ThumbnailSize.Header"), Kind::Size { width: 1600, height: 1200 }),
             card("appearance", res("MouseUtils_MouseJump_Appearance.Header"), NONE, Kind::None),
+            sub(field("preview", res("MouseUtils_MouseJump_Appearance.Header"), Kind::JumpPreview)),
             sub(card("preview_type", res("MouseUtils_MouseJump_PreviewType.Header"), res("MouseUtils_MouseJump_PreviewType.Description"), Kind::Words { default: "Bezelled", options: &[("Compact", res("MouseUtils_MouseJump_PreviewType_Compact.Text")), ("Bezelled", res("MouseUtils_MouseJump_PreviewType_Bezelled.Text")), ("Custom", res("MouseUtils_MouseJump_PreviewType_Custom.Text"))] })),
             sub(custom(card("background_color_1", res("MouseUtils_MouseJump_BackgroundColor1.Header"), res("MouseUtils_MouseJump_BackgroundColor1.Description"), Kind::Color { default: "#0D57D2", alpha: false }))),
             sub(custom(card("background_color_2", res("MouseUtils_MouseJump_BackgroundColor2.Header"), res("MouseUtils_MouseJump_BackgroundColor2.Description"), Kind::Color { default: "#0344C0", alpha: false }))),
@@ -587,14 +595,16 @@ pub const PAGES: &[Page] = &[
             ] })),
             sub(scheduled(field("darkTime", res("LightSwitch_TurnOnDarkMode.Header"), Kind::Clock(1200)), "FixedHours")),
             sub(scheduled(field("lightTime", res("LightSwitch_TurnOffDarkMode.Header"), Kind::Clock(480)), "FixedHours")),
-            sub(scheduled(field("latitude", res("LightSwitch_LatitudeBox.Header"), Kind::Text), "SunsetToSunrise")),
-            sub(scheduled(field("longitude", res("LightSwitch_LongitudeBox.Header"), Kind::Text), "SunsetToSunrise")),
+            sub(scheduled(card("location", res("LightSwitch_LocationSettingsCard.Header"), res("LightSwitch_LocationSettingsCard.Description"), Kind::Location), "SunsetToSunrise")),
             sub(scheduled(card("offsets", res("LightSwitch_OffsetSettingsCard.Header"), res("LightSwitch_OffsetSettingsCard.Description"), Kind::Pair(&[
                 field("sunrise_offset", res("LightSwitch_SunriseText.Text"), Kind::Number { default: 0, min: -1439, max: 1439 }),
                 field("sunset_offset", res("LightSwitch_SunsetText.Text"), Kind::Number { default: 0, min: -1439, max: 1439 }),
             ])), "SunsetToSunrise")),
+            sub(scheduled(field("timeline", NONE, Kind::Timeline), "FixedHours")),
+            sub(scheduled(field("timeline-sun", NONE, Kind::Timeline), "SunsetToSunrise")),
             sub(scheduled(field("schedule-off", res("LightSwitch_ScheduleOffMessage.Title"), Kind::Info(Tone::Info, None)), "Off")),
             sub(scheduled(field("night-light", res("LightSwitch_FollowNightLightCardMessage.Text"), Kind::Info(Tone::Info, Some((res("LightSwitch_NightLightSettingsButton.Content"), "ms-settings:nightlight")))), "FollowNightLight")),
+            scheduled(field("location-warning", NONE, Kind::LocationWarning), "SunsetToSunrise"),
             group(res("LightSwitch_BehaviorSettingsGroup.Header")),
             open(card("apply-to", res("LightSwitch_ApplyDarkModeExpander.Header"), res("LightSwitch_ApplyDarkModeExpander.Description"), Kind::None)),
             sub(card("changeSystem", res("LightSwitch_SystemCheckbox.Header"), res("LightSwitch_SystemCheckbox.Description"), Kind::Check(true))),
@@ -694,6 +704,7 @@ pub const PAGES: &[Page] = &[
             sub(field("do_not_activate_on_game_mode", res("QuickAccent_Prevent_Activation_On_Game_Mode.Content"), Kind::Check(true))),
             group(res("QuickAccent_Language.Header")),
             card("selected_lang", res("QuickAccent_SelectedLanguage.Header"), res("QuickAccent_SelectedLanguage.Description"), Kind::Sets(LANGUAGES)),
+            card("guide", res("QuickAccent_ReferenceGuide_Card.Header"), res("QuickAccent_ReferenceGuide_Card.Description"), Kind::Open(Window::AccentGuide, NONE)),
             no_sets(card("no-sets", res("QuickAccent_NoCharacterSets.Title"), res("QuickAccent_NoCharacterSets.Message"), Kind::Info(Tone::Warn, None))),
             group(res("QuickAccent_Toolbar.Header")),
             field("toolbar_position", res("QuickAccent_ToolbarPosition.Header"), Kind::Words { default: "Top center", options: &[("Top center", res("QuickAccent_ToolbarPosition_TopCenter.Content")), ("Bottom center", res("QuickAccent_ToolbarPosition_BottomCenter.Content")), ("Left", res("QuickAccent_ToolbarPosition_Left.Content")), ("Right", res("QuickAccent_ToolbarPosition_Right.Content")), ("Top right corner", res("QuickAccent_ToolbarPosition_TopRightCorner.Content")), ("Top left corner", res("QuickAccent_ToolbarPosition_TopLeftCorner.Content")), ("Bottom right corner", res("QuickAccent_ToolbarPosition_BottomRightCorner.Content")), ("Bottom left corner", res("QuickAccent_ToolbarPosition_BottomLeftCorner.Content")), ("Center", res("QuickAccent_ToolbarPosition_Center.Content"))] }),

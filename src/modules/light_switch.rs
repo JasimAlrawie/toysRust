@@ -38,6 +38,19 @@ fn to_utc(local: i64) -> i64 {
     filetime(&utc)
 }
 
+/// Sunrise and sunset of a place on a day counted from 1601, in local minutes since midnight.
+fn sun_of_day(place: (f64, f64), day: i64) -> (i32, i32) {
+    // At noon, so it is right even on the day that daylight saving time starts or ends.
+    let noon = (day * 24 + 12) * 60 * MINUTE;
+    let date = systemtime(noon);
+    schedule::sun_times(place, (date.wYear as i32, date.wMonth as i32, date.wDay as i32), ((to_utc(noon) - noon) / MINUTE) as i32)
+}
+
+/// Today's, for the settings window.
+pub fn today_sun(place: (f64, f64)) -> (i32, i32) {
+    sun_of_day(place, now() / (24 * 60))
+}
+
 /// Fires our timer 1 whenever Night Light changes.
 struct NightWatch {
     key: HKEY,
@@ -115,10 +128,7 @@ impl World for Windows {
         schedule::night_light_on(&data[..size as usize])
     }
     fn sun(&mut self, place: (f64, f64), day: i64) -> (i32, i32) {
-        // At noon, so it is right even on the day that daylight saving time starts or ends.
-        let noon = (day * 24 + 12) * 60 * MINUTE;
-        let date = systemtime(noon);
-        let (light, dark) = schedule::sun_times(place, (date.wYear as i32, date.wMonth as i32, date.wDay as i32), ((to_utc(noon) - noon) / MINUTE) as i32);
+        let (light, dark) = sun_of_day(place, day);
         // PowerToys' settings window shows them.
         let path = self.store.module_path("LightSwitch");
         let saved = Store::read(&path).is_ok_and(|v| (Props(&v).int("lightTime", -1, -1..=1439), Props(&v).int("darkTime", -1, -1..=1439)) == (light, dark));

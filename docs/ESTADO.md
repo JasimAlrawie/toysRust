@@ -15,10 +15,11 @@ Referencia: PowerToys, commit `bc4e1883` (26-12-2026).
 | Mouse Pointer Crosshairs | El cursor deslizante recorre toda la pantalla virtual; el original empieza en la coordenada 0 y no llega a monitores situados a la izquierda o encima del principal. |
 | Cursor Wrap, Mouse Button Lock, Auto Hide Cursor, Alt Window Cycle | – |
 | Grab And Move | Faltan los gestos de panel táctil. |
-| Mouse Jump | Faltan los diseños de varios equipos, la vista previa en los ajustes y parte de los colores con nombre. |
+| Mouse Jump | Faltan los diseños de varios equipos (Mouse Without Borders). |
 | Keyboard Manager | Faltan el botón de examinar, la lista de programas abiertos y el cambio de perfil. |
-| Quick Accent | Sin transparencias ni animaciones. |
-| Light Switch, Text Extractor | – |
+| Quick Accent | La barra no tiene el fondo acrílico (PowerToys tampoco la anima). La guía de caracteres no incluye los juegos definidos por el usuario. |
+| Light Switch | Faltan los globos de ayuda de la cronología. La detección de ubicación no se ha probado. |
+| Text Extractor | – |
 | Crop And Lock | – |
 | Mouse Without Borders | Sin el servicio: no controla la pantalla de bloqueo, los avisos de UAC ni ventanas de administrador, y no lee la clave que PowerToys cifra en modo servicio. Faltan dibujar el cursor en equipos sin ratón, la validación inversa de IP, la captura de pantalla remota y el botón del cortafuegos. La red está probada en un solo equipo (contra el código de PowerToys en `tests/mwb.rs`); falta probarlo con dos. |
 | Advanced Paste | Faltan la IA, las acciones propias, la conversión de audio y vídeo y el historial del portapapeles. El Markdown sale de un conversor propio y puede variar. |
