@@ -60,3 +60,44 @@ fn power_display_listens_while_hidden() {
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(dir.with_extension("log.d"));
 }
+
+/// Opened by hand it shows its window, also when it was already running; Windows starts it quietly.
+#[test]
+#[ignore = "uses the settings of the user, so it only runs on GitHub"]
+fn shows_its_window_when_opened_by_hand() {
+    if std::env::var_os("CI").is_none() {
+        return;
+    }
+    let start = |args: &[&str]| Command::new(env!("CARGO_BIN_EXE_toysrust")).args(args).spawn().unwrap();
+    let find = |class| unsafe { FindWindowW(class, None) }.ok();
+    let (host, settings) = (|| find(w!("ToysRust.Host")), || find(w!("ToysRust.Settings")));
+    let close = || {
+        unsafe { PostMessageW(settings(), WM_CLOSE, WPARAM(0), LPARAM(0)) }.unwrap();
+        until("the window closes", || settings().is_none());
+    };
+    let stop = |mut resident: std::process::Child| {
+        unsafe { PostMessageW(host(), WM_CLOSE, WPARAM(0), LPARAM(0)) }.unwrap();
+        until("it leaves", || resident.try_wait().unwrap().is_some());
+    };
+    // The first time, the tour.
+    let resident = start(&[]);
+    until("the first window", || settings().is_some());
+    close();
+    stop(resident);
+
+    let resident = start(&["--background"]);
+    until("it starts", || host().is_some());
+    std::thread::sleep(Duration::from_secs(4));
+    assert!(settings().is_none());
+    assert!(start(&["--background"]).wait().unwrap().success());
+    assert!(settings().is_none());
+    assert!(start(&[]).wait().unwrap().success());
+    until("the window of the one running", || settings().is_some());
+    close();
+    stop(resident);
+
+    let resident = start(&[]);
+    until("the window", || settings().is_some());
+    close();
+    stop(resident);
+}

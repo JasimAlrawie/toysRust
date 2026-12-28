@@ -68,8 +68,12 @@ pub fn say(text: &str) {
     message(text);
 }
 
+/// Starts without showing a window, as Windows and the updates start it.
+pub const BACKGROUND: &str = "--background";
+
 const USAGE: &str = "\
-toysrust                      Start ToysRust, with its icon in the tray
+toysrust                      Start ToysRust and open its window
+toysrust --background         Start it with only its icon in the tray
 toysrust --settings           Open the settings
 toysrust --tour               Take the tour
 toysrust --whats-new          Show what changed in each version
@@ -340,7 +344,8 @@ fn icon_size() -> i32 {
     unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16)
 }
 
-fn start(root: PathBuf, private: bool) -> Result<()> {
+/// `open`: shows the settings, for whoever started it by hand.
+fn start(root: PathBuf, private: bool, open: bool) -> Result<()> {
     prepare()?;
     std::fs::create_dir_all(&root)?;
     let host = sys::create_host()?;
@@ -381,6 +386,9 @@ fn start(root: PathBuf, private: bool) -> Result<()> {
     if !private && let Some(on) = gpo::run_at_startup() && on != settings_ui::autostart::enabled() {
         log_err("start with Windows", settings_ui::autostart::set(on));
     }
+    if !private {
+        log_err("start with Windows", settings_ui::autostart::renew());
+    }
     app.reload();
     // Only the installed program looks for updates by itself.
     if !private && install::installed() {
@@ -390,7 +398,7 @@ fn start(root: PathBuf, private: bool) -> Result<()> {
     let hook = sys::install_keyboard_hook()?;
     app.tray(NIM_ADD);
     // A private instance is one under test: nothing pops up by itself.
-    if !private && let Some(which) = settings_ui::first_window(&app.store.root) {
+    if !private && let Some(which) = settings_ui::first_window(&app.store.root).or(open.then_some(Window::Settings)) {
         settings_ui::open_window(which, &app.store.root, private, host);
     }
 
@@ -452,9 +460,13 @@ pub(crate) fn replace(host: HWND) {
 
 /// PowerToys' `run_elevated`: the resident process starts again as administrator. It stays as it is if the user
 /// says no, and does not ask again after `--restartedElevated`.
-fn elevates(root: &std::path::Path) -> bool {
+fn elevates(root: &std::path::Path, open: bool) -> bool {
     let general = Store::read(&Store { root: root.into() }.general_path()).unwrap_or_default();
-    general["run_elevated"].as_bool() == Some(true) && !sys::elevated() && sys::run_as_administrator(&["--restartedElevated".into()])
+    let mut args = vec!["--restartedElevated".to_string()];
+    if !open {
+        args.push(BACKGROUND.into());
+    }
+    general["run_elevated"].as_bool() == Some(true) && !sys::elevated() && sys::run_as_administrator(&args)
 }
 
 /// `toysrust [--settings-dir DIR]`. With a private directory it also uses private event
@@ -482,7 +494,7 @@ pub fn run() {
     let mut dock = false;
     let (mut tool, mut paths, mut peeked) = (None, vec![], None);
     let mut trimmed = None;
-    let (mut replaced, mut restarted) = (None, false);
+    let (mut replaced, mut restarted, mut open) = (None, false, true);
     let mut awake: Option<Vec<String>> = None;
     // The installer: true to install, false to uninstall; without questions; start with Windows.
     let (mut setup, mut quiet, mut startup): (Option<bool>, bool, Option<bool>) = (None, false, None);
@@ -509,6 +521,7 @@ pub fn run() {
             Some("--host") if let Some(h) = args.next().and_then(|a| a.to_str()?.parse::<usize>().ok()) => host = HWND(h as *mut _),
             Some("--settings-dir") if let Some(dir) = args.next() => private = Some(PathBuf::from(dir)),
             Some("--restartedElevated") => restarted = true,
+            Some(BACKGROUND) => open = false,
             Some("--install") => setup = Some(true),
             Some("--uninstall") => setup = Some(false),
             Some("--quiet") => quiet = true,
@@ -585,23 +598,28 @@ pub fn run() {
     } else {
         if let Some(old) = replaced {
             replace(old);
+            open = false;
         }
         if !is_private {
-            if !restarted && replaced.is_none() && elevates(&root) {
+            if !restarted && replaced.is_none() && elevates(&root, open) {
                 return;
             }
             // PowerToys' own mutex: neither program starts while the other one runs.
             let mutex = unsafe { CreateMutexW(None, true, w!("Local\\PowerToys_Runner_MSI_InstanceMutex")) };
             if mutex.is_err() || unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
-                return message(tr(
-                    "PowerToys or ToysRust is already running. Exit it from its tray icon first.",
-                    "PowerToys o ToysRust ya se está ejecutando. Ciérralo antes desde su icono de la bandeja.",
-                ));
+                // Ours: its window is what was wanted.
+                if let Ok(host) = unsafe { FindWindowW(sys::CLASS_HOST, None) } {
+                    if open {
+                        settings_ui::open(&root, false, host);
+                    }
+                    return;
+                }
+                return message(tr("PowerToys is already running. Exit it from its tray icon first.", "PowerToys ya se está ejecutando. Ciérralo antes desde su icono de la bandeja."));
             }
             // Held until the process ends.
             std::mem::forget(mutex);
         }
-        start(root, is_private)
+        start(root, is_private, open)
     };
     if let Err(e) = result {
         log_err("startup", Err::<(), _>(&e));

@@ -1038,12 +1038,12 @@
   "Report a bug" : "バグを報告",
   "Some monitors do not report what they can do, so they are left out. They can be asked anyway: they may go black for a moment, and a few react badly until they are turned off and on." : "対応機能を報告しないモニターがあるため、表示されていません。直接問い合わせることもできますが、一瞬画面が消えることがあり、まれに電源を入れ直すまで正しく動作しなくなるモニターもあります。",
   "Ask them anyway" : "それでも問い合わせる",
-  "A minute around ToysRust, with the brick in the logo." : "ロゴのブロックと一緒に、1 分で ToysRust をひとめぐり。",
+  "A minute around ToysRust, with Bricky, the brick in the logo." : "ロゴのブロック Bricky と一緒に、1 分で ToysRust をひとめぐり。",
   "All yours" : "準備ができました",
   "Also in General" : "[全般] からも見られます",
   "Click me there for your tools at hand, or right-click me for the menu. If you do not see me, look behind the little arrow." : "時計の横の私をクリックするとツールがすぐに使え、右クリックするとメニューが開きます。見当たらないときは、小さな矢印の中を見てください。",
   "Everything lives here" : "すべてここにあります",
-  "Hi! I'm the brick in the logo" : "こんにちは! ロゴのブロックです",
+  "Hi! I'm Bricky" : "こんにちは! Bricky です",
   "I live by the clock" : "時計の横にいます",
   "Make it your own, or start with one of these." : "好みに合わせて設定するか、このどれかから始めましょう。",
   "Many tools open with a few keys, in any program. This is where you choose them." : "多くのツールは、どのプログラムからでも数個のキーで開けます。キーはここで選びます。",
@@ -1068,5 +1068,6 @@
   "Wide scrollbars" : "太いスクロールバー",
   "Always at full width, as when the pointer is on them." : "ポインターを重ねたときと同じ幅で常に表示します。",
   "Notification sound" : "通知音",
-  "Off shows them in silence." : "オフにすると音を鳴らさずに表示します。"
+  "Off shows them in silence." : "オフにすると音を鳴らさずに表示します。",
+  "PowerToys is already running. Exit it from its tray icon first." : "PowerToys は既に実行中です。先に通知領域のアイコンから終了してください。"
 }

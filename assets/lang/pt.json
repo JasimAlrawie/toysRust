@@ -1038,12 +1038,12 @@
   "Report a bug" : "Relatar um bug",
   "Some monitors do not report what they can do, so they are left out. They can be asked anyway: they may go black for a moment, and a few react badly until they are turned off and on." : "Alguns monitores não informam o que sabem fazer e por isso não aparecem. É possível consultá-los mesmo assim: eles podem ficar pretos por um momento, e alguns reagem mal até serem desligados e ligados.",
   "Ask them anyway" : "Consultar mesmo assim",
-  "A minute around ToysRust, with the brick in the logo." : "Um minuto pelo ToysRust, com o bloco do logotipo.",
+  "A minute around ToysRust, with Bricky, the brick in the logo." : "Um minuto pelo ToysRust, com Bricky, o bloco do logotipo.",
   "All yours" : "Todo seu",
   "Also in General" : "Também em Geral",
   "Click me there for your tools at hand, or right-click me for the menu. If you do not see me, look behind the little arrow." : "Clique em mim para ter suas ferramentas à mão, ou clique com o botão direito para ver o menu. Se não me vir, olhe atrás da setinha.",
   "Everything lives here" : "Está tudo aqui",
-  "Hi! I'm the brick in the logo" : "Oi! Eu sou o bloco do logotipo",
+  "Hi! I'm Bricky" : "Oi! Eu sou o Bricky",
   "I live by the clock" : "Eu moro ao lado do relógio",
   "Make it your own, or start with one of these." : "Deixe do seu jeito ou comece por uma destas.",
   "Many tools open with a few keys, in any program. This is where you choose them." : "Muitas ferramentas abrem com algumas teclas, em qualquer programa. É aqui que você as escolhe.",
@@ -1068,5 +1068,6 @@
   "Wide scrollbars" : "Barras de rolagem largas",
   "Always at full width, as when the pointer is on them." : "Sempre na largura total, como quando o ponteiro está sobre elas.",
   "Notification sound" : "Som das notificações",
-  "Off shows them in silence." : "Desativado, aparecem em silêncio."
+  "Off shows them in silence." : "Desativado, aparecem em silêncio.",
+  "PowerToys is already running. Exit it from its tray icon first." : "O PowerToys já está em execução. Saia dele primeiro pelo ícone na bandeja."
 }
