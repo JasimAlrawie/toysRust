@@ -207,6 +207,8 @@ fn reads_this_computer() {
     assert!(!system.windows().is_empty() && system.services().len() > 20);
     assert!(system.registry("HKEY_CURRENT_USER", "Software").is_some_and(|k| !k.0.is_empty()));
     assert!(system.list("C:\\").is_some_and(|l| !l.is_empty()) && system.kind("C:\\Windows") == Some(true));
+    let adapters = system.adapters();
+    println!("adapters: {} {} up", adapters.len(), adapters.iter().filter(|a| a.up && !a.ipv4.is_empty()).count());
     println!("vscode: {:?}", system.vscode().iter().map(|s| super::vscode::query("", std::slice::from_ref(s), &|p| system.kind(p).is_some()).len()).collect::<Vec<_>>());
     println!("index: {} files, partly {}", system.files("notepad", &[]).len(), system.partly_indexed());
     println!("terminals: {:?}", system.terminals().iter().map(|t| super::terminal::profiles(&t.settings).len()).collect::<Vec<_>>());

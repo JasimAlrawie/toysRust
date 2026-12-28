@@ -4,9 +4,12 @@ pub mod calc;
 #[cfg(windows)]
 mod com;
 #[cfg(windows)]
+mod adapters;
+#[cfg(windows)]
 mod sqlite;
 pub mod later;
 pub mod matcher;
+pub mod network;
 pub mod onenote;
 pub mod plugins;
 pub mod powertoys;
@@ -59,7 +62,8 @@ pub enum Power {
     Sleep,
     Hibernate,
     Firmware,
-    EmptyBin,
+    /// Says so when done if true.
+    EmptyBin(bool),
 }
 
 /// What a result does, as data: only `os::perform` touches the system.
@@ -232,7 +236,10 @@ pub const PLUGINS: &[Spec] = &[
     Spec { id: PluginId::Uri, guid: "03276A39D4E9417C8FFD200B0EE5E871", file_name: "Windows Uri Handler", name: ("URI handler", "Direcciones (URI)"), about: ("Open web addresses and URIs", "Abrir direcciones web y URI"), keyword: "//", on: true, global: true, icon: "uri", options: &[] },
     Spec { id: PluginId::System, guid: "CEA08895D2544B019B2E9C5009600DF4", file_name: "System Commands", name: ("System commands", "Comandos del sistema"), about: ("Lock, sleep, restart, shut down and more", "Bloquear, suspender, reiniciar, apagar y más"), keyword: "", on: true, global: true, icon: "lock", options: &[
         switch("ConfirmSystemCommands", false, "Ask before running system commands", "Preguntar antes de ejecutar comandos del sistema"),
+        switch("ShowSuccessOnEmptyRB", false, "Show a success message after emptying the Recycle Bin", "Mostrar un mensaje al vaciar la papelera"),
+        switch("LocalizeSystemCommands", true, "Use localized system commands instead of English ones", "Usar los comandos del sistema traducidos en vez de en inglés"),
         switch("SeparateResultEmptyRB", false, "Show \"Empty Recycle Bin\" as its own result", "Mostrar \"Vaciar la papelera\" como resultado propio"),
+        Opt { desc: ("You then have to type more characters to find them.", "Entonces hay que escribir más caracteres para encontrarlos."), ..switch("ReduceNetworkResultScore", true, "Reduce the priority of IP and MAC results in global searches", "Reducir la prioridad de las direcciones IP y MAC en las búsquedas globales") },
     ] },
     Spec { id: PluginId::WindowsSettings, guid: "5043CECEE6A748679CBE02D27D83747A", file_name: "Windows Settings", name: ("Windows Settings", "Configuración de Windows"), about: ("Search Windows settings pages", "Buscar páginas de configuración de Windows"), keyword: "$", on: true, global: false, icon: "WindowsSettings", options: &[] },
     Spec { id: PluginId::TimeDate, guid: "5D69806A5A474115821C3E4C56B9C793", file_name: "Time and date", name: ("Time and date", "Fecha y hora"), about: ("Time, date and time stamps in many formats", "Hora, fecha y marcas de tiempo en muchos formatos"), keyword: ")", on: true, global: true, icon: "timeDate", options: &[

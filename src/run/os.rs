@@ -1,5 +1,5 @@
 //! The real computer: what the plugins ask about it, and what a chosen result does to it.
-use super::{Action, KEY, Power, Verb, com, later::Later, onenote, plugins::*, sqlite, vscode, terminal::Terminal, timedate::{Moment, moment}};
+use super::{Action, KEY, Power, Verb, adapters, com, later::Later, network::Adapter, onenote, plugins::*, sqlite, vscode, terminal::Terminal, timedate::{Moment, moment}};
 use crate::{app::{log_err, tr}, settings::Store, sys, win, workspaces::desktop};
 use serde_json::{Value, json};
 use std::{cell::RefCell, path::{Path, PathBuf}, rc::Rc};
@@ -338,6 +338,9 @@ impl Host for System {
         let asked = text.to_string();
         self.later.ask("onenote", text, move || com::pages(&asked))
     }
+    fn adapters(&self) -> Vec<Adapter> {
+        self.later.ask("adapters", "", adapters::list)
+    }
     fn vscode(&self) -> Vec<vscode::Source> {
         self.later.ask("vscode", "", installed_vscode)
     }
@@ -388,6 +391,19 @@ fn activate(aumid: &str, args: &str) -> Result<()> {
         manager.ActivateApplication(PCWSTR(aumid.as_ptr()), PCWSTR(args.as_ptr()), AO_NONE)?;
     }
     Ok(())
+}
+
+fn empty_bin(tell: bool) {
+    let done = unsafe { SHEmptyRecycleBinW(None, PCWSTR::null(), SHERB_NOCONFIRMATION) };
+    let text = match &done {
+        Ok(()) if !tell => return,
+        Ok(()) => tr("Recycle Bin emptied successfully.", "La papelera se ha vaciado.").to_string(),
+        // What it answers when there is nothing in it.
+        Err(e) if e.code() == E_UNEXPECTED => tr("Recycle Bin is empty.", "La papelera está vacía.").to_string(),
+        Err(e) => format!("{} {}", tr("Failed to empty the Recycle Bin:", "No se pudo vaciar la papelera:"), e.message()),
+    };
+    let (text, title) = (sys::wide(&text), sys::wide("PowerToys Run"));
+    unsafe { MessageBoxW(None, PCWSTR(text.as_ptr()), PCWSTR(title.as_ptr()), MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND) };
 }
 
 fn confirmed(question: &str) -> bool {
@@ -443,7 +459,7 @@ pub fn perform(action: &Action, root: &Path, private: bool) {
             Power::Hibernate => {
                 let _ = unsafe { SetSuspendState(1, 0, 0) };
             }
-            Power::EmptyBin => log_err("empty the Recycle Bin", unsafe { SHEmptyRecycleBinW(None, PCWSTR::null(), SHERB_NOCONFIRMATION) }),
+            Power::EmptyBin(tell) => empty_bin(*tell),
         },
         Action::Confirm(question, then) => {
             if confirmed(question) {

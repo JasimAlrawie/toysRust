@@ -1,5 +1,5 @@
 //! The plugins: what each one answers. The system is asked through `Host`, so tests can fake it.
-use super::{Action, Extra, Icon, PluginId, Item, PluginCfg, Power, Query, Spec, Verb, calc, matcher, onenote, powertoys, search, terminal, timedate, timedate::Moment, units, values, vscode};
+use super::{Action, Extra, Icon, PluginId, Item, PluginCfg, Power, Query, Spec, Verb, calc, matcher, network, onenote, powertoys, search, terminal, timedate, timedate::Moment, units, values, vscode};
 use crate::app::tr;
 use std::rc::Rc;
 
@@ -96,6 +96,9 @@ pub trait Host {
     fn files(&self, _text: &str, _excluded: &[String]) -> Vec<(String, String)> {
         vec![]
     }
+    fn adapters(&self) -> Vec<network::Adapter> {
+        vec![]
+    }
     fn vscode(&self) -> Vec<vscode::Source> {
         vec![]
     }
@@ -130,7 +133,14 @@ pub fn query(spec: &Spec, cfg: &PluginCfg, q: &Query, host: &dyn Host) -> Vec<It
         }
         PluginId::WebSearch => web(search, keyed, flag("NotGlobalIfUri"), &host.browser()),
         PluginId::Uri => uri(search, keyed, host),
-        PluginId::System => system(search, flag("ConfirmSystemCommands"), flag("SeparateResultEmptyRB"), host.uefi()),
+        PluginId::System => {
+            let commands = system_commands(flag("ConfirmSystemCommands"), flag("SeparateResultEmptyRB"), host.uefi(), flag("LocalizeSystemCommands"), flag("ShowSuccessOnEmptyRB"));
+            let mut out = system(search, commands);
+            if keyed || network::wanted(search) {
+                out.extend(network::items(search, &host.adapters(), flag("ReduceNetworkResultScore")));
+            }
+            out
+        }
         PluginId::WindowsSettings => win_settings(search),
         PluginId::TimeDate => timedate::query(keyed, search, host, flag("OnlyDateTimeNowGlobal"), flag("TimeWithSeconds"), flag("DateWithWeekday")),
         PluginId::UnitConverter => converter(search, host.decimal()),
@@ -530,8 +540,8 @@ fn web(search: &str, keyed: bool, not_global_if_uri: bool, browser: &Browser) ->
     vec![item]
 }
 
-fn system(search: &str, confirm: bool, separate_bin: bool, uefi: bool) -> Vec<Item> {
-    system_commands(confirm, separate_bin, uefi)
+fn system(search: &str, commands: Vec<Item>) -> Vec<Item> {
+    commands
         .into_iter()
         .filter_map(|mut i| {
             i.score = matcher::score(search, &i.title);
@@ -541,30 +551,31 @@ fn system(search: &str, confirm: bool, separate_bin: bool, uefi: bool) -> Vec<It
 }
 
 /// Every system command, whatever is typed.
-pub fn system_commands(confirm: bool, separate_bin: bool, uefi: bool) -> Vec<Item> {
+pub fn system_commands(confirm: bool, separate_bin: bool, uefi: bool, localize: bool, tell: bool) -> Vec<Item> {
+    let t = |en: &'static str, es: &'static str| if localize { tr(en, es) } else { en };
     let power = |title: &'static str, sub: &'static str, icon: &'static str, p: Power| {
         let act = Action::Power(p);
         let act = if confirm { Action::Confirm(format!("{title}?"), Box::new(act)) } else { act };
         Item::new(title, sub, icon, 0, act)
     };
     let mut all = vec![
-        power(tr("Shut down", "Apagar"), tr("Shuts down the computer", "Apaga el equipo"), "shutdown", Power::Shutdown),
-        power(tr("Restart", "Reiniciar"), tr("Restarts the computer", "Reinicia el equipo"), "restart", Power::Restart),
-        power(tr("Sign out", "Cerrar sesión"), tr("Signs out of the current account", "Cierra la sesión actual"), "logoff", Power::SignOut),
-        power(tr("Lock", "Bloquear"), tr("Locks the computer", "Bloquea el equipo"), "lock", Power::Lock),
-        power(tr("Sleep", "Suspender"), tr("Puts the computer to sleep", "Suspende el equipo"), "sleep", Power::Sleep),
-        power(tr("Hibernate", "Hibernar"), tr("Hibernates the computer", "Hiberna el equipo"), "sleep", Power::Hibernate),
+        power(t("Shut down", "Apagar"), t("Shuts down the computer", "Apaga el equipo"), "shutdown", Power::Shutdown),
+        power(t("Restart", "Reiniciar"), t("Restarts the computer", "Reinicia el equipo"), "restart", Power::Restart),
+        power(t("Sign out", "Cerrar sesión"), t("Signs out of the current account", "Cierra la sesión actual"), "logoff", Power::SignOut),
+        power(t("Lock", "Bloquear"), t("Locks the computer", "Bloquea el equipo"), "lock", Power::Lock),
+        power(t("Sleep", "Suspender"), t("Puts the computer to sleep", "Suspende el equipo"), "sleep", Power::Sleep),
+        power(t("Hibernate", "Hibernar"), t("Hibernates the computer", "Hiberna el equipo"), "sleep", Power::Hibernate),
     ];
-    let empty = Action::Confirm(tr("Empty the Recycle Bin?", "¿Vaciar la papelera de reciclaje?").into(), Box::new(Action::Power(Power::EmptyBin)));
-    let mut bin = Item::new(tr("Recycle Bin", "Papelera de reciclaje"), tr("Opens the Recycle Bin", "Abre la papelera de reciclaje"), "recyclebin", 0, Action::run("explorer.exe", "shell:RecycleBinFolder", Verb::Open));
+    let empty = Action::Confirm(t("Empty the Recycle Bin?", "¿Vaciar la papelera de reciclaje?").into(), Box::new(Action::Power(Power::EmptyBin(tell))));
+    let mut bin = Item::new(t("Recycle Bin", "Papelera de reciclaje"), t("Opens the Recycle Bin", "Abre la papelera de reciclaje"), "recyclebin", 0, Action::run("explorer.exe", "shell:RecycleBinFolder", Verb::Open));
     if separate_bin {
-        all.push(Item::new(tr("Empty Recycle Bin", "Vaciar la papelera"), tr("Deletes everything in the Recycle Bin", "Borra todo lo de la papelera"), "recyclebin", 0, empty));
+        all.push(Item::new(t("Empty Recycle Bin", "Vaciar la papelera"), t("Deletes everything in the Recycle Bin", "Borra todo lo de la papelera"), "recyclebin", 0, empty));
     } else {
-        bin.menu = vec![extra('\u{E74D}', tr("Empty Recycle Bin (Ctrl+Delete)", "Vaciar la papelera (Ctrl+Supr)"), (0x2E, true, false), empty)];
+        bin.menu = vec![extra('\u{E74D}', t("Empty Recycle Bin (Ctrl+Delete)", "Vaciar la papelera (Ctrl+Supr)"), (0x2E, true, false), empty)];
     }
     all.push(bin);
     if uefi {
-        all.push(power(tr("UEFI firmware settings", "Configuración del firmware UEFI"), tr("Restarts into the firmware settings (needs administrator)", "Reinicia en la configuración del firmware (requiere administrador)"), "firmwareSettings", Power::Firmware));
+        all.push(power(t("UEFI firmware settings", "Configuración del firmware UEFI"), t("Restarts into the firmware settings (needs administrator)", "Reinicia en la configuración del firmware (requiere administrador)"), "firmwareSettings", Power::Firmware));
     }
     all
 }
