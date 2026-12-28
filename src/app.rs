@@ -218,7 +218,7 @@ impl App {
             MENU_EXIT => return false,
             MENU_SETTINGS => settings_ui::open(&self.store.root, self.private, sys::host()),
             MENU_DOCS => settings_ui::cards::open_url("https://github.com/iagoesteevezz/toysRust/blob/main/docs/utilities.md"),
-            MENU_BUG => settings_ui::cards::open_url("https://github.com/iagoesteevezz/toysRust/issues/new"),
+            MENU_BUG => settings_ui::cards::open_url("https://github.com/iagoesteevezz/toysRust/issues/new/choose"),
             MENU_DISPLAY => log_err("save settings", modules::awake_toggle_display(&self.store)),
             i if (MENU_AWAKE..MENU_AWAKE + awake_items.len()).contains(&i) => {
                 let (mode, minutes, _) = awake_items[i - MENU_AWAKE];

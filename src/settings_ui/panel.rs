@@ -234,7 +234,7 @@ impl Panel {
             }
             match n {
                 0 => cards::open_url(super::catalog::docs!("toysrust-utilities")),
-                1 => cards::open_url("https://github.com/iagoesteevezz/toysRust/issues/new"),
+                1 => cards::open_url("https://github.com/iagoesteevezz/toysRust/issues/new/choose"),
                 _ => open(&self.data.store.root, self.data.private, self.host),
             }
             ui.close = true;

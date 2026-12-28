@@ -4,7 +4,7 @@ One section per utility: what it does, its default shortcut, and its main option
 
 ToysRust reads and writes the same settings as PowerToys (`%LOCALAPPDATA%\Microsoft\PowerToys`), and does not start while PowerToys is running.
 
-- [Report a bug](https://github.com/iagoesteevezz/toysRust/issues/new)
+- [Report a bug](https://github.com/iagoesteevezz/toysRust/issues/new/choose)
 - [Issues and feedback](https://github.com/iagoesteevezz/toysRust/issues)
 - [Releases](https://github.com/iagoesteevezz/toysRust/releases)
 

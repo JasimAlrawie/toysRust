@@ -175,7 +175,7 @@ O idioma, inglês no início, é trocado em Settings › General, assim como o m
 
 Os 37 utilitários estão aí, com quase 400 testes automáticos, alguns contra respostas gravadas do próprio PowerToys. Como cada um funciona, em detalhe, está no [guia](../utilities.md).
 
-Achou um problema ou sente falta de algo? [Conte para nós](https://github.com/iagoesteevezz/toysRust/issues/new). Para compilar, veja o [README em inglês](../../README.md#build-from-source).
+Achou um problema ou sente falta de algo? [Conte para nós](https://github.com/iagoesteevezz/toysRust/issues/new/choose). Para compilar, veja o [README em inglês](../../README.md#build-from-source).
 
 ## Agradecimentos
 
