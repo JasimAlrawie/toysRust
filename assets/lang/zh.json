@@ -1079,5 +1079,6 @@
   "Hidden monitors" : "已隐藏的显示器",
   "Show again" : "重新显示",
   "Redo" : "重做",
-  "All the monitors are hidden. The eye below brings them back." : "所有显示器都已隐藏。点击下方的眼睛图标即可恢复。"
+  "All the monitors are hidden. The eye below brings them back." : "所有显示器都已隐藏。点击下方的眼睛图标即可恢复。",
+  "shortcuts" : "个快捷键"
 }

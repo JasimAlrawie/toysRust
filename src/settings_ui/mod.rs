@@ -578,7 +578,7 @@ pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND,
             (options, Box::new(ColorEditor::new(data.store.root, private, host)))
         }
         Window::Paste => unreachable!("shown above"),
-        Window::Panel(at) => (window::Options { size: panel::size(), min: panel::size(), flyout: Some(at), ..options }, Box::new(panel::Panel::new(data, host))),
+        Window::Panel(at) => (window::Options { size: panel::size(&data, false), min: (0., 0.), flyout: Some(at), ..options }, Box::new(panel::Panel::new(data, host))),
         Window::Editor(e) => return editors::run(e, None, data.store.root, private, icon),
         Window::Zones => {
             use crate::modules::fancy_zones::editor::{MIN_SIZE, SIZE};

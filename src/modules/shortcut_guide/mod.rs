@@ -21,6 +21,8 @@ const T_HOLD: usize = 0;
 const T_BUTTONS: usize = 1;
 /// Follows a taskbar that hides.
 const T_BAR: usize = 2;
+/// The frames of the list while it glides.
+const T_GLIDE: usize = 3;
 
 /// What the thread found, with the number of the request.
 type Found = Arc<Mutex<(u32, Vec<(String, Rect)>)>>;
@@ -67,6 +69,7 @@ impl ShortcutGuide {
     fn close(&mut self) {
         self.open = None;
         sys::kill_timer(self.cx.timer(T_BAR));
+        sys::kill_timer(self.cx.timer(T_GLIDE));
     }
 
     fn activate(&mut self, source: Source) -> Result<()> {
@@ -171,6 +174,10 @@ impl ShortcutGuide {
             if self.win_held {
                 return self.activate(Source::WinHold);
             }
+        } else if t == self.cx.timer(T_GLIDE) {
+            if !self.open.as_mut().and_then(|o| o.card.as_mut()).is_some_and(Card::step) {
+                sys::kill_timer(t);
+            }
         } else if t == self.cx.timer(T_BUTTONS) {
             let (request, buttons) = std::mem::take(&mut *self.found.lock().unwrap());
             if let Some(open) = self.open.as_mut().filter(|_| request == self.request) {
@@ -216,6 +223,7 @@ impl ShortcutGuide {
             Out::Nothing => {}
             Out::Close => self.close(),
             Out::Selected => return self.rearrange(),
+            Out::Moving => sys::set_timer(self.cx.timer(T_GLIDE), 10),
         }
         Ok(())
     }
@@ -294,6 +302,12 @@ fn shared_folder() -> PathBuf {
     env_path("LOCALAPPDATA").join(r"Microsoft\WinGet\KeyboardShortcuts")
 }
 
+/// The manifests that come inside the program, by file name.
+fn packed() -> HashMap<String, String> {
+    let text = miniz_oxide::inflate::decompress_to_vec(include_bytes!(concat!(env!("OUT_DIR"), "/shortcuts.json.z"))).unwrap_or_default();
+    serde_json::from_slice(&text).unwrap_or_default()
+}
+
 /// What PowerToys does at start: copies newer manifests from the program's folder, writes our shortcuts into
 /// PowerToys' one and rebuilds the index if something changed.
 fn prepare(dir: &Path, private: bool) {
@@ -304,6 +318,15 @@ fn prepare(dir: &Path, private: bool) {
     sources.extend([env_path("LOCALAPPDATA").join(r"PowerToys\WinUI3Apps"), env_path("ProgramFiles").join(r"PowerToys\WinUI3Apps")].map(|p| p.join(assets)));
     if private {
         sources.push(shared_folder());
+    }
+    // Ours, unless PowerToys left a newer one.
+    if !dir.join(format!("{SHELL}.en-US.yml")).exists() {
+        for (name, text) in packed() {
+            let to = dir.join(name);
+            if !to.exists() {
+                log_err("write manifest", std::fs::write(to, text));
+            }
+        }
     }
     let modified = |p: &Path| p.metadata().and_then(|m| m.modified()).ok();
     for file in sources.iter().filter_map(|s| s.read_dir().ok()).flatten().flatten().map(|e| e.path()) {
@@ -362,4 +385,20 @@ fn key_name(vk: u32) -> String {
     let mut name = [0u16; 32];
     let n = unsafe { GetKeyNameTextW(scan << 16 | (extended as i32) << 24, &mut name) };
     String::from_utf16_lossy(&name[..n.max(0) as usize])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A PC that never had PowerToys has shortcuts to show too.
+    #[test]
+    fn brings_its_own_shortcuts() {
+        let all = packed();
+        assert!(all.len() > 40);
+        for (name, text) in &all {
+            assert!(Manifest::parse(text).is_some_and(|m| !m.sections.is_empty()), "{name}");
+        }
+        assert!(all.contains_key(&format!("{SHELL}.en-US.yml")));
+    }
 }

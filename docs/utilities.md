@@ -176,7 +176,8 @@ Shows the keyboard shortcuts of Windows and of the active application.
 
 - Shortcut: `Win+Shift+/`.
 - Options: theme, opacity, excluded apps.
-- The shortcut lists come from an installed PowerToys or from `Assets\ShortcutGuide\Manifests` next to the `.exe`.
+- Scroll with the wheel, a touchpad, the bar or the keys, and type to search. Rest the pointer on a program to read its whole name.
+- The shortcuts of Windows and of more than 40 programs come inside ToysRust. Others can be added in `%LOCALAPPDATA%\Microsoft\WinGet\KeyboardShortcuts`.
 
 ## Command Palette
 
