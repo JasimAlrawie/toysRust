@@ -3,6 +3,14 @@
 The "What's new" window shows this file. Newest first, each release headed `## version - yyyy-mm-dd`;
 `###` headings, `-` lists and `**bold**` are understood.
 
+## 0.3.3 - 2026-12-28
+
+### Releases
+
+- **Built on GitHub:** each release is built by GitHub Actions from this repository, with an attestation anyone can check with `gh attestation verify`.
+- **One file:** the release is a single `.exe`, with everything inside.
+- **VirusTotal:** every release is scanned, and the reports are linked at the end of its notes.
+
 ## 0.3.2 - 2026-12-28
 
 ### Fixes
