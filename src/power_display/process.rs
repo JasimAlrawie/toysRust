@@ -4,7 +4,7 @@ use super::{
     data::{self, Settings},
     engine::{self, Feature, Hardware, Monitor},
     hw::Real,
-    window::{Cmd, Flyout, Reply, WIDTH, open_settings},
+    window::{Cmd, Flyout, Reply, WIDTH},
 };
 use crate::{
     app::{log_err, tr},
@@ -379,7 +379,7 @@ fn menu(window: HWND) {
         id.0
     };
     match chosen {
-        1 => open_settings(&root, private),
+        1 => crate::settings_ui::open_page(&root, private, Default::default(), data::KEY),
         2 => _ = send(private, "exit"),
         _ => {}
     }

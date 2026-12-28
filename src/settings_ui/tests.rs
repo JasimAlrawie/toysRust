@@ -126,10 +126,37 @@ fn the_panel_switches_modules() {
     let root = temp("panel");
     let mut view = panel::Panel::new(Data::new(root.clone(), true), HWND::default());
     let mut ui = start(&mut view, panel::size());
+    click(&mut ui, &mut view, res("MoreLabel.Text"));
     assert!(ui.cut.is_empty(), "{:?}", ui.cut);
     click(&mut ui, &mut view, ALL[0].title);
     let general = Store::read(&root.join("settings.json")).unwrap();
     assert_eq!(general["enabled"][ALL[0].key], json!(!ALL[0].default_on));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn the_welcome_window_leads_through_the_utilities() {
+    let root = temp("welcome");
+    Store::write(&root.join("settings.json"), &json!({"enabled": {"ColorPicker": true}})).unwrap();
+    let mut view = oobe::Welcome::new(Data::new(root.clone(), true), HWND::default());
+    let mut ui = start(&mut view, (1100., 700.));
+    assert!(ui.cut.is_empty(), "{:?}", ui.cut);
+    click(&mut ui, &mut view, "Color Picker");
+    assert_eq!(view.page, Some("ColorPicker"));
+    for name in [res("Launch_ColorPicker.Content"), res("OOBE_Settings.Content")] {
+        assert!(ui.nodes.iter().any(|n| n.name == name && n.enabled), "{name}");
+    }
+    // Every page lays out, narrow too.
+    for size in [(1100., 2000.), (480., 480.)] {
+        ui.size = size;
+        for m in ALL {
+            view.page = Some(m.key);
+            ui.pass(&mut view);
+        }
+    }
+    let mut news = oobe::News::new(Data::new(root.clone(), true), HWND::default());
+    let ui = start(&mut news, (1100., 700.));
+    assert!(ui.nodes.iter().any(|n| n.name.ends_with("ToysRust 0.1.0")));
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -310,8 +337,25 @@ pub(crate) mod capture {
             view.page = Page::Performance;
             Box::new(view)
         });
+        for (name, all) in [("panel", false), ("panel-all", true)] {
+            let data = root.clone();
+            shot(name, panel::size(), true, move || {
+                let mut view = panel::Panel::new(Data::new(data, true), HWND::default());
+                view.all = all;
+                Box::new(view)
+            });
+        }
+        let welcome = [("oobe", None, (1100., 700.)), ("oobe-colorpicker", Some("ColorPicker"), (1100., 700.)), ("oobe-zones", Some("FancyZones"), (1100., 700.)), ("oobe-narrow", Some("AdvancedPaste"), (640., 620.))];
+        for (name, page, size) in welcome {
+            let data = root.clone();
+            shot(name, size, false, move || {
+                let mut view = oobe::Welcome::new(Data::new(data, true), HWND::default());
+                view.page = page;
+                Box::new(view)
+            });
+        }
         let data = root.clone();
-        shot("panel", panel::size(), true, move || Box::new(panel::Panel::new(Data::new(data, true), HWND::default())));
+        shot("whats-new", (1100., 700.), false, move || Box::new(oobe::News::new(Data::new(data, true), HWND::default())));
         fs::remove_dir_all(root).unwrap();
     }
 }

@@ -492,7 +492,7 @@ impl Flyout {
         let id = ui.id("settings");
         if Self::glyph(ui, id, button(x), '\u{E713}', tr("Settings", "Ajustes"), true) {
             if self.real {
-                open_settings(&self.root, self.private);
+                crate::settings_ui::open_page(&self.root, self.private, Default::default(), data::KEY);
             }
             self.hide(ui);
         }
@@ -566,29 +566,6 @@ impl View for Flyout {
             Notice::SystemColors => ui.th = crate::ui::theme::Theme::load(crate::ui::theme::Mode::System),
             _ => {}
         }
-    }
-}
-
-/// Opens the settings window at Power Display's page, or takes the open one there.
-pub fn open_settings(root: &std::path::Path, private: bool) {
-    let class = if private { windows::core::w!("ToysRust.Settings-private") } else { windows::core::w!("ToysRust.Settings") };
-    unsafe {
-        if let Ok(window) = FindWindowW(class, None) {
-            super::process::send_to(window, data::KEY);
-            let _ = ShowWindow(window, SW_RESTORE);
-            let _ = SetForegroundWindow(window);
-            return;
-        }
-    }
-    let Ok(exe) = std::env::current_exe() else { return };
-    let mut command = std::process::Command::new(exe);
-    command.arg("--settings").env("TOYSRUST_PAGE", data::KEY);
-    if private {
-        command.arg("--settings-dir").arg(root);
-    }
-    match command.spawn() {
-        Ok(child) => drop(unsafe { AllowSetForegroundWindow(child.id()) }),
-        Err(e) => log_err("open the settings", Err(e)),
     }
 }
 

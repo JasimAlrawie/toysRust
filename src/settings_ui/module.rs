@@ -468,7 +468,7 @@ impl Settings {
             }
             Kind::Signal(name, button) => {
                 if ui.button(id, at, t(*button), None, Button::Standard, enabled) {
-                    home::signal(name, self.data.private);
+                    panel::signal(name, self.data.private);
                 }
                 None
             }

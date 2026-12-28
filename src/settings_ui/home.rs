@@ -1,38 +1,11 @@
 //! The first page, as PowerToys' `DashboardPage.xaml`: quick access, shortcuts and utilities.
 use super::{assets, cards::Col, *};
-use crate::{
-    editors::Editor,
-    lang::res,
-    ui::{hotkey::describe, widgets::Kind as Button},
-};
-use windows::Win32::System::Threading::{EVENT_MODIFY_STATE, OpenEventW, SetEvent};
+use crate::{lang::res, ui::widgets::Kind as Button};
 
 const HEAD: f32 = 44.;
 /// Width of the list of utilities beside the rest.
 const SIDE: f32 = 400.;
 const TWO_COLUMNS: f32 = 716.;
-
-/// What a utility does from "Quick access".
-enum Launch {
-    Window(Window),
-    /// The event the resident process waits for.
-    Signal,
-}
-
-const QUICK: [(&str, Launch); 12] = [
-    ("ColorPicker", Launch::Signal),
-    ("EnvironmentVariables", Launch::Window(Window::Editor(Editor::Environment))),
-    ("FancyZones", Launch::Signal),
-    ("Hosts", Launch::Window(Window::Editor(Editor::Hosts))),
-    ("Keyboard Manager", Launch::Window(Window::Keyboard)),
-    ("LightSwitch", Launch::Signal),
-    ("MousePointerCrosshairs", Launch::Signal),
-    ("PowerDisplay", Launch::Signal),
-    ("TextExtractor", Launch::Signal),
-    ("RegistryPreview", Launch::Window(Window::Editor(Editor::Registry))),
-    ("Measure Tool", Launch::Signal),
-    ("Shortcut Guide", Launch::Signal),
-];
 
 enum Way {
     Keys(Hotkey),
@@ -40,7 +13,7 @@ enum Way {
 }
 
 /// A card with a title, whose rows `f` draws from the given `y`; returns where it ends.
-fn panel(ui: &mut Ui, x: f32, y: f32, w: f32, title: &str, f: impl FnOnce(&mut Ui, f32) -> f32) -> f32 {
+fn card(ui: &mut Ui, x: f32, y: f32, w: f32, title: &str, f: impl FnOnce(&mut Ui, f32) -> f32) -> f32 {
     ui.behind(
         |ui| {
             ui.label = Default::default();
@@ -54,22 +27,6 @@ fn panel(ui: &mut Ui, x: f32, y: f32, w: f32, title: &str, f: impl FnOnce(&mut U
             ui.stroke(r, 8., ui.th.card_line, 1.);
         },
     )
-}
-
-pub(super) fn signal(name: &str, private: bool) {
-    let suffix = if private { "-private" } else { "" };
-    let name = sys::wide(&format!("Local\\{name}{suffix}"));
-    unsafe {
-        // There is nobody to tell without a resident process.
-        if let Ok(event) = OpenEventW(EVENT_MODIFY_STATE, false, PCWSTR(name.as_ptr())) {
-            let _ = SetEvent(event);
-            let _ = CloseHandle(event);
-        }
-    }
-}
-
-fn index(key: &str) -> usize {
-    ALL.iter().position(|m| m.key == key).unwrap_or(0)
 }
 
 impl Settings {
@@ -212,7 +169,7 @@ impl Settings {
         ui.say(&format!("ToysRust v{}", env!("CARGO_PKG_VERSION")), CAPTION, x + 50., y + 34., 176., ui.th.ink2);
         ui.ring(st, r, 4.);
         if ui.clicked(id) {
-            cards::open_url("https://github.com/microsoft/PowerToys/releases");
+            open_window(Window::WhatsNew, &self.data.store.root, self.data.private, self.host);
         }
 
         let conflicts = self.conflicts();
@@ -263,42 +220,20 @@ impl Settings {
     }
 
     fn quick_access(&mut self, ui: &mut Ui, x: f32, y: f32, w: f32) -> f32 {
-        const TILE: (f32, f32) = (116., 84.);
-        let items: Vec<(usize, &Launch)> = QUICK.iter().map(|(key, how)| (index(key), how)).filter(|(i, _)| self.data.enabled(*i)).collect();
-        panel(ui, x, y, w, res("QuickAccessTitle.Title"), |ui, top| {
+        let items = panel::quick(&self.data);
+        card(ui, x, y, w, res("QuickAccessTitle.Title"), |ui, top| {
             if items.is_empty() {
                 ui.say(res("NoActionsToShow.Text"), BODY, x + 16., top + 22., w - 32., ui.th.ink2);
                 return top + 44.;
             }
-            let columns = ((w - 8.) / TILE.0).floor().max(1.) as usize;
-            for (n, (i, how)) in items.iter().enumerate() {
-                let r = rect(x + 4. + (n % columns) as f32 * TILE.0, top + 4. + (n / columns) as f32 * TILE.1, TILE.0, TILE.1);
-                let id = id_of(5, ("quick", ALL[*i].key));
-                ui.label = Default::default();
-                let st = ui.node(id, r, Role::Button, catalog::name(*i), true, 0);
-                if st.press || st.hover {
-                    ui.fill(r.inset(2., 2.), 4., if st.press { ui.th.press } else { ui.th.hover });
-                }
-                assets::icon(ui, catalog::entry(*i).icon, 32., r.cx(), r.y + 28.);
-                ui.centered(catalog::name(*i), CAPTION, rect(r.x + 4., r.y + 52., r.w - 8., 18.), ui.th.ink);
-                ui.ring(st, r.inset(2., 2.), 4.);
-                if let Some((_, Way::Keys(h))) = self.ways(*i).first() {
-                    ui.tip(id, &describe(*h));
-                }
-                if ui.clicked(id) {
-                    match how {
-                        Launch::Window(which) => open_window(*which, &self.data.store.root, self.data.private, self.host),
-                        Launch::Signal => signal(ALL[*i].signals[0], self.data.private),
-                    }
-                }
-            }
-            top + 4. + items.len().div_ceil(columns) as f32 * TILE.1
+            let columns = ((w - 8.) / panel::TILE.0).floor().max(1.) as usize;
+            panel::tiles(ui, &self.data, self.host, &items, x + 4., top + 4., columns, 0.).0
         })
     }
 
     fn shortcuts(&mut self, ui: &mut Ui, x: f32, y: f32, w: f32, order: &[usize]) -> f32 {
         let list: Vec<_> = order.iter().filter(|i| self.data.enabled(**i)).map(|i| (*i, self.ways(*i))).filter(|m| !m.1.is_empty()).collect();
-        panel(ui, x, y, w, res("ShortcutsOverview.Title"), |ui, top| {
+        card(ui, x, y, w, res("ShortcutsOverview.Title"), |ui, top| {
             let mut y = top + 4.;
             if list.is_empty() {
                 ui.say(res("NoShortcutsToShow.Text"), BODY, x + 16., y + 18., w - 32., ui.th.ink2);
@@ -325,7 +260,7 @@ impl Settings {
                     }
                     ui.label = Default::default();
                     let keys_said = match way {
-                        Way::Keys(k) => describe(*k),
+                        Way::Keys(k) => crate::ui::hotkey::describe(*k),
                         Way::Words(s) => s.clone(),
                     };
                     let name = format!("{}: {label}, {keys_said}", catalog::name(*i));
@@ -340,7 +275,7 @@ impl Settings {
 
     fn utilities(&mut self, ui: &mut Ui, x: f32, y: f32, w: f32, order: &[usize]) -> f32 {
         let mut open = None;
-        let end = panel(ui, x, y, w, res("UtilitiesHeader.Title"), |ui, top| {
+        let end = card(ui, x, y, w, res("UtilitiesHeader.Title"), |ui, top| {
             let mut y = top + 2.;
             for &i in order {
                 let (on, locked) = (self.data.enabled(i), self.data.policies[i].is_some());

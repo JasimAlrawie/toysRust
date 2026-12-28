@@ -167,7 +167,7 @@ pub const GROUPS: [(Res, &str, &[Item]); 5] = {
 pub fn own(text: &'static str) -> &'static str {
     static MADE: Mutex<Option<HashMap<&'static str, &'static str>>> = Mutex::new(None);
     let mut made = MADE.lock().unwrap_or_else(|e| e.into_inner());
-    made.get_or_insert_with(HashMap::new).entry(text).or_insert_with(|| String::leak(text.replace("PowerToys", "ToysRust")))
+    made.get_or_insert_with(HashMap::new).entry(text).or_insert_with(|| String::leak(text.replace(&["Microsoft ", "PowerToys"].concat(), "PowerToys").replace("PowerToys", "ToysRust")))
 }
 
 #[cfg(test)]
