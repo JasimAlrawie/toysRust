@@ -29,7 +29,7 @@ let words = null;
 /* Language: the one of the link (?lang=fr), the one chosen before, the one of the system, or English */
 const picker = document.getElementById("lang"), langs = [...document.querySelectorAll("#langs button")];
 async function speak(code) {
-  try { words = code === "en" ? null : await (await fetch(`site/lang/${code}.json?v=4`)).json() } catch { code = "en"; words = null }
+  try { words = code === "en" ? null : await (await fetch(`site/lang/${code}.json?v=8`)).json() } catch { code = "en"; words = null }
   document.documentElement.lang = code;
   for (const b of langs) {
     b.hidden = b.lang === code;
@@ -100,6 +100,14 @@ new IntersectionObserver(([e], seen) => {
   if (e.isIntersecting) { wall.classList.add("drop"); seen.disconnect() }
 }, { threshold: .15 }).observe(wall);
 
+
+/* The logo wakes up under the pointer */
+{
+  const logo = new Mascot(document.getElementById("logo"), "iso"), brand = document.querySelector(".brand");
+  let bye = 0;
+  brand.addEventListener("pointerenter", () => { clearTimeout(bye); logo.wake() });
+  brand.addEventListener("pointerleave", () => bye = setTimeout(() => logo.hide(), 900));
+}
 
 /* The field of bricks */
 {
@@ -179,8 +187,148 @@ new IntersectionObserver(([e], seen) => {
       const di = e.i - t.i, dj = e.j - t.j;
       if (di >= 0 && dj >= 0 && di < 3 && dj < 3 && Math.abs(di - dj) < 2 && di + dj) e.base = Math.min(e.base, t.base);
     }
+    // Bricks where its face can be seen: nothing taller before them
+    const at = new Map(cells.map(e => [`${e.i},${e.j}`, e]));
+    for (const e of cells) e.open = [[0, 1], [1, 0], [1, 1], [0, 2]].every(([i, j]) => { const o = at.get(`${e.i + i},${e.j + j}`); return !o || o.base < e.base + A * .12 });
+    const middle = narrow ? [W * .5, H * (1 + under) / 2] : [W * .78, H * .52], away = e => Math.hypot(e.x - middle[0], e.y - e.base - middle[1]);
+    home = cells.filter(good).sort((a, b) => away(a) - away(b))[0] ?? null;
+    if (met) { Object.assign(hider.q, Mascot.REST, { camo: 1, sink: 1 }); hider.v = {}; rest() }
     wake();
   }
+
+  /* Hide-and-seek: the brick of the logo is one of the field. It stands on another brick, which sinks under its weight
+     until both are level with the rest (`sink`), and there it takes their color (`camo`). */
+  const hider = new Mascot(null, "iso"), DEEP = 78 / 104, clamp01 = x => Math.max(0, Math.min(1, x));
+  Object.assign(hider.q, { camo: 1, sink: 1 });
+  let home = null, doing = "wait", since = 0, met = false, path = [], from = null, nap = 0, flown = 0, owed = 0, eye = [0, 0];
+  const start = what => { doing = what; since = 0; clearTimeout(nap); wake() };
+  const good = e => e && e.tool === null && !e.always && e.x > A * 1.6 && e.x < W - A * 1.6 && e.y - e.base > (W <= 860 ? 0 : 150) && e.y - e.base < H - B * 2.4 && e.open;
+  // Its next hiding place: far from here and from the pointer
+  function refuge() {
+    const p = pointer ?? { x: home.x, y: home.y }, all = cells.filter(e => good(e) && e !== home && Math.hypot(e.x - home.x, (e.y - home.y) * 1.6) > Math.min(W, 900) * .22);
+    const far = all.filter(e => Math.hypot(e.x - p.x, (e.y - p.y) * 1.6) > A * 5);
+    const some = far.length ? far : all.length ? all : cells.filter(good);
+    return some[Math.floor(Math.random() * some.length)] ?? home;
+  }
+  // It goes there jumping from brick to brick
+  function flee() {
+    const to = refuge(), n = Math.max(1, Math.round(Math.hypot(to.x - home.x, (to.y - home.y) / .52) / (A * 3.4)));
+    path = [];
+    for (let k = 1; k < n; k++) {
+      const x = home.x + (to.x - home.x) * k / n, y = home.y + (to.y - home.y) * k / n;
+      let best = null, least = 1e9;
+      for (const e of cells) { const d = Math.hypot(e.x - x, (e.y - y) / .52); if (d < least && e !== home && e !== to) { least = d; best = e } }
+      if (best && best !== path.at(-1)) path.push(best);
+    }
+    path.push(to);
+    from = home; flown = 0;
+    start("run");
+  }
+  const thump = (e, size) => { e.v -= 5 * size; e.hue = Math.max(e.hue, size > 1 ? 0 : 1); if (size > 1) waves.push({ x: e.x, y: e.y, size: .42, at: performance.now() }) };
+
+  // What it wants at each moment; the springs of mascot.js do the moving
+  hider.plan = () => {
+    const t = since, q = { ...Mascot.REST, sink: 1, lids: 1, openL: 1, openR: 1 }, both = (l, u, a = 1) => ({ armL: a, armR: a, upL: l, upR: u });
+    const shut = { openL: 0, openR: 0 }, look = (x, y = 0) => ({ lookX: x, lookY: y, lean: x * 3 });
+    // Its eyes over the edge: one side, the other, and you
+    const spy = (t, end) => t < .28 ? { ...shut, lids: 0, camo: 1, sink: .96, lean: 3 * Math.sin(t * 48), hat: 3 }
+      : t < .62 ? { sink: .56, openL: 0, openR: t < .5 ? 0 : .55, ...look(-.6) }
+      : t < 1.35 ? { sink: .42, ...look(-1, -.1) } : t < 1.45 ? { sink: .42, ...shut, ...look(0) }
+      : t < 2.2 ? { sink: .38, ...look(1, -.1) } : t < 2.32 ? { sink: .38, ...shut, ...look(.4) } : t < end ? { sink: .34, ...look(eye[0], eye[1]) } : null;
+    if (doing === "wait") return { ...q, ...shut, lids: 0, camo: 1 };
+    if (doing === "peek") {
+      const s = spy(t, 3); if (s) return { ...q, ...s };
+      if (t < 3.12) return { ...q, sink: .26, openL: 1.12, openR: 1.12, squash: -.25 };                 // a last stretch before it ducks
+      return { ...q, ...shut, sink: 1, squash: t < 3.3 ? .4 : 0, lids: t < 3.4 ? 1 : 0, camo: t < 3.4 ? 0 : 1 };
+    }
+    if (doing === "reveal") {
+      const t = since < 1.8 ? since * 1.6 : since + 1.1;                                                // the first time it does not make you wait
+      const s = spy(t, 2.9); if (s) return { ...q, ...s };
+      if (t < 3.1) return { ...q, sink: .62, squash: .8, ...look(0, -.9) };                              // gathers strength
+      Object.assign(q, { sink: 0, rise: 1 }, both(-48, -48));
+      if (t < 3.34) return { ...q, hop: 52, squash: -.6, ...both(50, 50), openL: 1.1, openR: 1.1, talk: .7 };
+      if (t < 3.48) return { ...q, squash: .55, ...both(-10, -10) };
+      if (t < 5) return { ...q, upL: 28, foreL: 66 + 40 * Math.sin((t - 3.5) * 13.5), lean: 5 - 3 * Math.sin((t - 3.5) * 6.75), talk: .55 + .45 * Math.sin(t * 11), joy: t > 4 && t < 4.7 ? 1 : 0, stepR: Math.max(0, Math.sin((t - 3.5) * 6.75)) * 5 };
+      if (t < 5.5) return { ...q, ...look(t < 5.25 ? -1 : 1, -.2) };                                      // is anyone watching?
+      return { ...q, squash: .7, ...both(-70, -70), ...look(0, -.6) };
+    }
+    if (doing === "fright") {
+      Object.assign(q, { sink: 0, rise: 1, openL: 1.15, openR: 1.15, lookX: eye[0], lookY: eye[1] });
+      if (t < .3) return { ...q, hop: 62, squash: -.7, talk: 1, hat: 16, ...both(74, 74) };
+      if (t < .42) return { ...q, squash: .6, talk: .8, ...both(20, 20) };
+      if (t < .85) return { ...q, talk: .9, lean: 3.5 * Math.sin(t * 58), ...both(38 + 10 * Math.sin(t * 60), 38 - 10 * Math.sin(t * 60)) };
+      return { ...q, squash: .75, ...both(-60, -60) };
+    }
+    if (doing === "run") {
+      const u = flown, right = path[0].x > from.x, flap = 22 * Math.sin(t * 34);
+      return { ...q, sink: 0, rise: 1, yaw: right ? -40 : 40, squash: u < .1 || u > .9 ? .55 : -.35, lean: right ? 7 : -7, lookX: path.length === 1 ? 0 : right ? .8 : -.8, lookY: path.length === 1 ? .8 : 0, talk: .45, ...both(48 + flap, 48 - flap), stepL: 9 * Math.max(0, Math.sin(t * 26)), stepR: 9 * Math.max(0, -Math.sin(t * 26)) };
+    }
+    // Lands on its new place, crushes it, makes sure that nobody has seen it, and is a brick again
+    if (t < .16) return { ...q, sink: .1, rise: .5, squash: 1, ...both(30, 30) };
+    if (t < .42) return { ...q, sink: .5, squash: .3, ...look(0, .3) };
+    if (t < .85) return { ...q, sink: .5, ...look(-1) };
+    if (t < 1.3) return { ...q, sink: .5, ...look(1) };
+    return { ...q, ...shut, sink: 1, squash: t < 1.45 ? .5 : 0, lids: t < 1.6 ? 1 : 0, camo: t < 1.6 ? 0 : 1 };
+  };
+
+  const LASTS = { peek: 4.1, reveal: 4.62, fright: .98, dig: 2 };
+  // Lets `dt` seconds pass. Returns whether there is something to see
+  function live(dt) {
+    if (!home) return false;
+    if (still.matches) {
+      // Without animations it is always looking over the edge
+      Object.assign(hider.q, Mascot.REST, { sink: .4, lids: 1, openL: 1, openR: 1 });
+      return false;
+    }
+    if (pointer) {
+      const x = pointer.x - home.x, y = pointer.y - home.y + home.z, d = Math.max(120, Math.hypot(x, y));
+      eye = [x / d, y / d];
+    } else eye = [0, .15];
+    // What does not make a whole step is kept for the next picture: it moves the same at 60 and at 165 Hz
+    for (owed += dt * 240; owed >= 1; owed--) {
+      since += 1 / 240;
+      if (doing === "run") {
+        const last = path.length === 1;
+        flown += 1 / 240 / (last ? .5 : .33);
+        if (flown >= 1) {
+          flown = 0;
+          from = path.shift();
+          thump(from, last ? 1.6 : 1);
+          if (last) { home = from; start("dig") }
+        }
+      } else if (since > LASTS[doing]) {
+        if (doing === "reveal" || doing === "fright") flee(); else rest();
+      }
+      hider.step(1 / 240);
+    }
+    return doing !== "wait" || hider.q.sink < .995 || hider.q.camo < .99;
+  }
+  function rest() {
+    start("wait");
+    const again = () => { if (seen && !document.hidden) start("peek"); else nap = setTimeout(again, 1500) };
+    nap = setTimeout(again, 700 + Math.random() * 1300);
+  }
+  // The middle of what it stands on, on screen
+  const stand = () => {
+    if (doing !== "run") return { x: home.x, y: home.y - home.z + A * DEEP * hider.q.sink };
+    const to = path[0], u = flown, high = A * (path.length === 1 ? 1.7 : .95) * 4 * u * (1 - u);
+    return { x: from.x + (to.x - from.x) * u, y: (from.y - from.z) * (1 - u) + (to.y - to.z) * u - high };
+  };
+  function hide() {
+    const { x, y } = stand(), out = 1 - clamp01(hider.q.sink), s = A / 104 * (1 + .24 * out);
+    c.save();
+    c.translate(x, y - 34 * s * hider.q.rise);
+    c.scale(s, s);
+    c.translate(-128, -190);
+    hider.paint(c, doing !== "run");
+    c.restore();
+    c.globalAlpha = 1;
+  }
+  const found = p => {
+    if (!home || !p || doing === "run" || doing === "fright") return false;
+    const { x, y } = stand(), tall = A * (DEEP + .35 + .3 * hider.q.rise);
+    return Math.abs(p.x - x) < A * .95 && p.y < y + B * .5 && p.y > y - tall - B * .5 && (hider.q.sink < .9 || pick(p.x, p.y) === home);
+  };
 
   function pick(x, y) {
     for (let k = cells.length; k--;) { const e = cells[k]; if (Math.abs(x - e.x) / A + Math.abs(y - e.y + e.z) / B <= 1) return e }
@@ -192,12 +340,18 @@ new IntersectionObserver(([e], seen) => {
     let busy = false;
     // In 60ths of a second, so it moves the same on every monitor
     const step = now - last < 60 ? (now - last) / 16.7 : 1;
+    // A slow computer shows fewer pictures of the brick, not a slower brick
+    const gone = now - last < 250 ? Math.min(.1, (now - last) / 1000) : 1 / 60;
     last = now;
     const calm = still.matches, age = now - born;
     waves = waves.filter(w => now - w.at < 1700);
     c.setTransform(scale, 0, 0, scale, 0, 0);
     c.clearRect(0, 0, W, H);
+    if (live(gone)) busy = true;
+    // In the air it is before the bricks it jumps between
+    let row = doing === "run" && home ? Math.max(from.i + from.j, path[0].i + path[0].j) + 1 : null;
     for (const e of cells) {
+      if (row !== null && e.i + e.j > row) { hide(); row = null }
       let to = e.base, near = 0;
       if (pointer) {
         const dx = e.x - pointer.x, dy = (e.y - e.base - pointer.y) / .52;
@@ -223,12 +377,23 @@ new IntersectionObserver(([e], seen) => {
         if (age < e.late) continue;
         fall = (1 - back((age - e.late) / 800)) * H * .8;
       }
+      const masked = e === home && doing !== "run" && !fall, sink = masked ? hider.q.sink : 0;
       const x = e.x - A - 1, y = e.y - e.z - B * 1.5 - fall, put = (s, a) => { c.globalAlpha = a; c.drawImage(s, x, y, s.width / scale, s.height / scale) };
-      if (e.tool !== null) put(sprites.tools[e.tool], 1);
+      if (masked) {
+        const same = clamp01((hider.q.camo - .6) / .38) * clamp01((sink - .86) / .12);
+        if (same < 1) {
+          c.globalAlpha = 1;
+          c.drawImage(sprites.ground, x, y + A * DEEP * sink, sprites.ground.width / scale, sprites.ground.height / scale);
+          hide();
+        }
+        if (same) { put(sprites.ground, same); if (e.hue) put(sprites.toys[e.toy], e.hue * same) }
+      } else if (e.tool !== null) put(sprites.tools[e.tool], 1);
       else if (e.always) put(sprites.toys[e.toy], 1);
       else { put(sprites.ground, 1); if (e.hue) put(sprites.toys[e.toy], e.hue) }
     }
     c.globalAlpha = 1;
+    if (row !== null) hide();
+    if (home && !met && age > home.late + 850) { met = true; if (!calm) { start("reveal"); busy = true } }
     if (over) label();
     if (busy || waves.length) wake();
   }
@@ -249,7 +414,7 @@ new IntersectionObserver(([e], seen) => {
     }
     over = tool === null ? null : hit;
     tip.style.opacity = over ? 1 : 0;
-    canvas.style.cursor = over ? "pointer" : "";
+    canvas.style.cursor = over || hider.q.sink < .7 && found(pointer) ? "pointer" : "";
     wake();
   }
   const leave = () => { pointer = over = null; tip.style.opacity = 0; wake() };
@@ -259,6 +424,13 @@ new IntersectionObserver(([e], seen) => {
   canvas.addEventListener("pointerleave", leave);
   canvas.addEventListener("pointercancel", leave);
   canvas.addEventListener("click", e => {
+    // Caught: it takes fright and runs to hide somewhere else
+    const r = canvas.getBoundingClientRect(), p = { x: e.clientX - r.left, y: e.clientY - r.top };
+    if (found(p)) {
+      if (still.matches) { home = refuge(); wake() } else { met = true; start("fright") }
+      canvas.last = null;
+      return;
+    }
     // A finger first shows the name; a second tap on it opens the guide.
     if (over && (e.pointerType !== "touch" || over === canvas.last)) location.href = link(TOOLS[over.tool][1]);
     else if (pointer) wave(pointer.x, pointer.y, 1);
