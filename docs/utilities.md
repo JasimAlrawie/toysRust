@@ -250,6 +250,12 @@ Start a query with a plugin's keyword to ask only that plugin. The keywords can 
 | `{` | VS Code workspaces |
 | `o:` | OneNote |
 
+### Programs
+
+- The letters that match what you typed are shown in bold.
+- Besides the Start menu, it finds the programs and shortcuts on the desktop, and any command of your `PATH` by its exact name, such as `regedit`.
+- Arguments can be typed after the name: `code -- C:\work`, or directly when they start with `-` or `/`, as in `notepad /p notes.txt`.
+
 ### Plugins
 
 ToysRust has PowerToys' twenty plugins built in.

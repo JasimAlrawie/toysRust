@@ -240,15 +240,15 @@ impl Ctx<'_> {
     fn apps(&self, search: &str) -> Vec<Item> {
         let apps = self.sys.apps();
         let found = if search.is_empty() {
-            let mut all: Vec<run::Item> = plugins::programs("", &apps);
+            let mut all: Vec<run::Item> = plugins::programs("", "", &apps);
             // An empty search matches nothing there: all of them, by name.
             if all.is_empty() {
-                all = apps.iter().flat_map(|a| plugins::programs(&a.name, std::slice::from_ref(a))).collect();
+                all = apps.iter().flat_map(|a| plugins::programs(&a.name, "", std::slice::from_ref(a))).collect();
             }
             all.sort_by_key(|i| i.title.to_lowercase());
             all
         } else {
-            let mut found = plugins::programs(search, &apps);
+            let mut found = plugins::programs(search, "", &apps);
             found.sort_by_key(|i| std::cmp::Reverse(i.score));
             found
         };

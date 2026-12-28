@@ -99,6 +99,23 @@ fn from(hay: &[char], words: &[Vec<char>], chars: i64, start: usize) -> Option<M
     Some(Match { score: score as i32, at })
 }
 
+/// The matched characters of a text as (start, length) runs in UTF-16.
+pub fn runs(text: &str, at: &[usize]) -> Vec<(u32, u32)> {
+    let mut out: Vec<(u32, u32)> = vec![];
+    let mut place = 0;
+    for (i, c) in text.chars().enumerate() {
+        let n = c.len_utf16() as u32;
+        if at.contains(&i) {
+            match out.last_mut().filter(|r| r.0 + r.1 == place) {
+                Some(run) => run.1 += n,
+                None => out.push((place, n)),
+            }
+        }
+        place += n;
+    }
+    out
+}
+
 /// The score, 0 if it does not match.
 pub fn score(query: &str, text: &str) -> i32 {
     #[cfg(windows)]
@@ -115,6 +132,7 @@ mod tests {
         assert!(score("cal", "Calculator") > score("cal", "Local Disk Manager"));
         assert!(score("note", "Notepad") > score("note", "Network only test"));
         assert_eq!(search("vs code", "Visual Studio Code").unwrap().at, [0, 2, 14, 15, 16, 17]);
+        assert_eq!(runs("\u{1F600}abcd", &[1, 2, 4]), [(2, 2), (5, 1)]);
         assert!(search("xyz", "Calculator").is_none());
         assert_eq!(score("cafe", "Café"), score("cafe", "Cafe"));
         // 100*(3+1)*2 / (1 + 2*(3+1)) + 20 (short) + 30 (all contained)
