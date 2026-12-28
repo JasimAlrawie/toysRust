@@ -196,6 +196,10 @@ impl Data {
     }
     /// The shortcut a utility has in a setting, if it is set and counts.
     fn shortcut(&self, i: usize, field: &str) -> Option<Hotkey> {
+        // Command Palette keeps its settings in its own folder, not in a page of fields.
+        if ALL[i].key == "CmdPal" {
+            return crate::cmdpal::settings::Config::load(&crate::cmdpal::settings::folder(&self.store.root, self.private)).hotkey.filter(|h| h.key != 0);
+        }
         let f = pages::of(ALL[i].key)?.fields.iter().find(|f| f.key == field)?;
         self.visible(i, f).then(|| self.keys_of(i, f)).flatten().filter(|h| h.key != 0)
     }
