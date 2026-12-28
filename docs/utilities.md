@@ -176,6 +176,7 @@ Shows the keyboard shortcuts of Windows and of the active application.
 
 - Shortcut: `Win+Shift+/`.
 - Options: theme, opacity, excluded apps.
+- The shortcuts of Windows are in your language, and can be searched in it or in English.
 - Scroll with the wheel, a touchpad, the bar or the keys, and type to search. Rest the pointer on a program to read its whole name.
 - The shortcuts of Windows and of more than 40 programs come inside ToysRust. Others can be added in `%LOCALAPPDATA%\Microsoft\WinGet\KeyboardShortcuts`.
 

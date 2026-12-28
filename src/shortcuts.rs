@@ -463,11 +463,11 @@ pub enum Row {
     Shortcut(Entry),
 }
 
-/// Rows for an application, with only what matches the query.
-pub fn rows(m: &Manifest, pinned: &[Entry], query: &str, key_name: &dyn Fn(u32) -> String) -> Vec<Row> {
+/// Rows for an application, with only what matches the query, in English or as it is `said` to the user.
+pub fn rows(m: &Manifest, pinned: &[Entry], query: &str, said: &dyn Fn(&str) -> String, key_name: &dyn Fn(u32) -> String) -> Vec<Row> {
     let mut rows = vec![];
     let mut add = |titles: Vec<Row>, entries: Vec<&Entry>| {
-        let found: Vec<_> = entries.into_iter().filter(|e| matches(e, query, key_name)).cloned().map(Row::Shortcut).collect();
+        let found: Vec<_> = entries.into_iter().filter(|e| matches(e, query, key_name) || matches(&Entry { name: said(&e.name), description: e.description.as_deref().map(said), chords: vec![], recommended: false }, query, key_name)).cloned().map(Row::Shortcut).collect();
         if !found.is_empty() {
             rows.extend(titles.into_iter().chain(found));
         } else if titles == [Row::Pinned] && query.trim().is_empty() {
@@ -623,10 +623,12 @@ mod tests {
         let entry = m.sections[0].entries[0].clone();
         assert_eq!(entry.name, "It's new");
         assert_eq!(caps(&entry.chords[0], &key_name), [Cap::WindowsLogo, Cap::Text("N".into()), Cap::Glyph("\u{E0E2}")]);
-        let shape: Vec<_> = rows(&m, &[], "", &key_name).into_iter().map(|r| if let Row::Shortcut(e) = r { Row::Section(e.name) } else { r }).collect();
+        let shape: Vec<_> = rows(&m, &[], "", &str::to_string, &key_name).into_iter().map(|r| if let Row::Shortcut(e) = r { Row::Section(e.name) } else { r }).collect();
         let s = |s: &str| Row::Section(s.into());
         assert_eq!(shape, [Row::Pinned, Row::NothingPinned, Row::Recommended, s("It's new"), s("General"), s("It's new"), Row::Taskbar, Row::TaskbarNote, s("Open")]);
-        assert_eq!(rows(&m, &[], "zzzz", &key_name), []);
+        assert_eq!(rows(&m, &[], "zzzz", &str::to_string, &key_name), []);
+        let said = |s: &str| if s == "Open" { "Abrir".into() } else { s.to_string() };
+        assert_eq!(rows(&m, &[], "abrir", &said, &key_name).len(), 3, "found in the user's language");
     }
 
     #[test]
