@@ -14,6 +14,8 @@ pub mod glide;
 pub mod gdi;
 #[cfg(windows)]
 pub mod locksmith;
+#[cfg(windows)]
+pub mod material;
 pub mod logic;
 pub mod ocr;
 pub mod ocr_text;
