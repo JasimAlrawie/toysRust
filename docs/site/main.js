@@ -29,7 +29,7 @@ let words = null;
 /* Language: the one of the link (?lang=fr), the one chosen before, the one of the system, or English */
 const picker = document.getElementById("lang"), langs = [...document.querySelectorAll("#langs button")];
 async function speak(code) {
-  try { words = code === "en" ? null : await (await fetch(`site/lang/${code}.json?v=6`)).json() } catch { code = "en"; words = null }
+  try { words = code === "en" ? null : await (await fetch(`site/lang/${code}.json?v=7`)).json() } catch { code = "en"; words = null }
   document.documentElement.lang = code;
   for (const b of langs) {
     b.hidden = b.lang === code;
@@ -242,6 +242,7 @@ new IntersectionObserver(([e], seen) => {
       return { ...q, ...shut, sink: 1, squash: t < 3.3 ? .4 : 0, lids: t < 3.4 ? 1 : 0, camo: t < 3.4 ? 0 : 1 };
     }
     if (doing === "reveal") {
+      const t = since < 1.8 ? since * 1.6 : since + 1.1;                                                // the first time it does not make you wait
       const s = spy(t, 2.9); if (s) return { ...q, ...s };
       if (t < 3.1) return { ...q, sink: .62, squash: .8, ...look(0, -.9) };                              // gathers strength
       Object.assign(q, { sink: 0, rise: 1 }, both(-48, -48));
@@ -270,7 +271,7 @@ new IntersectionObserver(([e], seen) => {
     return { ...q, ...shut, sink: 1, squash: t < 1.45 ? .5 : 0, lids: t < 1.6 ? 1 : 0, camo: t < 1.6 ? 0 : 1 };
   };
 
-  const LASTS = { peek: 4.1, reveal: 5.72, fright: .98, dig: 2.4 };
+  const LASTS = { peek: 4.1, reveal: 4.62, fright: .98, dig: 2 };
   // Lets `dt` seconds pass. Returns whether there is something to see
   function live(dt) {
     if (!home) return false;
@@ -304,7 +305,7 @@ new IntersectionObserver(([e], seen) => {
   function rest() {
     start("wait");
     const again = () => { if (seen && !document.hidden) start("peek"); else nap = setTimeout(again, 1500) };
-    nap = setTimeout(again, 2600 + Math.random() * 3600);
+    nap = setTimeout(again, 700 + Math.random() * 1300);
   }
   // The middle of what it stands on, on screen
   const stand = () => {
@@ -338,12 +339,14 @@ new IntersectionObserver(([e], seen) => {
     let busy = false;
     // In 60ths of a second, so it moves the same on every monitor
     const step = now - last < 60 ? (now - last) / 16.7 : 1;
+    // A slow computer shows fewer pictures of the brick, not a slower brick
+    const gone = now - last < 250 ? Math.min(.1, (now - last) / 1000) : 1 / 60;
     last = now;
     const calm = still.matches, age = now - born;
     waves = waves.filter(w => now - w.at < 1700);
     c.setTransform(scale, 0, 0, scale, 0, 0);
     c.clearRect(0, 0, W, H);
-    if (live(Math.min(.05, step / 60))) busy = true;
+    if (live(gone)) busy = true;
     // In the air it is before the bricks it jumps between
     let row = doing === "run" && home ? Math.max(from.i + from.j, path[0].i + path[0].j) + 1 : null;
     for (const e of cells) {
@@ -389,7 +392,7 @@ new IntersectionObserver(([e], seen) => {
     }
     c.globalAlpha = 1;
     if (row !== null) hide();
-    if (home && !met && age > 2300) { met = true; if (!calm) { start("reveal"); busy = true } }
+    if (home && !met && age > home.late + 850) { met = true; if (!calm) { start("reveal"); busy = true } }
     if (over) label();
     if (busy || waves.length) wake();
   }
