@@ -3,17 +3,17 @@ const GUIDE = "https://github.com/iagoesteevezz/toysRust/blob/main/docs/utilitie
 // [title, text, picture, [icon, name, what to press or do]]. The translations are in lang/.
 const GROUPS = [
   ["Windows", "Snap them into zones, keep one on top, or open a whole desk at once.", "zones", [
-    ["AlwaysOnTop", "Always On Top", "Win + Ctrl + T"], ["FancyZones", "FancyZones", "Hold Shift while dragging"], ["Workspaces", "Workspaces", "Win + Ctrl + `"],
+    ["AlwaysOnTop", "Always On Top", "Win + Ctrl + T"], ["ActiveWindow", "Active Window", "Win + Ctrl + Shift + F"], ["FancyZones", "FancyZones", "Hold Shift while dragging"], ["Workspaces", "Workspaces", "Win + Ctrl + `"],
     ["WindowHopper", "Window Hopper", "Alt + `"], ["GrabAndMove", "Grab And Move", "Hold Alt and drag"], ["CropAndLock", "Crop And Lock", "Win + Ctrl + Shift + T"]]],
   ["Tools", "Launch anything, pick a color, copy text off the screen, measure, zoom and record.", "colors", [
     ["CmdPal", "Command Palette", "Win + Alt + Space"], ["PowerToysRun", "PowerToys Run", "Alt + Space"], ["ColorPicker", "Color Picker", "Win + Shift + C"], ["TextExtractor", "Text Extractor", "Win + Shift + T"],
     ["ScreenRuler", "Screen Ruler", "Win + Ctrl + Shift + M"], ["ZoomIt", "ZoomIt", "Ctrl + 1"], ["ShortcutGuide", "Shortcut Guide", "Win + Shift + /"], ["Awake", "Awake", "From the tray icon"],
-    ["LightSwitch", "Light Switch", "Win + Ctrl + Shift + D"], ["PowerDisplay", "Power Display", "Win + Ctrl + Shift + P"]]],
+    ["LightSwitch", "Light Switch", "Win + Ctrl + Shift + D"], ["PowerDisplay", "Power Display", "Win + Ctrl + Shift + P"], ["MicMute", "Mute Microphone", "Win + Shift + A"]]],
   ["Keyboard and mouse", "Remap keys, type accents, find the pointer, or run several PCs with one mouse.", "keys", [
-    ["KeyboardManager", "Keyboard Manager", "Win + Shift + Q"], ["QuickAccent", "Quick Accent", "Hold a letter, press Space"], ["AdvancedPaste", "Advanced Paste", "Win + Shift + V"],
+    ["KeyboardManager", "Keyboard Manager", "Win + Shift + Q"], ["QuickAccent", "Quick Accent", "Hold a letter, press Space"], ["KeysOnScreen", "Keys On Screen", "Win + Shift + K"], ["AdvancedPaste", "Advanced Paste", "Win + Shift + V"],
     ["MouseWithoutBorders", "Mouse Without Borders", "One mouse, several PCs"], ["FindMyMouse", "Find My Mouse", "Press Ctrl twice"], ["MouseHighlighter", "Mouse Highlighter", "Win + Shift + H"],
     ["MouseCrosshairs", "Mouse Pointer Crosshairs", "Win + Alt + P"], ["CursorWrap", "Cursor Wrap", "Win + Alt + U"], ["MouseButtonLock", "Mouse Button Lock", "Drag without holding"],
-    ["CursorHide", "Auto Hide Cursor", "Hides while you type"], ["MouseJump", "Mouse Jump", "Win + Shift + D"]]],
+    ["CursorHide", "Auto Hide Cursor", "Hides while you type"], ["MouseJump", "Mouse Jump", "Win + Shift + D"], ["HotCorners", "Hot Corners", "Rest in a corner"]]],
   ["Files", "Preview with one key, rename or resize in bulk, and see who has a file open.", "files", [
     ["Peek", "Peek", "Space, in Explorer"], ["PowerRename", "PowerRename", "Right-click your files"], ["ImageResizer", "Image Resizer", "Right-click your pictures"],
     ["FileLocksmith", "File Locksmith", "Right-click a file"], ["NewPlus", "New+", "Right-click a folder"], ["FileExplorerPreview", "File Explorer add-ons", "Previews and thumbnails"]]],
@@ -29,7 +29,7 @@ let words = null;
 /* Language: the one of the link (?lang=fr), the one chosen before, the one of the system, or English */
 const picker = document.getElementById("lang"), langs = [...document.querySelectorAll("#langs button")];
 async function speak(code) {
-  try { words = code === "en" ? null : await (await fetch(`site/lang/${code}.json?v=9`)).json() } catch { code = "en"; words = null }
+  try { words = code === "en" ? null : await (await fetch(`site/lang/${code}.json?v=10`)).json() } catch { code = "en"; words = null }
   document.documentElement.lang = code;
   for (const b of langs) {
     b.hidden = b.lang === code;
