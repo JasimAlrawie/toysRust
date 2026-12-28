@@ -16,7 +16,7 @@ use crate::settings::Argb;
 use edit::Edit;
 use gfx::*;
 use std::{collections::HashMap, rc::Rc};
-use theme::Theme;
+use theme::{Mode, Theme};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
 pub type Id = u64;
@@ -158,6 +158,8 @@ const TIP: usize = LAYERS - 1;
 pub struct Ui {
     pub text: TextEngine,
     pub th: Theme,
+    /// Which theme the view wants; the window loads it again when Windows changes its colors.
+    pub mode: Mode,
     pub size: (f32, f32),
     pub scale: f32,
     /// Whether the user wants animations.
@@ -231,10 +233,17 @@ fn ease(x: f32) -> f32 {
 }
 
 impl Ui {
+    /// The view's own choice of theme.
+    pub fn set_mode(&mut self, mode: Mode) {
+        if mode != self.mode {
+            (self.mode, self.th) = (mode, Theme::load(mode));
+        }
+    }
     pub fn new(th: Theme) -> windows::core::Result<Self> {
         Ok(Self {
             text: TextEngine::new()?,
             th,
+            mode: Mode::System,
             size: (0., 0.),
             scale: 1.,
             motion: true,

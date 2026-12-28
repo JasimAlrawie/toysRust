@@ -215,11 +215,9 @@ impl View for Guide {
         ui.caption_buttons();
     }
 
-    fn notice(&mut self, ui: &mut Ui, n: Notice) {
-        match n {
-            Notice::Signal => self.reload(),
-            Notice::SystemColors => ui.th = Theme::load(Mode::System),
-            _ => {}
+    fn notice(&mut self, _ui: &mut Ui, n: Notice) {
+        if let Notice::Signal = n {
+            self.reload();
         }
     }
 }

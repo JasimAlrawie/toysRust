@@ -161,7 +161,7 @@ impl View for Paste {
         ui.close |= ui.shortcut(VK_ESCAPE, false);
     }
 
-    fn notice(&mut self, ui: &mut Ui, n: Notice) {
+    fn notice(&mut self, _ui: &mut Ui, n: Notice) {
         match n {
             Notice::Signal => {
                 if let Stage::Reading(r) = &self.stage
@@ -176,7 +176,6 @@ impl View for Paste {
                     self.hold(c);
                 }
             }
-            Notice::SystemColors => ui.th = Theme::load(Mode::System),
             _ => {}
         }
     }

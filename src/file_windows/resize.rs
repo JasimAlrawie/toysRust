@@ -205,17 +205,13 @@ impl View for Resizer {
         }
     }
 
-    fn notice(&mut self, ui: &mut Ui, n: Notice) {
-        match n {
-            // No half-written pictures: what has started finishes.
-            Notice::Closing => {
-                self.stop();
-                if let Some(worker) = self.worker.take() {
-                    let _ = worker.join();
-                }
+    fn notice(&mut self, _ui: &mut Ui, n: Notice) {
+        // No half-written pictures: what has started finishes.
+        if let Notice::Closing = n {
+            self.stop();
+            if let Some(worker) = self.worker.take() {
+                let _ = worker.join();
             }
-            Notice::SystemColors => ui.th = Theme::load(Mode::System),
-            _ => {}
         }
     }
 }

@@ -360,7 +360,6 @@ impl View for RegWindow {
 
     fn notice(&mut self, ui: &mut Ui, n: Notice) {
         match n {
-            Notice::SystemColors => ui.th = Theme::load(Mode::System),
             Notice::Closing if self.dirty => {
                 (ui.keep, self.leaving) = (true, Some(Next::Close));
                 ui.open(id_of(5, "leave"), false);

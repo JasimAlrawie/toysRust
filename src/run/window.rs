@@ -153,6 +153,14 @@ impl Launcher {
         me
     }
 
+    fn mode(&self) -> Mode {
+        match self.cfg.theme {
+            1 => Mode::Light,
+            2 => Mode::Dark,
+            _ => Mode::System,
+        }
+    }
+
     /// Settings and history as they are now.
     fn read(&mut self) {
         let thumbnails = self.cfg.thumbnails;
@@ -518,6 +526,7 @@ impl Launcher {
 
 impl View for Launcher {
     fn view(&mut self, ui: &mut Ui) {
+        ui.set_mode(self.mode());
         let input = id_of(1, "search");
         self.keys(ui);
         if let Some(text) = self.put.take() {
@@ -731,11 +740,7 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
         }, wake);
     }
     view.loading = Some((receiver, system));
-    let theme = Theme::load(match view.cfg.theme {
-        1 => Mode::Light,
-        2 => Mode::Dark,
-        _ => Mode::System,
-    });
+    let theme = Theme::load(view.mode());
     let height = view.height();
     let (middle, top, scale) = place(view.cfg.position);
     // The toolkit puts a panel below its anchor, with a gap of 12.

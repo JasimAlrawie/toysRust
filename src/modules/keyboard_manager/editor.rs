@@ -583,7 +583,7 @@ impl View for Editor {
         ui.caption_buttons();
     }
 
-    fn notice(&mut self, ui: &mut Ui, n: Notice) {
+    fn notice(&mut self, _ui: &mut Ui, n: Notice) {
         match n {
             Notice::Closing | Notice::Active(false) => self.stop(),
             // Something else may have written the files.
@@ -591,7 +591,6 @@ impl View for Editor {
                 self.error = None;
                 self.reload();
             }
-            Notice::SystemColors => ui.th = crate::ui::theme::Theme::load(crate::ui::theme::Mode::System),
             _ => {}
         }
     }
