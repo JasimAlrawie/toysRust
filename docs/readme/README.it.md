@@ -175,7 +175,7 @@ La lingua, all’inizio inglese, si cambia in Settings › General, come il mate
 
 Le 37 utilità ci sono, con quasi 400 test automatici, alcuni contro risposte registrate da PowerToys stesso. Come funziona ciascuna, in dettaglio, è nella [guida](../utilities.md).
 
-Un problema o un’idea? [Scrivici](https://github.com/iagoesteevezz/toysRust/issues/new). Per compilarlo, vedi il [README in inglese](../../README.md#build-from-source).
+Un problema o un’idea? [Scrivici](https://github.com/iagoesteevezz/toysRust/issues/new/choose). Per compilarlo, vedi il [README in inglese](../../README.md#build-from-source).
 
 ## Grazie
 

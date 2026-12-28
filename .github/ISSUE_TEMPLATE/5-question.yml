@@ -1,0 +1,14 @@
+name: Question
+description: You don't know how to do something, or whether it can be done.
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [guide](https://github.com/iagoesteevezz/toysRust/blob/main/docs/utilities.md) explains every utility and its shortcut. If it isn't there, ask. **Write in the language you prefer.** Issues are public: leave out names, emails and anything private, also in pictures.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+    validations:
+      required: true

@@ -175,7 +175,7 @@ Die Sprache, zu Beginn Englisch, ändern Sie unter Settings › General, ebenso 
 
 Alle 37 Werkzeuge sind da, mit fast 400 automatischen Tests, einige davon gegen aufgezeichnete Antworten von PowerToys selbst. Wie jedes im Detail funktioniert, steht in [der Anleitung](../utilities.md).
 
-Ein Problem oder ein Wunsch? [Schreiben Sie uns](https://github.com/iagoesteevezz/toysRust/issues/new). Zum Selbstkompilieren siehe das [englische README](../../README.md#build-from-source).
+Ein Problem oder ein Wunsch? [Schreiben Sie uns](https://github.com/iagoesteevezz/toysRust/issues/new/choose). Zum Selbstkompilieren siehe das [englische README](../../README.md#build-from-source).
 
 ## Dank
 

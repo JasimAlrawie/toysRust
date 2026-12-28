@@ -175,7 +175,7 @@ ToysRust 位于通知区域。点击图标会打开快速访问，其中有你�
 
 37 个工具均已具备，并有近 400 项自动测试，其中一些与从 PowerToys 本身记录的结果进行了比对。各工具的详细说明见[指南](../utilities.md)。
 
-发现问题或有想法？[告诉我们](https://github.com/iagoesteevezz/toysRust/issues/new)。如需自行编译，请参阅[英文 README](../../README.md#build-from-source)。
+发现问题或有想法？[告诉我们](https://github.com/iagoesteevezz/toysRust/issues/new/choose)。如需自行编译，请参阅[英文 README](../../README.md#build-from-source)。
 
 ## 致谢
 

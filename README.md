@@ -250,7 +250,7 @@ They are real windows of ToysRust, drawn off screen with made-up data. [make.py]
 
 All 37 utilities are there, with almost 400 automated tests, some of them against answers recorded from PowerToys itself. How each one works, in detail, is in [the guide](docs/utilities.md).
 
-Found a problem or want something? [Tell us](https://github.com/iagoesteevezz/toysRust/issues/new).
+Found a problem or want something? [Tell us](https://github.com/iagoesteevezz/toysRust/issues/new/choose).
 
 ## Code signing policy
 

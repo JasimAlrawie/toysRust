@@ -1,0 +1,35 @@
+name: Translation
+description: A text is wrong, sounds odd or is cut, or you want another language.
+labels: [translation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Native ears are the best ones. **Write in the language you prefer.** Issues are public: leave out names, emails and anything private, also in pictures.
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options:
+        - English
+        - Español
+        - Français
+        - Deutsch
+        - Italiano
+        - Português (Brasil)
+        - 日本語
+        - 简体中文
+        - A new one
+    validations:
+      required: true
+  - type: textarea
+    id: text
+    attributes:
+      label: Which text, and where is it?
+      description: Copy it as it is now, or add a picture. For a new language, tell us which one.
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: What should it say?
