@@ -9,6 +9,7 @@ description = "PowerToys-compatible Windows utilities in a single small Rust pro
 [workspace]
 members = ["explorer"]
 default-members = [".", "explorer"]
+exclude = [".worktrees", "PowerToys"]
 
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }
