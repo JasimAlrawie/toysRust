@@ -1079,5 +1079,6 @@
   "Hidden monitors" : "非表示のモニター",
   "Show again" : "再表示",
   "Redo" : "やり直し",
-  "All the monitors are hidden. The eye below brings them back." : "すべてのモニターが非表示です。下の目のアイコンで元に戻せます。"
+  "All the monitors are hidden. The eye below brings them back." : "すべてのモニターが非表示です。下の目のアイコンで元に戻せます。",
+  "shortcuts" : "個のショートカット"
 }

@@ -125,7 +125,13 @@ fn every_page_lays_out_without_cut_texts() {
 fn the_panel_switches_modules() {
     let root = temp("panel");
     let mut view = panel::Panel::new(Data::new(root.clone(), true), HWND::default());
-    let mut ui = start(&mut view, panel::size());
+    let size = panel::size(&view.data, false);
+    let mut ui = start(&mut view, size);
+    // Each icon says what its utility is for, to the pointer and to a screen reader.
+    let tiles: Vec<_> = ui.nodes.iter().filter(|n| n.role == Role::Button && panel::quick(&view.data).iter().any(|q| q.name == n.name)).collect();
+    assert!(!tiles.is_empty() && tiles.iter().all(|n| n.help.len() > 10), "{tiles:?}");
+    // They all fit without scrolling.
+    assert!(tiles.iter().all(|n| n.rect.h == panel::TILE.1), "{tiles:?}");
     click(&mut ui, &mut view, res("MoreLabel.Text"));
     assert!(ui.cut.is_empty(), "{:?}", ui.cut);
     click(&mut ui, &mut view, ALL[0].title);
@@ -361,7 +367,7 @@ pub(crate) mod capture {
                 CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok().unwrap();
                 let data = Data::new(path, true);
                 let (size, view): (_, Box<dyn View>) = if flyout {
-                    (panel::size(), Box::new(panel::Panel::new(data, HWND::default())))
+                    (panel::size(&data, false), Box::new(panel::Panel::new(data, HWND::default())))
                 } else {
                     let mut view = Settings::new(data, HWND::default());
                     view.page = Page::General;
@@ -514,6 +520,38 @@ pub(crate) mod capture {
         fs::remove_dir_all(root).unwrap();
     }
 
+    /// A view with the pointer resting on a place of it.
+    struct Pointed(Box<dyn View>, (f32, f32));
+    impl View for Pointed {
+        fn view(&mut self, ui: &mut Ui) {
+            self.0.view(ui);
+            ui.mouse_move(&mut Still, self.1);
+        }
+    }
+    struct Still;
+    impl View for Still {
+        fn view(&mut self, _: &mut Ui) {}
+    }
+
+    /// `cargo test capture_quick_access -- --ignored`
+    #[test]
+    #[ignore = "needs a desktop: opens windows off screen"]
+    fn capture_quick_access() {
+        let root = temp("shot-panel");
+        let few = json!({"enabled": {"ColorPicker": true, "CmdPal": true, "FancyZones": true, "PowerToys Run": true, "Measure Tool": true, "Shortcut Guide": true}});
+        let all = json!({"enabled": ALL.iter().map(|m| (m.key.to_string(), json!(true))).collect::<serde_json::Map<_, _>>()});
+        for (name, on, more, at) in [("panel", few, false, (200., 110.)), ("panel-full", all.clone(), false, (90., 400.)), ("panel-all", all, true, (120., 130.))] {
+            Store::write(&root.join("settings.json"), &on).unwrap();
+            let data = root.clone();
+            shot(name, panel::size(&Data::new(root.clone(), true), more), true, move || {
+                let mut view = panel::Panel::new(Data::new(data, true), HWND::default());
+                view.all = more;
+                Box::new(Pointed(Box::new(view), at))
+            });
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     #[ignore = "needs a desktop: opens windows off screen"]
     fn windows() {
@@ -545,14 +583,6 @@ pub(crate) mod capture {
             view.page = Page::Performance;
             Box::new(view)
         });
-        for (name, all) in [("panel", false), ("panel-all", true)] {
-            let data = root.clone();
-            shot(name, panel::size(), true, move || {
-                let mut view = panel::Panel::new(Data::new(data, true), HWND::default());
-                view.all = all;
-                Box::new(view)
-            });
-        }
         let welcome = [("oobe", None, (1100., 700.)), ("oobe-colorpicker", Some("ColorPicker"), (1100., 700.)), ("oobe-zones", Some("FancyZones"), (1100., 700.)), ("oobe-narrow", Some("AdvancedPaste"), (640., 620.))];
         for (name, page, size) in welcome {
             let data = root.clone();

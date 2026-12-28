@@ -22,6 +22,9 @@ fn main() {
         let text = serde_json::to_vec(&kept).unwrap();
         fs::write(format!("{dir}/res-{code}.json.z"), miniz_oxide::deflate::compress_to_vec(&text, 10)).unwrap();
     }
+    // The shortcuts of each program for Shortcut Guide.
+    let guides: serde_json::Map<_, _> = fs::read_dir("assets/shortcuts").unwrap().map(|f| f.unwrap()).map(|f| (f.file_name().into_string().unwrap(), fs::read_to_string(f.path()).unwrap().into())).collect();
+    fs::write(format!("{dir}/shortcuts.json.z"), miniz_oxide::deflate::compress_to_vec(&serde_json::to_vec(&guides).unwrap(), 10)).unwrap();
     // A release carries the Explorer DLL inside the program (see README): `TOYSRUST_EXPLORER_DLL` names it.
     println!("cargo::rerun-if-env-changed=TOYSRUST_EXPLORER_DLL");
     println!("cargo::rustc-check-cfg=cfg(embedded_dll)");

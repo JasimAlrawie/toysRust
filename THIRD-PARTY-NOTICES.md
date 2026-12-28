@@ -35,6 +35,8 @@ are used under the MIT License above. The icons in `assets/run` are those of the
 plugins of PowerToys Run, and `assets/run/windows_settings.tsv` is made from the list of its Windows
 Settings plugin, under the same license.
 
+The shortcut lists in `assets/shortcuts` are the ones PowerToys installs for Shortcut Guide.
+
 ## PowerToys' pictures
 
 The icons in `assets/icons` (and their copies in `docs/site/icons`) are those of the settings window of Microsoft PowerToys, and the ones in

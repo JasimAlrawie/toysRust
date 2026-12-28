@@ -812,6 +812,10 @@ impl Ui {
 
     /// Shows an explanation when the pointer rests on `id`.
     pub fn tip(&mut self, id: Id, text: &str) {
+        self.tip_by(id, text, None);
+    }
+    /// The same under `by`, for what the pointer would leave covered.
+    pub fn tip_by(&mut self, id: Id, text: &str, by: Option<Rect>) {
         const DELAY: f64 = 500.;
         if self.hot != id || self.active != 0 || text.is_empty() {
             return;
@@ -822,8 +826,9 @@ impl Ui {
         let l = self.text.layout(text, CAPTION.wrap(Wrap::Words), 300.);
         let (mx, my) = self.mouse;
         let (w, h) = (l.w + 18., l.h + 12.);
-        let y = if my + 22. + h < self.size.1 { my + 22. } else { my - h - 8. };
-        let r = rect(mx.min(self.size.0 - w - 4.).max(4.), y, w, h);
+        let (x, below, above) = by.map_or((mx, my + 22., my - h - 8.), |b| (b.cx() - w / 2., b.bottom() + 2., b.y - h - 2.));
+        let y = if below + h < self.size.1 { below } else { above };
+        let r = rect(x.min(self.size.0 - w - 4.).max(4.), y, w, h);
         let (layer, clips) = (std::mem::replace(&mut self.layer, TIP), std::mem::replace(&mut self.clips, vec![rect(0., 0., self.size.0, self.size.1)]));
         self.fill(r, 5., self.th.flyout);
         self.stroke(r, 5., self.th.flyout_line, 1.);
