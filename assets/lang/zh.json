@@ -1241,5 +1241,15 @@
   "Turn on or off" : "打开或关闭",
   "Until ToysRust starts again" : "直到 ToysRust 再次启动",
   "Use the accent color of Windows" : "使用 Windows 主题色",
-  "Windows of these apps get no border and darken nothing" : "这些应用的窗口没有边框，也不会使其他部分变暗"
+  "Windows of these apps get no border and darken nothing" : "这些应用的窗口没有边框，也不会使其他部分变暗",
+  "Everything you type is seen, passwords included" : "您键入的所有内容都会显示，包括密码",
+  "Keys On Screen" : "屏幕按键显示",
+  "Keys on screen: off" : "屏幕按键显示: 关",
+  "Keys on screen: on" : "屏幕按键显示: 开",
+  "Letters too, not only shortcuts" : "不仅显示快捷键，还显示字母",
+  "Seconds on the screen" : "在屏幕上停留的秒数",
+  "Shows the shortcuts you press, large, for a presentation, a class or a recording." : "以大字显示您按下的快捷键，适用于演示、授课或录制。",
+  "Start or stop showing the keys" : "开始或停止显示按键",
+  "They are only shown after you turn it on" : "仅在您打开后才会显示",
+  "What is shown" : "显示内容"
 }

@@ -1082,6 +1082,22 @@ pub const PAGES: &[Page] = &[
             apps("excluded_apps"),
         ],
     },
+    Page {
+        key: "KeysOnScreen",
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[
+            group(res("Shortcut.Header")),
+            open(card("activation_shortcut", ("Start or stop showing the keys", "Empezar o dejar de mostrar las teclas"), ("They are only shown after you turn it on", "Solo se muestran después de activarlo"), Kind::Keys(win(false, true, false, b'K')))),
+            sub(field("auto_activate", res("MouseUtils_AutoActivate.Content"), Kind::Check(false))),
+            group(("What is shown", "Qué se muestra")),
+            card("letters", ("Letters too, not only shortcuts", "También las letras, no solo los atajos"), ("Everything you type is seen, passwords included", "Se ve todo lo que escribes, también las contraseñas"), Kind::Switch(false)),
+            group(("Appearance", "Aspecto")),
+            field("size", ("Text size", "Tamaño del texto"), Kind::Slider { default: 28., min: 12., max: 96., step: 2. }),
+            field("position", ("Position", "Posición"), Kind::Choice { default: 4, options: PLACES }),
+            field("duration_ms", ("Seconds on the screen", "Segundos en pantalla"), Kind::Seconds { default: 2, min: 1, max: 20 }),
+        ],
+    },
     // Its plugins are listed below by `run_plugins.rs`. PowerToys' options that would do nothing
     // here (keyboard hook, input smoothing, pinyin, thumbnails) are left out.
     Page {
