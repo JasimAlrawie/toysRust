@@ -235,12 +235,12 @@ impl Settings {
 
     fn glass_settings(&mut self, ui: &mut Ui, c: &mut Col, g: material::Glass) {
         let floor = material::glass_back(g, ui.th.dark, ui.th.back, ui.th.card).1;
-        let raised = tr("Raised to {} % so that texts stay readable.", "Subida al {} % para que los textos se lean bien.").replace("{}", &floor.to_string());
+        let faint = tr("Below {} %, texts may be hard to read over some backgrounds.", "Por debajo del {} %, los textos pueden costar de leer sobre algunos fondos.").replace("{}", &floor.to_string());
         let sliders = [
             ("glass_frost", g.frost, 100., tr("Frost", "Esmerilado"), tr("Extra blur of what is behind.", "Desenfoque añadido a lo que hay detrás.")),
             ("glass_strength", g.strength, 100., tr("Tint strength", "Intensidad del tinte"), ""),
             ("glass_saturation", g.saturation, 200., tr("Saturation", "Saturación"), ""),
-            ("glass_opacity", g.opacity, 100., tr("Opacity", "Opacidad"), if g.opacity < floor { raised.as_str() } else { "" }),
+            ("glass_opacity", g.opacity, 100., tr("Opacity", "Opacidad"), if g.opacity < floor { faint.as_str() } else { "" }),
         ];
         let title = tr("Tint color", "Color del tinte");
         let at = cards::card(ui, c, &Card { art: Art::Glyph('\u{E790}'), control: Ui::color_width(false), ..Card::new(title) });

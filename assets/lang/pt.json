@@ -1025,7 +1025,7 @@
   "Windows" : "Janelas",
   "Pop-ups" : "Pop-ups",
   "Sample text" : "Texto de exemplo",
-  "Raised to {} % so that texts stay readable." : "Elevada para {} % para que os textos continuem legíveis.",
+  "Below {} %, texts may be hard to read over some backgrounds." : "Abaixo de {} %, os textos podem ficar difíceis de ler sobre alguns fundos.",
   "Frost" : "Fosco",
   "Extra blur of what is behind." : "Desfoque extra do que está atrás.",
   "Tint strength" : "Intensidade do tom",

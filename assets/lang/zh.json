@@ -1025,7 +1025,7 @@
   "Windows" : "窗口",
   "Pop-ups" : "弹出面板",
   "Sample text" : "示例文本",
-  "Raised to {} % so that texts stay readable." : "已提高到 {} %，以保证文字清晰可读。",
+  "Below {} %, texts may be hard to read over some backgrounds." : "低于 {} % 时，在某些背景上文字可能难以看清。",
   "Frost" : "磨砂",
   "Extra blur of what is behind." : "对背后内容进行额外模糊。",
   "Tint strength" : "色调强度",
