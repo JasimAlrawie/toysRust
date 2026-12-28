@@ -107,6 +107,7 @@ impl Settings {
             c.y += ui.info(c.x, c.y, c.w, crate::ui::widgets::Tone::Warn, res("ZoomIt_SimultaneousStandaloneZoomItWarning.Title")) + 2.;
         }
         if ALL[i].key != "CmdNotFound" {
+            self.reveal(ui, c, top, i, "");
             self.enable_card(ui, c, i);
         }
         if ALL[i].key == crate::modules::mouse_without_borders::KEY {

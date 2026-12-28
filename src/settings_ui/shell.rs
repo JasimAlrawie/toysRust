@@ -161,7 +161,7 @@ impl Settings {
             self.menu(ui);
             x = 52.;
         }
-        super::logo(ui, 16., x + 8., cy);
+        super::mascot::logo(ui, id_of(1, "title"), 16., x + 8., cy);
         x += 28.;
         // Too narrow for both, the box wins.
         if w >= 700. {

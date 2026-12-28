@@ -125,12 +125,43 @@ fn every_page_lays_out_without_cut_texts() {
 fn the_panel_switches_modules() {
     let root = temp("panel");
     let mut view = panel::Panel::new(Data::new(root.clone(), true), HWND::default());
-    let mut ui = start(&mut view, panel::size());
+    let size = panel::size(&view.data, false);
+    let mut ui = start(&mut view, size);
+    // Each icon says what its utility is for, to the pointer and to a screen reader.
+    let tiles: Vec<_> = ui.nodes.iter().filter(|n| n.role == Role::Button && panel::quick(&view.data).iter().any(|q| q.name == n.name)).collect();
+    assert!(!tiles.is_empty() && tiles.iter().all(|n| n.help.len() > 10), "{tiles:?}");
+    // They all fit without scrolling.
+    assert!(tiles.iter().all(|n| n.rect.h == panel::TILE.1), "{tiles:?}");
     click(&mut ui, &mut view, res("MoreLabel.Text"));
     assert!(ui.cut.is_empty(), "{:?}", ui.cut);
     click(&mut ui, &mut view, ALL[0].title);
     let general = Store::read(&root.join("settings.json")).unwrap();
     assert_eq!(general["enabled"][ALL[0].key], json!(!ALL[0].default_on));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn quick_access_shows_what_was_chosen_in_that_order() {
+    let root = temp("quick");
+    Store::write(&root.join("settings.json"), &json!({"enabled": {"ColorPicker": true, "CmdPal": false, "FancyZones": true, "Shortcut Guide": true}})).unwrap();
+    let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
+    view.page = Page::General;
+    let mut ui = start(&mut view, (1000., 6000.));
+    let names = |view: &Settings| panel::quick(&view.data).iter().map(|q| q.name).collect::<Vec<_>>();
+    let before = names(&view);
+    assert_eq!(before[..2], ["Color Picker", "FancyZones"], "PowerToys' order");
+    click(&mut ui, &mut view, tr("Quick access icons", "Iconos del acceso rápido"));
+    assert!(ui.cut.is_empty(), "{:?}", ui.cut);
+    // Past the one that is off, which is between them.
+    click(&mut ui, &mut view, &format!("FancyZones: {}", tr("Move up", "Subir")));
+    assert_eq!(names(&view)[..2], ["FancyZones", "Color Picker"]);
+    assert!(!ui.nodes.iter().any(|n| n.enabled && n.name == format!("FancyZones: {}", tr("Move up", "Subir"))), "it is the first");
+    let switch = ui.nodes.iter().rfind(|n| n.name == "Color Picker" && matches!(n.role, Role::Toggle(true))).unwrap().id;
+    ui.click(&mut view, switch);
+    assert_eq!((names(&view).len(), names(&view)[0]), (before.len() - 1, "FancyZones"));
+    // It is kept, and only in our own file.
+    assert_eq!(panel::quick(&Data::new(root.clone(), true)).len(), before.len() - 1);
+    assert!(Store::read(&root.join("settings.json")).unwrap()["quick_access"].is_null());
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -361,7 +392,7 @@ pub(crate) mod capture {
                 CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok().unwrap();
                 let data = Data::new(path, true);
                 let (size, view): (_, Box<dyn View>) = if flyout {
-                    (panel::size(), Box::new(panel::Panel::new(data, HWND::default())))
+                    (panel::size(&data, false), Box::new(panel::Panel::new(data, HWND::default())))
                 } else {
                     let mut view = Settings::new(data, HWND::default());
                     view.page = Page::General;
@@ -514,6 +545,38 @@ pub(crate) mod capture {
         fs::remove_dir_all(root).unwrap();
     }
 
+    /// A view with the pointer resting on a place of it.
+    struct Pointed(Box<dyn View>, (f32, f32));
+    impl View for Pointed {
+        fn view(&mut self, ui: &mut Ui) {
+            self.0.view(ui);
+            ui.mouse_move(&mut Still, self.1);
+        }
+    }
+    struct Still;
+    impl View for Still {
+        fn view(&mut self, _: &mut Ui) {}
+    }
+
+    /// `cargo test capture_quick_access -- --ignored`
+    #[test]
+    #[ignore = "needs a desktop: opens windows off screen"]
+    fn capture_quick_access() {
+        let root = temp("shot-panel");
+        let few = json!({"enabled": {"ColorPicker": true, "CmdPal": true, "FancyZones": true, "PowerToys Run": true, "Measure Tool": true, "Shortcut Guide": true}});
+        let all = json!({"enabled": ALL.iter().map(|m| (m.key.to_string(), json!(true))).collect::<serde_json::Map<_, _>>()});
+        for (name, on, more, at) in [("panel", few, false, (200., 110.)), ("panel-full", all.clone(), false, (90., 400.)), ("panel-all", all, true, (120., 130.))] {
+            Store::write(&root.join("settings.json"), &on).unwrap();
+            let data = root.clone();
+            shot(name, panel::size(&Data::new(root.clone(), true), more), true, move || {
+                let mut view = panel::Panel::new(Data::new(data, true), HWND::default());
+                view.all = more;
+                Box::new(Pointed(Box::new(view), at))
+            });
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     #[ignore = "needs a desktop: opens windows off screen"]
     fn windows() {
@@ -545,14 +608,6 @@ pub(crate) mod capture {
             view.page = Page::Performance;
             Box::new(view)
         });
-        for (name, all) in [("panel", false), ("panel-all", true)] {
-            let data = root.clone();
-            shot(name, panel::size(), true, move || {
-                let mut view = panel::Panel::new(Data::new(data, true), HWND::default());
-                view.all = all;
-                Box::new(view)
-            });
-        }
         let welcome = [("oobe", None, (1100., 700.)), ("oobe-colorpicker", Some("ColorPicker"), (1100., 700.)), ("oobe-zones", Some("FancyZones"), (1100., 700.)), ("oobe-narrow", Some("AdvancedPaste"), (640., 620.))];
         for (name, page, size) in welcome {
             let data = root.clone();
@@ -809,7 +864,8 @@ fn light_switch_asks_for_a_location_and_draws_the_day() {
     let saved = saved(&root, "LightSwitch");
     assert_eq!((&saved["latitude"], &saved["longitude"]), (&json!({"value": "40"}), &json!({"value": "-3.5"})));
     let light = saved["lightTime"]["value"].as_i64().unwrap();
-    assert!((240..600).contains(&light), "{light}");
+    // In the local time of this computer, whatever it is.
+    assert_eq!(light, crate::modules::light_switch::today_sun((40., -3.5)).0 as i64);
     // The offset that would have left the day is brought back.
     assert_eq!(saved["sunrise_offset"]["value"].as_i64().unwrap(), -light);
     ui.pass(&mut view);
@@ -907,5 +963,104 @@ fn a_material_is_chosen_and_glass_offers_its_sliders() {
     }
     // The other tests expect the defaults.
     crate::prefs::apply(&Value::Null);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn the_tour_goes_through_the_window_and_can_be_left() {
+    let root = temp("tour");
+    for size in [(1200., 800.), (1000., 700.), (480., 480.)] {
+        let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
+        view.start_tour();
+        let mut ui = start(&mut view, size);
+        ui.pass(&mut view);
+        for (step, page) in [Page::Home, Page::Home, of_module("ColorPicker"), of_module("ColorPicker"), Page::Home, Page::Home].into_iter().enumerate() {
+            assert_eq!(view.page, page);
+            assert!(ui.cut.is_empty(), "{step} at {size:?}: {:?}", ui.cut);
+            // Its buttons are inside the window, and the first has the keyboard.
+            let top: Vec<_> = ui.nodes.iter().filter(|n| n.layer == 1 && n.role == Role::Button).collect();
+            assert!(top.len() >= 2 && top.iter().all(|n| n.rect.w > 30. && n.rect.bottom() <= size.1), "{step} at {size:?}: {top:?}");
+            assert_eq!(ui.focus, top[0].id);
+            if step == 2 && size.0 > 500. {
+                let on = view.data.enabled(ALL.iter().position(|m| m.key == "ColorPicker").unwrap());
+                let switch = ui.nodes.iter().find(|n| n.layer == 1 && matches!(n.role, Role::Toggle(_))).unwrap().id;
+                ui.click(&mut view, switch);
+                assert_eq!(Store::read(&root.join("settings.json")).unwrap()["enabled"]["ColorPicker"], json!(!on));
+            }
+            ui.key(&mut view, 0x0D, Mods::default());
+            ui.pass(&mut view);
+            ui.pass(&mut view);
+        }
+        assert!(view.tour.is_none() && !ui.any_popup());
+        // Again, and out with Esc.
+        view.start_tour();
+        ui.pass(&mut view);
+        assert!(ui.any_popup());
+        ui.key(&mut view, 0x1B, Mods::default());
+        ui.pass(&mut view);
+        assert!(view.tour.is_none() && !ui.any_popup());
+        // And from its button.
+        view.page = Page::General;
+        ui.pass(&mut view);
+        click(&mut ui, &mut view, "Tour: Take the tour");
+        ui.pass(&mut view);
+        assert!(view.tour.is_some() && ui.any_popup() && view.page == Page::Home);
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// Films the tour off screen (see `capture::film`), `TOYSRUST_SIZE=600x700` in another size.
+#[test]
+#[ignore = "needs a desktop"]
+fn film_tour() {
+    use capture::Do;
+    let root = temp("film-tour");
+    let size = std::env::var("TOYSRUST_SIZE").ok().and_then(|s| s.split_once('x').map(|(w, h)| (w.parse().unwrap(), h.parse().unwrap()))).unwrap_or((1200., 800.));
+    let light = std::env::var_os("TOYSRUST_LIGHT").is_some();
+    let name = if light { "tour-light" } else { "tour" };
+    let script = [(4500, Do::Key(0x0D)), (8000, Do::Key(0x0D)), (11000, Do::Key(0x09)), (11100, Do::Key(0x09)), (11200, Do::Key(0x09)), (11300, Do::Key(0x20)), (13500, Do::Key(0x09)), (14000, Do::Key(0x0D)), (17000, Do::Key(0x0D)), (20000, Do::Key(0x0D))];
+    let path = root.clone();
+    capture::film(name, size, false, 23000, &script, move || {
+        let mut view = Settings::new(Data::new(path, true), HWND::default());
+        view.start_tour();
+        Box::new(view)
+    });
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn painting_only_what_changed_looks_the_same() {
+    use crate::ui::gfx::Renderer;
+    let root = temp("repaint");
+    let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
+    view.page = of_module("ColorPicker");
+    let mut ui = start(&mut view, (1100., 800.));
+    let (size, back) = ((1375, 1000), Argb::rgb(0x202020));
+    let mut kept = Renderer::offscreen(size).unwrap();
+    let mut parts = 0;
+    ui.motion = true;
+    for frame in 0..150 {
+        ui.now += 33.;
+        // The pointer goes around, a page changes, it scrolls and the tour begins and goes on.
+        ui.mouse_move(&mut view, ((frame * 37 % 1100) as f32, (frame * 23 % 800) as f32));
+        match frame {
+            20 => view.page = Page::Home,
+            30 => ui.wheel((700., 500.), -3., -1.),
+            40 => view.start_tour(),
+            90 | 120 => drop(ui.key(&mut view, 0x0D, Mods::default())),
+            _ => {}
+        }
+        ui.pass(&mut view);
+        kept.draw(ui.layers(), back, 1.25).unwrap();
+        parts += kept.partial() as usize;
+        if frame % 12 == 0 || (40..46).contains(&frame) {
+            let mut fresh = Renderer::offscreen(size).unwrap();
+            fresh.draw(ui.layers(), back, 1.25).unwrap();
+            let (a, b) = (kept.pixels().unwrap(), fresh.pixels().unwrap());
+            let off = a.iter().zip(&b).filter(|(a, b)| a.abs_diff(**b) > 2).count();
+            assert!(off == 0, "frame {frame}: {off} bytes differ");
+        }
+    }
+    assert!(parts > 80, "{parts}");
     fs::remove_dir_all(root).unwrap();
 }

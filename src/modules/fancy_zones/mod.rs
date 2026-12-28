@@ -77,7 +77,7 @@ struct Drag {
     /// Where selecting several zones began.
     first: ZoneSet,
     zones: ZoneSet,
-    wheel: i32,
+    wheel: crate::logic::Notches,
     opacity: Option<Opacity>,
     _gone: Option<WinEventHook>,
 }
@@ -451,7 +451,7 @@ impl FancyZones {
             middle: false,
             first: vec![],
             zones: vec![],
-            wheel: 0,
+            wheel: Default::default(),
             opacity: None,
             _gone: WinEventHook::new(EVENT_OBJECT_DESTROY, win::thread_and_process(w).0),
         });
@@ -564,10 +564,7 @@ impl FancyZones {
                 *state = !*state;
             }
             Event::Mouse { msg: WM_MOUSEWHEEL, wheel, pt, .. } if d.on && self.o.wheel_switch => {
-                // Half a notch in the other direction does not count.
-                d.wheel = if (d.wheel < 0) != (wheel < 0) { 0 } else { d.wheel } + wheel as i32;
-                let notches = d.wheel / 120;
-                d.wheel %= 120;
+                let notches = d.wheel.turn(wheel as i32);
                 for _ in 0..notches.abs() {
                     self.cycle_layout(pt, notches > 0);
                 }

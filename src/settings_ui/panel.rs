@@ -5,15 +5,52 @@ use crate::{editors::Editor, ui::{hotkey::describe, widgets::Kind as Button}};
 use windows::Win32::System::Threading::{EVENT_MODIFY_STATE, OpenEventW, SetEvent};
 
 const WIDTH: f32 = 400.;
-const HEIGHT: f32 = 516.;
+/// The tallest it gets, where the screen has room.
+const HEIGHT: f32 = 664.;
 /// The bar of buttons below the first page.
 const FOOT: f32 = 48.;
 const HEAD: f32 = 64.;
 pub const TILE: (f32, f32) = (116., 84.);
 const ITEM: f32 = 44.;
+const COLUMNS: usize = 3;
+/// Between the rows of the first page, and around them.
+const GAP: f32 = 4.;
+const AROUND: f32 = 12.;
 
-pub fn size() -> (f32, f32) {
-    (WIDTH, HEIGHT)
+/// As tall as what it shows, so that nothing is empty nor scrolls without need.
+pub fn size(data: &Data, all: bool) -> (f32, f32) {
+    let height = if all {
+        HEAD + 24. + ALL.len() as f32 * ITEM
+    } else {
+        let rows = quick(data).len().div_ceil(COLUMNS).max(1) as f32;
+        HEAD + rows * (TILE.1 + GAP) - GAP + 2. * AROUND + FOOT
+    };
+    (WIDTH, height.min(HEIGHT))
+}
+
+/// Gives our window another height. The side next to the taskbar stays where it is.
+fn grow(height: f32) {
+    use windows::Win32::{Graphics::Gdi::*, UI::{HiDpi::GetDpiForWindow, WindowsAndMessaging::*}};
+    let window = sys::host();
+    unsafe {
+        let (mut r, mut mi) = (RECT::default(), MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() });
+        if GetWindowRect(window, &mut r).is_err() || !GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mut mi).as_bool() {
+            return;
+        }
+        let (work, scale) = (mi.rcWork, GetDpiForWindow(window).max(96) as f32 / 96.);
+        let gap = (12. * scale) as i32;
+        let below = r.top + r.bottom > work.top + work.bottom;
+        let room = if below { r.bottom - work.top - gap } else { work.bottom - gap - r.top };
+        let h = ((height * scale) as i32).min(room);
+        let y = if below { r.bottom - h } else { r.top };
+        let _ = SetWindowPos(window, None, r.left, y, r.right - r.left, h, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
+/// What a utility is for in one line, with its shortcut under it: shown when the pointer rests on it.
+pub fn reminder(module: usize, keys: &str) -> String {
+    let about = catalog::own(catalog::about(module).lines().next().unwrap_or_default());
+    [about, keys].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n")
 }
 
 /// What a utility does from "Quick access".
@@ -47,16 +84,27 @@ const QUICK: [(&str, Launch, &str); 16] = [
 
 pub struct Quick {
     module: usize,
-    name: &'static str,
+    pub name: &'static str,
     how: Launch,
-    /// Its tooltip.
     keys: String,
 }
 
-/// The utilities of "Quick access" that are on.
+/// The keys of `QUICK` in the order the user chose, each with whether it is shown. One the user never
+/// touched goes after the others.
+pub fn arranged(own: &Value) -> Vec<(&'static str, bool)> {
+    let list = |what: &str| own["quick_access"][what].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>();
+    let (order, hidden) = (list("order"), list("hidden"));
+    let mut all: Vec<_> = QUICK.iter().map(|q| (q.0, !hidden.contains(&q.0))).collect();
+    all.sort_by_key(|q| order.iter().position(|o| *o == q.0).unwrap_or(usize::MAX));
+    all
+}
+
+/// The utilities of "Quick access" that are on and not hidden.
 pub fn quick(data: &Data) -> Vec<Quick> {
-    QUICK
-        .iter()
+    arranged(&data.own)
+        .into_iter()
+        .filter(|q| q.1)
+        .filter_map(|q| QUICK.iter().find(|w| w.0 == q.0))
         .filter_map(|(key, how, field)| {
             let module = ALL.iter().position(|m| m.key == *key).filter(|i| data.enabled(*i))?;
             let name = if *key == "MouseWithoutBorders" { res("MouseWithoutBorders_ReconnectButton.Text") } else { catalog::name(module) };
@@ -96,8 +144,10 @@ pub fn tiles(ui: &mut Ui, data: &Data, host: HWND, items: &[Quick], x: f32, y: f
     for (n, item) in items.iter().enumerate() {
         let r = rect(x + (n % columns) as f32 * TILE.0, y + (n / columns) as f32 * (TILE.1 + gap), TILE.0, TILE.1);
         let id = id_of(4, ("quick", item.module));
-        ui.label = Default::default();
+        let tip = reminder(item.module, &item.keys);
+        ui.label = (String::new(), tip.clone());
         let st = ui.node(id, r, Role::Button, item.name, true, 0);
+        ui.label = Default::default();
         if st.press || st.hover {
             ui.fill(r.inset(2., 2.), 4., if st.press { ui.th.press } else { ui.th.control });
         }
@@ -106,11 +156,14 @@ pub fn tiles(ui: &mut Ui, data: &Data, host: HWND, items: &[Quick], x: f32, y: f
         let (w, ink) = (r.w - 8., ui.th.ink);
         if ui.measure(item.name, CAPTION) <= w {
             ui.centered(item.name, CAPTION, rect(r.x + 4., r.y + 50., w, 18.), ink);
+        } else if let Some((one, two)) = item.name.match_indices(' ').rev().map(|(i, _)| (&item.name[..i], &item.name[i + 1..])).find(|(one, two)| ui.measure(one, CAPTION) <= w && ui.measure(two, CAPTION) <= w) {
+            ui.centered(one, CAPTION, rect(r.x + 4., r.y + 48., w, 16.), ink);
+            ui.centered(two, CAPTION, rect(r.x + 4., r.y + 64., w, 16.), ink);
         } else {
             ui.clipped(rect(r.x, r.y + 50., r.w, 34.), |ui| ui.paragraph(item.name, CAPTION, r.x + 4., r.y + 50., w, ink));
         }
         ui.ring(st, r.inset(2., 2.), 4.);
-        ui.tip(id, &item.keys);
+        ui.tip_by(id, &tip, Some(r));
         if ui.clicked(id) {
             launch(data, host, item.module, item.how);
             launched = true;
@@ -134,6 +187,8 @@ impl Panel {
 
     fn go(&mut self, ui: &mut Ui, all: bool) {
         self.all = all;
+        let height = size(&self.data, all).1;
+        ui.after.push(Box::new(move || grow(height)));
         ui.replay(id_of(4, "slide"), 200.);
         // The focus stays on the way back.
         ui.set_focus(id_of(4, if all { "back" } else { "more" }), false);
@@ -152,15 +207,15 @@ impl Panel {
             self.go(ui, true);
         }
         let items = quick(&self.data);
-        ui.scroll_area(id_of(4, "quick"), rect(0., HEAD + 8., w, h - HEAD - 8. - FOOT), |ui, top| {
+        ui.scroll_area(id_of(4, "quick"), rect(0., HEAD, w, h - HEAD - FOOT), |ui, top| {
             if items.is_empty() {
                 ui.say(res("NoActionsToShow.Text"), BODY, 36. + dx, top + 28., w - 72., ui.th.ink2);
                 return top + 56.;
             }
-            let columns = ((w - 24.) / TILE.0).floor().max(1.) as usize;
-            let (end, launched) = tiles(ui, &self.data, self.host, &items, 12. + dx, top + 18., columns, 12.);
+            let side = (w - COLUMNS as f32 * TILE.0) / 2.;
+            let (end, launched) = tiles(ui, &self.data, self.host, &items, side + dx, top + AROUND, COLUMNS, GAP);
             ui.close |= launched;
-            end + 24.
+            end + AROUND
         });
         let buttons = [
             ("docs", '\u{E8A5}', res("DocsTooltip.Text")),
@@ -179,7 +234,7 @@ impl Panel {
             }
             match n {
                 0 => cards::open_url(super::catalog::docs!("toysrust-utilities")),
-                1 => cards::open_url("https://github.com/iagoesteevezz/toysRust/issues/new"),
+                1 => cards::open_url("https://github.com/iagoesteevezz/toysRust/issues/new/choose"),
                 _ => open(&self.data.store.root, self.data.private, self.host),
             }
             ui.close = true;
@@ -235,6 +290,13 @@ impl Panel {
             for i in order {
                 let on = self.data.enabled(i);
                 let cy = y + ITEM / 2.;
+                // Only for the pointer: the switch already says its name.
+                let id = id_of(4, ("about", i));
+                let words = rect(12. + dx, y + 2., w - 92., ITEM - 4.);
+                if ui.node(id, words, Role::Handle, "", true, 0).hover {
+                    ui.fill(words, 4., ui.th.control);
+                }
+                ui.tip_by(id, &reminder(i, ""), Some(words));
                 assets::icon(ui, catalog::entry(i).icon, 20., 30. + dx, cy);
                 let locked = self.data.policies[i].is_some();
                 let name = catalog::name(i);

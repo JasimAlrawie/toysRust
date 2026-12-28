@@ -281,8 +281,10 @@ impl Settings {
                 let (on, locked) = (self.data.enabled(i), self.data.policies[i].is_some());
                 let r = rect(x + 4., y, w - 8., 40.);
                 let id = id_of(5, ("utility", ALL[i].key));
-                ui.label = Default::default();
+                let about = panel::reminder(i, "");
+                ui.label = (String::new(), about.clone());
                 let st = ui.node(id, r, Role::Link, catalog::name(i), true, 0);
+                ui.tip_by(id, &about, Some(r));
                 if st.hover {
                     ui.fill(r, 4., ui.th.hover);
                 }

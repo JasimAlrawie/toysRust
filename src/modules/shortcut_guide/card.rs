@@ -1,14 +1,14 @@
 //! The window of the guide, painted with GDI: title and search box, the applications at the left and the
 //! shortcuts of the selected one.
-use crate::{app::{log_err, tr}, comp::ui_color, settings::Store, shortcuts::*, sys, zones::Rect};
+use crate::{app::{log_err, tr}, comp::{animations, ui_color}, settings::Store, shortcuts::*, sys, zones::Rect};
 use serde_json::{Value, json};
-use std::path::PathBuf;
+use std::{path::PathBuf, time::Instant};
 use windows::{
     UI::ViewManagement::UIColorType,
     Win32::{
         Foundation::*,
         Graphics::{Dwm::*, Gdi::*},
-        UI::{Input::KeyboardAndMouse::*, Shell::ExtractIconExW, WindowsAndMessaging::*},
+        UI::{Controls::WM_MOUSELEAVE, Input::KeyboardAndMouse::*, Shell::ExtractIconExW, WindowsAndMessaging::*},
     },
     core::*,
 };
@@ -20,6 +20,8 @@ const TAB: i32 = 60;
 const PAD: i32 = 16;
 const KEYS: i32 = 160;
 const CAP: i32 = 24;
+/// Where the scroll bar can be grabbed; what is drawn is thinner.
+const BAR: i32 = 14;
 const MENU_PIN: usize = 1;
 
 pub struct App {
@@ -30,7 +32,12 @@ pub struct App {
 }
 impl App {
     pub fn new(id: String, path: Option<String>, manifest: Manifest) -> Self {
-        let title = if id == SHELL { "Windows".into() } else { manifest.name.clone() };
+        let title = match id.as_str() {
+            SHELL => "Windows".into(),
+            // It lists our own shortcuts.
+            "Microsoft.PowerToys" => "ToysRust".into(),
+            _ => manifest.name.clone(),
+        };
         let icon = path.and_then(|p| {
             let mut icon = HICON::default();
             let p = sys::wide(&p);
@@ -38,6 +45,12 @@ impl App {
             (n > 0 && !icon.is_invalid()).then_some(icon)
         });
         Self { id, title, manifest, icon }
+    }
+}
+impl App {
+    /// A text of its manifest as the user reads it.
+    fn said(&self, text: &str) -> String {
+        if self.id == SHELL { super::texts::windows(text).unwrap_or(text).into() } else { text.into() }
     }
 }
 impl Drop for App {
@@ -53,6 +66,18 @@ pub enum Out {
     Close,
     /// Another application is shown.
     Selected,
+    /// The list is on its way: `step` must be called until it arrives.
+    Moving,
+}
+
+/// What the pointer is over.
+#[derive(Clone, Copy, PartialEq)]
+enum Hot {
+    Nothing,
+    Close,
+    Bar,
+    Tab(usize),
+    Row(usize),
 }
 
 struct Theme {
@@ -62,6 +87,9 @@ struct Theme {
     faint: COLORREF,
     line: COLORREF,
     cap: COLORREF,
+    hover: COLORREF,
+    /// The scroll bar at rest.
+    bar: COLORREF,
     accent: COLORREF,
 }
 
@@ -98,7 +126,15 @@ pub struct Card {
     apps: Vec<App>,
     selected: usize,
     query: String,
+    /// Where the list is and where it is going.
     scroll: i32,
+    target: f32,
+    moved: Instant,
+    /// How far the applications are scrolled, when they do not fit.
+    rail: i32,
+    hot: Hot,
+    /// Where in the thumb it was grabbed.
+    grab: Option<i32>,
     items: Vec<Item>,
     pins: Value,
     pins_path: PathBuf,
@@ -119,8 +155,8 @@ impl Card {
     pub fn new(apps: Vec<App>, pins_path: PathBuf, dark: bool, scale: f32, key_name: fn(u32) -> String) -> Result<Self> {
         let accent = ui_color(if dark { UIColorType::AccentLight2 } else { UIColorType::AccentDark1 });
         let accent = accent.map_or(rgb(0x0078D4), |c| rgb((c.r as u32) << 16 | (c.g as u32) << 8 | c.b as u32));
-        let [back, content, ink, faint, line, cap] = if dark { [0x202020, 0x272727, 0xFFFFFF, 0xC5C5C5, 0x3A3A3A, 0x373737] } else { [0xF3F3F3, 0xFBFBFB, 0x1B1B1B, 0x606060, 0xE0E0E0, 0xFFFFFF] }.map(rgb);
-        let theme = Theme { back, content, ink, faint, line, cap, accent };
+        let [back, content, ink, faint, line, cap, hover, bar] = if dark { [0x202020, 0x272727, 0xFFFFFF, 0xC5C5C5, 0x3A3A3A, 0x373737, 0x2F2F2F, 0x8A8A8A] } else { [0xF3F3F3, 0xFBFBFB, 0x1B1B1B, 0x606060, 0xE0E0E0, 0xFFFFFF, 0xF0F0F0, 0x9A9A9A] }.map(rgb);
+        let theme = Theme { back, content, ink, faint, line, cap, hover, bar, accent };
         let font = |size: i32, weight: i32, face: PCWSTR| unsafe { CreateFontW(-(size as f32 * scale).round() as i32, 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, 0, face) };
         let pins = Store::read(&pins_path).ok().filter(Value::is_object).unwrap_or_else(|| json!({}));
         let hwnd = sys::create_panel(WS_EX_TOPMOST, RECT::default())?;
@@ -136,7 +172,7 @@ impl Card {
             small: font(12, 400, w!("Segoe UI")),
             icons: font(16, 400, w!("Segoe Fluent Icons")),
         };
-        Ok(Self { hwnd, apps, selected: 0, query: String::new(), scroll: 0, items: vec![], pins, pins_path, theme, scale, gdi, key_name })
+        Ok(Self { hwnd, apps, selected: 0, query: String::new(), scroll: 0, target: 0., moved: Instant::now(), rail: 0, hot: Hot::Nothing, grab: None, items: vec![], pins, pins_path, theme, scale, gdi, key_name })
     }
 
     pub fn uses_taskbar(&self) -> bool {
@@ -200,6 +236,9 @@ impl Card {
             SetBkMode(self.gdi.dc, TRANSPARENT);
             DrawTextW(self.gdi.dc, &mut text, &mut r, format | DT_NOPREFIX)
         }
+    }
+    fn said(&self, text: &str) -> String {
+        self.apps.get(self.selected).map_or_else(|| text.into(), |a| a.said(text))
     }
     fn wrapped_height(&self, text: &str, font: HFONT, width: i32) -> i32 {
         let mut r = rect(0, 0, width, 0);
@@ -268,7 +307,7 @@ impl Card {
 
     fn layout(&mut self) {
         let pinned_now = self.apps.get(self.selected).map(|a| pinned(&self.pins, &a.id)).unwrap_or_default();
-        let found = self.apps.get(self.selected).map_or_else(Vec::new, |a| rows(&a.manifest, &pinned_now, &self.query, &self.key_name));
+        let found = self.apps.get(self.selected).map_or_else(Vec::new, |a| rows(&a.manifest, &pinned_now, &self.query, &|s| a.said(s), &self.key_name));
         let width = self.list().1 - self.px(PAD * 2);
         let mut top = 0;
         self.items = found.into_iter().map(|row| {
@@ -277,9 +316,9 @@ impl Card {
                 Row::NothingPinned => self.px(28),
                 Row::TaskbarNote => self.wrapped_height(&text_of(&row), self.gdi.body, width) + self.px(10),
                 Row::Shortcut(e) => {
-                    let mut name = self.wrapped_height(&e.name, self.gdi.body, self.name_width());
+                    let mut name = self.wrapped_height(&self.said(&e.name), self.gdi.body, self.name_width());
                     if let Some(d) = &e.description {
-                        name += self.wrapped_height(d, self.gdi.small, self.name_width());
+                        name += self.wrapped_height(&self.said(d), self.gdi.small, self.name_width());
                     }
                     name.max(self.caps(e).1) + self.px(16)
                 }
@@ -288,12 +327,95 @@ impl Card {
             top += height;
             item
         }).collect();
-        self.scroll_to(self.scroll);
+        self.jump(self.scroll as f32);
+        self.rail = self.rail.min(self.rail_end());
     }
 
-    fn scroll_to(&mut self, y: i32) {
-        let end = self.items.last().map_or(0, |i| i.top + i.height + self.px(24));
-        self.scroll = y.min(end - self.viewport()).max(0);
+    /// How tall the whole list is.
+    fn end(&self) -> i32 {
+        self.items.last().map_or(0, |i| i.top + i.height + self.px(24))
+    }
+    fn furthest(&self) -> i32 {
+        (self.end() - self.viewport()).max(0)
+    }
+    fn rail_end(&self) -> i32 {
+        (self.px(TAB) * self.apps.len() as i32 - self.viewport()).max(0)
+    }
+
+    fn jump(&mut self, y: f32) {
+        self.target = y.clamp(0., self.furthest() as f32);
+        self.scroll = self.target.round() as i32;
+    }
+
+    /// Goes there smoothly, unless the user does not want animations.
+    fn glide(&mut self, y: f32) -> Out {
+        if !animations() {
+            self.jump(y);
+            self.paint();
+            return Out::Nothing;
+        }
+        if self.scroll == self.target.round() as i32 {
+            self.moved = Instant::now();
+        }
+        self.target = y.clamp(0., self.furthest() as f32);
+        Out::Moving
+    }
+
+    /// The next frame of a glide. Returns whether there are more.
+    pub fn step(&mut self) -> bool {
+        let left = self.target - self.scroll as f32;
+        let part = 1. - (-self.moved.elapsed().as_secs_f32() / 0.06).exp();
+        self.moved = Instant::now();
+        // A whole pixel at least, so that it arrives.
+        let by = (left * part).abs().max(1.).min(left.abs()).copysign(left);
+        self.scroll = (self.scroll as f32 + by).round() as i32;
+        self.paint();
+        self.scroll != self.target.round() as i32
+    }
+
+    /// The part of the scroll bar that moves, if the list does not fit.
+    fn thumb(&self) -> Option<RECT> {
+        let (view, end, gap) = (self.viewport(), self.end(), self.px(4));
+        let track = view - gap * 2;
+        (end > view).then(|| {
+            let tall = (track * view / end).max(self.px(32));
+            rect(self.gdi.size.0 - self.px(BAR), self.px(HEADER) + gap + (track - tall) * self.scroll / self.furthest(), self.px(BAR), tall)
+        })
+    }
+
+    /// Follows the pointer with the thumb held at `grab`.
+    fn drag(&mut self, y: i32, grab: i32) {
+        let Some(thumb) = self.thumb() else { return };
+        let gap = self.px(4);
+        let room = (self.viewport() - gap * 2 - (thumb.bottom - thumb.top)).max(1);
+        self.jump((y - grab - self.px(HEADER) - gap) as f32 * self.furthest() as f32 / room as f32);
+        self.paint();
+    }
+
+    fn over(&self, x: i32, y: i32) -> Hot {
+        let head = self.px(HEADER);
+        if sys::inside(&self.close_button(), POINT { x, y }) {
+            return Hot::Close;
+        }
+        if y < head || !(0..self.gdi.size.0).contains(&x) || y >= self.gdi.size.1 {
+            return Hot::Nothing;
+        }
+        if x < self.list().0 {
+            let i = ((y - head + self.rail) / self.px(TAB)) as usize;
+            return if i < self.apps.len() { Hot::Tab(i) } else { Hot::Nothing };
+        }
+        if self.thumb().is_some_and(|t| x >= t.left) {
+            return Hot::Bar;
+        }
+        let at = y - head + self.scroll;
+        let row = self.items.iter().position(|i| matches!(i.row, Row::Shortcut(_)) && (i.top..i.top + i.height).contains(&at));
+        row.map_or(Hot::Nothing, Hot::Row)
+    }
+    fn heat(&mut self, hot: Hot) {
+        if hot != self.hot {
+            self.hot = hot;
+            self.paint();
+        }
     }
 
     fn search_box(&self) -> RECT {
@@ -314,20 +436,23 @@ impl Card {
         self.fill(rect(0, 0, w, h), t.back);
         self.round(rect(left, head, width + self.px(8), h - head + self.px(8)), self.px(8), t.content, t.line);
         let one = DT_SINGLELINE | DT_VCENTER;
-        let visible = self.items.iter().filter(|i| i.top + i.height > self.scroll && i.top - self.scroll < self.viewport());
+        let visible = self.items.iter().enumerate().filter(|(_, i)| i.top + i.height > self.scroll && i.top - self.scroll < self.viewport());
         unsafe {
             SaveDC(self.gdi.dc);
             IntersectClipRect(self.gdi.dc, left + 1, head + 1, w, h);
         }
-        for item in visible {
+        for (n, item) in visible {
             let y = head + item.top - self.scroll;
             let line = rect(left + self.px(PAD), y, width - self.px(PAD * 2), item.height);
             match &item.row {
                 Row::Shortcut(e) => {
+                    if self.hot == Hot::Row(n) {
+                        self.fill(rect(left + 1, y, width, item.height - 1), t.hover);
+                    }
                     let name = rect(line.left, y + self.px(8), self.name_width(), item.height);
-                    let used = self.text(&e.name, self.gdi.body, t.ink, name, DT_WORDBREAK);
+                    let used = self.text(&self.said(&e.name), self.gdi.body, t.ink, name, DT_WORDBREAK);
                     if let Some(d) = &e.description {
-                        self.text(d, self.gdi.small, t.faint, rect(name.left, name.top + used, self.name_width(), item.height), DT_WORDBREAK);
+                        self.text(&self.said(d), self.gdi.small, t.faint, rect(name.left, name.top + used, self.name_width(), item.height), DT_WORDBREAK);
                     }
                     let (keys, tall) = self.caps(e);
                     let (kx, ky) = (line.right - self.px(KEYS), y + (item.height - tall) / 2);
@@ -338,7 +463,7 @@ impl Card {
                 }
                 Row::NothingPinned => drop(self.text(&text_of(&item.row), self.gdi.body, t.faint, line, DT_SINGLELINE)),
                 Row::TaskbarNote => drop(self.text(&text_of(&item.row), self.gdi.body, t.faint, line, DT_WORDBREAK)),
-                row => drop(self.text(&text_of(row), self.gdi.bold, t.ink, rect(line.left, y + self.px(20), line.right - line.left, self.px(22)), one | DT_END_ELLIPSIS)),
+                row => drop(self.text(&self.said(&text_of(row)), self.gdi.bold, t.ink, rect(line.left, y + self.px(20), line.right - line.left, self.px(22)), one | DT_END_ELLIPSIS)),
             }
         }
         if self.items.is_empty() && !self.query.trim().is_empty() {
@@ -347,13 +472,12 @@ impl Card {
         unsafe {
             let _ = RestoreDC(self.gdi.dc, -1);
         }
-        // Where we are in a long list.
-        let end = self.items.last().map_or(0, |i| i.top + i.height + self.px(24));
-        if end > self.viewport() {
-            let view = self.viewport();
-            let thumb = (view * view / end).max(self.px(24));
-            let y = head + (view - thumb) * self.scroll / (end - view);
-            self.fill(rect(w - self.px(4), y, self.px(2), thumb), t.faint);
+        // Thin until the pointer comes near, as in Windows.
+        if let Some(thumb) = self.thumb() {
+            let near = self.hot == Hot::Bar || self.grab.is_some() || crate::prefs::wide_scrollbars();
+            let wide = self.px(if near { 8 } else { 3 });
+            let color = if near { t.faint } else { t.bar };
+            self.round(rect(w - self.px(3) - wide, thumb.top, wide, thumb.bottom - thumb.top), wide / 2, color, color);
         }
 
         self.text("\u{E765}", self.gdi.icons, t.accent, rect(self.px(PAD), 0, self.px(20), head), one);
@@ -363,20 +487,29 @@ impl Card {
         self.fill(rect(search.left + 2, search.bottom - 2, search.right - search.left - 4, 2), t.accent);
         let inner = rect(search.left + self.px(8), search.top, search.right - search.left - self.px(32), search.bottom - search.top);
         if self.query.is_empty() {
-            self.text(tr("Search shortcuts", "Buscar accesos directos"), self.gdi.body, t.faint, inner, one | DT_END_ELLIPSIS);
+            self.text(tr("Search shortcuts", "Buscar atajos"), self.gdi.body, t.faint, inner, one | DT_END_ELLIPSIS);
         } else {
             self.text(&self.query, self.gdi.body, t.ink, inner, one);
         }
         let caret = (inner.left + self.width_of(&self.query, self.gdi.body)).min(inner.right);
         self.fill(rect(caret, search.top + self.px(7), 1, self.px(18)), t.ink);
         self.text("\u{E721}", self.gdi.icons, t.faint, rect(search.right - self.px(24), search.top, self.px(20), self.px(32)), one);
+        if self.hot == Hot::Close {
+            self.round(self.close_button(), self.px(4), t.hover, t.hover);
+        }
         self.text("\u{E711}", self.gdi.icons, t.ink, self.close_button(), one | DT_CENTER);
 
+        unsafe {
+            SaveDC(self.gdi.dc);
+            IntersectClipRect(self.gdi.dc, 0, head, left, h);
+        }
         for (i, app) in self.apps.iter().enumerate() {
-            let tab = rect(self.px(4), head + self.px(TAB) * i as i32, self.px(RAIL - 8), self.px(TAB - 4));
+            let tab = rect(self.px(4), head + self.px(TAB) * i as i32 - self.rail, self.px(RAIL - 8), self.px(TAB - 4));
             if i == self.selected {
                 self.round(tab, self.px(4), t.content, t.line);
                 self.fill(rect(tab.left, tab.top + self.px(16), self.px(3), self.px(24)), t.accent);
+            } else if self.hot == Hot::Tab(i) {
+                self.round(tab, self.px(4), t.hover, t.hover);
             }
             let (x, y, size) = ((tab.left + tab.right - self.px(20)) / 2, tab.top + self.px(8), self.px(20));
             match app.icon {
@@ -386,7 +519,29 @@ impl Card {
             }
             self.text(&app.title, self.gdi.small, t.ink, rect(tab.left, tab.top + self.px(34), tab.right - tab.left, self.px(18)), one | DT_CENTER | DT_END_ELLIPSIS);
         }
+        unsafe {
+            let _ = RestoreDC(self.gdi.dc, -1);
+        }
+        if let Hot::Tab(i) = self.hot
+            && self.grab.is_none()
+        {
+            self.about(i);
+        }
         self.present();
+    }
+
+    /// The whole name of an application, which rarely fits under its icon, and how much there is of it.
+    fn about(&self, i: usize) {
+        let (t, app) = (&self.theme, &self.apps[i]);
+        let count = app.manifest.sections.iter().map(|s| s.entries.len()).sum::<usize>();
+        let lines = [app.title.clone(), format!("{count} {}", tr("shortcuts", "atajos"))];
+        let wide = self.width_of(&lines[0], self.gdi.bold).max(self.width_of(&lines[1], self.gdi.small)) + self.px(24);
+        let top = self.px(HEADER) + self.px(TAB) * i as i32 - self.rail + self.px(4);
+        let r = rect(self.px(RAIL + 4), top, wide.min(self.list().1 - self.px(8)), self.px(48));
+        self.round(r, self.px(6), t.back, t.line);
+        let line = |y: i32, h: i32| rect(r.left + self.px(12), r.top + self.px(y), r.right - r.left - self.px(24), self.px(h));
+        self.text(&lines[0], self.gdi.bold, t.ink, line(5, 20), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+        self.text(&lines[1], self.gdi.small, t.faint, line(25, 17), DT_SINGLELINE | DT_VCENTER);
     }
 
     fn logo(&self, r: RECT, color: COLORREF) {
@@ -416,14 +571,17 @@ impl Card {
         if i == self.selected || i >= self.apps.len() {
             return Out::Nothing;
         }
-        (self.selected, self.scroll) = (i, 0);
+        (self.selected, self.scroll, self.target) = (i, 0, 0.);
+        // With the keyboard it may be one that is out of sight.
+        let top = self.px(TAB) * i as i32;
+        self.rail = self.rail.clamp((top + self.px(TAB) - self.viewport()).max(0), top);
         self.layout();
         self.paint();
         Out::Selected
     }
 
     fn search(&mut self, query: String) {
-        (self.query, self.scroll) = (query, 0);
+        (self.query, self.scroll, self.target) = (query, 0, 0.);
         self.layout();
         self.paint();
     }
@@ -464,23 +622,49 @@ impl Card {
             // Something else was clicked or started.
             WM_ACTIVATE if wp as u16 == WA_INACTIVE as u16 => return Ok(Out::Close),
             WM_CLOSE => return Ok(Out::Close),
-            WM_LBUTTONUP => {
-                let p = POINT { x, y };
-                if sys::inside(&self.close_button(), p) {
-                    return Ok(Out::Close);
-                }
-                if x < self.list().0 && y >= self.px(HEADER) {
-                    return Ok(self.select(((y - self.px(HEADER)) / self.px(TAB)) as usize));
-                }
+            WM_MOUSEMOVE => match self.grab {
+                Some(grab) => self.drag(y, grab),
+                None => self.heat(self.over(x, y)),
+            },
+            WM_MOUSELEAVE => self.heat(Hot::Nothing),
+            WM_LBUTTONDOWN if self.over(x, y) == Hot::Bar => {
+                let Some(thumb) = self.thumb() else { return Ok(Out::Nothing) };
+                let inside = (thumb.top..thumb.bottom).contains(&y);
+                // A click elsewhere on the bar brings the thumb there.
+                let grab = if inside { y - thumb.top } else { (thumb.bottom - thumb.top) / 2 };
+                self.grab = Some(grab);
+                unsafe { SetCapture(self.hwnd) };
+                self.drag(y, grab);
             }
-            WM_RBUTTONUP => self.pin_menu(x, y),
-            WM_MOUSEWHEEL => {
-                let notches = (wp >> 16) as i16 as i32;
-                self.scroll_to(self.scroll - notches * self.px(60) / 120);
+            WM_LBUTTONUP if self.grab.take().is_some() => {
+                let _ = unsafe { ReleaseCapture() };
+                self.hot = self.over(x, y);
                 self.paint();
             }
+            WM_CAPTURECHANGED => self.grab = None,
+            WM_LBUTTONUP => match self.over(x, y) {
+                Hot::Close => return Ok(Out::Close),
+                Hot::Tab(i) => return Ok(self.select(i)),
+                _ => {}
+            },
+            WM_RBUTTONUP => self.pin_menu(x, y),
+            WM_MOUSEWHEEL => {
+                // Touchpads send many small turns.
+                let turn = (wp >> 16) as i16 as f32 / 120. * self.px(120) as f32;
+                let mut p = POINT { x, y };
+                let _ = unsafe { ScreenToClient(self.hwnd, &mut p) };
+                if p.x < self.list().0 && self.rail_end() > 0 {
+                    self.rail = (self.rail - turn.round() as i32).clamp(0, self.rail_end());
+                    self.hot = self.over(p.x, p.y);
+                    self.paint();
+                    return Ok(Out::Nothing);
+                }
+                if self.grab.is_none() {
+                    return Ok(self.glide(self.target - turn));
+                }
+            }
             WM_KEYDOWN => {
-                let page = self.viewport();
+                let page = self.viewport() as f32;
                 let to = match vk {
                     VK_ESCAPE if self.query.is_empty() => return Ok(Out::Close),
                     VK_ESCAPE => {
@@ -491,16 +675,15 @@ impl Card {
                         let step = if sys::is_down(VK_SHIFT) { self.apps.len() - 1 } else { 1 };
                         return Ok(self.select((self.selected + step) % self.apps.len()));
                     }
-                    VK_UP => self.scroll - self.px(40),
-                    VK_DOWN => self.scroll + self.px(40),
-                    VK_PRIOR => self.scroll - page,
-                    VK_NEXT => self.scroll + page,
-                    VK_HOME => 0,
-                    VK_END => i32::MAX / 2,
+                    VK_UP => self.target - self.px(60) as f32,
+                    VK_DOWN => self.target + self.px(60) as f32,
+                    VK_PRIOR => self.target - page,
+                    VK_NEXT => self.target + page,
+                    VK_HOME => 0.,
+                    VK_END => self.furthest() as f32,
                     _ => return Ok(Out::Nothing),
                 };
-                self.scroll_to(to);
-                self.paint();
+                return Ok(self.glide(to));
             }
             WM_CHAR => {
                 let mut query = self.query.clone();
@@ -528,13 +711,81 @@ impl Drop for Card {
 /// Text of the rows that are not shortcuts.
 fn text_of(row: &Row) -> String {
     match row {
-        Row::Pinned => tr("Pinned shortcuts", "Accesos directos anclados"),
-        Row::NothingPinned => tr("No pinned shortcuts", "No hay accesos directos anclados"),
-        Row::Recommended => tr("Recommended shortcuts", "Accesos directos recomendados"),
-        Row::Taskbar => tr("Taskbar shortcuts", "Accesos directos de la barra de tareas"),
+        Row::Pinned => tr("Pinned shortcuts", "Atajos anclados"),
+        Row::NothingPinned => tr("No pinned shortcuts", "No hay atajos anclados"),
+        Row::Recommended => tr("Recommended shortcuts", "Atajos recomendados"),
+        Row::Taskbar => tr("Taskbar shortcuts", "Atajos de la barra de tareas"),
         Row::TaskbarNote => tr("In combination with the number shown above the taskbar", "En combinación con el número que aparece sobre la barra de tareas"),
         Row::Section(name) => return name.clone(),
         Row::Shortcut(e) => return e.name.clone(),
     }
     .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What is painted, as a BMP file in the target folder.
+    fn picture(card: &Card, name: &str) {
+        let (w, h) = card.gdi.size;
+        let header = BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..Default::default() };
+        let mut px = vec![0u8; (w * h * 4) as usize];
+        unsafe { GetDIBits(card.gdi.dc, card.gdi.bitmap, 0, h as u32, Some(px.as_mut_ptr() as *mut _), &mut BITMAPINFO { bmiHeader: header, ..Default::default() }, DIB_RGB_COLORS) };
+        let mut file = b"BM".to_vec();
+        [54 + px.len() as u32, 0, 54].iter().for_each(|v| file.extend(v.to_le_bytes()));
+        file.extend(unsafe { std::slice::from_raw_parts(&header as *const _ as *const u8, 40) });
+        file.extend(px);
+        std::fs::write(PathBuf::from(std::env::var_os("CARGO_TARGET_DIR").unwrap()).join(format!("capture-{name}.bmp")), file).unwrap();
+    }
+
+    /// `cargo test capture_guide -- --ignored --nocapture`. Paints it off screen with the manifests of this machine.
+    #[test]
+    #[ignore = "needs a desktop: opens a window off screen"]
+    fn capture_guide() {
+        sys::create_host().unwrap();
+        let dir = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap()).join(r"Microsoft\WinGet\KeyboardShortcuts");
+        let apps = [SHELL, "Google.Chrome", "Microsoft.VisualStudioCode", "Microsoft.PowerToys"].iter().filter_map(|id| Some(App::new(id.to_string(), None, Manifest::parse(&std::fs::read_to_string(dir.join(format!("{id}.en-US.yml"))).ok()?)?)));
+        let t = std::time::Instant::now();
+        let mut card = Card::new(apps.collect(), std::env::temp_dir().join("toysrust-none.json"), true, 1.25, |vk| char::from_u32(vk).unwrap_or('?').to_string()).unwrap();
+        card.place(Rect { left: -20000, top: 0, right: -20000 + 732, bottom: 1000 });
+        println!("ready in {:?}", t.elapsed());
+        assert!(card.end() > card.viewport(), "a list that does not fit");
+        let at = |x: i32, y: i32| (y as isize) << 16 | x as isize;
+        let wheel = |card: &mut Card, turn: i16| card.message(WM_MOUSEWHEEL, (turn as u16 as usize) << 16, at(-20000 + 400, 500)).unwrap();
+        let settle = |card: &mut Card| while card.scroll != card.target as i32 { card.step(); };
+        // The small turns of a touchpad count too.
+        for _ in 0..10 {
+            wheel(&mut card, -4);
+        }
+        settle(&mut card);
+        assert!((45..=55).contains(&card.scroll), "{}", card.scroll);
+        // The bar follows the pointer to the very end, also outside the window, and stops when it is released.
+        let thumb = card.thumb().unwrap();
+        card.message(WM_LBUTTONDOWN, 1, at(thumb.left + 4, thumb.top + 5)).unwrap();
+        card.message(WM_MOUSEMOVE, 1, at(thumb.left - 90, 1500)).unwrap();
+        assert_eq!(card.scroll, card.furthest());
+        card.message(WM_MOUSEMOVE, 1, at(thumb.left, 400)).unwrap();
+        let there = card.scroll;
+        assert!(there > 0 && there < card.furthest());
+        picture(&card, "guide-bar");
+        card.message(WM_LBUTTONUP, 0, at(thumb.left, 400)).unwrap();
+        card.message(WM_MOUSEMOVE, 0, at(thumb.left, 700)).unwrap();
+        assert_eq!(card.scroll, there);
+        // The pointer on an application tells its name.
+        card.message(WM_MOUSEMOVE, 0, at(30, 60 + 75 + 20)).unwrap();
+        assert!(card.hot == Hot::Tab(1));
+        picture(&card, "guide");
+        crate::lang::set(crate::lang::Lang::Es);
+        card.search("portapapeles".into());
+        assert!(card.items.iter().any(|i| matches!(&i.row, Row::Shortcut(e) if e.name == "Open the clipboard history")));
+        card.search(String::new());
+        card.jump(600.);
+        card.paint();
+        picture(&card, "guide-es");
+        // On a small screen the applications scroll too, and Tab brings the chosen one into sight.
+        card.place(Rect { left: -20000, top: 0, right: -20000 + 732, bottom: 220 });
+        card.select(3);
+        assert_eq!(card.rail, card.rail_end());
+    }
 }

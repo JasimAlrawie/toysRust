@@ -167,7 +167,7 @@ Jedes Werkzeug hat einen Abschnitt in [der Anleitung](../utilities.md) (auf Engl
 
 ## Erste Schritte
 
-ToysRust sitzt im Infobereich. Ein Klick auf das Symbol öffnet den Schnellzugriff mit Ihren Werkzeugen und deren Schaltern; die Einstellungen sind einen Klick weiter. Die Willkommenstour erklärt jedes Werkzeug.
+ToysRust sitzt im Infobereich. Ein Klick auf das Symbol öffnet den Schnellzugriff mit Ihren Werkzeugen und deren Schaltern; die Einstellungen sind einen Klick weiter. Die Willkommenstour erklärt jedes Werkzeug. Beim ersten Mal führt Sie Bricky, der Stein aus dem Logo, herum.
 
 Die Sprache, zu Beginn Englisch, ändern Sie unter Settings › General, ebenso das Material der Fenster (Mica, Acryl oder Glas), die Akzentfarbe und die Animationen.
 
@@ -175,7 +175,7 @@ Die Sprache, zu Beginn Englisch, ändern Sie unter Settings › General, ebenso 
 
 Alle 37 Werkzeuge sind da, mit fast 400 automatischen Tests, einige davon gegen aufgezeichnete Antworten von PowerToys selbst. Wie jedes im Detail funktioniert, steht in [der Anleitung](../utilities.md).
 
-Ein Problem oder ein Wunsch? [Schreiben Sie uns](https://github.com/iagoesteevezz/toysRust/issues/new). Zum Selbstkompilieren siehe das [englische README](../../README.md#build-from-source).
+Ein Problem oder ein Wunsch? [Schreiben Sie uns](https://github.com/iagoesteevezz/toysRust/issues/new/choose). Zum Selbstkompilieren siehe das [englische README](../../README.md#build-from-source).
 
 ## Dank
 

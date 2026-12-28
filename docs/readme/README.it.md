@@ -167,7 +167,7 @@ Ogni utilità ha la sua sezione nella [guida](../utilities.md) (in inglese): sco
 
 ## Primi passi
 
-ToysRust sta nell’area di notifica. Un clic sull’icona apre l’accesso rapido, con le tue utilità e i loro interruttori; le impostazioni sono a un altro clic. La guida di benvenuto spiega ogni utilità.
+ToysRust sta nell’area di notifica. Un clic sull’icona apre l’accesso rapido, con le tue utilità e i loro interruttori; le impostazioni sono a un altro clic. La guida di benvenuto spiega ogni utilità. La prima volta Bricky, il mattoncino del logo, ti fa da guida.
 
 La lingua, all’inizio inglese, si cambia in Settings › General, come il materiale delle finestre (Mica, acrilico o vetro), il colore principale e le animazioni.
 
@@ -175,7 +175,7 @@ La lingua, all’inizio inglese, si cambia in Settings › General, come il mate
 
 Le 37 utilità ci sono, con quasi 400 test automatici, alcuni contro risposte registrate da PowerToys stesso. Come funziona ciascuna, in dettaglio, è nella [guida](../utilities.md).
 
-Un problema o un’idea? [Scrivici](https://github.com/iagoesteevezz/toysRust/issues/new). Per compilarlo, vedi il [README in inglese](../../README.md#build-from-source).
+Un problema o un’idea? [Scrivici](https://github.com/iagoesteevezz/toysRust/issues/new/choose). Per compilarlo, vedi il [README in inglese](../../README.md#build-from-source).
 
 ## Grazie
 

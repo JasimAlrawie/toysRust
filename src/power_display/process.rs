@@ -304,6 +304,7 @@ struct Tray {
     shown: bool,
     wheel: bool,
     hook: Option<HHOOK>,
+    turned: crate::logic::Notches,
 }
 
 fn icon_data(window: HWND) -> NOTIFYICONDATAW {
@@ -354,10 +355,12 @@ unsafe extern "system" fn wheel_hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESU
         if !inside {
             unhook();
         } else if wp.0 as u32 == WM_MOUSEWHEEL {
-            let up = ((e.mouseData >> 16) as i16) > 0;
+            let delta = (e.mouseData >> 16) as i16 as i32;
             // Posted: a hook must answer at once.
-            if let Some(window) = TRAY.with_borrow(|t| t.as_ref().map(|t| t.window)) {
-                let _ = unsafe { PostMessageW(Some(window), WM_ICON, WPARAM(up as usize), LPARAM(WM_MOUSEWHEEL as isize)) };
+            if let Some((window, notches)) = TRAY.with_borrow_mut(|t| t.as_mut().map(|t| (t.window, t.turned.turn(delta)))) {
+                for _ in 0..notches.abs() {
+                    let _ = unsafe { PostMessageW(Some(window), WM_ICON, WPARAM((notches > 0) as usize), LPARAM(WM_MOUSEWHEEL as isize)) };
+                }
             }
             return LRESULT(1);
         }
@@ -426,7 +429,7 @@ fn create_tray(root: &Path, private: bool) -> Result<()> {
         RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(tray_proc), hInstance: sys::instance(), lpszClassName: class, ..Default::default() });
         CreateWindowExW(WS_EX_TOOLWINDOW, class, w!(""), WS_POPUP, 0, 0, 0, 0, None, None, Some(sys::instance()), None)?
     };
-    TRAY.set(Some(Tray { window, icon, root: root.into(), private, shown: false, wheel: false, hook: None }));
+    TRAY.set(Some(Tray { window, icon, root: root.into(), private, shown: false, wheel: false, hook: None, turned: Default::default() }));
     Ok(())
 }
 
@@ -525,12 +528,29 @@ fn crashed(root: &Path) -> bool {
     true
 }
 
+/// Closes the process of a ToysRust that is gone. The ones up to 0.3.3 do not listen while hidden.
+fn close_leftover(window: HWND) {
+    let mut pid = 0;
+    unsafe {
+        GetWindowThreadProcessId(window, Some(&mut pid));
+        let Ok(process) = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_TERMINATE, false, pid) else { return };
+        send_to(window, "exit");
+        if WaitForSingleObject(process, 2000) != WAIT_OBJECT_0 {
+            log_err("close the previous Power Display", TerminateProcess(process, 0));
+            WaitForSingleObject(process, 2000);
+        }
+        let _ = CloseHandle(process);
+    }
+}
+
 pub fn run(root: PathBuf, private: bool, icon: HICON, show_now: bool) -> Result<()> {
-    if running(private).is_some() {
+    if let Some(window) = running(private) {
         if show_now {
             send(private, "toggle");
+            return Ok(());
         }
-        return Ok(());
+        // The resident process starts one as it starts itself: any other is a leftover.
+        close_leftover(window);
     }
     if crashed(&root) {
         return Ok(());

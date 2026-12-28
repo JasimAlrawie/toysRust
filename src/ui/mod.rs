@@ -209,6 +209,8 @@ pub struct Ui {
     pub caret: Option<Rect>,
     /// Wheel lines turned where no scroll area took them, positive upwards, for the view to use.
     pub spin: f32,
+    /// The same in notches of a mouse wheel.
+    pub notches: f32,
     /// Work that moves or creates windows, done after painting because it sends messages.
     pub after: Vec<Box<dyn FnOnce()>>,
     /// Texts that did not fit, to find them in tests.
@@ -271,6 +273,7 @@ impl Ui {
             wake: None,
             caret: None,
             spin: 0.,
+            notches: 0.,
             after: vec![],
             cut: vec![],
         })
@@ -401,6 +404,10 @@ impl Ui {
     pub fn mouse_cancel(&mut self) {
         self.active = 0;
     }
+    /// Whether the mouse button is held down on something.
+    pub fn holding(&self) -> bool {
+        self.active != 0
+    }
     pub fn mouse_leave(&mut self) {
         self.mouse = (-1., -1.);
         self.hot = 0;
@@ -414,7 +421,7 @@ impl Ui {
         self.send(view, ev);
     }
     /// `lines` is positive upwards.
-    pub fn wheel(&mut self, pt: (f32, f32), lines: f32) {
+    pub fn wheel(&mut self, pt: (f32, f32), lines: f32, notches: f32) {
         let area = self.areas.iter().filter(|(id, r, _)| r.has(pt) && self.scrolls.get(id).is_some_and(|s| s.max > 0.)).max_by_key(|a| a.2);
         // What is below a popup does not scroll.
         if let Some(&(id, _, layer)) = area
@@ -423,6 +430,7 @@ impl Ui {
             self.scroll_by(id, -lines * 40.);
         } else {
             self.spin += lines;
+            self.notches += notches;
         }
     }
     fn scroll_by(&mut self, id: Id, dy: f32) {
@@ -548,7 +556,7 @@ impl Ui {
 
     /// Registers something interactive. `label` gives its name unless `name` does.
     pub fn node(&mut self, id: Id, r: Rect, role: Role, name: &str, enabled: bool, group: Id) -> State {
-        let focusable = !matches!(role, Role::Text | Role::Heading | Role::Barrier | Role::Handle);
+        let focusable = !matches!(role, Role::Text | Role::Alert | Role::Heading | Role::Barrier | Role::Handle);
         let (label, help) = self.label.clone();
         let name = match (label.is_empty(), name.is_empty()) {
             (false, false) if label != name => format!("{label}: {name}"),
@@ -641,7 +649,12 @@ impl Ui {
         self.push(r, Cmd::Image { r, image: image.clone() });
     }
     pub fn custom(&mut self, r: Rect, draw: impl Fn(&windows::Win32::Graphics::Direct2D::ID2D1DeviceContext) -> windows::core::Result<()> + 'static) {
-        self.push(r, Cmd::Custom(Rc::new(draw)));
+        self.push(r, Cmd::Custom { r, key: None, draw: Rc::new(draw) });
+    }
+    /// The same for a drawing that stays within `r` and is told from others by `look`, so that it is only painted
+    /// again when it changes.
+    pub fn custom_as(&mut self, r: Rect, look: impl std::hash::Hash, draw: impl Fn(&windows::Win32::Graphics::Direct2D::ID2D1DeviceContext) -> windows::core::Result<()> + 'static) {
+        self.push(r, Cmd::Custom { r, key: Some(id_of(1, look)), draw: Rc::new(draw) });
     }
     pub fn put(&mut self, l: &Rc<Layout>, x: f32, y: f32, c: Argb) {
         self.push(rect(x, y, l.w.max(1.), l.h), Cmd::Text { x, y, l: l.clone(), c: c.alpha(self.fade) });
@@ -651,7 +664,12 @@ impl Ui {
     }
     /// One line, centered vertically at `cy` and cut if longer than `max_w`. Returns its width.
     pub fn say(&mut self, s: &str, st: Style, x: f32, cy: f32, max_w: f32, c: Argb) -> f32 {
-        let l = self.text.layout(s, st, max_w);
+        let mut l = self.text.layout(s, st, max_w);
+        // Larger text than the place was made for gives way, down to its usual size, before it is cut.
+        if l.cut && text_scale() > 1. {
+            let fits = (max_w / self.text.layout(s, st, f32::MAX).w * 0.98).max(0.94 / text_scale());
+            l = self.text.layout(s, Style { size: st.size * fits, ..st }, max_w);
+        }
         if l.cut {
             self.cut.push(s.to_string());
         }
@@ -723,7 +741,7 @@ impl Ui {
             }
             _ => {}
         }
-        let wide = self.anim(id_of(bar, "wide"), (st.hover || st.press) as u8 as f32, 120.);
+        let wide = self.anim(id_of(bar, "wide"), (st.hover || st.press || crate::prefs::wide_scrollbars()) as u8 as f32, 120.);
         let w = 3. + 3. * wide;
         let c = self.th.strong_line.alpha(0.55 + 0.3 * wide);
         self.fill(rect(view.right() - 3. - w, y, w, len), w / 2., c);
@@ -803,6 +821,10 @@ impl Ui {
 
     /// Shows an explanation when the pointer rests on `id`.
     pub fn tip(&mut self, id: Id, text: &str) {
+        self.tip_by(id, text, None);
+    }
+    /// The same under `by`, for what the pointer would leave covered.
+    pub fn tip_by(&mut self, id: Id, text: &str, by: Option<Rect>) {
         const DELAY: f64 = 500.;
         if self.hot != id || self.active != 0 || text.is_empty() {
             return;
@@ -813,8 +835,9 @@ impl Ui {
         let l = self.text.layout(text, CAPTION.wrap(Wrap::Words), 300.);
         let (mx, my) = self.mouse;
         let (w, h) = (l.w + 18., l.h + 12.);
-        let y = if my + 22. + h < self.size.1 { my + 22. } else { my - h - 8. };
-        let r = rect(mx.min(self.size.0 - w - 4.).max(4.), y, w, h);
+        let (x, below, above) = by.map_or((mx, my + 22., my - h - 8.), |b| (b.cx() - w / 2., b.bottom() + 2., b.y - h - 2.));
+        let y = if below + h < self.size.1 { below } else { above };
+        let r = rect(x.min(self.size.0 - w - 4.).max(4.), y, w, h);
         let (layer, clips) = (std::mem::replace(&mut self.layer, TIP), std::mem::replace(&mut self.clips, vec![rect(0., 0., self.size.0, self.size.1)]));
         self.fill(r, 5., self.th.flyout);
         self.stroke(r, 5., self.th.flyout_line, 1.);
@@ -940,7 +963,7 @@ mod tests {
         ui.mouse_down(&mut f, (80., 20.), false);
         ui.mouse_up(&mut f, (200., 20.));
         assert!(f.on);
-        ui.wheel((50., 50.), -50.);
+        ui.wheel((50., 50.), -50., -1.);
         ui.pass(&mut f);
         assert!(ui.nodes.iter().any(|n| n.id == id_of(1, 12u32) && n.rect.h == ROW), "the wheel reaches the end");
     }

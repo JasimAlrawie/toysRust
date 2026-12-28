@@ -4,7 +4,7 @@ One section per utility: what it does, its default shortcut, and its main option
 
 ToysRust reads and writes the same settings as PowerToys (`%LOCALAPPDATA%\Microsoft\PowerToys`), and does not start while PowerToys is running.
 
-- [Report a bug](https://github.com/iagoesteevezz/toysRust/issues/new)
+- [Report a bug](https://github.com/iagoesteevezz/toysRust/issues/new/choose)
 - [Issues and feedback](https://github.com/iagoesteevezz/toysRust/issues)
 - [Releases](https://github.com/iagoesteevezz/toysRust/releases)
 
@@ -176,7 +176,9 @@ Shows the keyboard shortcuts of Windows and of the active application.
 
 - Shortcut: `Win+Shift+/`.
 - Options: theme, opacity, excluded apps.
-- The shortcut lists come from an installed PowerToys or from `Assets\ShortcutGuide\Manifests` next to the `.exe`.
+- The shortcuts of Windows are in your language, and can be searched in it or in English.
+- Scroll with the wheel, a touchpad, the bar or the keys, and type to search. Rest the pointer on a program to read its whole name.
+- The shortcuts of Windows and of more than 40 programs come inside ToysRust. Others can be added in `%LOCALAPPDATA%\Microsoft\WinGet\KeyboardShortcuts`.
 
 ## Command Palette
 
@@ -234,6 +236,9 @@ Previews the file selected in Explorer.
 Controls brightness, contrast, volume and more of your monitors.
 
 - Shortcut: `Win+Ctrl+Shift+P`.
+- Each monitor can be hidden from its own card, and the eye at the bottom brings it back.
+- Undo and redo every change (`Ctrl+Z`, `Ctrl+Y`).
+- Rest the pointer on an icon to read what it changes.
 - Options: which controls each monitor shows, profiles, tray icon.
 
 ### Monitor safety note

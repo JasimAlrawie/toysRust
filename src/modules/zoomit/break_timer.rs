@@ -190,6 +190,7 @@ pub struct BreakTimer {
     painter: Painter,
     picture: Option<Rc<Capture>>,
     time: Countdown,
+    wheel: crate::logic::Notches,
     /// The module's timer for the seconds.
     timer: usize,
     _display: Option<DisplayOn>,
@@ -207,7 +208,7 @@ impl BreakTimer {
         let display = DisplayOn::new();
         log_err("zoomit display", display.as_ref().map(|_| ()).map_err(Clone::clone));
         let time = Countdown::new(config.dword("BreakTimeout"));
-        let mut me = Self { hwnd, area, renderer, painter: Painter::new(None, config.font()), picture, time, timer, _display: display.ok() };
+        let mut me = Self { hwnd, area, renderer, painter: Painter::new(None, config.font()), picture, time, wheel: Default::default(), timer, _display: display.ok() };
         me.draw(config)?;
         sys::panel_cursor(hwnd, Some(IDC_ARROW));
         let _ = unsafe { ShowWindow(hwnd, SW_SHOW) };
@@ -240,8 +241,8 @@ impl BreakTimer {
             WM_CLOSE | WM_RBUTTONDOWN => return (false, false),
             WM_LBUTTONDBLCLK => win::activate(self.hwnd),
             WM_MOUSEWHEEL => {
-                let delta = (wp >> 16) as i16 as i32;
-                self.time.minutes(delta.signum() * (delta.abs() + 119) / 120);
+                let notches = self.wheel.turn((wp >> 16) as i16 as i32);
+                self.time.minutes(notches);
             }
             WM_KEYDOWN => match VIRTUAL_KEY(wp as u16) {
                 VK_ESCAPE => return (false, false),

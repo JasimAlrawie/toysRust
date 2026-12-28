@@ -19,6 +19,7 @@ pub struct Page {
     admin: Option<bool>,
     restore: Option<bool>,
     versions: Option<bool>,
+    icons: bool,
     /// A check or a download, on a thread of its own.
     checking: Option<Receiver<update::State>>,
     /// The last answer, read when first shown.
@@ -106,6 +107,13 @@ impl Settings {
         let what = Card { art: Art::Glyph('\u{E789}'), ..Card::new(res("GeneralPage_ShowWhatsNewAfterUpdates.Content")) };
         if cards::switch_card(ui, id_of(2, "news"), c, what, news, crate::gpo::no_news_after_updates()) {
             self.save_general("show_whats_new_after_updates", json!(!news));
+        }
+        let button = tr("Take the tour", "Hacer el recorrido");
+        let what = Card { art: Art::Glyph('\u{E7BE}'), desc: tr("A minute around ToysRust, with Bricky, the brick in the logo.", "Un minuto por ToysRust, con Bricky, la pieza del logotipo."), control: ui.button_width(button, None), ..Card::new(tr("Tour", "Recorrido")) };
+        let at = cards::card(ui, c, &what);
+        if ui.button(id_of(2, "tour"), at, button, None, Button::Standard, true) {
+            self.start_tour();
+            ui.wake_at(ui.now);
         }
 
         cards::group(ui, c, res("StartupAndPermissions.Header"));
@@ -271,6 +279,51 @@ impl Settings {
         if let Some(h) = ui.hotkey(id_of(2, "quick-keys"), at, keys, Default::default(), on, &|h| data.clash(h, usize::MAX, "")) {
             self.save_general("quick_access_shortcut", model::hotkey(h));
         }
+        self.quick_access_icons(ui, c);
+    }
+
+    /// Which utilities Quick Access shows, and their order.
+    fn quick_access_icons(&mut self, ui: &mut Ui, c: &mut Col) {
+        let what = Card { art: Art::Glyph('\u{E8FD}'), desc: tr("Choose which ones appear, and in what order.", "Elige cuáles salen y en qué orden."), ..Card::new(tr("Quick access icons", "Iconos del acceso rápido")) };
+        self.host_page.icons = cards::expander(ui, id_of(2, "quick-icons"), c, what, self.host_page.icons).1;
+        if !self.host_page.icons {
+            return;
+        }
+        let mut all = panel::arranged(&self.data.own);
+        // Those that are off do not appear, wherever they are.
+        let on: Vec<(usize, usize)> = (0..all.len()).filter_map(|n| Some((n, ALL.iter().position(|m| m.key == all[n].0)?))).filter(|(_, i)| self.data.enabled(*i)).collect();
+        if on.is_empty() {
+            cards::card(ui, c, &Card::new(res("NoActionsToShow.Text")));
+        }
+        let mut changed = false;
+        for (row, &(n, i)) in on.iter().enumerate() {
+            let (key, shown) = all[n];
+            let control = cards::switch_width(ui) + 88.;
+            let at = cards::card(ui, c, &Card { art: Art::Icon(catalog::entry(i).icon), control, ..Card::new(catalog::name(i)) });
+            let arrows = [("up", '\u{E70E}', tr("Move up", "Subir"), row.checked_sub(1)), ("down", '\u{E70D}', tr("Move down", "Bajar"), Some(row + 1).filter(|r| *r < on.len()))];
+            for (k, (id, glyph, name, to)) in arrows.into_iter().enumerate() {
+                let id = id_of(2, (id, key));
+                let label = std::mem::replace(&mut ui.label, (format!("{}: {name}", catalog::name(i)), String::new()));
+                if ui.button(id, rect(at.x + k as f32 * 36., at.cy() - 16., 32., 32.), "", Some(glyph), Button::Subtle, to.is_some())
+                    && let Some(to) = to
+                {
+                    all.swap(n, on[to].0);
+                    changed = true;
+                }
+                ui.label = label;
+                ui.tip(id, name);
+            }
+            if cards::switch(ui, id_of(2, ("shown", key)), at, shown, true) {
+                all.iter_mut().filter(|q| q.0 == key).for_each(|q| q.1 = !shown);
+                changed = true;
+            }
+        }
+        ui.label = Default::default();
+        cards::close(c);
+        if changed {
+            let hidden: Vec<_> = all.iter().filter(|q| !q.1).map(|q| q.0).collect();
+            self.data.save_own("quick_access", json!({"order": all.iter().map(|q| q.0).collect::<Vec<_>>(), "hidden": hidden}));
+        }
     }
 
     fn administrator(&mut self, ui: &mut Ui, c: &mut Col) {
@@ -309,6 +362,12 @@ impl Settings {
 
     /// The language of every window, shared with PowerToys through its `language.json`.
     fn language(&mut self, ui: &mut Ui, c: &mut Col) {
+        let desc = tr("Of all the windows of ToysRust. PowerToys uses the same choice.", "De todas las ventanas de ToysRust. PowerToys usa la misma elección.");
+        let at = cards::card(ui, c, &Card { art: Art::Glyph('\u{F2B7}'), desc, control: 240., ..Card::new(res("LanguageHeader.Header")) });
+        self.language_box(ui, id_of(2, "language"), at);
+    }
+
+    pub(super) fn language_box(&mut self, ui: &mut Ui, id: Id, at: Rect) {
         let root = self.data.store.root.clone();
         let mut names = vec![tr("Windows language", "Idioma de Windows")];
         names.extend(LANGS.iter().map(|l| l.2));
@@ -317,10 +376,7 @@ impl Settings {
             Some(t) if t.is_empty() => 0,
             Some(t) => 1 + lang::of_tag(&t) as usize,
         };
-        let desc = tr("Of all the windows of ToysRust. PowerToys uses the same choice.", "De todas las ventanas de ToysRust. PowerToys usa la misma elección.");
-        let control = ui.dropdown_width(&names).max(240.);
-        let at = cards::card(ui, c, &Card { art: Art::Glyph('\u{F2B7}'), desc, control, ..Card::new(res("LanguageHeader.Header")) });
-        if let Some(n) = ui.dropdown(id_of(2, "language"), at, &names, Some(chosen), true) {
+        if let Some(n) = ui.dropdown(id, at, &names, Some(chosen), true) {
             let tag = if n == 0 { "" } else { LANGS[n - 1].1 };
             let saved = lang::save(&root, tag);
             if saved.is_ok() {
@@ -330,21 +386,30 @@ impl Settings {
         }
     }
 
-    fn appearance(&mut self, ui: &mut Ui, c: &mut Col) {
-        let names = [res("Radio_Theme_Dark.Content"), res("Radio_Theme_Light.Content"), res("Radio_Theme_Default.Content")];
+    fn theme_names() -> [&'static str; 3] {
+        [res("Radio_Theme_Dark.Content"), res("Radio_Theme_Light.Content"), res("Radio_Theme_Default.Content")]
+    }
+
+    pub(super) fn theme_box(&mut self, ui: &mut Ui, id: Id, at: Rect) {
+        let names = Self::theme_names();
         let chosen = match mode_of(&self.data.general) {
             Mode::Dark => 0,
             Mode::Light => 1,
             Mode::System => 2,
         };
-        let control = ui.dropdown_width(&names).max(240.);
-        let y = c.y;
-        // The second line is the link to Windows' own page of colors.
-        let at = cards::card(ui, c, &Card { art: Art::Glyph('\u{E790}'), desc: " ", control, ..Card::new(res("ColorModeHeader.Header")) });
-        if let Some(n) = ui.dropdown(id_of(2, "theme"), at, &names, Some(chosen), true) {
+        if let Some(n) = ui.dropdown(id, at, &names, Some(chosen), true) {
             let saved = Store::update(&self.data.store.general_path(), |g| g["theme"] = json!(THEMES[n]));
             self.data.done(saved);
         }
+    }
+
+    fn appearance(&mut self, ui: &mut Ui, c: &mut Col) {
+        let y = c.y;
+        // The second line is the link to Windows' own page of colors.
+        // Wider than usual with a larger text.
+        let control = ui.dropdown_width(&Self::theme_names()).max(240.);
+        let at = cards::card(ui, c, &Card { art: Art::Glyph('\u{E790}'), desc: " ", control, ..Card::new(res("ColorModeHeader.Header")) });
+        self.theme_box(ui, id_of(2, "theme"), at);
         ui.label = Default::default();
         let link = res("Windows_Color_Settings.Content");
         // On the second line, however tall the card is.

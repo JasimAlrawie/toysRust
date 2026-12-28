@@ -30,7 +30,7 @@ jobs:
           curl -sSfL -o "$RUNNER_TEMP/llvm.zip" "https://github.com/mstorsjo/llvm-mingw/releases/download/$LLVM_MINGW/llvm-mingw-$LLVM_MINGW-ucrt-x86_64.zip"
           7z x -y "$RUNNER_TEMP/llvm.zip" -o"$RUNNER_TEMP" > /dev/null
           cygpath -w "$RUNNER_TEMP/llvm-mingw-$LLVM_MINGW-ucrt-x86_64/bin" >> "$GITHUB_PATH"
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target aarch64-pc-windows-gnullvm
 
       - name: Version
         run: |
@@ -40,13 +40,17 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match Cargo.toml's $version"; exit 1
           fi
 
-      # The program carries the File Explorer DLL inside, so the release is one file.
+      # The program carries the File Explorer DLL inside, so the release is one file per processor.
+      # A tag publishes x64; a build by hand makes the ARM64 one too.
       - name: Build
         run: |
-          cargo build --release --locked -p toysrust-explorer
-          TOYSRUST_EXPLORER_DLL="$(cygpath -w "$PWD/target/release/toysrust_explorer.dll")" cargo build --release --locked -p toysrust
           mkdir -p dist
-          cp target/release/toysrust.exe "dist/toysrust-$VERSION-x64.exe"
+          for arch in x86_64:x64 $([ "$GITHUB_REF_TYPE" = tag ] || echo aarch64:arm64); do
+            target="${arch%:*}-pc-windows-gnullvm"
+            cargo build --release --locked --target "$target" -p toysrust-explorer
+            TOYSRUST_EXPLORER_DLL="$(cygpath -w "$PWD/target/$target/release/toysrust_explorer.dll")" cargo build --release --locked --target "$target" -p toysrust
+            cp "target/$target/release/toysrust.exe" "dist/toysrust-$VERSION-${arch#*:}.exe"
+          done
           sha256sum dist/*
 
       - uses: actions/attest-build-provenance@v2
@@ -55,7 +59,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: toysrust-${{ env.VERSION }}-x64
+          name: toysrust-${{ env.VERSION }}
           path: dist/*.exe
 
       - name: Publish
@@ -73,3 +77,24 @@ jobs:
     with:
       tag: ${{ github.ref_name }}
     secrets: inherit
+
+  # A build by hand says what the antivirus engines think of it before anything is published.
+  trial-scan:
+    needs: build
+    if: github.ref_type != 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: crazy-max/ghaction-virustotal@v4
+        id: vt
+        with:
+          vt_api_key: ${{ secrets.VT_API_KEY }}
+          files: dist/*.exe
+      - run: bash .github/scan.sh
+        env:
+          ANALYSIS: ${{ steps.vt.outputs.analysis }}
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}

@@ -11,6 +11,7 @@ mod home;
 mod host;
 mod jump_preview;
 mod light_switch;
+mod mascot;
 mod model;
 mod module;
 mod mwb;
@@ -24,6 +25,7 @@ mod run_plugins;
 mod search;
 mod shell;
 mod special;
+mod tour;
 #[cfg(test)]
 pub(crate) mod tests;
 
@@ -279,12 +281,14 @@ pub struct Settings {
     /// Text typed in a box and not saved yet: (module, field, text).
     pending: Option<(usize, &'static Field, String)>,
     mwb: mwb::Form,
+    /// The tour, while it is being taken.
+    tour: Option<tour::Tour>,
 }
 
 impl Settings {
     pub fn new(data: Data, host: HWND) -> Self {
         let mode = (host::mode_of(&data.general), crate::prefs::accent_of(&data.own));
-        Self { data, host, monitor: Default::default(), startup: None, host_page: Default::default(), page: Page::Home, groups: Default::default(), search: Default::default(), target: None, mode, undo: None, opened: Default::default(), dialog: None, picking: None, fonting: None, pending: None, mwb: Default::default() }
+        Self { data, host, monitor: Default::default(), startup: None, host_page: Default::default(), page: Page::Home, groups: Default::default(), search: Default::default(), target: None, mode, undo: None, opened: Default::default(), dialog: None, picking: None, fonting: None, pending: None, mwb: Default::default(), tour: None }
     }
     fn flush(&mut self) {
         if let Some((i, f, text)) = self.pending.take()
@@ -333,6 +337,7 @@ impl View for Settings {
             ui.motion = crate::comp::animations();
         }
         self.picked();
+        self.prepare_tour(ui);
         let (w, h) = ui.size;
         let narrow = w < shell::NARROW;
         let side = if narrow { 0. } else { shell::PANE };
@@ -364,6 +369,7 @@ impl View for Settings {
         });
         self.title_bar(ui, narrow);
         ui.caption_buttons();
+        self.show_tour(ui, side, (x, cw));
     }
 
     fn notice(&mut self, ui: &mut Ui, n: Notice) {
@@ -389,6 +395,8 @@ impl View for Settings {
 #[derive(Clone, Copy)]
 pub enum Window {
     Settings,
+    /// The settings, with the tour of the first time.
+    Tour,
     /// The editor of Keyboard Manager.
     Keyboard,
     /// The editor of Color Picker.
@@ -417,8 +425,8 @@ fn class_of(which: Window, private: bool) -> PCWSTR {
         (Window::Colors, true) => w!("ToysRust.Colors-private"),
         (Window::Paste, false) => w!("ToysRust.AdvancedPaste"),
         (Window::Paste, true) => w!("ToysRust.AdvancedPaste-private"),
-        (Window::Settings, false) => w!("ToysRust.Settings"),
-        (Window::Settings, true) => w!("ToysRust.Settings-private"),
+        (Window::Settings | Window::Tour, false) => w!("ToysRust.Settings"),
+        (Window::Settings | Window::Tour, true) => w!("ToysRust.Settings-private"),
         (Window::Panel(_), false) => w!("ToysRust.Panel"),
         (Window::Panel(_), true) => w!("ToysRust.Panel-private"),
         (Window::Zones, false) => w!("ToysRust.ZonesEditor"),
@@ -484,6 +492,7 @@ fn argument(which: Window) -> &'static str {
         Window::Colors => "--color-editor",
         Window::Paste => "--advanced-paste",
         Window::Zones => "--zones",
+        Window::Tour => "--tour",
         Window::Oobe => "--oobe",
         Window::WhatsNew => "--whats-new",
         Window::AccentGuide => "--accent-guide",
@@ -536,13 +545,16 @@ pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND,
     };
     let zones = matches!(which, Window::Zones).then(|| crate::modules::fancy_zones::editor::Editor::new(&root));
     let data = Data::new(root, private);
-    let mode = if let Window::Settings = which { host::mode_of(&data.general) } else { Mode::System };
+    let mode = if let Window::Settings | Window::Tour = which { host::mode_of(&data.general) } else { Mode::System };
     let (options, view): (_, Box<dyn View>) = match which {
-        Window::Settings => {
+        Window::Settings | Window::Tour => {
             let mut view = Settings::new(data, host);
             view.startup = (!private).then(|| (autostart::enabled(), autostart::set as fn(bool) -> _));
             let last = view.data.own["reopen_last_page"].as_bool().unwrap_or(false).then(|| view.data.own["last_page"].as_str()).flatten().map(str::to_string);
             view.page = page.or(last).and_then(|p| Page::named(&p)).unwrap_or(view.page);
+            if let Window::Tour = which {
+                view.start_tour();
+            }
             (options, Box::new(view))
         }
         Window::Oobe => {
@@ -566,7 +578,7 @@ pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND,
             (options, Box::new(ColorEditor::new(data.store.root, private, host)))
         }
         Window::Paste => unreachable!("shown above"),
-        Window::Panel(at) => (window::Options { size: panel::size(), min: panel::size(), flyout: Some(at), ..options }, Box::new(panel::Panel::new(data, host))),
+        Window::Panel(at) => (window::Options { size: panel::size(&data, false), min: (0., 0.), flyout: Some(at), ..options }, Box::new(panel::Panel::new(data, host))),
         Window::Editor(e) => return editors::run(e, None, data.store.root, private, icon),
         Window::Zones => {
             use crate::modules::fancy_zones::editor::{MIN_SIZE, SIZE};

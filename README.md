@@ -167,7 +167,7 @@ Every utility has its section in [the guide](docs/utilities.md): shortcut, optio
 
 ## First steps
 
-ToysRust lives in the notification area. A click on its icon opens Quick Access, with your utilities and their switches; Settings is one click further. The welcome guide explains each utility.
+ToysRust lives in the notification area. A click on its icon opens Quick Access, with your utilities and their switches; Settings is one click further. The welcome guide explains each utility. The first time, Bricky, the brick of the logo, shows you around.
 
 The language, English at first, is changed in Settings › General. So are the material of the windows (Mica, acrylic or glass), the accent color and the animations.
 
@@ -250,7 +250,7 @@ They are real windows of ToysRust, drawn off screen with made-up data. [make.py]
 
 All 37 utilities are there, with almost 400 automated tests, some of them against answers recorded from PowerToys itself. How each one works, in detail, is in [the guide](docs/utilities.md).
 
-Found a problem or want something? [Tell us](https://github.com/iagoesteevezz/toysRust/issues/new).
+Found a problem or want something? [Tell us](https://github.com/iagoesteevezz/toysRust/issues/new/choose).
 
 ## Code signing policy
 
