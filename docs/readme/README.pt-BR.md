@@ -37,7 +37,7 @@
 <p align="center">
   <a href="https://github.com/iagoesteevezz/toysRust/releases/latest"><img alt="Baixar para Windows" src="https://img.shields.io/badge/Baixar_para_Windows-F2742E?style=for-the-badge&logoColor=white"></a>
   <br>
-  <a href="https://iagoesteevezz.github.io/toysRust/"><img alt="Website" src="https://img.shields.io/badge/Website-F2742E?style=flat-square"></a>
+  <a href="https://iagoestevez.com/toysRust/"><img alt="Website" src="https://img.shields.io/badge/Website-F2742E?style=flat-square"></a>
   <a href="https://github.com/sponsors/iagoesteevezz"><img alt="Sponsor on GitHub" src="https://img.shields.io/badge/Sponsor-EA4AAA?style=flat-square&logo=githubsponsors&logoColor=white"></a>
   <a href="https://buymeacoffee.com/iagoestevez"><img alt="Buy me a coffee" src="https://img.shields.io/badge/Buy_me_a_coffee-FFDD00?style=flat-square&logo=buymeacoffee&logoColor=black"></a>
   <br>
