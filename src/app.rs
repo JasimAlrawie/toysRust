@@ -184,11 +184,7 @@ impl App {
             MENU_EXIT => return false,
             MENU_SETTINGS => settings_ui::open(&self.store.root, self.private, sys::host()),
             MENU_DOCS => settings_ui::cards::open_url("https://github.com/iagoesteevezz/toysRust/blob/main/docs/utilities.md"),
-            // Nothing is sent: the folder with the log, to attach, and our page for a new issue.
-            MENU_BUG => {
-                log_folder().into_iter().for_each(|d| settings_ui::cards::open_url(&d.to_string_lossy()));
-                settings_ui::cards::open_url("https://github.com/iagoesteevezz/toysRust/issues/new");
-            }
+            MENU_BUG => settings_ui::cards::open_url("https://github.com/iagoesteevezz/toysRust/issues/new"),
             MENU_DISPLAY => log_err("save settings", modules::awake_toggle_display(&self.store)),
             i if (MENU_AWAKE..MENU_AWAKE + awake_items.len()).contains(&i) => {
                 let (mode, minutes, _) = awake_items[i - MENU_AWAKE];

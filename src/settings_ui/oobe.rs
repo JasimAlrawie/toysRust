@@ -1,7 +1,7 @@
 //! "Welcome to PowerToys" (`OobeWindow.xaml`, the pages of `OOBE/Views`) and "What's new"
 //! (`ScoobeWindow.xaml`), each a window of its own. PowerToys reads the release notes from GitHub;
 //! ours are `CHANGELOG.md`, packed in the program.
-use super::{art, assets, cards::Art, catalog::own, panel, shell::{NavItem, nav_item}, *};
+use super::{art, cards::Art, catalog::own, panel, shell::{NavItem, nav_item}, *};
 use crate::{lang::res, ui::widgets::Kind as Button};
 use windows::Win32::Globalization::{DATE_LONGDATE, DATE_SHORTDATE, ENUM_DATE_FORMATS_FLAGS};
 
@@ -133,23 +133,37 @@ fn module(key: &str) -> Option<usize> {
     ALL.iter().position(|m| m.key == key)
 }
 
-/// The icons of the hero, those nearest to the logo first: (icon, module).
-const TILES: [[&str; 2]; 20] = [
-    ["AdvancedPaste", "AdvancedPaste"], ["FancyZones", "FancyZones"], ["ColorPicker", "ColorPicker"], ["PowerRename", "PowerRename"],
-    ["Peek", "Peek"], ["Workspaces", "Workspaces"], ["LightSwitch", "LightSwitch"], ["TextExtractor", "TextExtractor"], ["ZoomIt", "ZoomIt"],
-    ["KeyboardManager", "Keyboard Manager"], ["EnvironmentVariables", "EnvironmentVariables"], ["ImageResizer", "Image Resizer"],
-    ["AlwaysOnTop", "AlwaysOnTop"], ["FileLocksmith", "File Locksmith"], ["NewPlus", "NewPlus"], ["MouseWithoutBorders", "MouseWithoutBorders"],
-    ["Awake", "Awake"], ["CropAndLock", "CropAndLock"], ["ScreenRuler", "Measure Tool"], ["ShortcutGuide", "Shortcut Guide"],
-];
 const HERO: f32 = 320.;
+/// The toy bricks piled under the logo, row by row from the top.
+const ROWS: [usize; 4] = [3, 4, 5, 6];
+const BRICKS: [u32; 6] = [0x2F8FE8, 0x30A46C, 0xF5A623, 0x8E6CEF, 0xE5484D, 0x14B8A6];
 
-/// Where each tile goes from the logo: a funnel of diamonds, row by row.
-fn slots() -> impl Iterator<Item = (f32, f32)> {
-    (1..=5).flat_map(|row: i32| {
-        let mut across: Vec<i32> = (0..=row).map(|j| 2 * j - row).collect();
-        across.sort_by_key(|x| x.abs());
-        across.into_iter().map(move |x| (x as f32 * 48., row as f32 * -46.))
-    })
+fn shade(c: u32, by: f32) -> Argb {
+    let part = |s: u32| (((c >> s) & 0xFF) as f32 * by).min(255.) as u32;
+    Argb::rgb(part(16) << 16 | part(8) << 8 | part(0))
+}
+
+/// A brick with two studs, its top at `y`.
+fn brick(ui: &mut Ui, cx: f32, y: f32, color: u32) {
+    let (w, h) = (64., 26.);
+    let (body, top, side, line) = if ui.th.contrast {
+        (ui.th.back, ui.th.back, ui.th.back, Some(ui.th.ink))
+    } else {
+        (shade(color, 1.), shade(color, 1.25), shade(color, 0.75), None)
+    };
+    for sx in [cx - 16., cx + 16.] {
+        let stud = rect(sx - 8., y - 6., 16., 9.);
+        ui.fill(stud, 3., top);
+        if let Some(l) = line {
+            ui.stroke(stud, 3., l, 1.);
+        }
+    }
+    let r = rect(cx - w / 2., y, w, h);
+    ui.fill(r, 5., body);
+    ui.fill(rect(r.x, r.y + h - 6., w, 6.), 3., side);
+    if let Some(l) = line {
+        ui.stroke(r, 5., l, 1.);
+    }
 }
 
 /// What both windows share: title bar, pane (a popup when narrow) and page.
@@ -257,32 +271,15 @@ impl Welcome {
         }
         let t = ui.anim(id, 1., 600.);
         ui.scroll_area(id_of(8, "page"), area, |ui, top| {
-            let (cx, apex) = (area.cx(), top + HERO - 62.);
-            let mut hovered = None;
-            let shown = TILES.iter().filter_map(|[icon, key]| module(key).map(|i| (*icon, *key, i)));
-            for ((icon, key, i), (dx, dy)) in shown.zip(slots()) {
-                let r = rect(cx + dx * t - 23., apex + dy * t - 23., 46., 46.);
-                let tile = id_of(8, ("tile", key));
-                // For the mouse only, as PowerToys hides them from assistive programs: the pane leads to the same pages.
-                let st = ui.node(tile, r, Role::Handle, "", true, 0);
-                ui.fill(r, 12., if st.hover { ui.th.control_hover } else { ui.th.card });
-                ui.stroke(r, 12., ui.th.card_line, 1.);
-                assets::icon(ui, icon, 30., r.cx(), r.cy());
-                if st.hover {
-                    hovered = Some((r, catalog::name(i)));
-                }
-                if ui.clicked(tile) {
-                    self.page = Some(PAGES.iter().find(|p| p[0] == key).map_or(MOUSE, |p| p[0]));
+            let cx = area.cx();
+            // Our own picture: the logo on a pile of toy bricks that fall into place.
+            for (row, n) in ROWS.into_iter().enumerate() {
+                let y = top + 128. + row as f32 * 32. - (1. - t) * (40. + row as f32 * 24.);
+                for j in 0..n {
+                    brick(ui, cx + (j as f32 - (n - 1) as f32 / 2.) * 68., y, BRICKS[(row * 2 + j) % BRICKS.len()]);
                 }
             }
-            super::logo(ui, 76., cx, apex);
-            if let Some((r, name)) = hovered {
-                let w = ui.measure(name, CAPTION) + 20.;
-                let pill = rect(r.cx() - w / 2., r.y - 30., w, 26.);
-                ui.fill(pill, 7., ui.th.flyout);
-                ui.stroke(pill, 7., ui.th.flyout_line, 1.);
-                ui.centered(name, CAPTION, pill, ui.th.ink);
-            }
+            super::logo(ui, 76., cx, top + 72. - (1. - t) * 20.);
             let (w, ink2) = ((area.w - 64.).min(720.), ui.th.ink2);
             let mut y = top + HERO + 4.;
             let title = own(res("Oobe_Overview_Title.Text"));
@@ -575,7 +572,6 @@ mod tests {
             assert!(g.blocks.iter().all(|b| !matches!(b, Block::Head("") | Block::Text("") | Block::Keys(_, ""))), "{key}");
             assert!(art::has(picture), "{key}");
         }
-        assert_eq!(slots().count(), TILES.len());
     }
 
     #[test]

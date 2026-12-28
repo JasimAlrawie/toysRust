@@ -179,11 +179,7 @@ impl Panel {
             }
             match n {
                 0 => cards::open_url(super::catalog::docs!("toysrust-utilities")),
-                // Nothing is sent: the folder with the log, to attach, and our page for a new issue.
-                1 => {
-                    app::log_folder().into_iter().for_each(|d| cards::open_url(&d.to_string_lossy()));
-                    cards::open_url("https://github.com/iagoesteevezz/toysRust/issues/new");
-                }
+                1 => cards::open_url("https://github.com/iagoesteevezz/toysRust/issues/new"),
                 _ => open(&self.data.store.root, self.data.private, self.host),
             }
             ui.close = true;
