@@ -909,3 +909,59 @@ fn a_material_is_chosen_and_glass_offers_its_sliders() {
     crate::prefs::apply(&Value::Null);
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn the_tour_goes_through_the_window_and_can_be_left() {
+    let root = temp("tour");
+    for size in [(1200., 800.), (1000., 700.), (480., 480.)] {
+        let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
+        view.start_tour();
+        let mut ui = start(&mut view, size);
+        ui.pass(&mut view);
+        for (step, page) in [Page::Home, Page::Home, of_module("ColorPicker"), of_module("ColorPicker"), Page::Home, Page::Home].into_iter().enumerate() {
+            assert_eq!(view.page, page);
+            assert!(ui.cut.is_empty(), "{step} at {size:?}: {:?}", ui.cut);
+            // Its buttons are inside the window, and the first has the keyboard.
+            let top: Vec<_> = ui.nodes.iter().filter(|n| n.layer == 1 && n.role == Role::Button).collect();
+            assert!(top.len() >= 2 && top.iter().all(|n| n.rect.w > 30. && n.rect.bottom() <= size.1), "{step} at {size:?}: {top:?}");
+            assert_eq!(ui.focus, top[0].id);
+            if step == 2 && size.0 > 500. {
+                let on = view.data.enabled(ALL.iter().position(|m| m.key == "ColorPicker").unwrap());
+                let switch = ui.nodes.iter().find(|n| n.layer == 1 && matches!(n.role, Role::Toggle(_))).unwrap().id;
+                ui.click(&mut view, switch);
+                assert_eq!(Store::read(&root.join("settings.json")).unwrap()["enabled"]["ColorPicker"], json!(!on));
+            }
+            ui.key(&mut view, 0x0D, Mods::default());
+            ui.pass(&mut view);
+            ui.pass(&mut view);
+        }
+        assert!(view.tour.is_none() && !ui.any_popup());
+        // Again, and out with Esc.
+        view.start_tour();
+        ui.pass(&mut view);
+        assert!(ui.any_popup());
+        ui.key(&mut view, 0x1B, Mods::default());
+        ui.pass(&mut view);
+        assert!(view.tour.is_none() && !ui.any_popup());
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// Films the tour off screen (see `capture::film`), `TOYSRUST_SIZE=600x700` in another size.
+#[test]
+#[ignore = "needs a desktop"]
+fn film_tour() {
+    use capture::Do;
+    let root = temp("film-tour");
+    let size = std::env::var("TOYSRUST_SIZE").ok().and_then(|s| s.split_once('x').map(|(w, h)| (w.parse().unwrap(), h.parse().unwrap()))).unwrap_or((1200., 800.));
+    let light = std::env::var_os("TOYSRUST_LIGHT").is_some();
+    let name = if light { "tour-light" } else { "tour" };
+    let script = [(4500, Do::Key(0x0D)), (8000, Do::Key(0x0D)), (11000, Do::Key(0x09)), (11100, Do::Key(0x09)), (11200, Do::Key(0x09)), (11300, Do::Key(0x20)), (13500, Do::Key(0x09)), (14000, Do::Key(0x0D)), (17000, Do::Key(0x0D)), (20000, Do::Key(0x0D))];
+    let path = root.clone();
+    capture::film(name, size, false, 23000, &script, move || {
+        let mut view = Settings::new(Data::new(path, true), HWND::default());
+        view.start_tour();
+        Box::new(view)
+    });
+    fs::remove_dir_all(root).unwrap();
+}

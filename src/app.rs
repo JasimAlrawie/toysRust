@@ -465,6 +465,7 @@ pub fn run() {
             Some("--peek") => peeked = Some(args.by_ref().collect::<Vec<_>>()),
             Some(crate::modules::zoomit::record::trim::FLAG) => trimmed = args.next().map(PathBuf::from),
             Some("--zones") => window = Some(Window::Zones),
+            Some("--tour") => window = Some(Window::Tour),
             Some("--oobe") => window = Some(Window::Oobe),
             Some("--whats-new") => window = Some(Window::WhatsNew),
             Some("--accent-guide") => window = Some(Window::AccentGuide),

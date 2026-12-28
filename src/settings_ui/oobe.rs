@@ -195,7 +195,7 @@ fn frame<T>(ui: &mut Ui, view: &mut T, title: &str, pane_w: f32, pane: fn(&mut T
         });
         x = 52.;
     }
-    super::logo(ui, 16., x + 8., cy);
+    super::mascot::logo(ui, id_of(8, "title"), 16., x + 8., cy);
     ui.say(title, CAPTION, x + 28., cy, w - x - 180., ui.th.ink);
     ui.caption_buttons();
 }
@@ -537,23 +537,20 @@ impl View for News {
 
 // ---- when they show by themselves -------------------------------------------
 
-/// PowerToys' `oobe_settings.json`, so whoever used PowerToys is not welcomed again.
-const OPENED: &str = "oobe_settings.json";
 /// A file of our own: PowerToys' `last_version_run.json` would make each program think it was updated
 /// every time the other one ran.
 const LAST_VERSION: &str = "toysrust_last_version_run.json";
 
-/// As PowerToys' runner: the welcome window the first time, and the release notes after an update
+/// As PowerToys' runner: the first time the tour, also for whoever comes from PowerToys, and the release notes after an update
 /// unless they are turned off. Remembers that it did.
 pub fn first_window(root: &std::path::Path, version: &str, news_allowed: bool) -> Option<Window> {
-    let opened = Store::read(&root.join(OPENED)).unwrap_or_default()["openedAtFirstLaunch"].as_bool() == Some(true);
+    let first = !root.join(LAST_VERSION).exists();
     let updated = Store::read(&root.join(LAST_VERSION)).unwrap_or_default()["last_version"].as_str() != Some(version);
     if updated {
         log_err("remember the version", Store::write(&root.join(LAST_VERSION), &json!({ "last_version": version })));
     }
-    if !opened {
-        log_err("remember the welcome", Store::write(&root.join(OPENED), &json!({ "openedAtFirstLaunch": true })));
-        return Some(Window::Oobe);
+    if first {
+        return Some(Window::Tour);
     }
     let general = Store::read(&Store { root: root.into() }.general_path()).unwrap_or_default();
     (updated && news_allowed && general["show_whats_new_after_updates"].as_bool() != Some(false)).then_some(Window::WhatsNew)
@@ -582,10 +579,10 @@ mod tests {
     }
 
     #[test]
-    fn welcome_once_and_news_after_an_update() {
+    fn the_tour_once_and_news_after_an_update() {
         let root = std::env::temp_dir().join(format!("toysrust-first-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
-        let first = |v: &str, allowed| first_window(&root, v, allowed).map(|w| matches!(w, Window::Oobe));
+        let first = |v: &str, allowed| first_window(&root, v, allowed).map(|w| matches!(w, Window::Tour));
         assert_eq!(first("1", true), Some(true));
         assert_eq!(first("1", true), None);
         assert_eq!(first("2", true), Some(false));
