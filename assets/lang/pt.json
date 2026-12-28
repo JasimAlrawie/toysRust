@@ -1080,5 +1080,7 @@
   "Show again" : "Mostrar de novo",
   "Redo" : "Refazer",
   "All the monitors are hidden. The eye below brings them back." : "Todos os monitores estão ocultos. O olho abaixo os traz de volta.",
-  "shortcuts" : "atalhos"
+  "shortcuts" : "atalhos",
+  "Choose which ones appear, and in what order." : "Escolha quais aparecem e em que ordem.",
+  "Quick access icons" : "Ícones do acesso rápido"
 }

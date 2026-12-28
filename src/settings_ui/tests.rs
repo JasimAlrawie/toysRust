@@ -141,6 +141,31 @@ fn the_panel_switches_modules() {
 }
 
 #[test]
+fn quick_access_shows_what_was_chosen_in_that_order() {
+    let root = temp("quick");
+    Store::write(&root.join("settings.json"), &json!({"enabled": {"ColorPicker": true, "CmdPal": false, "FancyZones": true, "Shortcut Guide": true}})).unwrap();
+    let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
+    view.page = Page::General;
+    let mut ui = start(&mut view, (1000., 6000.));
+    let names = |view: &Settings| panel::quick(&view.data).iter().map(|q| q.name).collect::<Vec<_>>();
+    let before = names(&view);
+    assert_eq!(before[..2], ["Color Picker", "FancyZones"], "PowerToys' order");
+    click(&mut ui, &mut view, tr("Quick access icons", "Iconos del acceso rápido"));
+    assert!(ui.cut.is_empty(), "{:?}", ui.cut);
+    // Past the one that is off, which is between them.
+    click(&mut ui, &mut view, &format!("FancyZones: {}", tr("Move up", "Subir")));
+    assert_eq!(names(&view)[..2], ["FancyZones", "Color Picker"]);
+    assert!(!ui.nodes.iter().any(|n| n.enabled && n.name == format!("FancyZones: {}", tr("Move up", "Subir"))), "it is the first");
+    let switch = ui.nodes.iter().rfind(|n| n.name == "Color Picker" && matches!(n.role, Role::Toggle(true))).unwrap().id;
+    ui.click(&mut view, switch);
+    assert_eq!((names(&view).len(), names(&view)[0]), (before.len() - 1, "FancyZones"));
+    // It is kept, and only in our own file.
+    assert_eq!(panel::quick(&Data::new(root.clone(), true)).len(), before.len() - 1);
+    assert!(Store::read(&root.join("settings.json")).unwrap()["quick_access"].is_null());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn the_welcome_window_leads_through_the_utilities() {
     let root = temp("welcome");
     Store::write(&root.join("settings.json"), &json!({"enabled": {"ColorPicker": true}})).unwrap();

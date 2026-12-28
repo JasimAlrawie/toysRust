@@ -1080,5 +1080,7 @@
   "Show again" : "Wieder anzeigen",
   "Redo" : "Wiederholen",
   "All the monitors are hidden. The eye below brings them back." : "Alle Monitore sind ausgeblendet. Das Auge unten holt sie zurück.",
-  "shortcuts" : "Tastenkombinationen"
+  "shortcuts" : "Tastenkombinationen",
+  "Choose which ones appear, and in what order." : "Auswählen, welche angezeigt werden und in welcher Reihenfolge.",
+  "Quick access icons" : "Symbole im Schnellzugriff"
 }
