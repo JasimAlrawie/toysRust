@@ -92,6 +92,13 @@ Moves a window by dragging anywhere in it with `Alt` held; the right button resi
 
 - Options: modifier key, excluded apps, off in games.
 
+## Hot Corners
+
+Rest the pointer in a corner of the screen and something happens: Task View, the desktop, the Start menu, the notifications, the quick settings, the lock screen, the screen turned off or Command Palette.
+
+- Options: what each corner does (nothing, until you choose), the delay, and whether it also works while an app fills the screen.
+- With several screens, only the corners where the desktop ends count, so moving from one screen to another triggers nothing. Nothing happens either while a button of the mouse is held.
+
 ## Mouse Without Borders
 
 Uses one mouse and keyboard on several of your computers, and shares clipboard and files.

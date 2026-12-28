@@ -125,8 +125,7 @@ impl Desk for Pc {
         if front == unsafe { GetShellWindow() } || front == unsafe { GetDesktopWindow() } {
             return false;
         }
-        let busy = unsafe { SHQueryUserNotificationState() }.is_ok_and(|s| [QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN, QUNS_PRESENTATION_MODE].contains(&s));
-        busy && !ignored(&sys::process_path(front), excluded)
+        sys::full_screen() && !ignored(&sys::process_path(front), excluded)
     }
     fn notify(&mut self, text: &str) {
         sys::notify(sys::host(), TITLE, text);
