@@ -124,7 +124,7 @@ pub fn unique_name(folder: &Path) -> String {
 }
 
 /// The folder of `ScreenshotSaveLocation`, which holds a folder or the last file saved.
-fn last_folder(last: &str) -> Option<PathBuf> {
+pub fn last_folder(last: &str) -> Option<PathBuf> {
     let path = Path::new(last);
     if last.is_empty() {
         None
@@ -216,7 +216,7 @@ mod tests {
             if (200..440).contains(&x) && (120..240).contains(&y) && (x / 8 + y / 8) % 2 == 0 { 0x0020_2020 } else { 0x00E0_E0E0 }
         }).collect();
         let capture = Rc::new(Capture { pixels, size: (w, h) });
-        let options = Options { animate: false, smooth: false, snap: false, ink: Ink::Solid(0xFF), width: 6, font_scale: 10, live: false };
+        let options = Options { animate: false, smooth: false, snap: false, ink: Ink::Solid(0xFF), width: 6, font_scale: 10, live: false, wide: false };
         let mut session = Session::new((w as f32, h as f32), (320., 180.), options, Start::Zoom(2.), 0);
         let font: FontName = ("Segoe UI".into(), 400, false);
         let at = |p: &Picture, x: u32, y: u32| p.pixels[(y * p.size.0 + x) as usize] & 0x00FF_FFFF;

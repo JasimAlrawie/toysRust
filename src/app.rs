@@ -230,7 +230,10 @@ impl App {
             }
             Event::Tray(WM_RBUTTONUP | WM_CONTEXTMENU) => return self.menu(),
             Event::Tray(_) => {}
-            Event::TaskbarCreated => self.tray(NIM_ADD),
+            Event::TaskbarCreated => {
+                self.tray(NIM_ADD);
+                self.modules.iter_mut().flatten().for_each(|m| m.event(&ev));
+            }
             Event::Timer(T_RELOAD) => {
                 sys::kill_timer(T_RELOAD);
                 self.reload();

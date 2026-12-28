@@ -87,6 +87,8 @@ pub enum Kind {
     Sizes,
     /// The OCR languages of Windows.
     OcrLanguage,
+    /// The microphones of Windows, saved as ZoomIt names them.
+    Microphone,
 }
 
 /// A condition on a whole number (switches count as 0 or 1): (property, default, bit per value).
@@ -152,6 +154,9 @@ const fn res(key: &'static str) -> Text {
     (key, "")
 }
 const NONE: Text = ("", "");
+// Not written in the fields, where two words side by side would be taken for a text and its translation.
+const MP4: &str = "MP4";
+const GIF: &str = "GIF";
 const fn group(title: Text) -> Field {
     field("", title, Kind::Group)
 }
@@ -961,6 +966,8 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Registry,
         version: "1.0",
         fields: &[
+            group(res("ZoomIt_BehaviorGroup.Header")),
+            field("ShowTrayIcon", res("ZoomIt_Toggle_ShowTrayIcon.Header"), Kind::Switch(true)),
             group(res("ZoomIt_ZoomGroup.Header")),
             open(field("ToggleKey", res("ZoomIt_Zoom_Shortcut.Header"), Kind::Keys(ctrl(b'1')))),
             sub(field("AnimnateZoom", res("ZoomIt_Toggle_AnimateZoom.Content"), Kind::Check(true))),
@@ -976,6 +983,12 @@ pub const PAGES: &[Page] = &[
             group(res("ZoomIt_TypeGroup.Header")),
             open(field("Font", res("ZoomIt_Type_TextFont.Header"), Kind::Font(res("ZoomIt_Type_Font_Button.Content")))),
             sub(field("type-faq", res("ZoomIt_TypeFAQ.Text"), Kind::Faq(None))),
+            group(res("ZoomIt_DemoTypeGroup.Header")),
+            open(field("DemoTypeToggleKey", res("ZoomIt_DemoType_Shortcut.Header"), Kind::Keys(ctrl(b'7')))),
+            sub(field("DemoTypeFile", res("ZoomIt_DemoType_File.Header"), Kind::File(res("ZoomIt_DemoType_File_BrowseButton.Content")))),
+            sub(field("DemoTypeUserDrivenMode", res("ZoomIt_DemoType_Toggle_UserDrivenMode.Content"), Kind::Check(false))),
+            sub(card("DemoTypeSpeedSlider", res("ZoomIt_DemoType_SpeedSlider.Header"), res("ZoomIt_DemoType_SpeedSlider_Thumbnail_Explanation"), Kind::Slider { default: 55., min: 10., max: 100., step: 1. })),
+            sub(field("demotype-faq", res("ZoomIt_DemoTypeFAQ"), Kind::Faq(Some(("DemoTypeToggleKey", ctrl(b'7')))))),
             group(res("ZoomIt_BreakGroup.Header")),
             open(field("BreakTimerKey", res("ZoomIt_Break_Shortcut.Header"), Kind::Keys(ctrl(b'3')))),
             sub(field("BreakTimeout", res("ZoomIt_Break_Timeout.Header"), Kind::Number { default: 10, min: 1, max: 99 })),
@@ -987,12 +1000,27 @@ pub const PAGES: &[Page] = &[
             sub(field("background", res("ZoomIt_Break_ShowBackgroundBitmap.Header"), Kind::Background(&[res("ZoomIt_Break_BackgroundImage_None.Content"), res("ZoomIt_Break_ShowFadedDesktop.Content"), res("ZoomIt_Break_ShowImageFile.Content")]))),
             sub(only(field("BreakBackgroundFile", res("ZoomIt_Break_BackgroundFile.Header"), Kind::File(res("ZoomIt_Break_BackgroundFile_BrowseButton.Content"))), "BreakShowBackgroundFile", 0, 1)),
             sub(only(field("BreakBackgroundStretch", res("ZoomIt_Break_BackgroundStretch.Content"), Kind::Check(false)), "BreakShowBackgroundFile", 0, 1)),
+            sub(field("BreakLockWorkstation", res("ZoomIt_Break_LockWorkstation.Content"), Kind::Check(false))),
             sub(field("break-faq", res("ZoomIt_BreakFAQ.Text"), Kind::Faq(None))),
+            group(res("ZoomIt_RecordGroup.Header")),
+            open(field("RecordToggleKey", res("ZoomIt_Record_Shortcut.Header"), Kind::Keys(ctrl(b'5')))),
+            sub(only_word(field("RecordScalingMP4", res("ZoomIt_Record_Scaling.Header"), Kind::Slider { default: 100., min: 10., max: 100., step: 10. }), "RecordFormat", MP4, MP4)),
+            sub(only_word(field("RecordScalingGIF", res("ZoomIt_Record_Scaling.Header"), Kind::Slider { default: 50., min: 10., max: 100., step: 10. }), "RecordFormat", MP4, GIF)),
+            sub(field("RecordAspectRatio", res("ZoomIt_Record_AspectRatio.Content"), Kind::Check(false))),
+            sub(field("RecordFormat", res("ZoomIt_Record_Format.Header"), Kind::Words { default: MP4, options: &[(GIF, (GIF, GIF)), (MP4, (MP4, MP4))] })),
+            sub(field("CaptureSystemAudio", res("ZoomIt_Record_CaptureSystemAudio.Content"), Kind::Check(true))),
+            sub(field("CaptureAudio", res("ZoomIt_Record_CaptureAudio.Content"), Kind::Check(false))),
+            sub(only(field("MicMonoMix", res("ZoomIt_Record_MicMonoMix.Content"), Kind::Check(false)), "CaptureAudio", 0, 1)),
+            sub(only(field("MicrophoneDeviceId", res("ZoomIt_Record_Microphone.Header"), Kind::Microphone), "CaptureAudio", 0, 1)),
+            group(res("ZoomIt_MirrorGroup.Header")),
+            card("MirrorToggleKey", res("ZoomIt_Mirror_Shortcut.Header"), res("ZoomIt_MirrorGroup.Description"), Kind::Keys(ctrl(b'9'))),
             group(res("ZoomIt_SnipGroup.Header")),
             field("SnipToggleKey", res("ZoomIt_Snip_Shortcut.Header"), Kind::Keys(ctrl(b'6'))),
             field("SnipSaveToggleKey", res("ZoomIt_SnipSave_Shortcut.Header"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: true, alt: false, key: b'6' })),
             card("SnipCopyToClipboard", res("ZoomIt_SnipCopyToClipboard.Header"), res("ZoomIt_SnipCopyToClipboard.Description"), Kind::Switch(false)),
             card("SnipOcrToggleKey", res("ZoomIt_SnipOcr_Shortcut.Header"), res("ZoomIt_SnipOcr_Shortcut.Description"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: false, alt: true, key: b'6' })),
+            card("SnipPanoramaToggleKey", res("ZoomIt_Panorama_Shortcut.Header"), res("ZoomIt_Panorama_Shortcut.Description"), Kind::Keys(ctrl(b'8'))),
+            field("SnipPanoramaSaveToggleKey", res("ZoomIt_PanoramaSave_Shortcut.Header"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: true, alt: false, key: b'8' })),
         ],
     },
     // Its plugins are listed below by `run_plugins.rs`. PowerToys' options that would do nothing

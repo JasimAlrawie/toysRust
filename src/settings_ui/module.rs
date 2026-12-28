@@ -251,6 +251,7 @@ impl Settings {
         }
         let formats;
         let languages;
+        let mut microphones = vec![];
         let mut names: Vec<&str> = Vec::new();
         let control = match &f.kind {
             Kind::Switch(_) => cards::switch_width(ui),
@@ -289,6 +290,11 @@ impl Settings {
             Kind::OcrLanguage => {
                 languages = special::ocr_languages();
                 names = languages.iter().map(String::as_str).collect();
+                ui.dropdown_width(&names).max(WIDE)
+            }
+            Kind::Microphone => {
+                microphones = special::microphones();
+                names = std::iter::once(res("ZoomIt_Record_Microphones_Default_Name")).chain(microphones.iter().map(|m| m.0.as_str())).collect();
                 ui.dropdown_width(&names).max(WIDE)
             }
             Kind::Color { alpha, .. } => Ui::color_width(*alpha),
@@ -434,6 +440,11 @@ impl Settings {
                 let keyboard = crate::ocr::input_language().map(|l| l.name).unwrap_or_default();
                 let v = p.str(f.key).filter(|s| !s.is_empty()).unwrap_or(&keyboard);
                 ui.dropdown(id, at, &names, names.iter().position(|o| *o == v), enabled).map(|n| json!(names[n]))
+            }
+            Kind::Microphone => {
+                let v = p.str(f.key).unwrap_or("");
+                let now = microphones.iter().position(|m| m.1 == v).map_or(0, |n| n + 1);
+                ui.dropdown(id, at, &names, Some(now), enabled).map(|n| json!(n.checked_sub(1).map_or("", |n| &microphones[n].1)))
             }
             Kind::Size { width, height } => {
                 let side = |k: &str, d: i32| doc["properties"][f.key][k].as_i64().map_or(d, |v| v as i32);

@@ -24,6 +24,12 @@ pub enum Purpose {
     Save,
     /// Copy the text read in it.
     Text,
+    /// Record it.
+    Record,
+    /// Take a scrolling screenshot of it, to save it or to copy it.
+    Panorama { save: bool },
+    /// Show it on the second monitor.
+    Mirror,
 }
 
 /// Left, top, width and height, in pixels of the screen as it is shown.
@@ -55,6 +61,8 @@ pub struct Options {
     pub font_scale: i32,
     /// Drawing on the screen as it is, without a capture of it: no zoom, blur or highlighter.
     pub live: bool,
+    /// A region to record keeps the shape of 16:9.
+    pub wide: bool,
 }
 
 /// How a session begins.
@@ -223,7 +231,11 @@ impl Session {
         self.mode = Mode::Select { purpose, anchor: None, end: false, back };
     }
 
-    fn selected(&self, anchor: Pt, to: Pt) -> Region {
+    fn selected(&self, anchor: Pt, mut to: Pt) -> Region {
+        if self.options.wide && matches!(self.mode, Mode::Select { purpose: Purpose::Record, .. }) {
+            // As wide as the pointer says.
+            to.1 = anchor.1 + ((to.0 - anchor.0).abs() * 9. / 16.).copysign(to.1 - anchor.1);
+        }
         let inside = |p: Pt| (p.0.clamp(0., self.size.0), p.1.clamp(0., self.size.1));
         let (x, y, w, h) = bounds(inside(anchor), inside(to));
         (x.floor(), y.floor(), w.ceil(), h.ceil())
@@ -510,7 +522,7 @@ mod tests {
     use super::*;
 
     pub(crate) fn options() -> Options {
-        Options { animate: false, smooth: true, snap: true, ink: Ink::Solid(0xFF), width: 5, font_scale: 10, live: false }
+        Options { animate: false, smooth: true, snap: true, ink: Ink::Solid(0xFF), width: 5, font_scale: 10, live: false, wide: false }
     }
     fn zoomed() -> Session {
         Session::new((1000., 500.), (500., 250.), options(), Start::Zoom(2.), 0)
@@ -653,6 +665,13 @@ mod tests {
             cancel(&mut s);
             assert_eq!(s.actions, [Action::Close]);
         }
+    }
+
+    #[test]
+    fn a_region_to_record_can_be_16_by_9() {
+        let mut s = Session::new((1000., 500.), (5., 5.), Options { wide: true, ..options() }, Start::Snip(Purpose::Record), 0);
+        drag(&mut s, (100., 100.), (420., 400.), NONE);
+        assert_eq!(s.actions, [Action::Take(Purpose::Record, Some((100., 100., 320., 180.))), Action::Close]);
     }
 
     #[test]
