@@ -838,5 +838,7 @@
   "A trailing space waits for it before running" : "Avec une espace à la fin, elle est attendue avant l'exécution",
   "Alias" : "Alias",
   "Global shortcut" : "Raccourci global",
-  "Extensions" : "Extensions"
+  "Extensions" : "Extensions",
+  "GIF animation" : "Animation GIF",
+  "MP4 video" : "Vidéo MP4"
 }
