@@ -669,5 +669,12 @@ fn toysrust_options_go_to_their_own_file_and_recent_pages_are_offered() {
     assert_eq!(own()["last_page"], "General");
     assert_eq!(own()["recent_pages"], json!(["General", "AlwaysOnTop"]));
     assert_eq!(view.recent(), [of_module("AlwaysOnTop")]);
+    // The empty search box offers it, and Enter goes there.
+    ui.set_focus(id_of(1, "search"), true);
+    ui.pass(&mut view);
+    ui.pass(&mut view);
+    assert!(ui.nodes.iter().any(|n| n.name == "Always On Top" && matches!(n.role, Role::ListItem(true))));
+    click(&mut ui, &mut view, "Always On Top");
+    assert_eq!(view.page, of_module("AlwaysOnTop"));
     fs::remove_dir_all(root).unwrap();
 }
