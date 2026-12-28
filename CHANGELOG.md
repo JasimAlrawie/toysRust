@@ -3,6 +3,20 @@
 The "What's new" window shows this file. Newest first, each release headed `## version - yyyy-mm-dd`;
 `###` headings, `-` lists and `**bold**` are understood.
 
+## 0.3.0 - 2026-12-28
+
+### New
+
+- **Asks before updating:** when a new version is found, a window asks whether to install it now. ToysRust then restarts by itself.
+- **One file:** a release is now a single `toysrust.exe`; it carries the File Explorer add-ons and writes them beside itself.
+- **Sharp pictures:** the welcome window and the settings pages have new drawings, sharp at any scale and in light and dark themes.
+- **ToysRust links:** help, documentation and bug reports open ToysRust's pages on GitHub. The tray menu has Settings, Documentation, Report a bug and Exit, as PowerToys.
+
+### Fixes
+
+- The program's properties show its real version.
+- The welcome page of Command Palette shows its shortcut.
+
 ## 0.2.0 - 2026-12-28
 
 ### New
