@@ -54,6 +54,8 @@ pub enum Kind {
     Values { default: i32, options: &'static [(i32, Text)] },
     /// Opens a window of the module: a button with this text, or the whole card if it is empty.
     Open(Window, Text),
+    /// A button with this text that sets the named event of the resident process.
+    Signal(&'static str, Text),
     /// A folder, chosen with a button of this text.
     Folder(Text),
     /// Quick Accent's character sets, chosen in a dialog.
@@ -597,6 +599,27 @@ pub const PAGES: &[Page] = &[
             open(card("apply-to", res("LightSwitch_ApplyDarkModeExpander.Header"), res("LightSwitch_ApplyDarkModeExpander.Description"), Kind::None)),
             sub(card("changeSystem", res("LightSwitch_SystemCheckbox.Header"), res("LightSwitch_SystemCheckbox.Description"), Kind::Check(true))),
             sub(card("changeApps", res("LightSwitch_AppsCheckbox.Header"), res("LightSwitch_AppsCheckbox.Description"), Kind::Check(true))),
+        ],
+    },
+    Page {
+        key: "PowerDisplay",
+        shape: Shape::Bare,
+        version: "1",
+        fields: &[
+            group(res("PowerDisplayGroupHeader.Header")),
+            open(card("flyout", res("PowerDisplayFlyoutHeader.Header"), NONE, Kind::Signal(crate::modules::POWER_DISPLAY_TOGGLE, res("PowerDisplay_LaunchButton.Content")))),
+            sub(field("activation_shortcut", res("PowerDisplay_ActivationShortcut.Header"), Kind::Keys(win(true, true, false, b'P')))),
+            sub(card("monitor_refresh_delay", res("PowerDisplay_MonitorRefreshDelay.Header"), res("PowerDisplay_MonitorRefreshDelay.Description"), Kind::Numbers { default: 5, options: &[(1, ("1", "1")), (2, ("2", "2")), (3, ("3", "3")), (5, ("5", "5")), (10, ("10", "10"))] })),
+            sub(card("mouse_wheel_control_mode", res("PowerDisplay_MouseWheelControlMode.Header"), res("PowerDisplay_MouseWheelControlMode.Description"), Kind::Choice { default: 0, options: &[
+                res("PowerDisplay_MouseWheelControlMode_Off.Content"),
+                res("PowerDisplay_MouseWheelControlMode_PrimaryDisplay.Content"),
+                res("PowerDisplay_MouseWheelControlMode_AllDisplays.Content"),
+            ] })),
+            sub(card("mouse_wheel_increment", res("PowerDisplay_MouseWheelIncrement.Header"), res("PowerDisplay_MouseWheelIncrement.Description"), Kind::Numbers { default: 5, options: &[(1, ("1", "1")), (2, ("2", "2")), (5, ("5", "5")), (10, ("10", "10")), (15, ("15", "15")), (20, ("20", "20")), (25, ("25", "25"))] })),
+            sub(field("restore_settings_on_startup", res("PowerDisplay_RestoreSettingsOnStartup.Content"), Kind::Check(false))),
+            sub(field("show_system_tray_icon", res("PowerDisplay_ShowSystemTrayIcon.Content"), Kind::Check(true))),
+            sub(field("show_profile_switcher", res("PowerDisplay_ShowProfileSwitcher.Content"), Kind::Check(true))),
+            sub(field("show_identify_monitors_button", res("PowerDisplay_ShowIdentifyMonitorsButton.Content"), Kind::Check(true))),
         ],
     },
     Page {

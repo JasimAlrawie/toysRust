@@ -378,6 +378,8 @@ pub fn run() {
     let mut args = std::env::args_os().skip(1);
     let (mut private, mut window, mut host) = (None, None, HWND::default());
     let mut launcher = false;
+    // Power Display's process: whether to show it at once.
+    let mut display = None;
     // Command Palette: true for its settings window.
     let mut palette: Option<bool> = None;
     let (mut tool, mut paths, mut peeked) = (None, vec![], None);
@@ -406,6 +408,8 @@ pub fn run() {
             Some("--launch-workspace") => launched = Some(vec![]),
             // Everything after it is Awake's.
             Some(crate::run::FLAG) => launcher = true,
+            Some(crate::power_display::process::FLAG) => display = Some(false),
+            Some(crate::power_display::process::SHOW) if display.is_some() => display = Some(true),
             Some(crate::cmdpal::FLAG) => palette = Some(false),
             Some(crate::cmdpal::SETTINGS_FLAG) => palette = Some(true),
             Some("--awake") => awake = Some(args.by_ref().map(|a| a.to_string_lossy().into_owned()).collect()),
@@ -422,7 +426,7 @@ pub fn run() {
     let _ = std::fs::create_dir_all(&log_dir);
     let log = log_dir.join("toysrust.log");
     // A window adds to the log of the resident process.
-    if window.is_none() && tool.is_none() && awake.is_none() && peeked.is_none() && launched.is_none() && !launcher && palette.is_none() {
+    if window.is_none() && tool.is_none() && awake.is_none() && peeked.is_none() && launched.is_none() && !launcher && display.is_none() && palette.is_none() {
         let _ = std::fs::remove_file(&log);
     }
     let _ = LOG.set(log);
@@ -435,6 +439,8 @@ pub fn run() {
         prepare().and_then(|_| open(root, is_private, load_icon(icon_size())?))
     } else if launcher {
         prepare().and_then(|_| crate::run::window::run(root, is_private, load_icon(icon_size())?))
+    } else if let Some(show) = display {
+        prepare().and_then(|_| crate::power_display::process::run(root, is_private, load_icon(icon_size())?, show))
     } else if let Some(args) = launched {
         prepare().and_then(|_| crate::workspaces::launcher::run(&args, &root, is_private, load_icon(icon_size())?))
     } else if let Some(args) = awake {
