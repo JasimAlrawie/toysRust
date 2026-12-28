@@ -3,6 +3,13 @@
 The "What's new" window shows this file. Newest first, each release headed `## version - yyyy-mm-dd`;
 `###` headings, `-` lists and `**bold**` are understood.
 
+## 0.3.1 - 2026-12-28
+
+### Fixes
+
+- **Welcome:** a picture of our own on the first page, the ToysRust logo on a pile of toy bricks.
+- **Report a bug** opens ToysRust's page for a new issue on GitHub, and nothing else.
+
 ## 0.3.0 - 2026-12-28
 
 ### New
