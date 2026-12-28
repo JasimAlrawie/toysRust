@@ -1,0 +1,62 @@
+name: Idea
+description: A new option, a new utility, or a better way to do something.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome. **Write in the language you prefer.** Issues are public: leave out names, emails and anything private, also in pictures.
+  - type: dropdown
+    id: utility
+    attributes:
+      label: What is it about?
+      multiple: true
+      options:
+        - Settings, Quick Access or the notification area
+        - Installing or updating
+        - Always On Top
+        - Awake
+        - Color Picker
+        - FancyZones
+        - Mouse utilities
+        - Window Hopper
+        - Workspaces
+        - Grab And Move
+        - Mouse Without Borders
+        - Light Switch
+        - Text Extractor
+        - ZoomIt
+        - Crop And Lock
+        - Advanced Paste
+        - Keyboard Manager
+        - Quick Accent
+        - Screen Ruler
+        - Shortcut Guide
+        - Command Palette
+        - PowerToys Run
+        - Peek
+        - Power Display
+        - PowerRename
+        - Image Resizer
+        - File Explorer add-ons
+        - File Locksmith
+        - New+
+        - Hosts File Editor
+        - Environment Variables
+        - Registry Preview
+        - Command Not Found
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: The situation you are in, and what gets in your way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How would it work?
+      description: As you imagine it. A drawing or a picture of another program is fine.
