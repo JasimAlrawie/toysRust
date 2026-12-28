@@ -971,5 +971,11 @@
   "Tables" : "テーブル",
   "Unknown" : "不明",
   "Used" : "使用済み",
-  "Installed extensions" : "インストール済みの拡張機能"
+  "Installed extensions" : "インストール済みの拡張機能",
+  "Pin to dock" : "ドックにピン留めする",
+  "Unpin from dock" : "ドックからピン留めを外す",
+  "Show the dock" : "ドックを表示する",
+  "Screen edge" : "画面の端",
+  "Bottom" : "下",
+  "Command Palette dock" : "コマンド パレットのドック"
 }

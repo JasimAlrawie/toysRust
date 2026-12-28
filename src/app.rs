@@ -385,6 +385,7 @@ pub fn run() {
     let mut display = None;
     // Command Palette: true for its settings window.
     let mut palette: Option<bool> = None;
+    let mut dock = false;
     let (mut tool, mut paths, mut peeked) = (None, vec![], None);
     let (mut replaced, mut restarted) = (None, false);
     let mut awake: Option<Vec<String>> = None;
@@ -416,6 +417,7 @@ pub fn run() {
             Some(crate::power_display::process::SHOW) if display.is_some() => display = Some(true),
             Some(crate::cmdpal::FLAG) => palette = Some(false),
             Some(crate::cmdpal::SETTINGS_FLAG) => palette = Some(true),
+            Some(crate::cmdpal::DOCK_FLAG) => dock = true,
             Some("--awake") => awake = Some(args.by_ref().map(|a| a.to_string_lossy().into_owned()).collect()),
             Some("--replace") if let Some(h) = args.next().and_then(|a| a.to_str()?.parse::<usize>().ok()) => replaced = Some(HWND(h as *mut _)),
             Some(flag) if let Some(t) = Tool::from_flag(flag) => tool = Some(t),
@@ -430,7 +432,7 @@ pub fn run() {
     let _ = std::fs::create_dir_all(&log_dir);
     let log = log_dir.join("toysrust.log");
     // A window adds to the log of the resident process.
-    if window.is_none() && tool.is_none() && awake.is_none() && peeked.is_none() && launched.is_none() && !launcher && display.is_none() && palette.is_none() {
+    if window.is_none() && tool.is_none() && awake.is_none() && peeked.is_none() && launched.is_none() && !launcher && display.is_none() && palette.is_none() && !dock {
         let _ = std::fs::remove_file(&log);
     }
     let _ = LOG.set(log);
@@ -438,7 +440,9 @@ pub fn run() {
     let is_private = private.is_some();
     let root = private.unwrap_or_else(|| local.join("Microsoft").join("PowerToys"));
     crate::lang::load(&root);
-    let result = if let Some(settings) = palette {
+    let result = if dock {
+        prepare().and_then(|_| crate::cmdpal::dock::run(root, is_private, load_icon(icon_size())?))
+    } else if let Some(settings) = palette {
         let open = if settings { crate::cmdpal::settings_window::run } else { crate::cmdpal::window::run };
         prepare().and_then(|_| open(root, is_private, load_icon(icon_size())?))
     } else if launcher {

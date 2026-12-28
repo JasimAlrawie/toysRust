@@ -971,5 +971,11 @@
   "Tables" : "Tabelas",
   "Unknown" : "Desconhecido",
   "Used" : "Usado",
-  "Installed extensions" : "Extensões instaladas"
+  "Installed extensions" : "Extensões instaladas",
+  "Pin to dock" : "Fixar no dock",
+  "Unpin from dock" : "Desafixar do dock",
+  "Show the dock" : "Mostrar o dock",
+  "Screen edge" : "Borda da tela",
+  "Bottom" : "Inferior",
+  "Command Palette dock" : "Dock da Paleta de Comandos"
 }

@@ -14,6 +14,12 @@ use windows::{Win32::{UI::WindowsAndMessaging::*}, core::*};
 
 const SIZE: (f32, f32) = (680., 640.);
 
+/// The resident process reads Command Palette's file again when the module's one is touched.
+pub fn poke(root: &std::path::Path) {
+    let path = Store { root: root.to_path_buf() }.module_path(KEY);
+    log_err("tell the resident process", Store::update(&path, |d| d["toysrust_hotkeys"] = json!(d["toysrust_hotkeys"].as_u64().unwrap_or(0).wrapping_add(1))));
+}
+
 pub struct SettingsView {
     /// Where PowerToys keeps its settings.
     root: PathBuf,
@@ -52,8 +58,7 @@ impl SettingsView {
     /// The resident process registers the shortcuts: a touch of the module's file makes it read
     /// them again.
     fn poke(&self) {
-        let path = Store { root: self.root.clone() }.module_path(KEY);
-        log_err("tell the resident process", Store::update(&path, |d| d["toysrust_hotkeys"] = json!(d["toysrust_hotkeys"].as_u64().unwrap_or(0).wrapping_add(1))));
+        poke(&self.root);
     }
 
     fn flag(&mut self, ui: &mut Ui, c: &mut Col, key: &'static str, title: &str, on: bool) {
@@ -106,6 +111,20 @@ impl SettingsView {
             tr("Where it was", "Donde estaba"),
             tr("Last position", "Última posición"),
         ], cfg.summon_on);
+        cards::group(ui, c, "Dock");
+        let was = cfg.enable_dock;
+        self.flag(ui, c, "EnableDock", tr("Show the dock", "Mostrar el dock"), was);
+        if was != self.cfg.enable_dock {
+            self.poke();
+        }
+        if self.cfg.enable_dock {
+            let at = cards::card(ui, c, &Card { control: 240., ..Card::new(tr("Screen edge", "Borde de la pantalla")) });
+            let sides = [tr("Left", "Izquierda"), tr("Top", "Arriba"), tr("Right", "Derecha"), tr("Bottom", "Abajo")];
+            if let Some(i) = ui.dropdown(id_of(1, "side"), at, &sides, Some(cfg.dock.side as usize), true) {
+                self.change(|d| d["DockSettings"]["Side"] = json!(settings::SIDE_NAMES[i]));
+                self.poke();
+            }
+        }
     }
 
     fn extensions(&mut self, ui: &mut Ui, c: &mut Col) {

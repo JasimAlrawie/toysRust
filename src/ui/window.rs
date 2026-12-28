@@ -253,7 +253,8 @@ fn hit_test(hwnd: HWND, screen: POINT, normal: LRESULT) -> LRESULT {
     let mut p = screen;
     let _ = unsafe { ScreenToClient(hwnd, &mut p) };
     let hit = with(|w| {
-        if w.flyout || w.full.is_some() {
+        // Hidden ones are never dragged; Command Palette's dock is one of them until it places itself.
+        if w.flyout || w.hidden || w.full.is_some() {
             return HTCLIENT;
         }
         let at = (p.x as f32 / w.ui.scale, p.y as f32 / w.ui.scale);

@@ -6,6 +6,8 @@ pub mod settings;
 pub mod os;
 #[cfg(windows)]
 pub mod ext;
+#[cfg(windows)]
+pub mod dock;
 /// The extension SDK of Command Palette, generated from its `.winmd` with `windows-bindgen`.
 #[cfg(windows)]
 #[rustfmt::skip]
@@ -24,3 +26,4 @@ pub const SHOW_EVENT: &str = "PowerToysCmdPal-ShowEvent-62336fcd-8611-4023-9b30-
 pub const EXIT_EVENT: &str = "PowerToysCmdPal-ExitEvent-eb73f6be-3f22-4b36-aee3-62924ba40bfd";
 pub const FLAG: &str = "--cmdpal";
 pub const SETTINGS_FLAG: &str = "--cmdpal-settings";
+pub const DOCK_FLAG: &str = "--cmdpal-dock";

@@ -57,6 +57,7 @@ pub enum Do {
     /// Runs `toysrust` with these arguments.
     Own(Vec<String>),
     Pin(String, String, bool),
+    PinDock(String, String, bool),
     RemoveBookmark(String),
     SaveBookmark,
     /// Runs or opens a command of a third-party extension.
@@ -483,6 +484,11 @@ impl Ctx<'_> {
                 let name = if on { tr("Pin to home", "Anclar al inicio") } else { tr("Unpin from home", "Desanclar del inicio") };
                 let glyph = if on { '\u{E718}' } else { '\u{E77A}' };
                 i.more.push(cmd(name, glyph, NO_KEY, Do::Pin(i.provider.into(), i.id.clone(), on)));
+                if self.cfg.enable_dock {
+                    let on = !self.cfg.dock.has(&i.id);
+                    let name = if on { tr("Pin to dock", "Anclar al dock") } else { tr("Unpin from dock", "Desanclar del dock") };
+                    i.more.push(cmd(name, if on { '\u{E718}' } else { '\u{E77A}' }, NO_KEY, Do::PinDock(i.provider.into(), i.id.clone(), on)));
+                }
             }
         }
         items

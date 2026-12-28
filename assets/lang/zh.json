@@ -971,5 +971,11 @@
   "Tables" : "表",
   "Unknown" : "未知",
   "Used" : "已用",
-  "Installed extensions" : "已安装的扩展"
+  "Installed extensions" : "已安装的扩展",
+  "Pin to dock" : "固定到停靠栏",
+  "Unpin from dock" : "从停靠栏取消固定",
+  "Show the dock" : "显示停靠栏",
+  "Screen edge" : "屏幕边缘",
+  "Bottom" : "底部",
+  "Command Palette dock" : "命令面板停靠栏"
 }

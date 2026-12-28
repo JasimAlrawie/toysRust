@@ -364,6 +364,13 @@ impl Palette {
                 self.read();
                 self.refresh_in_place();
             }
+            Do::PinDock(provider, command, on) => {
+                let path = settings::path(&self.dir);
+                self.save("save the dock", path, |doc| settings::pin_to_dock(doc, &provider, &command, on));
+                super::settings_window::poke(&self.root);
+                self.read();
+                self.refresh_in_place();
+            }
             Do::RemoveBookmark(bookmark) => {
                 let path = settings::bookmarks_path(&self.dir);
                 self.save("save the bookmarks", path, |doc| settings::remove_bookmark(doc, &bookmark));
@@ -774,7 +781,7 @@ impl Palette {
 
 /// The command of Ctrl+Enter: the first one, but pinning is only offered in the menu.
 fn secondary(item: &Item) -> Option<&Cmd> {
-    item.more.first().filter(|c| !matches!(c.does, Do::Pin(..)))
+    item.more.first().filter(|c| !matches!(c.does, Do::Pin(..) | Do::PinDock(..)))
 }
 
 fn keys_text(key: (u16, bool, bool)) -> String {
@@ -818,7 +825,7 @@ fn outside(does: &Do, root: &Path, private: bool) {
     }
 }
 
-fn spawn(args: &[&str], root: &Path, private: bool) {
+pub(super) fn spawn(args: &[&str], root: &Path, private: bool) {
     let Ok(exe) = std::env::current_exe() else { return };
     let mut command = std::process::Command::new(exe);
     command.args(args);
