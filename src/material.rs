@@ -80,6 +80,19 @@ impl Choice {
     }
 }
 
+/// The glass to draw ourselves for a material, if it is one of ours. Besides Glass, that is any in a
+/// flyout: Windows only draws its own behind framed windows that are active.
+pub fn layer(kind: Kind, flyout: bool, user: Glass) -> Option<Glass> {
+    let preset = |opacity| Glass { frost: 100, strength: 0, saturation: 125, opacity, ..user };
+    match kind {
+        Kind::Glass => Some(user),
+        Kind::Acrylic if flyout => Some(preset(60)),
+        Kind::MicaAlt if flyout => Some(preset(80)),
+        Kind::Mica if flyout => Some(preset(90)),
+        _ => None,
+    }
+}
+
 /// Whether Windows asks for no transparency: the switch in Personalization, or battery saver.
 pub fn system_plain() -> bool {
     use windows::{Win32::System::{Power::*, Registry::*}, core::w};
@@ -184,6 +197,7 @@ mod tests {
         assert_eq!(Choice::read(&json!({"material": "mica", "flyout_material": "none"})).kind(true), Kind::Solid);
         assert_eq!((c.now(false, true, false), c.now(true, true, false), c.now(true, false, true)), (Kind::Solid, Kind::Glass, Kind::Solid));
         assert_eq!(c.now(false, false, false), Kind::Glass);
+        assert_eq!((layer(Kind::Acrylic, false, c.glass), layer(Kind::Acrylic, true, c.glass).map(|g| g.opacity), layer(Kind::Solid, true, c.glass)), (None, Some(60), None));
     }
 
     #[test]

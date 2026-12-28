@@ -221,7 +221,9 @@ impl Settings {
         for (i, (flyout, name)) in [(false, tr("Windows", "Ventanas")), (true, tr("Pop-ups", "Emergentes"))].into_iter().enumerate() {
             let kind = choice.now(flyout, false, plain);
             let th = &ui.th;
-            let pixels = material::preview(kind, choice.glass, th.dark, th.back, th.card, SIZE);
+            let layer = material::layer(kind, flyout, choice.glass);
+            let kind = if layer.is_some() { Surface::Glass } else { kind };
+            let pixels = material::preview(kind, layer.unwrap_or(choice.glass), th.dark, th.back, th.card, SIZE);
             let at = rect(r.x + 12. + i as f32 * (w + 12.), r.y + 12., w, SIZE.1 as f32);
             ui.image(at, &Image { size: (SIZE.0 as u32, SIZE.1 as u32), pixels: std::rc::Rc::new(pixels) });
             let inside = at.inset(at.w / 10. + 10., at.h / 8. + 14.);

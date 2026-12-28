@@ -48,6 +48,8 @@ struct Window {
     /// What shows behind what we leave transparent; `Solid` is nothing.
     material: Kind,
     glass: Option<Glass>,
+    /// What the glass is made of.
+    look: material::Glass,
     themed: Option<(bool, Kind, u8, u8)>,
     full: Option<Cover>,
     hidden: bool,
@@ -92,14 +94,17 @@ impl Window {
         let choice = prefs::material();
         let plain = self.ui.th.contrast || self.full.is_some() || material::system_plain();
         let kind = choice.now(self.flyout, self.ui.maximized, plain);
-        let glass = if kind == Kind::Glass { (choice.glass.frost, choice.glass.saturation) } else { (0, 0) };
-        let look = (self.ui.th.dark, kind, glass.0, glass.1);
+        let layer = material::layer(kind, self.flyout, choice.glass);
+        self.look = layer.unwrap_or(choice.glass);
+        let kind = if layer.is_some() { Kind::Glass } else { kind };
+        let (frost, saturation) = layer.map_or((0, 0), |g| (g.frost, g.saturation));
+        let look = (self.ui.th.dark, kind, frost, saturation);
         if self.themed.replace(look) == Some(look) {
             return;
         }
         set_attribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, BOOL::from(look.0));
         // Fails before Windows 11 22H2: then the background is solid.
-        self.material = if glass::dress(hwnd, kind, glass.0, glass.1, &mut self.glass) { kind } else { Kind::Solid };
+        self.material = if glass::dress(hwnd, kind, frost, saturation, &mut self.glass) { kind } else { Kind::Solid };
     }
 
     /// The color under everything that is drawn.
@@ -111,7 +116,7 @@ impl Window {
             Kind::Mica | Kind::MicaAlt => th.back.alpha(0.),
             // Acrylic is lighter than a window, so it is toned down.
             Kind::Acrylic => th.back.alpha(0.6),
-            Kind::Glass => material::glass_back(prefs::material().glass, th.dark, th.back, th.card).0,
+            Kind::Glass => material::glass_back(self.look, th.dark, th.back, th.card).0,
             Kind::Solid | Kind::Default => th.back,
         }
     }
@@ -566,7 +571,7 @@ pub fn run(o: Options, th: Theme, view: Box<dyn View>) -> Result<()> {
         if RegisterClassW(&wc) == 0 {
             return Err(Error::from_thread());
         }
-        WINDOW.set(Some(Window { ui, view, renderer: None, min: o.min, flyout: o.flyout.is_some(), material: Kind::Solid, glass: None, themed: None, full: None, hidden: o.hidden }));
+        WINDOW.set(Some(Window { ui, view, renderer: None, min: o.min, flyout: o.flyout.is_some(), material: Kind::Solid, glass: None, look: Default::default(), themed: None, full: None, hidden: o.hidden }));
         let style = if o.flyout.is_some() { WS_POPUP } else { WS_OVERLAPPEDWINDOW };
         let mut ex = WS_EX_NOREDIRECTIONBITMAP;
         if o.flyout.is_some() {
