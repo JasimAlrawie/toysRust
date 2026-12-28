@@ -1,6 +1,6 @@
 //! The palette, a process of its own. It hides rather than closes, so it is there at once the next
 //! time; the resident process shows it again.
-use super::{pages::{Art, Cmd, Ctx, Do, ENTER, Item, Page, Sys, provider_of}, settings::{self, Config}, *};
+use super::{ext, pages::{Art, Cmd, Ctx, Do, ENTER, Item, Page, Sys, cmd, matching, provider_of}, settings::{self, Config}, *};
 use crate::{
     app::{log_err, tr},
     run::{self, Action, Icon},
@@ -79,6 +79,64 @@ pub struct Palette {
     reload: Option<Box<dyn Fn()>>,
     /// Forgets what is read once per showing.
     forget: Option<Box<dyn Fn()>>,
+    pub extensions: Extensions,
+}
+
+/// What the palette knows of third-party extensions.
+#[derive(Default)]
+pub struct Extensions {
+    pub requests: Option<mpsc::Sender<ext::Request>>,
+    pub replies: Option<mpsc::Receiver<ext::Reply>>,
+    /// Their top-level commands, as items.
+    top: Vec<Item>,
+    pages: HashMap<u32, ext::Page>,
+    /// The command whose page is awaited.
+    opening: Option<u32>,
+    /// What an extension wants said.
+    pub message: String,
+    /// The disabled providers when they were loaded.
+    loaded_without: Option<Vec<String>>,
+}
+
+impl Extensions {
+    fn ask(&self, request: ext::Request) {
+        if let Some(requests) = &self.requests {
+            let _ = requests.send(request);
+        }
+    }
+
+    fn load(&mut self, disabled: &[String]) {
+        if self.requests.is_some() && self.loaded_without.as_deref() != Some(disabled) {
+            self.loaded_without = Some(disabled.to_vec());
+            self.ask(ext::Request::Load(disabled.to_vec()));
+        }
+    }
+}
+
+/// Item providers are named by `&'static str`; each extension's name is kept once.
+fn forever(name: &str) -> &'static str {
+    static NAMES: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
+    let mut names = NAMES.lock().unwrap_or_else(|e| e.into_inner());
+    names.iter().find(|n| **n == name).copied().unwrap_or_else(|| {
+        let kept: &'static str = Box::leak(name.into());
+        names.push(kept);
+        kept
+    })
+}
+
+/// A command of an extension as a row. Its icon is a glyph or a picture on disk.
+fn extension_item(e: &ext::Entry, provider: &'static str, from: &str) -> Item {
+    let art = match e.icon.chars().next() {
+        Some(glyph) if e.icon.chars().count() == 1 => Art::Glyph(glyph),
+        _ if Path::new(&e.icon).is_absolute() && Path::new(&e.icon).is_file() => Art::Image(Icon::Shell(e.icon.clone())),
+        _ => Art::Glyph('\u{ECAA}'),
+    };
+    let sub = if e.sub.is_empty() { from } else { &e.sub };
+    let name = if e.name.is_empty() { tr("Open", "Abrir") } else { &e.name };
+    let mut item = Item::new(provider, e.title.clone(), sub, art, cmd(name, '\u{E8A7}', ENTER, Do::Extension(e.handle)));
+    item.id = e.id.clone();
+    item.more = e.more.iter().map(|(name, handle)| cmd(name.clone(), '\u{E768}', (0, false, false), Do::Extension(*handle))).collect();
+    item
 }
 
 fn unix_now() -> i64 {
@@ -90,7 +148,7 @@ impl Palette {
         let dir = settings::folder(&root, private);
         let mut me = Self {
             root, private, dir, sys, cfg: Config::default(), state: Value::Null, page: Page::Home, stack: vec![], query: String::new(), items: vec![], selected: 0, first: 0,
-            menu: None, confirm: None, form: Default::default(), put: None, icons: HashMap::new(), done: None, quit: false, loading: None, reload: None, forget: None,
+            menu: None, confirm: None, form: Default::default(), put: None, icons: HashMap::new(), done: None, quit: false, loading: None, reload: None, forget: None, extensions: Default::default(),
         };
         me.read();
         me.refresh();
@@ -114,12 +172,83 @@ impl Palette {
     }
 
     fn ctx(&self) -> Ctx<'_> {
-        Ctx { sys: &*self.sys, cfg: &self.cfg, state: &self.state, dir: &self.dir, root: self.root.clone() }
+        Ctx { sys: &*self.sys, cfg: &self.cfg, state: &self.state, dir: &self.dir, root: self.root.clone(), extra: &self.extensions.top }
     }
 
     pub fn refresh(&mut self) {
-        self.items = self.ctx().items(self.page, &self.query, unix_now());
+        self.items = match self.page {
+            Page::Extension(handle) => self.extension_page(handle),
+            page => self.ctx().items(page, &self.query, unix_now()),
+        };
         (self.selected, self.first, self.menu) = (0, 0, None);
+    }
+
+    fn extension_page(&self, handle: u32) -> Vec<Item> {
+        let Some(page) = self.extensions.pages.get(&handle) else { return vec![] };
+        let provider = forever("extension");
+        let mut items: Vec<Item> = page.items.iter().map(|e| extension_item(e, provider, "")).collect();
+        for item in &mut items {
+            // Their ids only mean something to the extension: nothing here can find them again.
+            item.id.clear();
+        }
+        // A content page is one row, with its text beside it.
+        if !page.text.is_empty() {
+            let mut item = Item::new(provider, page.title.clone(), "", Art::Glyph('\u{E8A5}'), cmd(tr("Copy", "Copiar"), '\u{E8C8}', ENTER, Do::Act(Action::Copy(page.text.clone()))));
+            item.details = page.text.clone();
+            items.push(item);
+        }
+        if page.dynamic { items } else { matching(self.query.trim(), items) }
+    }
+
+    /// What the extensions' thread sends back.
+    fn replies(&mut self, ui: &mut Ui) {
+        let Some(replies) = &self.extensions.replies else { return };
+        let replies: Vec<ext::Reply> = replies.try_iter().collect();
+        for reply in replies {
+            match reply {
+                ext::Reply::Providers(providers) => {
+                    self.extensions.top = providers.iter().flat_map(|p| {
+                        let id = forever(&p.id);
+                        p.commands.iter().map(move |e| extension_item(e, id, &p.name))
+                    }).collect();
+                    self.refresh_in_place();
+                }
+                ext::Reply::Page(page) => {
+                    let handle = page.handle;
+                    self.extensions.pages.insert(handle, page);
+                    if self.page == Page::Extension(handle) {
+                        self.refresh_in_place();
+                    } else if self.extensions.opening == Some(handle) {
+                        self.extensions.opening = None;
+                        self.go(Page::Extension(handle));
+                    }
+                }
+                ext::Reply::Done(outcome) => self.outcome(ui, outcome),
+                ext::Reply::Status(message) => self.extensions.message = message,
+            }
+        }
+    }
+
+    pub fn outcome(&mut self, ui: &mut Ui, outcome: ext::Outcome) {
+        use ext::Outcome;
+        match outcome {
+            Outcome::Dismiss => {
+                self.home();
+                self.hide(ui);
+            }
+            Outcome::GoHome => self.home(),
+            Outcome::GoBack => self.back(),
+            Outcome::Hide => self.hide(ui),
+            Outcome::KeepOpen => {}
+            Outcome::Toast(message, then) => {
+                self.extensions.message = message;
+                // Hiding would take the message with it.
+                if !matches!(*then, Outcome::Dismiss | Outcome::Hide) {
+                    self.outcome(ui, *then);
+                }
+            }
+            Outcome::Confirm { question, handle } => self.confirm = Some((question, Do::Extension(handle))),
+        }
     }
 
     /// Searches again without losing the selection.
@@ -146,6 +275,7 @@ impl Palette {
     }
 
     fn back(&mut self) {
+        self.extensions.opening = None;
         let (page, query, selected) = self.stack.pop().unwrap_or((Page::Home, String::new(), 0));
         self.page = page;
         self.set_query(&query);
@@ -154,6 +284,7 @@ impl Palette {
     }
 
     fn home(&mut self) {
+        self.extensions.opening = None;
         self.stack.clear();
         self.page = Page::Home;
         self.confirm = None;
@@ -174,6 +305,8 @@ impl Palette {
         if let Some(reload) = &self.reload {
             reload();
         }
+        self.extensions.message.clear();
+        self.extensions.load(&self.cfg.disabled);
         if self.cfg.keep_query {
             self.refresh_in_place();
             self.put = None;
@@ -214,6 +347,12 @@ impl Palette {
             Do::Act(Action::Confirm(question, then)) => {
                 self.remember(id);
                 self.confirm = Some((question, Do::Act(*then)));
+            }
+            Do::Extension(handle) => {
+                self.remember(id);
+                self.extensions.message.clear();
+                self.extensions.opening = Some(handle);
+                self.extensions.ask(ext::Request::Run(handle));
             }
             Do::Go(page) => {
                 self.remember(id);
@@ -358,6 +497,11 @@ impl Palette {
             self.put = Some(String::new());
             return self.perform(ui, &item.id, item.primary.does);
         }
+        if let Page::Extension(handle) = self.page
+            && self.extensions.pages.get(&handle).is_some_and(|p| p.dynamic)
+        {
+            return self.extensions.ask(ext::Request::Search(handle, self.query.clone()));
+        }
         self.refresh();
     }
 
@@ -490,7 +634,17 @@ impl Palette {
         ui.fill(rect(0., top, WIDTH, BAR), 0., ui.th.card);
         ui.fill(rect(0., top, WIDTH, 1.), 0., ui.th.line);
         let y = top + BAR / 2.;
-        if let Some(p) = provider_of(self.page) {
+        let title = match self.page {
+            Page::Extension(handle) => self.extensions.pages.get(&handle).map(|p| p.title.clone()),
+            _ => None,
+        };
+        if !self.extensions.message.is_empty() {
+            let message = self.extensions.message.clone();
+            ui.say(&message, CAPTION, 16., y, 380., ui.th.ink);
+            ui.node(id_of(1, "message"), rect(16., y - 12., 380., 24.), Role::Alert, &message, false, 0);
+        } else if let Some(title) = title {
+            ui.say(&title, CAPTION, 16., y, 380., ui.th.ink2);
+        } else if let Some(p) = provider_of(self.page) {
             ui.icon(p.glyph, 14., 20., y, ui.th.ink2);
             ui.say(run::text(p.title), CAPTION, 36., y, 300., ui.th.ink2);
         } else {
@@ -697,7 +851,12 @@ impl View for Palette {
             }
             x = 50.;
         }
+        let own = match self.page {
+            Page::Extension(handle) => self.extensions.pages.get(&handle).map(|p| p.placeholder.clone()),
+            _ => None,
+        };
         let hint = provider_of(self.page).map_or(tr("Search for apps, files and commands…", "Buscar aplicaciones, archivos y comandos…"), |p| run::text(p.placeholder));
+        let hint = own.as_deref().filter(|p| !p.is_empty()).unwrap_or(hint);
         if form {
             ui.say(tr("Add bookmark", "Añadir marcador"), STRONG, x + 8., TOP / 2., WIDTH - x, ui.th.ink);
             self.form(ui);
@@ -770,6 +929,7 @@ impl View for Palette {
                 self.hide(ui);
             }
             Notice::Signal => {
+                self.replies(ui);
                 if let Some((receive, system)) = &self.loading
                     && let Some(apps) = receive.try_iter().last()
                 {
@@ -869,6 +1029,17 @@ pub fn close(private: bool) {
     }
 }
 
+/// Windows reads the description of the extensions' interfaces from beside the program, to pass
+/// their calls between processes.
+fn write_metadata() {
+    let bytes = include_bytes!("../../assets/cmdpal/Microsoft.CommandPalette.Extensions.winmd");
+    let Some(file) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("Microsoft.CommandPalette.Extensions.winmd"))) else { return };
+    if std::fs::metadata(&file).is_ok_and(|m| m.len() == bytes.len() as u64) {
+        return;
+    }
+    log_err("write the extensions' metadata", std::fs::write(file, bytes));
+}
+
 /// The palette process.
 pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
     if running(private).is_some() {
@@ -880,6 +1051,14 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
     let mut view = Palette::new(root, private, host.clone());
     view.forget = Some(Box::new(move || host.forget()));
     let loaded = unsafe { CreateEventW(None, false, false, None) }?;
+    // Not with private settings: the extensions are the user's own programs.
+    if !private {
+        let (replies, inbox) = mpsc::channel();
+        write_metadata();
+        view.extensions.requests = Some(ext::start(ext::Outbox { replies, wake: loaded.0 as usize }));
+        view.extensions.replies = Some(inbox);
+        view.extensions.load(&view.cfg.disabled);
+    }
     let (sender, receiver) = mpsc::channel();
     let wake = loaded.0 as isize;
     let reload = move || {

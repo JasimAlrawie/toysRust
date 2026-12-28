@@ -1,5 +1,5 @@
 //! Command Palette's own settings window: General and Extensions.
-use super::{pages::PROVIDERS, settings::{self, Config}, *};
+use super::{ext, pages::PROVIDERS, settings::{self, Config}, *};
 use crate::{
     app::{log_err, tr},
     lang::res,
@@ -23,13 +23,19 @@ pub struct SettingsView {
     cfg: Config,
     pub extensions: bool,
     opened: Option<&'static str>,
+    /// The third-party extensions installed.
+    third: Vec<ext::Installed>,
 }
 
 impl SettingsView {
     pub fn new(root: PathBuf, private: bool) -> Self {
         let dir = settings::folder(&root, private);
-        let mut me = Self { root, dir, doc: Value::Null, cfg: Config::default(), extensions: false, opened: None };
+        let mut me = Self { root, dir, doc: Value::Null, cfg: Config::default(), extensions: false, opened: None, third: vec![] };
         me.read();
+        if !private {
+            me.third = ext::installed().unwrap_or_default();
+            me.third.retain(|e| !e.id.starts_with(ext::POWERTOYS));
+        }
         me
     }
 
@@ -143,6 +149,21 @@ impl SettingsView {
                     self.poke();
                 }
                 cards::close(c);
+            });
+        }
+        if !self.third.is_empty() {
+            cards::group(ui, c, tr("Installed extensions", "Extensiones instaladas"));
+        }
+        for extension in self.third.clone() {
+            ui.scope(("extension", &extension.id), |ui| {
+                let on = self.cfg.enabled(&extension.id);
+                let control = cards::switch_width(ui);
+                let at = cards::card(ui, c, &Card { art: Art::Glyph('\u{ECAA}'), control, ..Card::new(&extension.name) });
+                ui.label = (extension.name.clone(), String::new());
+                if cards::switch(ui, ui.id("on"), at, on, true) {
+                    self.change(|d| settings::set_provider(d, &extension.id, !on));
+                    self.poke();
+                }
             });
         }
     }

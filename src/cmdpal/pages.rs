@@ -40,6 +40,8 @@ pub enum Page {
     Terminal,
     RemoteDesktop,
     PowerToys,
+    /// A page of a third-party extension, by its number.
+    Extension(u32),
 }
 
 /// What a command does.
@@ -57,6 +59,8 @@ pub enum Do {
     Pin(String, String, bool),
     RemoveBookmark(String),
     SaveBookmark,
+    /// Runs or opens a command of a third-party extension.
+    Extension(u32),
 }
 
 #[derive(Clone, Debug)]
@@ -96,7 +100,7 @@ pub struct Item {
 }
 
 impl Item {
-    fn new(provider: &'static str, title: impl Into<String>, sub: impl Into<String>, art: Art, primary: Cmd) -> Self {
+    pub fn new(provider: &'static str, title: impl Into<String>, sub: impl Into<String>, art: Art, primary: Cmd) -> Self {
         Self { id: String::new(), provider, title: title.into(), sub: sub.into(), art, primary, more: vec![], details: String::new(), score: 0 }
     }
 }
@@ -182,7 +186,7 @@ fn plugin(id: PluginId, provider: &'static str, search: &str, keyed: bool, sys: 
 }
 
 /// Keeps what matches `search` in title or subtitle, best first.
-fn matching(search: &str, mut items: Vec<Item>) -> Vec<Item> {
+pub fn matching(search: &str, mut items: Vec<Item>) -> Vec<Item> {
     if search.is_empty() {
         return items;
     }
@@ -202,6 +206,8 @@ pub struct Ctx<'a> {
     pub dir: &'a Path,
     /// Where PowerToys keeps its settings.
     pub root: PathBuf,
+    /// The top-level commands of third-party extensions.
+    pub extra: &'a [Item],
 }
 
 impl Ctx<'_> {
@@ -387,6 +393,7 @@ impl Ctx<'_> {
         let mut settings = Item::new("", tr("Command Palette settings", "Configuración de Command Palette"), "Command Palette", Art::Glyph('\u{E713}'), cmd(tr("Open", "Abrir"), '\u{E8A7}', ENTER, Do::Settings));
         settings.id = "com.microsoft.cmdpal.settings".into();
         all.push(settings);
+        all.extend(self.extra.iter().filter(|i| self.cfg.enabled(i.provider)).cloned());
         all
     }
 
@@ -467,7 +474,7 @@ impl Ctx<'_> {
             Page::Terminal => self.terminal(q),
             Page::RemoteDesktop => self.remote_desktop(q),
             Page::PowerToys => self.powertoys(q),
-            Page::AddBookmark => vec![],
+            Page::AddBookmark | Page::Extension(_) => vec![],
         };
         // Every command can be pinned to the home page.
         for i in &mut items {

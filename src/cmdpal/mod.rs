@@ -5,6 +5,13 @@ pub mod settings;
 #[cfg(windows)]
 pub mod os;
 #[cfg(windows)]
+pub mod ext;
+/// The extension SDK of Command Palette, generated from its `.winmd` with `windows-bindgen`.
+#[cfg(windows)]
+#[rustfmt::skip]
+#[allow(warnings, clippy::all)]
+mod sdk;
+#[cfg(windows)]
 pub mod window;
 #[cfg(windows)]
 pub mod settings_window;
