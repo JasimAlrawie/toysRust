@@ -376,10 +376,12 @@ fn character_sets_and_appearance_have_their_own_controls() {
     click(&mut ui, &mut view, res("QuickAccent_SelectedLanguage_French"));
     let file = root.join("QuickAccent").join("settings.json");
     assert_eq!(Store::read(&file).unwrap(), Value::Null, "nothing is written before saving");
+    ui.pass(&mut view);
     click(&mut ui, &mut view, save);
     assert_eq!(Store::read(&file).unwrap()["properties"]["selected_lang"], json!({"value": "FR,SP"}));
     click(&mut ui, &mut view, &format!("{}: {manage}", res("QuickAccent_SelectedLanguage.Header")));
     click(&mut ui, &mut view, all);
+    ui.pass(&mut view);
     click(&mut ui, &mut view, save);
     assert_eq!(Store::read(&file).unwrap()["properties"]["selected_lang"], json!({"value": "ALL"}));
     // The colors of a style of one's own only show when it is the style.
@@ -554,5 +556,40 @@ fn expanders_lists_and_dialogs_write_what_powertoys_writes() {
     ui.set_value(&mut view, Ev::SetNumber(id, 7.));
     assert_eq!(saved(&root, "Hosts")["DeleteBackupsCount"], json!(7));
     assert!(ui.cut.is_empty(), "{:?}", ui.cut);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn light_switch_asks_for_a_location_and_draws_the_day() {
+    let root = temp("location");
+    Store::write(&root.join("settings.json"), &json!({"enabled": {"LightSwitch": true}})).unwrap();
+    Store::write(&root.join("LightSwitch").join("settings.json"), &json!({"properties": {"scheduleMode": {"value": "SunsetToSunrise"}, "sunrise_offset": {"value": -1439}}})).unwrap();
+    let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
+    view.page = of_module("LightSwitch");
+    let mut ui = start(&mut view, (1000., 4000.));
+    let warning = res("LightSwitch_LocationWarningBar.Title");
+    assert!(ui.nodes.iter().any(|n| n.name.starts_with(warning)));
+    assert!(!ui.nodes.iter().any(|n| n.name.starts_with("Timeline")));
+
+    click(&mut ui, &mut view, &format!("{}: {}", res("LightSwitch_LocationSettingsCard.Header"), res("LightSwitch_SetLocationButton.Content")));
+    let save = res("LightSwitch_LocationDialog.PrimaryButtonText");
+    assert!(!ui.nodes.iter().find(|n| n.name == save).unwrap().enabled, "nothing to save yet");
+    for (name, value) in [("LightSwitch_LatitudeBox.Header", "40"), ("LightSwitch_LongitudeBox.Header", "-3,5")] {
+        let id = ui.nodes.iter().find(|n| n.name == res(name)).unwrap().id;
+        ui.set_focus(id, false);
+        ui.pass(&mut view);
+        ui.set_value(&mut view, Ev::SetText(id, value.into()));
+    }
+    ui.pass(&mut view);
+    click(&mut ui, &mut view, save);
+    let saved = saved(&root, "LightSwitch");
+    assert_eq!((&saved["latitude"], &saved["longitude"]), (&json!({"value": "40"}), &json!({"value": "-3.5"})));
+    let light = saved["lightTime"]["value"].as_i64().unwrap();
+    assert!((240..600).contains(&light), "{light}");
+    // The offset that would have left the day is brought back.
+    assert_eq!(saved["sunrise_offset"]["value"].as_i64().unwrap(), -light);
+    ui.pass(&mut view);
+    assert!(ui.nodes.iter().any(|n| n.name.starts_with("Timeline")));
+    assert!(!ui.nodes.iter().any(|n| n.name.starts_with(warning)));
     fs::remove_dir_all(root).unwrap();
 }

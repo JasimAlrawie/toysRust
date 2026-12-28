@@ -26,7 +26,7 @@ mod peek;
 mod window_cycle;
 mod workspaces;
 pub mod zoomit;
-mod light_switch;
+pub mod light_switch;
 mod text_extractor;
 mod keyboard_manager;
 mod quick_accent;

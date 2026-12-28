@@ -1,5 +1,5 @@
 //! The page of a utility, and the one that gathers the mouse utilities.
-use super::{cards::{Art, Card, Col}, catalog::MOUSE, pages::Page as ModulePage, *};
+use super::{cards::{Art, Card, Col}, catalog::MOUSE, light_switch, pages::Page as ModulePage, *};
 use crate::{lang::res, ui::widgets::Kind as Button};
 
 /// Controls of PowerToys' cards are at least this wide.
@@ -208,6 +208,18 @@ impl Settings {
                 return None;
             }
             Kind::Sets(options) => return self.sets(ui, c, i, page, f, options, enabled, expand),
+            Kind::Location => {
+                self.location(ui, c, i, page, enabled);
+                return None;
+            }
+            Kind::Timeline => {
+                self.timeline(ui, c, i);
+                return None;
+            }
+            Kind::LocationWarning => {
+                self.location_warning(ui, c, i);
+                return None;
+            }
             Kind::ColorFormats => {
                 self.color_formats(ui, c, i, enabled);
                 return None;
@@ -322,7 +334,9 @@ impl Settings {
                     let ink = if enabled { ui.th.ink2 } else { ui.th.ink3 };
                     ui.say(name, CAPTION, x, at.cy(), w + 1., ink);
                     ui.label = (name.to_string(), title.to_string());
+                    // Light Switch keeps the offsets within the day.
                     let v = p.int(g.key, default, min..=max);
+                    let (min, max) = if page.key == "LightSwitch" { light_switch::offset_range(&p, n) } else { (min, max) };
                     let r = rect(x + w + 8., at.y, at.w / 2. - 12. - w, at.h);
                     if let Some(new) = ui.number(ui.id(g.key), r, v as f64, Span { min: min as f64, max: max as f64, step: 1. }, enabled) {
                         self.data.save(page, g.key, json!(new.round() as i64));

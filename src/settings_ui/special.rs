@@ -11,9 +11,11 @@ pub enum Dialog {
     Size { index: Option<usize>, name: String, fit: usize, unit: usize, width: f64, height: f64 },
     /// Quick Accent's character sets.
     Sets { chosen: Vec<bool>, query: String },
+    /// Light Switch's location.
+    Location(super::light_switch::Form),
 }
 
-fn owner() -> Id {
+pub(super) fn owner() -> Id {
     id_of(7, "dialog")
 }
 
@@ -107,7 +109,7 @@ fn editable(ui: &mut Ui, c: &mut Col, what: &Card) -> (Rect, bool) {
 
 impl Settings {
     /// Draws the dialog that is open, if `body` is for it. Returns the button pressed.
-    fn dialog_of(&mut self, ui: &mut Ui, title: &str, w: f32, h: f32, buttons: &[(&str, Button, bool)], body: impl FnOnce(&mut Ui, Rect, &mut Dialog)) -> Option<usize> {
+    pub(super) fn dialog_of(&mut self, ui: &mut Ui, title: &str, w: f32, h: f32, buttons: &[(&str, Button, bool)], body: impl FnOnce(&mut Ui, Rect, &mut Dialog)) -> Option<usize> {
         if !ui.is_open(owner()) {
             self.dialog = None;
             return None;
@@ -120,7 +122,7 @@ impl Settings {
         hit
     }
 
-    fn show(&mut self, ui: &mut Ui, form: Dialog) {
+    pub(super) fn show(&mut self, ui: &mut Ui, form: Dialog) {
         self.dialog = Some(form);
         ui.open(owner(), false);
     }

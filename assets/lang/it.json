@@ -838,5 +838,6 @@
   "A trailing space waits for it before running" : "Con uno spazio finale, attende lo spazio prima di eseguire",
   "Alias" : "Alias",
   "Global shortcut" : "Scelta rapida globale",
-  "Extensions" : "Estensioni"
+  "Extensions" : "Estensioni",
+  "Timeline from {0} to {1}" : "Sequenza temporale da {0} a {1}"
 }

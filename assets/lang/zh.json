@@ -838,5 +838,6 @@
   "A trailing space waits for it before running" : "末尾带空格时，会等输入空格后再运行",
   "Alias" : "别名",
   "Global shortcut" : "全局快捷键",
-  "Extensions" : "扩展"
+  "Extensions" : "扩展",
+  "Timeline from {0} to {1}" : "从 {0} 到 {1} 的时间线"
 }

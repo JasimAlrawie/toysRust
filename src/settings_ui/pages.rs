@@ -58,6 +58,11 @@ pub enum Kind {
     Folder(Text),
     /// Quick Accent's character sets, chosen in a dialog.
     Sets(&'static [(&'static str, Text)]),
+    /// Light Switch's location, chosen in a dialog.
+    Location,
+    /// Light Switch's picture of the day, and the warning that replaces it without a location.
+    Timeline,
+    LocationWarning,
     /// Mouse Highlighter's mode, saved as `spotlight_mode` and `ripple_mode`.
     Highlight,
     /// A button that chooses a file; the card says which one it is.
@@ -585,14 +590,16 @@ pub const PAGES: &[Page] = &[
             ] })),
             sub(scheduled(field("darkTime", res("LightSwitch_TurnOnDarkMode.Header"), Kind::Clock(1200)), "FixedHours")),
             sub(scheduled(field("lightTime", res("LightSwitch_TurnOffDarkMode.Header"), Kind::Clock(480)), "FixedHours")),
-            sub(scheduled(field("latitude", res("LightSwitch_LatitudeBox.Header"), Kind::Text), "SunsetToSunrise")),
-            sub(scheduled(field("longitude", res("LightSwitch_LongitudeBox.Header"), Kind::Text), "SunsetToSunrise")),
+            sub(scheduled(card("location", res("LightSwitch_LocationSettingsCard.Header"), res("LightSwitch_LocationSettingsCard.Description"), Kind::Location), "SunsetToSunrise")),
             sub(scheduled(card("offsets", res("LightSwitch_OffsetSettingsCard.Header"), res("LightSwitch_OffsetSettingsCard.Description"), Kind::Pair(&[
                 field("sunrise_offset", res("LightSwitch_SunriseText.Text"), Kind::Number { default: 0, min: -1439, max: 1439 }),
                 field("sunset_offset", res("LightSwitch_SunsetText.Text"), Kind::Number { default: 0, min: -1439, max: 1439 }),
             ])), "SunsetToSunrise")),
+            sub(scheduled(field("timeline", NONE, Kind::Timeline), "FixedHours")),
+            sub(scheduled(field("timeline-sun", NONE, Kind::Timeline), "SunsetToSunrise")),
             sub(scheduled(field("schedule-off", res("LightSwitch_ScheduleOffMessage.Title"), Kind::Info(Tone::Info, None)), "Off")),
             sub(scheduled(field("night-light", res("LightSwitch_FollowNightLightCardMessage.Text"), Kind::Info(Tone::Info, Some((res("LightSwitch_NightLightSettingsButton.Content"), "ms-settings:nightlight")))), "FollowNightLight")),
+            scheduled(field("location-warning", NONE, Kind::LocationWarning), "SunsetToSunrise"),
             group(res("LightSwitch_BehaviorSettingsGroup.Header")),
             open(card("apply-to", res("LightSwitch_ApplyDarkModeExpander.Header"), res("LightSwitch_ApplyDarkModeExpander.Description"), Kind::None)),
             sub(card("changeSystem", res("LightSwitch_SystemCheckbox.Header"), res("LightSwitch_SystemCheckbox.Description"), Kind::Check(true))),

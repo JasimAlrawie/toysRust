@@ -7,6 +7,7 @@ mod catalog;
 mod cmdpal;
 mod home;
 mod host;
+mod light_switch;
 mod model;
 mod module;
 mod mwb;

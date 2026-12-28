@@ -267,6 +267,23 @@ impl Schedule {
     }
 }
 
+/// The values PowerToys' settings allow for the sunrise and sunset offsets, given the times of the day
+/// without them. A saved offset outside them stays allowed.
+pub fn offset_ranges(light: i32, dark: i32, rise: i32, set: i32) -> [(i32, i32); 2] {
+    [((-light).min(rise), rise.max((dark + set - light - 1).max(0))), (set.min((light + rise - dark + 1).min(0)), (1439 - dark).max(set))]
+}
+
+/// The offsets PowerToys saves with a new location: sunset first, so it never precedes sunrise.
+pub fn clamp_offsets(light: i32, dark: i32, rise: i32, set: i32) -> (i32, i32) {
+    if !(0..1440).contains(&light) || !(0..1440).contains(&dark) {
+        return (rise, set);
+    }
+    let sunset = |set: i32, rise: i32| set.max((light + rise - dark + 1).min(0)).min(1439 - dark);
+    let set = sunset(set, rise);
+    let rise = rise.max(-light).min((dark + set - light - 1).max(0));
+    (rise, sunset(set, rise))
+}
+
 /// Sunrise and sunset in local minutes since midnight. `bias` is UTC minus local time, in minutes.
 /// Where the sun does not rise or set that day the result has no meaning, as in PowerToys.
 pub fn sun_times((latitude, longitude): (f64, f64), (year, month, day): (i32, i32, i32), bias: i32) -> (i32, i32) {
@@ -297,4 +314,20 @@ pub fn sun_times((latitude, longitude): (f64, f64), (year, month, day): (i32, i3
 /// Reads the state that Windows keeps for Night Light in the registry.
 pub fn night_light_on(data: &[u8]) -> Option<bool> {
     Some(data.get(23..25)? == [0x10, 0x00])
+}
+
+#[cfg(test)]
+mod offset_tests {
+    use super::*;
+
+    #[test]
+    fn offsets_stay_within_the_day() {
+        // Sun at 07:00 and 19:00.
+        assert_eq!(offset_ranges(420, 1140, 0, 0), [(-420, 719), (-719, 299)]);
+        // A saved value outside today's range stays allowed.
+        assert_eq!(offset_ranges(420, 1140, -500, 400), [(-500, 1119), (-1219, 400)]);
+        assert_eq!(clamp_offsets(420, 1140, -500, 400), (-420, 299));
+        assert_eq!(clamp_offsets(420, 1140, 30, -30), (30, -30));
+        assert_eq!(clamp_offsets(-1, 1140, -1439, 0), (-1439, 0), "no sun that day");
+    }
 }

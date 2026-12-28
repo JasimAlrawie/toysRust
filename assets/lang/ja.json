@@ -838,5 +838,6 @@
   "A trailing space waits for it before running" : "末尾にスペースがあると、入力されるまで実行しません",
   "Alias" : "エイリアス",
   "Global shortcut" : "グローバル ショートカット",
-  "Extensions" : "拡張機能"
+  "Extensions" : "拡張機能",
+  "Timeline from {0} to {1}" : "{0} から {1} までのタイムライン"
 }
