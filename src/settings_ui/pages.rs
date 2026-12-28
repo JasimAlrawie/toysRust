@@ -48,6 +48,10 @@ pub enum Kind {
     Text,
     /// Excluded applications, one per line.
     Apps,
+    /// Lines of a box, saved as a list.
+    List,
+    /// Saved as the number of the chosen option.
+    Values { default: i32, options: &'static [(i32, Text)] },
     /// Opens a window of the module: a button with this text, or the whole card if it is empty.
     Open(Window, Text),
     /// A folder, chosen with a button of this text.
@@ -219,6 +223,50 @@ const LANGUAGES: &[(&str, Text)] = &[
 ];
 
 pub const PAGES: &[Page] = &[
+    // The key and the layout, above these, are drawn by `mwb.rs`.
+    Page {
+        key: "MouseWithoutBorders",
+        shape: Shape::Except(&["MachineMatrixString", "ToggleEasyMouseShortcut", "LockMachineShortcut", "Switch2AllPCShortcut", "ReconnectShortcut"]),
+        version: "1.1",
+        fields: &[
+            group(res("MouseWithoutBorders_Settings.Header")),
+            card("mouse", res("MouseWithoutBorders_MouseBehavior.Header"), NONE, Kind::None),
+            sub(field("WrapMouse", res("MouseWithoutBorders_WrapMouse.Content"), Kind::Check(true))),
+            sub(card("MoveMouseRelatively", res("MouseWithoutBorders_MoveMouseRelatively.Header"), res("MouseWithoutBorders_MoveMouseRelatively.Description"), Kind::Check(false))),
+            sub(field("BlockMouseAtScreenCorners", res("MouseWithoutBorders_BlockMouseAtScreenCorners.Content"), Kind::Check(false))),
+            sub(card("HideMouseAtScreenEdge", res("MouseWithoutBorders_HideMouseAtScreenEdge.Header"), res("MouseWithoutBorders_HideMouseAtScreenEdge.Description"), Kind::Check(true))),
+            open(card("ShareClipboard", res("MouseWithoutBorders_ShareClipboard.Header"), res("MouseWithoutBorders_ShareClipboard.Description"), Kind::Switch(true))),
+            sub(with(field("TransferFile", res("MouseWithoutBorders_TransferFile.Content"), Kind::Check(true)), "ShareClipboard", true)),
+            card("SameSubnetOnly", res("MouseWithoutBorders_SameSubnetOnly.Header"), res("MouseWithoutBorders_SameSubnetOnly.Description"), Kind::Switch(false)),
+            card("BlockScreenSaverOnOtherMachines", res("MouseWithoutBorders_BlockScreenSaverOnOtherMachines.Header"), res("MouseWithoutBorders_BlockScreenSaverOnOtherMachines.Description"), Kind::Switch(true)),
+            card("ShowClipboardAndNetworkStatusMessages", res("MouseWithoutBorders_ShowClipboardAndNetworkStatusMessages.Header"), res("MouseWithoutBorders_ShowClipboardAndNetworkStatusMessages.Description"), Kind::Switch(false)),
+            group(res("MouseWithoutBorders_EasyMouseSettings_Group.Header")),
+            card("EasyMouse", res("MouseWithoutBorders_EasyMouseOption.Header"), res("MouseWithoutBorders_EasyMouseOption.Description"), Kind::Choice { default: 1, options: &[
+                res("MouseWithoutBorders_EasyMouseOption_Disabled.Content"),
+                res("MouseWithoutBorders_EasyMouseOption_Enabled.Content"),
+                res("MouseWithoutBorders_EasyMouseOption_Ctrl.Content"),
+                res("MouseWithoutBorders_EasyMouseOption_Shift.Content"),
+            ] }),
+            sub(gray(card("DisableEasyMouseWhenForegroundWindowIsFullscreen", res("MouseWithoutBorders_DisableEasyMouseWhenForegroundWindowIsFullscreen.Header"), res("MouseWithoutBorders_DisableEasyMouseWhenForegroundWindowIsFullscreen.Description"), Kind::Switch(true)), "EasyMouse", 1, 0b1110)),
+            sub(field("easy-mouse-host", res("MouseWithoutBorders_CanOnlyStopEasyMouseIfMovingFromHostMachine.Title"), Kind::Info(Tone::Info, None))),
+            with(card("ignored", res("MouseWithoutBorders_DisableEasyMouseWhenForegroundWindowIsFullscreen_Expander.Header"), res("MouseWithoutBorders_DisableEasyMouseWhenForegroundWindowIsFullscreen_Expander.Description"), Kind::None), "DisableEasyMouseWhenForegroundWindowIsFullscreen", true),
+            sub(with(field("EasyMouseFullscreenSwitchBlockExcludedApps", res("MouseWithoutBorders_DisableEasyMouseWhenForegroundWindowIsFullscreen_TextBoxControl.PlaceholderText"), Kind::List), "DisableEasyMouseWhenForegroundWindowIsFullscreen", true)),
+            group(res("MouseWithoutBorders_KeyboardShortcuts_Group.Header")),
+            card("shortcuts", res("MouseWithoutBorders_Shortcuts.Header"), res("MouseWithoutBorders_Shortcuts.Description"), Kind::None),
+            sub(card("ToggleEasyMouseShortcut", res("MouseWithoutBorders_ToggleEasyMouseShortcut.Header"), res("MouseWithoutBorders_ToggleEasyMouseShortcut.Description"), Kind::Keys(win(true, false, true, b'E')))),
+            sub(card("LockMachineShortcut", res("MouseWithoutBorders_LockMachinesShortcut.Header"), res("MouseWithoutBorders_LockMachinesShortcut.Description"), Kind::Keys(win(true, false, true, b'L')))),
+            sub(field("Switch2AllPCShortcut", res("MouseWithoutBorders_Switch2AllPcShortcut.Header"), Kind::Keys(NO_KEYS))),
+            sub(field("ReconnectShortcut", res("MouseWithoutBorders_ReconnectShortcut.Header"), Kind::Keys(win(true, false, true, b'R')))),
+            sub(card("HotKeySwitchMachine", res("MouseWithoutBorders_SwitchBetweenMachineShortcut.Header"), res("MouseWithoutBorders_SwitchBetweenMachineShortcut.Description"), Kind::Values { default: 0x70, options: &[
+                (0x70, res("MouseWithoutBorders_SwitchBetweenMachineShortcut_F1.Content")),
+                (0x31, res("MouseWithoutBorders_SwitchBetweenMachineShortcut_1.Content")),
+                (0, res("MouseWithoutBorders_EasyMouseOption_Disabled.Content")),
+            ] })),
+            group(res("MouseWithoutBorders_AdvancedSettings_Group.Header")),
+            open(card("mapping", res("MouseWithoutBorders_IPAddressMapping.Header"), res("MouseWithoutBorders_IPAddressMapping.Description"), Kind::None)),
+            sub(field("Name2IP", res("MouseWithoutBorders_IPAddressMapping_TextBoxControl.PlaceholderText"), Kind::Apps)),
+        ],
+    },
     Page {
         key: "AlwaysOnTop",
         shape: Shape::AllWrapped,

@@ -29,7 +29,7 @@ impl Settings {
     }
 
     /// Scrolls to what was searched for, if this is it.
-    fn reveal(&mut self, ui: &mut Ui, c: &Col, top: f32, i: usize, key: &str) {
+    pub(super) fn reveal(&mut self, ui: &mut Ui, c: &Col, top: f32, i: usize, key: &str) {
         if self.target.is_some_and(|t| t == (i, key)) {
             self.target = None;
             ui.scroll_to(id_of(1, "page"), (c.y - top - 80.).max(0.));
@@ -101,6 +101,9 @@ impl Settings {
         if ALL[i].key != "CmdNotFound" {
             self.enable_card(ui, c, i);
         }
+        if ALL[i].key == crate::modules::mouse_without_borders::KEY {
+            self.mouse_without_borders(ui, c, top, i);
+        }
         self.fields(ui, c, top, i, false);
         if ALL[i].key == crate::run::KEY {
             self.run_plugins(ui, c, i);
@@ -132,9 +135,13 @@ impl Settings {
         let p = Props(&doc);
         let (title, desc) = (t(f.title), t(f.desc));
         match &f.kind {
-            Kind::Apps => {
+            Kind::Apps | Kind::List => {
                 let value = match &self.pending {
                     Some((m, g, text)) if *m == i && g.key == f.key => text.clone(),
+                    _ if matches!(f.kind, Kind::List) => {
+                        let all = p.0["properties"][f.key]["value"].as_array();
+                        all.into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join("\n")
+                    }
                     _ => p.str(f.key).unwrap_or("").replace("\r\n", "\n").replace('\r', "\n"),
                 };
                 let r = cards::panel(ui, c, 116.);
@@ -229,6 +236,10 @@ impl Settings {
                 ui.dropdown_width(&names).max(WIDE)
             }
             Kind::Words { options, .. } => {
+                names = options.iter().map(|o| t(o.1)).collect();
+                ui.dropdown_width(&names).max(WIDE)
+            }
+            Kind::Values { options, .. } => {
                 names = options.iter().map(|o| t(o.1)).collect();
                 ui.dropdown_width(&names).max(WIDE)
             }
@@ -364,6 +375,10 @@ impl Settings {
             Kind::Words { default, options } => {
                 let v = p.str(f.key).unwrap_or(default);
                 ui.dropdown(id, at, &names, options.iter().position(|o| o.0.eq_ignore_ascii_case(v)), enabled).map(|n| json!(options[n].0))
+            }
+            Kind::Values { default, options } => {
+                let v = p.int(f.key, *default, 0..=255);
+                ui.dropdown(id, at, &names, options.iter().position(|o| o.0 == v), enabled).map(|n| json!(options[n].0))
             }
             Kind::Highlight => {
                 let now = if p.bool("spotlight_mode", false) { 0 } else if p.bool("ripple_mode", true) { 2 } else { 1 };

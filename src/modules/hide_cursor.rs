@@ -12,12 +12,12 @@ pub struct HideCursor {
 }
 
 /// Loads the user's pointers again.
-fn restore() {
+pub(super) fn restore() {
     log_err("restore the pointer", unsafe { SystemParametersInfoW(SPI_SETCURSORS, 0, None, Default::default()) });
 }
 
 /// Replaces every system pointer with a transparent one: the only way that works across programs.
-fn hide() -> Result<()> {
+pub(super) fn hide() -> Result<()> {
     let ids = [OCR_NORMAL, OCR_IBEAM, OCR_WAIT, OCR_CROSS, OCR_UP, OCR_SIZENWSE, OCR_SIZENESW, OCR_SIZEWE, OCR_SIZENS, OCR_SIZEALL, OCR_NO, OCR_HAND, OCR_APPSTARTING];
     unsafe {
         let (w, h) = (GetSystemMetrics(SM_CXCURSOR), GetSystemMetrics(SM_CYCURSOR));

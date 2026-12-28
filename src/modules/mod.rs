@@ -19,6 +19,7 @@ mod grab_and_move;
 mod hide_cursor;
 mod highlighter;
 mod mouse_jump;
+pub mod mouse_without_borders;
 mod peek;
 mod window_cycle;
 mod workspaces;
@@ -134,6 +135,16 @@ pub const ALL: &[Info] = &[
     Info { key: "AltWindowCycle", title: "Alt Window Cycle", default_on: false, create: |cx| Box::new(window_cycle::WindowCycle::new(cx)), signals: &[] },
     Info { key: "GrabAndMove", title: "Grab And Move", default_on: false, create: |cx| Box::new(grab_and_move::GrabAndMove::new(cx)), signals: &[] },
     Info { key: "MouseJump", title: "Mouse Jump", default_on: false, create: |cx| Box::new(mouse_jump::MouseJump::new(cx)), signals: &["MouseJumpEvent-aa0be051-3396-4976-b7ba-1a9cc7d236a5"] },
+    Info {
+        key: mouse_without_borders::KEY,
+        title: "Mouse Without Borders",
+        default_on: false,
+        create: |cx| Box::new(mouse_without_borders::MouseWithoutBorders::new(cx)),
+        signals: &[
+            "PowerToysMWB-ToggleEasyMouseEvent-a9c8d7b6-e5f4-3c2a-1b0d-9e8f7a6b5c4d",
+            "PowerToysMWB-ReconnectEvent-b8d7c6a5-f4e3-2b1c-0a9d-8e7f6a5b4c3d",
+        ],
+    },
     Info {
         key: "LightSwitch",
         title: "Light Switch",

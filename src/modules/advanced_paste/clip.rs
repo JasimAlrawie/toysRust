@@ -36,7 +36,7 @@ fn html_format() -> u32 {
     unsafe { RegisterClipboardFormatW(w!("HTML Format")) }
 }
 
-fn bytes(format: u32) -> Option<Vec<u8>> {
+pub(crate) fn bytes(format: u32) -> Option<Vec<u8>> {
     unsafe {
         let data = HGLOBAL(GetClipboardData(format).ok()?.0);
         let from = GlobalLock(data) as *const u8;
@@ -102,7 +102,7 @@ pub fn read(owner: HWND) -> Option<Clip> {
     Some(Clip { text, html, image })
 }
 
-fn put(format: u32, data: &[u8]) -> Option<()> {
+pub(crate) fn put(format: u32, data: &[u8]) -> Option<()> {
     unsafe {
         let copy = GlobalAlloc(GMEM_MOVEABLE, data.len()).ok()?;
         std::ptr::copy_nonoverlapping(data.as_ptr(), GlobalLock(copy) as *mut u8, data.len());

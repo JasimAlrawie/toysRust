@@ -18,6 +18,8 @@ pub mod peek;
 pub mod schedule;
 pub mod selection;
 pub mod measure;
+#[cfg(windows)]
+pub mod mwb;
 pub mod settings;
 #[cfg(windows)]
 pub mod shell_menu;
