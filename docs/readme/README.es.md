@@ -54,7 +54,7 @@
 </table>
 
 > [!WARNING]
-> **Puede que Windows te avise al abrirlo.** El programa todavía no está firmado, así que SmartScreen puede mostrar «Windows protegió su PC». Elige **Más información › Ejecutar de todas formas** si lo has descargado desde esta página.
+> **Puede que Windows te avise al abrirlo.** SmartScreen puede mostrar «Windows protegió su PC» con los programas nuevos. Elige **Más información › Ejecutar de todas formas** si lo has descargado desde esta página.
 
 > [!IMPORTANT]
 > **Descarga ToysRust solo desde las [Releases](https://github.com/iagoesteevezz/toysRust/releases) de este repositorio.** GitHub muestra el SHA-256 junto a cada archivo. Cada versión pasa por VirusTotal: los informes están al final de sus notas. La copia instalada también se actualiza desde ahí.

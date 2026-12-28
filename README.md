@@ -54,7 +54,7 @@
 </table>
 
 > [!WARNING]
-> **Windows may warn you when you open it.** The program is not signed yet, so SmartScreen can show "Windows protected your PC". Choose **More info › Run anyway** if you downloaded it from this page.
+> **Windows may warn you when you open it.** SmartScreen can show "Windows protected your PC" for new programs. Choose **More info › Run anyway** if you downloaded it from this page.
 
 > [!IMPORTANT]
 > **Download ToysRust only from this repository's [Releases](https://github.com/iagoesteevezz/toysRust/releases).** GitHub shows the SHA-256 of each file next to it. Every release is scanned on VirusTotal: the reports are at the end of its notes. The installed copy updates from there too.

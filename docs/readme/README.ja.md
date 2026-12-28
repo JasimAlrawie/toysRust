@@ -54,7 +54,7 @@
 </table>
 
 > [!WARNING]
-> **開くときに Windows の警告が出ることがあります。** プログラムにはまだ署名がないため、SmartScreen が「Windows によって PC が保護されました」と表示する場合があります。このページからダウンロードしたものであれば、**詳細情報 › 実行** を選んでください。
+> **開くときに Windows の警告が出ることがあります。** 新しいプログラムでは、SmartScreen が「Windows によって PC が保護されました」と表示する場合があります。このページからダウンロードしたものであれば、**詳細情報 › 実行** を選んでください。
 
 > [!IMPORTANT]
 > **ToysRust は必ずこのリポジトリの [Releases](https://github.com/iagoesteevezz/toysRust/releases) からダウンロードしてください。** GitHub では各ファイルの横に SHA-256 が表示されます。各リリースは VirusTotal でスキャンされ、その結果はリリースノートの最後にあります。インストール済みの ToysRust もここから更新されます。
