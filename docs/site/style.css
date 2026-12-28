@@ -37,8 +37,7 @@ img { max-width: 100%; height: auto }
 .hero nav a { text-decoration: none }
 .hero nav a:not(.brand):hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .3em }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 1.45rem; font-weight: 800; letter-spacing: -.02em; margin-right: auto }
-.brand img { transition: transform .5s var(--out); filter: drop-shadow(0 2px 3px #2a100766) }
-.brand:hover img { transform: translateY(-5px) rotate(-8deg) }
+#logo { flex: none; overflow: visible; filter: drop-shadow(0 2px 3px #2a100766) }
 #lang { position: relative; z-index: 2 }
 #lang button { font: inherit; color: inherit; background: none; border: 0; padding: 8px 0; cursor: pointer; display: flex; align-items: center; gap: 8px; white-space: nowrap }
 #lang svg { transition: transform .35s var(--out) }
