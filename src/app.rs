@@ -1,5 +1,5 @@
 //! The host: one thread, one message loop, one tray icon, one keyboard hook.
-use crate::{editors::{self, Editor}, file_windows::{self, Tool}, gpo, modules::{self, ALL, Cx, Module}, settings::{Props, Store, is_enabled}, settings_ui::{self, Window}, shell_menu::{self, Menu}, sys::{self, Bind, Event}};
+use crate::{editors::{self, Editor}, file_explorer, file_windows::{self, Tool}, gpo, modules::{self, ALL, Cx, Module}, settings::{Props, Store, is_enabled}, settings_ui::{self, Window}, shell_menu::{self, Menu}, sys::{self, Bind, Event}};
 use serde_json::Value;
 use std::{fmt::Display, io::Write, path::PathBuf, rc::Rc, sync::OnceLock};
 use windows::{
@@ -247,6 +247,10 @@ fn start(root: PathBuf, private: bool) -> Result<()> {
     // Menus left by a run that did not end well; the enabled ones come back.
     if !private {
         Menu::ALL.into_iter().for_each(|m| log_err("context menu", shell_menu::remove(m)));
+        // Its handlers stay registered between starts only while it is on: see to what was left.
+        if !is_enabled(&Store::read(&app.store.general_path()).unwrap_or_default(), "File Explorer", true) {
+            log_err("File Explorer add-ons", file_explorer::uninstall());
+        }
     }
     if !private && let Some(on) = gpo::run_at_startup() && on != settings_ui::autostart::enabled() {
         log_err("start with Windows", settings_ui::autostart::set(on));

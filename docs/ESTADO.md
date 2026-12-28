@@ -29,6 +29,7 @@ Referencia: PowerToys, commit `bc4e1883` (26-12-2026).
 | ZoomIt | Zoom fijo, dibujo, cronómetro de descanso, zoom en vivo y recortes (copiar, guardar, texto), con los ajustes del registro que usa PowerToys. Sin grabación, DemoType, panorama, espejo, dictado, webcam, WebP, descanso en la segunda pantalla ni bloqueo del equipo. Los dibujos son vectores (no se pixelan al ampliar). La fuente del texto se toma del registro pero no hay diálogo para elegirla. |
 | Peek | Sin vista web: el HTML sale como código y los SVG no dibujan su texto. El texto no se puede seleccionar. Faltan SQLite, las carpetas especiales y el gráfico de uso de las unidades. Los PDF no se liberan hasta cerrar la ventana. |
 | Screen Ruler | – |
+| Vistas previas y miniaturas del Explorador | Van en `toysrust_explorer.dll`, junto al `.exe`, con CLSID propios; un tipo de archivo que ya tenga otro manejador del usuario (PowerToys incluido) no se toca. Sin WebView: el SVG no dibuja texto ni hojas de estilo, el código usa el coloreado de Peek (sin selección, minimapa ni desplazamiento fijo) y el Markdown no interpreta HTML. No se registra el tipo "imagen" de todo el equipo (KindMap), que exige administrador. Mensajes solo en inglés y español. |
 | Shortcut Guide | Sin transparencias ni animaciones. Toma las listas de atajos de un PowerToys instalado o de `Assets\ShortcutGuide\Manifests` junto al `.exe`; sin ellas sale vacía. |
 | PowerRename, Image Resizer, File Locksmith, New+ | En Windows 11 sus menús salen en "Mostrar más opciones". Faltan "Cambiar tamaño aquí" al arrastrar, el editor de tamaños y el escalado con IA. New+ muestra 15 plantillas como mucho. |
 | Anfitrión | Ventana de ajustes como la de PowerToys (inicio, buscador, navegación por grupos; sin el asistente de bienvenida), panel de la bandeja, página de consumo, inicio con Windows, copia de seguridad, modo administrador y directivas de grupo de los módulos y del inicio. "Ejecutar siempre como administrador" pide permiso en cada arranque. Faltan las actualizaciones y las demás directivas. |
@@ -47,7 +48,6 @@ Comparación con los 36 interruptores de módulos de PowerToys (`EnabledModules.
 | Lo que falta | Líneas | Estado |
 |---|---:|---|
 | Advanced Paste: IA, acciones propias y conversión de audio y vídeo | – | Sin empezar |
-| Vistas previas y miniaturas del Explorador | 8.700 | Mediano; exige una DLL COM |
 | Power Display | 24.900 | Mediano; depende del monitor |
 | Mouse Without Borders | 32.100 | Grande; hacen falta dos equipos para probarlo |
 | PowerToys Run | 48.100 | Grande |

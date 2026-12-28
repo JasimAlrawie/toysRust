@@ -128,6 +128,63 @@ fn plain(text: &str, font: PCWSTR, size: f32, width: f32, wrap: bool) -> Result<
     }
 }
 
+/// One element per line, indented; an element with only text stays on its line. None if the tags do
+/// not close, so that what is not XML is shown as it is.
+fn format_xml(text: &str) -> Option<String> {
+    let mut pieces = vec![];
+    let mut rest = text.trim();
+    while !rest.is_empty() {
+        let end = if rest.starts_with("<!--") {
+            rest.find("-->")? + 3
+        } else if rest.starts_with("<![CDATA[") {
+            rest.find("]]>")? + 3
+        } else if rest.starts_with('<') {
+            // A > inside quotes does not end the tag.
+            let mut quote = None;
+            rest.char_indices().find(|&(_, c)| {
+                match quote {
+                    Some(q) if q == c => quote = None,
+                    None if c == '"' || c == '\'' => quote = Some(c),
+                    None => return c == '>',
+                    _ => {}
+                }
+                false
+            })?.0 + 1
+        } else {
+            rest.find('<').unwrap_or(rest.len())
+        };
+        pieces.push(rest[..end].trim());
+        rest = rest[end..].trim_start();
+    }
+    let opens = |p: &str| p.starts_with('<') && !p.starts_with("</") && !p.starts_with("<!") && !p.starts_with("<?") && !p.ends_with("/>");
+    let (mut out, mut depth, mut i) = (String::new(), 0usize, 0);
+    while i < pieces.len() {
+        let piece = pieces[i];
+        if piece.starts_with("</") {
+            depth = depth.checked_sub(1)?;
+        }
+        out += &"  ".repeat(depth.min(64));
+        out += piece;
+        if opens(piece) {
+            match (pieces.get(i + 1), pieces.get(i + 2)) {
+                (Some(end), _) if end.starts_with("</") => {
+                    out += end;
+                    i += 1;
+                }
+                (Some(inside), Some(end)) if !inside.starts_with('<') && end.starts_with("</") => {
+                    out += inside;
+                    out += end;
+                    i += 2;
+                }
+                _ => depth += 1,
+            }
+        }
+        out.push('\n');
+        i += 1;
+    }
+    (depth == 0).then_some(out)
+}
+
 /// A picture named in a Markdown file may only come from its folder or below: anything else could
 /// tell a server that the file was looked at.
 fn local(folder: &Path, source: &str) -> Option<PathBuf> {
@@ -217,6 +274,10 @@ impl View {
                 let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
                 if settings.bool("monaco-previewer-toggle-try-format", false) && ["json", "jsonc"].contains(&kind::extension(&name).as_str()) && let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
                     text = format!("{v:#}");
+                }
+                let xml = ["xml", "xaml", "csproj", "vcxproj", "props", "targets", "config", "resx", "xsd", "xsl", "xslt", "wsdl", "wxs"];
+                if settings.bool("monaco-previewer-toggle-try-format", false) && xml.contains(&kind::extension(&name).as_str()) && let Some(formatted) = format_xml(&text) {
+                    text = formatted;
                 }
                 let lines: Vec<String> = text.lines().map(|l| l.replace('\t', "    ")).collect();
                 let language = highlight::language(&name);
@@ -573,6 +634,15 @@ unsafe fn draw_code(target: &ID2D1RenderTarget, code: &Code, theme: &Theme, dark
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn formats_xml() {
+        let got = format_xml("<?xml version=\"1.0\"?><a x=\">\"><!-- c --><b>t</b><c/><d></d>  <e><f/></e></a>").unwrap();
+        assert_eq!(got, "<?xml version=\"1.0\"?>\n<a x=\">\">\n  <!-- c -->\n  <b>t</b>\n  <c/>\n  <d></d>\n  <e>\n    <f/>\n  </e>\n</a>\n");
+        for broken in ["<a>", "</a>", "<a", "<!-- "] {
+            assert_eq!(format_xml(broken), None, "{broken}");
+        }
+    }
 
     #[test]
     fn markdown_pictures_stay_in_their_folder() {

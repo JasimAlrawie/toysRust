@@ -3,6 +3,9 @@ pub mod backup;
 pub mod color;
 #[cfg(windows)]
 pub mod editors;
+pub mod explorer_ids;
+#[cfg(windows)]
+pub mod file_explorer;
 #[cfg(windows)]
 pub mod file_windows;
 pub mod input;
