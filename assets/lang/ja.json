@@ -875,5 +875,13 @@
   "Excluded patterns" : "除外パターン",
   "Files and folders matching a pattern are not shown. Add one pattern per line." : "パターンに一致するファイルとフォルダーは表示されません。1 行に 1 つのパターンを入力します。",
   "Warning: Not all files are indexed." : "警告: すべてのファイルがインデックスに登録されているわけではありません。",
-  "Click to go to Windows Search settings to fix." : "クリックして Windows 検索の設定を開き、修正します。"
+  "Click to go to Windows Search settings to fix." : "クリックして Windows 検索の設定を開き、修正します。",
+  "Dev Container" : "開発コンテナー",
+  "Open folders, workspaces and remote machines used in VS Code" : "VS Code で使ったフォルダー、ワークスペース、リモート マシンを開く",
+  "Open in Explorer (Ctrl+Shift+F)" : "エクスプローラーで開く (Ctrl+Shift+F)",
+  "Project folder" : "プロジェクト フォルダー",
+  "Project folder in" : "プロジェクト フォルダーの場所:",
+  "SSH remote machine" : "SSH リモート マシン",
+  "VS Code Workspaces" : "VS Code ワークスペース",
+  "Workspace in" : "ワークスペースの場所:"
 }

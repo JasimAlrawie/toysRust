@@ -875,5 +875,13 @@
   "Excluded patterns" : "Ausgeschlossene Muster",
   "Files and folders matching a pattern are not shown. Add one pattern per line." : "Dateien und Ordner, die einem Muster entsprechen, werden nicht angezeigt. Ein Muster pro Zeile.",
   "Warning: Not all files are indexed." : "Warnung: Nicht alle Dateien sind indiziert.",
-  "Click to go to Windows Search settings to fix." : "Klicken Sie, um dies in den Windows-Sucheinstellungen zu beheben."
+  "Click to go to Windows Search settings to fix." : "Klicken Sie, um dies in den Windows-Sucheinstellungen zu beheben.",
+  "Dev Container" : "Dev-Container",
+  "Open folders, workspaces and remote machines used in VS Code" : "In VS Code verwendete Ordner, Arbeitsbereiche und Remotecomputer öffnen",
+  "Open in Explorer (Ctrl+Shift+F)" : "Im Explorer öffnen (Strg+Umschalt+F)",
+  "Project folder" : "Projektordner",
+  "Project folder in" : "Projektordner in",
+  "SSH remote machine" : "SSH-Remotecomputer",
+  "VS Code Workspaces" : "VS Code-Arbeitsbereiche",
+  "Workspace in" : "Arbeitsbereich in"
 }

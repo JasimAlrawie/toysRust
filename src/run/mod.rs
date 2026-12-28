@@ -3,6 +3,8 @@
 pub mod calc;
 #[cfg(windows)]
 mod com;
+#[cfg(windows)]
+mod sqlite;
 pub mod later;
 pub mod matcher;
 pub mod plugins;
@@ -12,6 +14,7 @@ pub mod terminal;
 pub mod timedate;
 pub mod units;
 pub mod values;
+pub mod vscode;
 #[cfg(windows)]
 pub mod os;
 #[cfg(windows)]
@@ -169,6 +172,7 @@ pub enum PluginId {
     PowerToys,
     Terminal,
     Indexer,
+    VsCode,
 }
 
 pub struct Spec {
@@ -234,6 +238,7 @@ pub const PLUGINS: &[Spec] = &[
         switch("DisableDriveDetectionWarning", false, "Disable non-indexed files warning", "Desactivar el aviso de archivos sin indexar"),
         Opt { key: "ExcludedPatterns", label: ("Excluded patterns", "Patrones excluidos"), desc: ("Files and folders matching a pattern are not shown. Add one pattern per line.", "No se muestran los archivos y carpetas que coincidan con un patrón. Un patrón por línea."), kind: OptKind::Lines },
     ] },
+    Spec { id: PluginId::VsCode, guid: "525995402BEF4A8CA860D92F6D108092", file_name: "VS Code Workspaces", name: ("VS Code Workspaces", "Áreas de trabajo de VS Code"), about: ("Open folders, workspaces and remote machines used in VS Code", "Abrir carpetas, áreas de trabajo y equipos remotos usados en VS Code"), keyword: "{", on: false, global: false, icon: "code", options: &[] },
 ];
 
 pub fn text(t: Text) -> &'static str {

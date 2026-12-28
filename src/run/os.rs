@@ -1,5 +1,5 @@
 //! The real computer: what the plugins ask about it, and what a chosen result does to it.
-use super::{Action, KEY, Power, Verb, com, later::Later, plugins::*, terminal::Terminal, timedate::{Moment, moment}};
+use super::{Action, KEY, Power, Verb, com, later::Later, plugins::*, sqlite, vscode, terminal::Terminal, timedate::{Moment, moment}};
 use crate::{app::{log_err, tr}, settings::Store, sys, win, workspaces::desktop};
 use serde_json::{Value, json};
 use std::{cell::RefCell, path::{Path, PathBuf}, rc::Rc};
@@ -34,6 +34,37 @@ fn shell_path(root: &Path) -> PathBuf {
 /// The installed applications; slow, so it is run on a thread of its own.
 pub fn installed() -> Vec<App> {
     desktop::installed().into_iter().map(|a| App { packaged: !a.package_full_name.is_empty(), name: a.name, path: a.path, aumid: a.aumid }).collect()
+}
+
+/// The VS Code of each `bin` folder of the path, and what it remembers.
+fn installed_vscode() -> Vec<vscode::Source> {
+    let var = |name: &str| PathBuf::from(std::env::var_os(name).unwrap_or_default());
+    let path = [std::env::var("PATH").unwrap_or_default(), read_string(HKEY_CURRENT_USER, r"Environment", "Path").unwrap_or_default()].join(";");
+    let mut seen = std::collections::HashSet::new();
+    let mut out = vec![];
+    for bin in path.split(';').filter(|p| p.to_ascii_lowercase().contains("code") || p.to_ascii_lowercase().contains("codium")) {
+        let bin = PathBuf::from(bin.trim_end_matches('\\'));
+        let Some(root) = bin.parent() else { continue };
+        let Some((edition, exe)) = std::fs::read_dir(&bin).into_iter().flatten().flatten().find_map(|f| vscode::edition(&f.file_name().to_string_lossy())) else { continue };
+        let exe = root.join(format!("{exe}.exe"));
+        if !exe.is_file() || !seen.insert(exe.to_string_lossy().to_lowercase()) {
+            continue;
+        }
+        let portable = root.join("data");
+        let (data, shared) = if portable.is_dir() {
+            (portable.join("user-data"), root.join(r"data-shared\sharedStorage\state.vscdb"))
+        } else {
+            (var("APPDATA").join(edition), var("USERPROFILE").join(vscode::shared_folder(edition)).join(r"sharedStorage\state.vscdb"))
+        };
+        let mut lists: Vec<String> = std::fs::read_to_string(data.join("storage.json")).into_iter().collect();
+        for db in [data.join(r"User\globalStorage\state.vscdb"), shared] {
+            lists.extend(db.is_file().then(|| sqlite::first_text(&db, c"SELECT value FROM ItemTable WHERE key = 'history.recentlyOpenedPathsList'")).flatten());
+        }
+        let settings = std::fs::read_to_string(data.join(r"User\settings.json")).unwrap_or_default();
+        let ssh = vscode::ssh_config_path(&settings).and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_default();
+        out.push(vscode::Source { exe: exe.to_string_lossy().into_owned(), lists, ssh });
+    }
+    out
 }
 
 fn read_string(hive: HKEY, key: &str, name: &str) -> Option<String> {
@@ -236,6 +267,9 @@ impl Host for System {
         let question = format!("{text}\0{}", excluded.join("\r"));
         let (text, excluded) = (text.to_string(), excluded.to_vec());
         self.later.ask("files", &question, move || com::files(&text, &excluded))
+    }
+    fn vscode(&self) -> Vec<vscode::Source> {
+        self.later.ask("vscode", "", installed_vscode)
     }
     fn partly_indexed(&self) -> bool {
         let mut all = 0u32;

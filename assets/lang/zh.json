@@ -875,5 +875,13 @@
   "Excluded patterns" : "排除的模式",
   "Files and folders matching a pattern are not shown. Add one pattern per line." : "与模式匹配的文件和文件夹不会显示。每行一个模式。",
   "Warning: Not all files are indexed." : "警告：并非所有文件都已编入索引。",
-  "Click to go to Windows Search settings to fix." : "点击打开 Windows 搜索设置进行修复。"
+  "Click to go to Windows Search settings to fix." : "点击打开 Windows 搜索设置进行修复。",
+  "Dev Container" : "开发容器",
+  "Open folders, workspaces and remote machines used in VS Code" : "打开在 VS Code 中使用过的文件夹、工作区和远程计算机",
+  "Open in Explorer (Ctrl+Shift+F)" : "在资源管理器中打开 (Ctrl+Shift+F)",
+  "Project folder" : "项目文件夹",
+  "Project folder in" : "项目文件夹位于",
+  "SSH remote machine" : "SSH 远程计算机",
+  "VS Code Workspaces" : "VS Code 工作区",
+  "Workspace in" : "工作区位于"
 }

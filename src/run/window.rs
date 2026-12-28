@@ -46,7 +46,7 @@ macro_rules! utilities {
 const PICTURES: &[(&str, &[u8], &[u8])] = pictures!(
     "app", "calculator", "folder", "file", "shell", "uri", "info", "WebSearch", "timeDate", "time", "calendar", "unitconverter", "ValueGenerator",
     "WindowsSettings", "reg", "service", "history", "shutdown", "restart", "logoff", "lock", "sleep", "recyclebin", "firmwareSettings",
-    "PowerToys", "WindowsTerminal", "indexer", "Warning",
+    "PowerToys", "WindowsTerminal", "indexer", "Warning", "code",
 );
 /// Icons of PowerToys' utilities, the same in both themes.
 const UTILITIES: &[(&str, &[u8])] = utilities!("ColorPicker", "FancyZones", "Hosts", "ScreenRuler", "TextExtractor", "ShortcutGuide", "RegistryPreview", "CropAndLock", "EnvironmentVariables", "Workspaces");

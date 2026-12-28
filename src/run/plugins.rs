@@ -1,5 +1,5 @@
 //! The plugins: what each one answers. The system is asked through `Host`, so tests can fake it.
-use super::{Action, Extra, Icon, PluginId, Item, PluginCfg, Power, Query, Spec, Verb, calc, matcher, powertoys, search, terminal, timedate, timedate::Moment, units, values};
+use super::{Action, Extra, Icon, PluginId, Item, PluginCfg, Power, Query, Spec, Verb, calc, matcher, powertoys, search, terminal, timedate, timedate::Moment, units, values, vscode};
 use crate::app::tr;
 use std::rc::Rc;
 
@@ -68,6 +68,9 @@ pub trait Host {
     fn files(&self, _text: &str, _excluded: &[String]) -> Vec<(String, String)> {
         vec![]
     }
+    fn vscode(&self) -> Vec<vscode::Source> {
+        vec![]
+    }
     /// Whether some of the computer is left out of the index.
     fn partly_indexed(&self) -> bool {
         false
@@ -101,6 +104,7 @@ pub fn query(spec: &Spec, cfg: &PluginCfg, q: &Query, host: &dyn Host) -> Vec<It
         PluginId::Service => services(search, &host.services()),
         // Needs the other plugins: see `history` in the parent.
         PluginId::History => vec![],
+        PluginId::VsCode => vscode::query(search, &host.vscode(), &|p| host.kind(p).is_some()),
         PluginId::Indexer => indexer(search, &cfg.lines("ExcludedPatterns"), !flag("DisableDriveDetectionWarning"), host),
         PluginId::PowerToys => powertoys::query(search, &host.general()),
         PluginId::Terminal => terminal::query(search, &host.terminals(), flag("OpenNewTab"), flag("OpenQuake"), flag("ShowHiddenProfiles")),
