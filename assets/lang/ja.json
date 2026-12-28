@@ -756,7 +756,6 @@
   "Type a command…" : "コマンドを入力…",
   "Type an equation…" : "数式を入力…",
   "Search files" : "ファイルを検索",
-  "Type a path, such as C:\\…" : "C:\\ などのパスを入力…",
   "Bookmarks" : "ブックマーク",
   "Search bookmarks…" : "ブックマークを検索…",
   "Search windows…" : "ウィンドウを検索…",
@@ -786,7 +785,6 @@
   "Copy address" : "アドレスをコピー",
   "Delete bookmark" : "ブックマークを削除",
   "characters" : "文字",
-  "Windows Terminal profile" : "Windows ターミナルのプロファイル",
   "Connect with Remote Desktop" : "リモート デスクトップで接続",
   "Connect" : "接続",
   "Open Remote Desktop" : "リモート デスクトップを開く",
@@ -1251,5 +1249,12 @@
   "Shows the shortcuts you press, large, for a presentation, a class or a recording." : "プレゼンテーション、授業、録画のために、押したショートカットを大きく表示します。",
   "Start or stop showing the keys" : "キーの表示を開始または停止する",
   "They are only shown after you turn it on" : "オンにするまで表示されません",
-  "What is shown" : "表示する内容"
+  "What is shown" : "表示する内容",
+  "Type a name, or a path such as C:\\…" : "名前、または C:\\… のようなパスを入力",
+  "Clear history" : "履歴を消去",
+  "Alt and a number" : "Alt と数字",
+  "Opens the result" : "結果を開く",
+  "Selects the result" : "結果を選択する",
+  "Background material" : "背景の素材",
+  "The same as ToysRust" : "ToysRust と同じ"
 }

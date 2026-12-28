@@ -1,23 +1,34 @@
 //! The built-in extensions: the commands of the home page and what each page lists. The system is
 //! asked through `Sys`, so tests can fake it. Where PowerToys Run already does the job, its plugin
 //! answers.
-use super::settings::{self, Config};
+use super::{options, settings::{self, Config}};
 use crate::{
     app::tr,
-    run::{self, Action, Icon, PluginId, Text, matcher, plugins},
+    run::{self, Action, Icon, PluginId, Text, matcher, plugins, timedate::moment},
     settings::Store,
+    ui::gfx::Image,
 };
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
 /// What Run's plugins ask, plus what only Command Palette needs.
 pub trait Sys: plugins::Host {
-    /// Text entries of Windows' clipboard history, newest first.
-    fn clipboard(&self) -> Vec<String>;
-    /// (profile, Windows Terminal's application id)
-    fn terminal_profiles(&self) -> Vec<(String, String)>;
+    /// Windows' clipboard history, newest first.
+    fn clipboard(&self) -> Vec<Clip>;
+    /// A copied picture, made to fit in a square of this many pixels.
+    fn clip_picture(&self, id: &str, side: u32) -> Option<Image>;
+    fn delete_clip(&self, id: &str);
     /// Saved Remote Desktop servers.
     fn rdp_servers(&self) -> Vec<String>;
+}
+
+/// Something copied. Without text it is a picture.
+#[derive(Clone, Default)]
+pub struct Clip {
+    pub id: String,
+    pub text: String,
+    /// Milliseconds since 1970.
+    pub time: i64,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -49,8 +60,17 @@ pub enum Page {
 pub enum Do {
     Act(Action),
     Go(Page),
+    /// Opens a page with something typed.
+    Find(Page, String),
     /// Copies and pastes into the window that had the focus.
     Paste(String),
+    /// Copies an entry of the clipboard history whole, and maybe pastes it.
+    Clip(String, bool),
+    DeleteClip(String),
+    /// Copies the result of a sum, which goes to the history: (what was typed, result).
+    Sum(String, String),
+    /// Forgets a sum of the history, or all of them.
+    ForgetSum(Option<String>),
     Settings,
     /// Sets one of PowerToys' named events.
     Signal(&'static str),
@@ -84,6 +104,8 @@ pub enum Art {
     /// One of PowerToys' pictures or a Windows icon.
     Image(Icon),
     Glyph(char),
+    /// A picture of the clipboard history.
+    Clip(String),
 }
 
 #[derive(Clone, Debug)]
@@ -131,7 +153,7 @@ pub const PROVIDERS: &[Provider] = &[
     provider!("AllApps", ("Installed apps", "Aplicaciones instaladas"), '\u{ECAA}', Apps, "com.microsoft.cmdpal.apps", ("Search installed apps", "Buscar aplicaciones instaladas"), ("Search apps…", "Buscar aplicaciones…")),
     provider!("com.microsoft.cmdpal.builtin.run", ("Run commands", "Ejecutar comandos"), '\u{E756}', Run, "com.microsoft.cmdpal.run", ("Run commands", "Ejecutar comandos"), ("Type a command…", "Escriba una orden…")),
     provider!("com.microsoft.cmdpal.builtin.calculator", ("Calculator", "Calculadora"), '\u{E8EF}', Calculator, "com.microsoft.cmdpal.calculator", ("Calculator", "Calculadora"), ("Type an equation…", "Escriba una operación…")),
-    provider!("Files", ("Files", "Archivos"), '\u{E8B7}', Files, "com.microsoft.indexer.fileSearch", ("Search files", "Buscar archivos"), ("Type a path, such as C:\\…", "Escriba una ruta, como C:\\…")),
+    provider!("Files", ("Files", "Archivos"), '\u{E8B7}', Files, "com.microsoft.indexer.fileSearch", ("Search files", "Buscar archivos"), ("Type a name, or a path such as C:\\…", "Escriba un nombre o una ruta, como C:\\…")),
     provider!("Bookmarks", ("Bookmarks", "Marcadores"), '\u{E728}', Bookmarks, "com.microsoft.cmdpal.bookmarks", ("Bookmarks", "Marcadores"), ("Search bookmarks…", "Buscar marcadores…")),
     provider!("WindowWalker", ("Window Walker", "Ventanas abiertas"), '\u{E7C4}', Windows, "com.microsoft.cmdpal.windowwalker", ("Switch between open windows", "Cambiar entre ventanas abiertas"), ("Search windows…", "Buscar ventanas…")),
     provider!("com.microsoft.cmdpal.builtin.websearch", ("Web search", "Búsqueda web"), '\u{E774}', Web, "com.microsoft.cmdpal.websearch", ("Search the web", "Buscar en la web"), ("Search the web…", "Buscar en la web…")),
@@ -157,6 +179,8 @@ fn text(t: Text) -> &'static str {
 pub const ENTER: (u16, bool, bool) = (13, false, false);
 const CTRL_ENTER: (u16, bool, bool) = (13, true, false);
 const NO_KEY: (u16, bool, bool) = (0, false, false);
+const CTRL_DELETE: (u16, bool, bool) = (0x2E, true, false);
+const CALCULATOR: &str = "com.microsoft.cmdpal.builtin.calculator";
 
 /// The name of the primary command, from what it does.
 fn verb(a: &Action) -> (&'static str, char) {
@@ -179,13 +203,14 @@ fn from_run(provider: &'static str, r: run::Item) -> Item {
     item
 }
 
-/// What one of Run's plugins gives for `search`; `keyed` as if its keyword had been typed.
-fn plugin(id: PluginId, provider: &'static str, search: &str, keyed: bool, sys: &dyn Sys) -> Vec<Item> {
-    let cfg = run::Config::read(&Value::Null);
-    let Some(i) = run::PLUGINS.iter().position(|p| p.id == id) else { return vec![] };
-    let keyword = if keyed { cfg.plugins[i].keyword.clone() } else { String::new() };
-    let q = run::Query { raw: format!("{keyword}{search}"), keyword, search: search.into() };
-    plugins::query(&run::PLUGINS[i], &cfg.plugins[i], &q, sys).into_iter().map(|r| from_run(provider, r)).collect()
+/// The question before deleting something, named by its first letters.
+fn sure(name: &str, then: Do) -> Do {
+    Do::Ask(format!("{}\n{}", tr("Are you sure you want to delete this entry?", "¿Seguro que quieres eliminar esta entrada?"), name.chars().take(40).collect::<String>()), Box::new(then))
+}
+
+/// Whether what is typed is a place rather than the name of a file.
+fn is_path(q: &str) -> bool {
+    q.contains('\\') || q.starts_with(['~', '%']) || q.as_bytes().get(1) == Some(&b':')
 }
 
 /// Keeps what matches `search` in title or subtitle, best first.
@@ -214,6 +239,15 @@ pub struct Ctx<'a> {
 }
 
 impl Ctx<'_> {
+    /// What one of Run's plugins gives for `search`; `keyed` as if its keyword had been typed.
+    fn plugin(&self, id: PluginId, provider: &'static str, search: &str, keyed: bool) -> Vec<Item> {
+        let cfg = run::Config::read(&self.cfg.options);
+        let Some(i) = run::PLUGINS.iter().position(|p| p.id == id) else { return vec![] };
+        let keyword = if keyed { cfg.plugins[i].keyword.clone() } else { String::new() };
+        let q = run::Query { raw: format!("{keyword}{search}"), keyword, search: search.into() };
+        plugins::query(&run::PLUGINS[i], &cfg.plugins[i], &q, self.sys).into_iter().map(|r| from_run(provider, r)).collect()
+    }
+
     fn bookmarks(&self) -> Vec<Item> {
         let doc = Store::read(&settings::bookmarks_path(self.dir)).unwrap_or_default();
         settings::bookmarks(&doc)
@@ -227,10 +261,10 @@ impl Ctx<'_> {
                 let glyph = if b.target.contains("://") { '\u{E774}' } else { '\u{E728}' };
                 let mut item = Item::new("Bookmarks", b.name, b.target.clone(), Art::Glyph(glyph), cmd(tr("Open", "Abrir"), '\u{E8A7}', ENTER, Do::Act(open)));
                 item.id = b.id.clone();
-                let sure = format!("{}\n{}", tr("Are you sure you want to delete this entry?", "¿Seguro que quieres eliminar esta entrada?"), item.title.chars().take(40).collect::<String>());
+                let delete = sure(&item.title, Do::RemoveBookmark(b.id));
                 item.more = vec![
                     cmd(tr("Copy address", "Copiar la dirección"), '\u{E8C8}', CTRL_ENTER, Do::Act(Action::Copy(b.target))),
-                    cmd(tr("Delete bookmark", "Eliminar el marcador"), '\u{E74D}', (0x2E, true, false), Do::Ask(sure, Box::new(Do::RemoveBookmark(b.id)))),
+                    cmd(tr("Delete bookmark", "Eliminar el marcador"), '\u{E74D}', CTRL_DELETE, delete),
                 ];
                 item
             })
@@ -270,7 +304,44 @@ impl Ctx<'_> {
     }
 
     fn files(&self, search: &str) -> Vec<Item> {
-        plugin(PluginId::Folder, "Files", search, true, self.sys)
+        if is_path(search) {
+            return self.plugin(PluginId::Folder, "Files", search, true);
+        }
+        let mut found = self.plugin(PluginId::Indexer, "Files", search, true);
+        for item in &mut found {
+            if let Art::Image(Icon::Shell(path)) = &item.art {
+                item.sub = path.clone();
+            }
+        }
+        found
+    }
+
+    /// The answer, and below it the sums done before.
+    fn calculator(&self, search: &str) -> Vec<Item> {
+        let mut out = self.answer(search);
+        for (id, query, result) in options::sums(&Store::read(&options::sums_path(self.dir)).unwrap_or_default()) {
+            if !query.contains(search) && !result.contains(search) {
+                continue;
+            }
+            let mut item = Item::new(CALCULATOR, result.clone(), query.clone(), Art::Glyph('\u{E81C}'), cmd(tr("Copy", "Copiar"), '\u{E8C8}', ENTER, Do::Sum(query.clone(), result)));
+            item.more = vec![
+                cmd(tr("Edit", "Editar"), '\u{E70F}', CTRL_ENTER, Do::Act(Action::Query(query))),
+                cmd(tr("Delete", "Eliminar"), '\u{E74D}', CTRL_DELETE, Do::ForgetSum(Some(id))),
+                cmd(tr("Clear history", "Borrar el historial"), '\u{E894}', NO_KEY, Do::Ask(format!("{}?", tr("Clear history", "Borrar el historial")), Box::new(Do::ForgetSum(None)))),
+            ];
+            out.push(item);
+        }
+        out
+    }
+
+    fn answer(&self, search: &str) -> Vec<Item> {
+        let mut out = self.plugin(PluginId::Calculator, CALCULATOR, search, true);
+        for item in &mut out {
+            if let Do::Act(Action::Copy(result)) = &item.primary.does {
+                item.primary.does = Do::Sum(search.into(), result.clone());
+            }
+        }
+        out
     }
 
     fn system(&self, search: &str) -> Vec<Item> {
@@ -291,35 +362,49 @@ impl Ctx<'_> {
 
     fn clipboard(&self, search: &str) -> Vec<Item> {
         let lower = search.to_lowercase();
+        let picture = tr("Image", "Imagen");
         self.sys
             .clipboard()
             .into_iter()
-            .filter(|t| t.to_lowercase().contains(&lower))
+            .filter(|c| if c.text.is_empty() { picture } else { &c.text }.to_lowercase().contains(&lower))
             .take(100)
-            .map(|t| {
-                let line: String = t.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(100).collect();
-                let count = format!("{} {}", t.chars().count(), tr("characters", "caracteres"));
-                let mut item = Item::new("Windows.ClipboardHistory", line, count, Art::Glyph('\u{E8D2}'), cmd(tr("Paste", "Pegar"), '\u{E77F}', ENTER, Do::Paste(t.clone())));
-                item.more = vec![cmd(tr("Copy", "Copiar"), '\u{E8C8}', CTRL_ENTER, Do::Act(Action::Copy(t.clone())))];
-                item.details = t.chars().take(2000).collect();
+            .map(|c| {
+                let when = self.when(c.time);
+                let paste = cmd(tr("Paste", "Pegar"), '\u{E77F}', ENTER, Do::Clip(c.id.clone(), true));
+                let copy = cmd(tr("Copy", "Copiar"), '\u{E8C8}', CTRL_ENTER, Do::Clip(c.id.clone(), false));
+                let mut item = if c.text.is_empty() {
+                    let mut item = Item::new("Windows.ClipboardHistory", picture, when.clone(), Art::Clip(c.id.clone()), paste);
+                    (item.more, item.details) = (vec![copy], when);
+                    item
+                } else {
+                    let line: String = c.text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(100).collect();
+                    let count = format!("{} {} · {when}", c.text.chars().count(), tr("characters", "caracteres"));
+                    let mut item = Item::new("Windows.ClipboardHistory", line, count, Art::Glyph('\u{E8D2}'), paste);
+                    item.more = vec![copy, cmd(tr("Paste as plain text", "Pegar como texto sin formato"), '\u{E8E9}', NO_KEY, Do::Paste(c.text.clone()))];
+                    if let Some((address, true)) = plugins::parse_uri(&c.text) {
+                        item.more.push(cmd(tr("Open", "Abrir"), '\u{E8A7}', NO_KEY, Do::Act(Action::open(address))));
+                    }
+                    item.details = c.text.chars().take(2000).collect();
+                    item
+                };
+                item.more.push(cmd(tr("Delete", "Eliminar"), '\u{E74D}', CTRL_DELETE, sure(&item.title, Do::DeleteClip(c.id))));
                 item
             })
             .collect()
     }
 
+    /// The time, with the date if it was not today.
+    fn when(&self, ms: i64) -> String {
+        let (then, now) = (moment(ms, self.sys.offset_at(ms)), self.sys.now());
+        let time = self.sys.time_text(&then, false);
+        if (then.year, then.month, then.day) == (now.year, now.month, now.day) { time } else { format!("{} {time}", self.sys.date_text(&then, false)) }
+    }
+
     fn terminal(&self, search: &str) -> Vec<Item> {
-        let all = self
-            .sys
-            .terminal_profiles()
-            .into_iter()
-            .map(|(name, aumid)| {
-                let open = |v| Action::run("wt.exe", format!("-p \"{}\"", name.replace('"', "\\\"")), v);
-                let mut item = Item::new("WindowsTerminalProfiles", name.clone(), tr("Windows Terminal profile", "Perfil de Terminal de Windows"), Art::Image(Icon::Shell(format!("shell:AppsFolder\\{aumid}"))), cmd(tr("Open", "Abrir"), '\u{E756}', ENTER, Do::Act(open(run::Verb::Open))));
-                item.id = format!("com.microsoft.cmdpal.windowsTerminal.{name}");
-                item.more = vec![cmd(tr("Run as administrator", "Ejecutar como administrador"), '\u{E7EF}', CTRL_ENTER, Do::Act(open(run::Verb::Admin)))];
-                item
-            })
-            .collect();
+        let mut all = self.plugin(PluginId::Terminal, "WindowsTerminalProfiles", search, true);
+        for item in &mut all {
+            item.id = format!("com.microsoft.cmdpal.windowsTerminal.{}", item.title);
+        }
         matching(search, all)
     }
 
@@ -453,18 +538,36 @@ impl Ctx<'_> {
     fn fallbacks(&self, search: &str) -> Vec<Item> {
         let on = |id: &str| self.cfg.enabled(id);
         let mut out = vec![];
-        if on("com.microsoft.cmdpal.builtin.calculator") && search.bytes().any(|b| b.is_ascii_digit()) && search.parse::<f64>().is_err() {
-            out.extend(plugin(PluginId::Calculator, "com.microsoft.cmdpal.builtin.calculator", search, true, self.sys));
+        if on(CALCULATOR) && search.bytes().any(|b| b.is_ascii_digit()) && search.parse::<f64>().is_err() {
+            out.extend(self.answer(search));
         }
-        if on("Files") && (search.get(1..3) == Some(":\\") || search.starts_with("\\\\") || search.starts_with('%')) {
+        if on("Files") && is_path(search) {
             out.extend(self.files(search).into_iter().take(1));
         }
+        // From here on, only what is named: nobody looks for a settings page with two letters.
+        let named = search.chars().count() > 3;
+        if named && on("com.microsoft.cmdpal.builtin.windowssettings") {
+            // Those with it in their title.
+            out.extend(self.plugin(PluginId::WindowsSettings, "com.microsoft.cmdpal.builtin.windowssettings", search, true).into_iter().filter(|i| i.score >= 1000).take(3));
+        }
+        if named && on("com.microsoft.cmdpal.builtin.datetime") {
+            out.extend(self.plugin(PluginId::TimeDate, "com.microsoft.cmdpal.builtin.datetime", search, false).into_iter().take(3));
+        }
+        if named && on("com.microsoft.cmdpal.builtin.remotedesktop") {
+            let lower = search.to_lowercase();
+            if self.sys.rdp_servers().iter().any(|s| s.to_lowercase().contains(&lower)) {
+                out.extend(self.remote_desktop(search).into_iter().take(1));
+            }
+        }
         if on("com.microsoft.cmdpal.builtin.run") {
-            out.extend(plugin(PluginId::Shell, "com.microsoft.cmdpal.builtin.run", search, true, self.sys).into_iter().take(1));
+            out.extend(self.plugin(PluginId::Shell, "com.microsoft.cmdpal.builtin.run", search, true).into_iter().take(1));
+        }
+        if on("Files") && !is_path(search) {
+            out.push(Item::new("Files", tr("Search files", "Buscar archivos"), search, Art::Glyph('\u{E8B7}'), cmd(tr("Search", "Buscar"), '\u{E721}', ENTER, Do::Find(Page::Files, search.into()))));
         }
         if on("com.microsoft.cmdpal.builtin.websearch") {
-            out.extend(plugin(PluginId::Uri, "com.microsoft.cmdpal.builtin.websearch", search, false, self.sys));
-            out.extend(plugin(PluginId::WebSearch, "com.microsoft.cmdpal.builtin.websearch", search, false, self.sys));
+            out.extend(self.plugin(PluginId::Uri, "com.microsoft.cmdpal.builtin.websearch", search, false));
+            out.extend(self.plugin(PluginId::WebSearch, "com.microsoft.cmdpal.builtin.websearch", search, false));
         }
         out
     }
@@ -472,11 +575,11 @@ impl Ctx<'_> {
     /// What `page` lists for `query`. `now` in seconds since 1970.
     pub fn items(&self, page: Page, query: &str, now: i64) -> Vec<Item> {
         let q = query.trim();
-        let run = |id, keyed| plugin(id, provider_of(page).map_or("", |p| p.id), q, keyed, self.sys);
+        let run = |id, keyed| self.plugin(id, provider_of(page).map_or("", |p| p.id), q, keyed);
         let mut items = match page {
             Page::Home => self.home(q, now),
             Page::Apps => self.apps(q),
-            Page::Calculator => run(PluginId::Calculator, true),
+            Page::Calculator => self.calculator(q),
             Page::Run => run(PluginId::Shell, true),
             Page::Windows => run(PluginId::WindowWalker, true),
             Page::Web => {

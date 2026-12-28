@@ -1,5 +1,6 @@
 //! Command Palette. The files are Command Palette's own (`settings.json`, `state.json` and
 //! `bookmarks.json`), so both programs share them. The window is a process of its own.
+pub mod options;
 pub mod pages;
 pub mod settings;
 #[cfg(windows)]

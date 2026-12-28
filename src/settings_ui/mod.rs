@@ -21,7 +21,7 @@ mod pages;
 mod panel;
 mod perf;
 mod power_display;
-mod run_plugins;
+pub(crate) mod run_plugins;
 mod search;
 mod shell;
 mod special;
@@ -386,7 +386,7 @@ impl View for Settings {
                     self.go(ui, page);
                 }
             }
-            Notice::Moved | Notice::FullScreen(_) => {}
+            Notice::Moved | Notice::Placed | Notice::FullScreen(_) => {}
         }
     }
 }

@@ -756,7 +756,6 @@
   "Type a command…" : "输入命令…",
   "Type an equation…" : "输入算式…",
   "Search files" : "搜索文件",
-  "Type a path, such as C:\\…" : "输入路径，例如 C:\\…",
   "Bookmarks" : "书签",
   "Search bookmarks…" : "搜索书签…",
   "Search windows…" : "搜索窗口…",
@@ -786,7 +785,6 @@
   "Copy address" : "复制地址",
   "Delete bookmark" : "删除书签",
   "characters" : "个字符",
-  "Windows Terminal profile" : "Windows 终端配置文件",
   "Connect with Remote Desktop" : "使用远程桌面连接",
   "Connect" : "连接",
   "Open Remote Desktop" : "打开远程桌面",
@@ -1251,5 +1249,12 @@
   "Shows the shortcuts you press, large, for a presentation, a class or a recording." : "以大字显示您按下的快捷键，适用于演示、授课或录制。",
   "Start or stop showing the keys" : "开始或停止显示按键",
   "They are only shown after you turn it on" : "仅在您打开后才会显示",
-  "What is shown" : "显示内容"
+  "What is shown" : "显示内容",
+  "Type a name, or a path such as C:\\…" : "输入名称或路径，例如 C:\\…",
+  "Clear history" : "清除历史记录",
+  "Alt and a number" : "Alt 加数字",
+  "Opens the result" : "打开结果",
+  "Selects the result" : "选中结果",
+  "Background material" : "背景材质",
+  "The same as ToysRust" : "与 ToysRust 相同"
 }

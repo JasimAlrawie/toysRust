@@ -1,11 +1,11 @@
 //! Command Palette's own settings window: General and Extensions.
-use super::{ext, pages::PROVIDERS, settings::{self, Config}, *};
+use super::{ext, options, pages::PROVIDERS, settings::{self, Config}, *};
 use crate::{
     app::{log_err, tr},
     lang::res,
-    run::text,
+    run::{PLUGINS, text},
     settings::{Hotkey, Store},
-    settings_ui::cards::{self, Art, Card, Col},
+    settings_ui::{cards::{self, Art, Card, Col}, run_plugins},
     ui::{gfx::*, theme::{Mode, Theme}, widgets::*, window, *},
 };
 use serde_json::{Value, json};
@@ -27,6 +27,8 @@ pub struct SettingsView {
     dir: PathBuf,
     doc: Value,
     cfg: Config,
+    /// The options of the extensions, as Run's settings.
+    options: crate::run::Config,
     pub extensions: bool,
     opened: Option<&'static str>,
     /// The third-party extensions installed.
@@ -36,7 +38,7 @@ pub struct SettingsView {
 impl SettingsView {
     pub fn new(root: PathBuf, private: bool) -> Self {
         let dir = settings::folder(&root, private);
-        let mut me = Self { root, dir, doc: Value::Null, cfg: Config::default(), extensions: false, opened: None, third: vec![] };
+        let mut me = Self { root, dir, doc: Value::Null, cfg: Config::default(), options: crate::run::Config::read(&Value::Null), extensions: false, opened: None, third: vec![] };
         me.read();
         if !private {
             me.third = ext::installed().unwrap_or_default();
@@ -48,6 +50,7 @@ impl SettingsView {
     fn read(&mut self) {
         self.doc = Store::read(&settings::path(&self.dir)).unwrap_or_default();
         self.cfg = Config::read(&self.doc);
+        self.options = crate::run::Config::read(&options::load(&self.dir));
     }
 
     fn change(&mut self, f: impl FnOnce(&mut Value)) {
@@ -104,6 +107,10 @@ impl SettingsView {
             tr("Go home and hide", "Ir al inicio y ocultar"),
             tr("Always hide", "Ocultar siempre"),
         ], cfg.escape);
+        self.choice(ui, c, "ListItemAltNumberBehavior", tr("Alt and a number", "Alt y un número"), settings::NUMBER_NAMES, &[
+            tr("Opens the result", "Abre el resultado"),
+            tr("Selects the result", "Selecciona el resultado"),
+        ], cfg.number_selects as i64);
         self.choice(ui, c, "SummonOn", tr("Show on", "Mostrar en"), settings::SUMMON_NAMES, &[
             tr("Screen with the mouse", "Pantalla del ratón"),
             tr("Primary screen", "Pantalla principal"),
@@ -111,6 +118,9 @@ impl SettingsView {
             tr("Where it was", "Donde estaba"),
             tr("Last position", "Última posición"),
         ], cfg.summon_on);
+        cards::group(ui, c, tr("Appearance", "Aspecto"));
+        self.choice(ui, c, "Theme", res("ColorModeHeader.Header"), settings::THEME_NAMES, &[res("Radio_Theme_Default.Content"), res("Radio_Theme_Light.Content"), res("Radio_Theme_Dark.Content")], cfg.theme);
+        self.choice(ui, c, "BackdropStyle", tr("Background material", "Material del fondo"), settings::BACKDROP_NAMES, &[tr("The same as ToysRust", "El mismo que ToysRust"), "Mica", "Mica Alt"], cfg.backdrop);
         cards::group(ui, c, "Dock");
         let was = cfg.enable_dock;
         self.flag(ui, c, "EnableDock", tr("Show the dock", "Mostrar el dock"), was);
@@ -166,6 +176,22 @@ impl SettingsView {
                         d["CommandHotkeys"] = Value::Array(all);
                     });
                     self.poke();
+                }
+                if let Some(e) = options::EXTENSIONS.iter().find(|e| e.provider == p.id)
+                    && let Some(i) = PLUGINS.iter().position(|s| s.id == e.plugin)
+                {
+                    let spec = e.spec();
+                    for o in spec.options {
+                        let Some(key) = e.key(o.key) else { continue };
+                        ui.scope(o.key, |ui| {
+                            if let Some((_, v)) = run_plugins::option(ui, c, spec, &self.options.plugins[i], o, true) {
+                                // Command Palette writes every value as text.
+                                let value = v.as_str().map_or_else(|| v.to_string(), String::from);
+                                log_err("save the settings", Store::update(&e.path(&self.dir), |d| d[key] = json!(value)));
+                                self.read();
+                            }
+                        });
+                    }
                 }
                 cards::close(c);
             });

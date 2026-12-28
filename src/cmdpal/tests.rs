@@ -1,8 +1,8 @@
 use super::{pages::*, settings::{self, Config}, window::{HEIGHT, Palette, WIDTH}};
 use crate::{
-    run::{self, Action, plugins::{App, Browser, Host, RegKey, Service, Win}, tests::Fake as Computer, timedate::Moment},
+    run::{Action, plugins::{App, Browser, Host, RegKey, Service, Win}, terminal::Terminal, tests::Fake as Computer, timedate::Moment},
     settings::{Argb, Store},
-    ui::{theme::Theme, *},
+    ui::{gfx::Image, theme::Theme, *},
 };
 use serde_json::{Value, json};
 use std::{path::{Path, PathBuf}, rc::Rc};
@@ -12,12 +12,16 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 pub struct Fake;
 
 impl Sys for Fake {
-    fn clipboard(&self) -> Vec<String> {
-        vec!["first copied text\nwith two lines".into(), "https://example.com".into()]
+    fn clipboard(&self) -> Vec<Clip> {
+        let clip = |id: &str, text: &str, minutes: i64| Clip { id: id.into(), text: text.into(), time: 1_646_408_119_000 - minutes * 60_000 };
+        vec![clip("a", "first copied text\nwith two lines", 1), clip("b", "https://example.com", 5), clip("c", "", 5000)]
     }
-    fn terminal_profiles(&self) -> Vec<(String, String)> {
-        vec![("PowerShell".into(), "WT!App".into()), ("Ubuntu".into(), "WT!App".into())]
+    /// Stripes.
+    fn clip_picture(&self, _: &str, side: u32) -> Option<Image> {
+        let (w, h) = (side, side * 5 / 8);
+        Some(Image { size: (w, h), pixels: Rc::new((0..w * h).map(|i| [0xFF2D_7FF9, 0xFF2F_A866, 0xFFF2_B134][((i % w + i / w) / side.div_ceil(9)) as usize % 3]).collect()) })
     }
+    fn delete_clip(&self, _: &str) {}
     fn rdp_servers(&self) -> Vec<String> {
         vec!["server01".into()]
     }
@@ -25,7 +29,16 @@ impl Sys for Fake {
 
 macro_rules! forward {
     ($($name:ident($($arg:ident: $type:ty),*) -> $out:ty;)*) => {
-        impl Host for Fake { $(fn $name(&self $(, $arg: $type)*) -> $out { Computer.$name($($arg),*) })* }
+        impl Host for Fake {
+            $(fn $name(&self $(, $arg: $type)*) -> $out { Computer.$name($($arg),*) })*
+            fn files(&self, text: &str, _: &[String]) -> Vec<(String, String)> {
+                [(r"C:\Users\me\report.txt", "report.txt"), (r"C:\Windows", "Windows")].iter().filter(|f| f.1.to_lowercase().contains(text)).map(|f| (f.0.into(), f.1.into())).collect()
+            }
+            fn terminals(&self) -> Vec<Terminal> {
+                let settings = r#"{"profiles": {"list": [{"name": "PowerShell"}, {"name": "Ubuntu"}, {"name": "Old", "hidden": true}]}}"#;
+                vec![Terminal { name: "Windows Terminal".into(), aumid: "WT!App".into(), settings: settings.into() }]
+            }
+        }
     };
 }
 forward! {
@@ -96,7 +109,14 @@ fn the_home_page_offers_commands_apps_and_fallbacks() {
     assert!(found.iter().any(|i| i.provider == "com.microsoft.cmdpal.builtin.run"));
     assert!(found.iter().any(|i| i.provider == "com.microsoft.cmdpal.builtin.websearch"));
     let sum = items(&dir, &cfg, Page::Home, "6*7");
-    assert!(sum.iter().any(|i| i.primary.does == Do::Act(Action::Copy("42".into()))));
+    assert!(sum.iter().any(|i| i.primary.does == Do::Sum("6*7".into(), "42".into())));
+    // Files are searched on their page; a path is answered at once.
+    let find = Do::Find(Page::Files, "notepad".into());
+    assert!(found.iter().any(|i| i.primary.does == find) && !items(&dir, &cfg, Page::Home, r"C:\Users\me\").iter().any(|i| matches!(i.primary.does, Do::Find(..))));
+    // Settings pages, the time and known servers, by what they are called.
+    let from = |q: &str, provider: &str| items(&dir, &cfg, Page::Home, q).iter().any(|i| i.provider == provider && !matches!(i.primary.does, Do::Go(_)));
+    assert!(from("bluetooth", "com.microsoft.cmdpal.builtin.windowssettings") && from("time", "com.microsoft.cmdpal.builtin.datetime") && from("server", "com.microsoft.cmdpal.builtin.remotedesktop"));
+    assert!(!from("notepad", "com.microsoft.cmdpal.builtin.windowssettings") && !from("notepad", "com.microsoft.cmdpal.builtin.remotedesktop"));
     // Pinned commands come first.
     cfg.pinned = vec![("".into(), "com.microsoft.cmdpal.timedate".into())];
     assert_eq!(items(&dir, &cfg, Page::Home, "")[0].id, "com.microsoft.cmdpal.timedate");
@@ -123,7 +143,12 @@ fn each_page_lists_its_own() {
     assert_eq!(first(Page::RemoteDesktop, "server"), "server01");
     // Nothing that would add arguments to mstsc.
     assert!(items(&dir, &cfg, Page::RemoteDesktop, "x /admin").is_empty());
-    assert_eq!(items(&dir, &cfg, Page::Clipboard, "two")[0].primary.does, Do::Paste("first copied text\nwith two lines".into()));
+    let clips = items(&dir, &cfg, Page::Clipboard, "");
+    assert_eq!((&clips[0].primary.does, clips[0].sub.as_str(), &clips[2].art), (&Do::Clip("a".into(), true), "32 characters · 16:34", &Art::Clip("c".into())));
+    assert_eq!(items(&dir, &cfg, Page::Clipboard, "two")[0].more[1].does, Do::Paste("first copied text\nwith two lines".into()));
+    assert!(clips[1].more.iter().any(|c| c.does == Do::Act(Action::open("https://example.com"))));
+    assert_eq!((first(Page::Files, "report"), items(&dir, &cfg, Page::Files, "report")[0].sub.clone()), ("report.txt".into(), r"C:\Users\me\report.txt".to_string()));
+    assert_eq!(first(Page::Files, r"C:\Users\me\"), "Open me");
     let power = items(&dir, &cfg, Page::System, "");
     let off = power.iter().find(|i| i.id == "com.microsoft.cmdpal.system.Shut down").unwrap();
     assert!(matches!(&off.primary.does, Do::Act(Action::Confirm(..))));
@@ -166,8 +191,21 @@ fn the_keyboard_walks_pages_and_commands() {
     // Escape clears first and then goes back.
     key(&mut ui, &mut view, VK_ESCAPE, false);
     assert_eq!((view.page, view.query.as_str()), (Page::Calculator, ""));
+    // The sum stays in the history, to be copied, used again or forgotten.
+    ui.pass(&mut view);
+    assert_eq!((view.items.len(), view.items[0].title.as_str(), view.items[0].sub.as_str()), (1, "42", "6*7"));
+    key(&mut ui, &mut view, VK_DELETE, true);
+    assert!(view.items.is_empty());
     key(&mut ui, &mut view, VK_ESCAPE, false);
     assert_eq!(view.page, Page::Home);
+
+    // Alt and a number open one of the rows.
+    ui.pass(&mut view);
+    let second = view.items[1].primary.does.clone();
+    assert!(matches!(second, Do::Go(_)));
+    ui.key(&mut view, VK_2.0, Mods { alt: true, ..Default::default() });
+    assert_eq!(Do::Go(view.page), second);
+    view.go(Page::Home);
 
     // The "more" menu pins a command; the pin is saved and shows first.
     view.set_query("Time and date");
@@ -225,10 +263,45 @@ fn the_settings_window_saves_what_is_flipped() {
 }
 
 #[test]
-fn terminal_profiles_skip_comments_and_hidden_ones() {
-    let text = "{ // note\n \"profiles\": { \"list\": [ {\"name\": \"A // not a comment\"}, /* c */ {\"name\": \"B\", \"hidden\": true} ] } }";
-    assert_eq!(super::os::profiles(text), ["A // not a comment"]);
-    let _ = run::KEY;
+fn the_settings_window_saves_an_extension_option() {
+    let root = folder("calc-option");
+    let mut view = super::settings_window::SettingsView::new(root.clone(), true);
+    view.extensions = true;
+    let mut ui = screen();
+    ui.size = (680., 4000.);
+    ui.pass(&mut view);
+    let calc = &super::options::EXTENSIONS[0];
+    let name = crate::run::text(PROVIDERS.iter().find(|p| p.id == calc.provider).unwrap().name);
+    let id = ui.nodes.iter().find(|n| n.name == name && !matches!(n.role, Role::Toggle(_))).unwrap().id;
+    ui.click(&mut view, id);
+    ui.pass(&mut view);
+    let label = crate::run::text(calc.spec().options.iter().find(|o| o.key == "InputUseEnglishFormat").unwrap().label);
+    let id = ui.nodes.iter().find(|n| n.name == label).unwrap().id;
+    ui.click(&mut view, id);
+    let doc = Store::read(&calc.path(&settings::folder(&root, true))).unwrap();
+    assert_eq!(doc["calculator.InputUseEnglishFormat"], "true");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn it_keeps_the_size_and_theme_it_was_given() {
+    let root = folder("size");
+    let path = settings::path(&settings::folder(&root, true));
+    let last = settings::Last { x: 10, y: 20, w: 1500, h: 900, dpi: 144 };
+    Store::update(&path, |doc| {
+        last.write(doc, (1920, 1040));
+        (doc["Theme"], doc["BackdropStyle"], doc["SummonOn"]) = (json!("Light"), json!("MicaAlt"), json!("ToLast"));
+    })
+    .unwrap();
+    let mut view = open(&root, "");
+    assert_eq!((view.size, view.cfg.last, view.cfg.theme, view.cfg.backdrop, view.cfg.summon_on), ((1000., 600.), Some(last), 1, 2, 4));
+    // While an edge is dragged the contents follow, down to the smallest size.
+    let mut ui = screen();
+    (ui.sizing, ui.size) = (true, (100., 700.));
+    ui.pass(&mut view);
+    assert_eq!(view.size, (520., 700.));
+    assert!(!ui.th.dark && ui.strips.is_some());
+    let _ = std::fs::remove_dir_all(root);
 }
 
 /// `cargo test capture_cmdpal -- --ignored`
@@ -238,7 +311,7 @@ fn capture_cmdpal() {
     let root = folder("capture");
     let dir = settings::folder(&root, true);
     Store::write(&settings::bookmarks_path(&dir), &json!({"Data": [{"Id": "1", "Name": "PowerToys docs", "Bookmark": "https://aka.ms/powertoys"}]})).unwrap();
-    let shots: [(&str, Page, &str, bool); 6] = [("cmdpal-home", Page::Home, "", false), ("cmdpal-search", Page::Home, "note", false), ("cmdpal-menu", Page::Home, "note", true), ("cmdpal-clipboard", Page::Clipboard, "", false), ("cmdpal-add", Page::AddBookmark, "", false), ("cmdpal-system", Page::System, "", false)];
+    let shots: [(&str, Page, &str, bool); 8] = [("cmdpal-home", Page::Home, "", false), ("cmdpal-search", Page::Home, "note", false), ("cmdpal-menu", Page::Home, "note", true), ("cmdpal-clipboard", Page::Clipboard, "", false), ("cmdpal-add", Page::AddBookmark, "", false), ("cmdpal-system", Page::System, "", false), ("cmdpal-picture", Page::Clipboard, "ima", false), ("cmdpal-files", Page::Files, "report", false)];
     for (name, page, query, menu) in shots {
         let root = root.clone();
         crate::settings_ui::tests::capture::shot(name, (WIDTH, HEIGHT), true, move || {
