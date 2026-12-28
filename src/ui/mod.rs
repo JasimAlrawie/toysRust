@@ -548,7 +548,7 @@ impl Ui {
 
     /// Registers something interactive. `label` gives its name unless `name` does.
     pub fn node(&mut self, id: Id, r: Rect, role: Role, name: &str, enabled: bool, group: Id) -> State {
-        let focusable = !matches!(role, Role::Text | Role::Heading | Role::Barrier | Role::Handle);
+        let focusable = !matches!(role, Role::Text | Role::Alert | Role::Heading | Role::Barrier | Role::Handle);
         let (label, help) = self.label.clone();
         let name = match (label.is_empty(), name.is_empty()) {
             (false, false) if label != name => format!("{label}: {name}"),

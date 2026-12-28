@@ -107,6 +107,13 @@ impl Settings {
         if cards::switch_card(ui, id_of(2, "news"), c, what, news, crate::gpo::no_news_after_updates()) {
             self.save_general("show_whats_new_after_updates", json!(!news));
         }
+        let button = tr("Take the tour", "Hacer el recorrido");
+        let what = Card { art: Art::Glyph('\u{E7BE}'), desc: tr("A minute around ToysRust, with the brick in the logo.", "Un minuto por ToysRust, con la pieza del logotipo."), control: ui.button_width(button, None), ..Card::new(tr("Tour", "Recorrido")) };
+        let at = cards::card(ui, c, &what);
+        if ui.button(id_of(2, "tour"), at, button, None, Button::Standard, true) {
+            self.start_tour();
+            ui.wake_at(ui.now);
+        }
 
         cards::group(ui, c, res("StartupAndPermissions.Header"));
         if let Some((on, set)) = self.startup {
@@ -309,6 +316,12 @@ impl Settings {
 
     /// The language of every window, shared with PowerToys through its `language.json`.
     fn language(&mut self, ui: &mut Ui, c: &mut Col) {
+        let desc = tr("Of all the windows of ToysRust. PowerToys uses the same choice.", "De todas las ventanas de ToysRust. PowerToys usa la misma elección.");
+        let at = cards::card(ui, c, &Card { art: Art::Glyph('\u{F2B7}'), desc, control: 240., ..Card::new(res("LanguageHeader.Header")) });
+        self.language_box(ui, id_of(2, "language"), at);
+    }
+
+    pub(super) fn language_box(&mut self, ui: &mut Ui, id: Id, at: Rect) {
         let root = self.data.store.root.clone();
         let mut names = vec![tr("Windows language", "Idioma de Windows")];
         names.extend(LANGS.iter().map(|l| l.2));
@@ -317,10 +330,7 @@ impl Settings {
             Some(t) if t.is_empty() => 0,
             Some(t) => 1 + lang::of_tag(&t) as usize,
         };
-        let desc = tr("Of all the windows of ToysRust. PowerToys uses the same choice.", "De todas las ventanas de ToysRust. PowerToys usa la misma elección.");
-        let control = ui.dropdown_width(&names).max(240.);
-        let at = cards::card(ui, c, &Card { art: Art::Glyph('\u{F2B7}'), desc, control, ..Card::new(res("LanguageHeader.Header")) });
-        if let Some(n) = ui.dropdown(id_of(2, "language"), at, &names, Some(chosen), true) {
+        if let Some(n) = ui.dropdown(id, at, &names, Some(chosen), true) {
             let tag = if n == 0 { "" } else { LANGS[n - 1].1 };
             let saved = lang::save(&root, tag);
             if saved.is_ok() {
@@ -330,21 +340,24 @@ impl Settings {
         }
     }
 
-    fn appearance(&mut self, ui: &mut Ui, c: &mut Col) {
+    pub(super) fn theme_box(&mut self, ui: &mut Ui, id: Id, at: Rect) {
         let names = [res("Radio_Theme_Dark.Content"), res("Radio_Theme_Light.Content"), res("Radio_Theme_Default.Content")];
         let chosen = match mode_of(&self.data.general) {
             Mode::Dark => 0,
             Mode::Light => 1,
             Mode::System => 2,
         };
-        let control = ui.dropdown_width(&names).max(240.);
-        let y = c.y;
-        // The second line is the link to Windows' own page of colors.
-        let at = cards::card(ui, c, &Card { art: Art::Glyph('\u{E790}'), desc: " ", control, ..Card::new(res("ColorModeHeader.Header")) });
-        if let Some(n) = ui.dropdown(id_of(2, "theme"), at, &names, Some(chosen), true) {
+        if let Some(n) = ui.dropdown(id, at, &names, Some(chosen), true) {
             let saved = Store::update(&self.data.store.general_path(), |g| g["theme"] = json!(THEMES[n]));
             self.data.done(saved);
         }
+    }
+
+    fn appearance(&mut self, ui: &mut Ui, c: &mut Col) {
+        let y = c.y;
+        // The second line is the link to Windows' own page of colors.
+        let at = cards::card(ui, c, &Card { art: Art::Glyph('\u{E790}'), desc: " ", control: 240., ..Card::new(res("ColorModeHeader.Header")) });
+        self.theme_box(ui, id_of(2, "theme"), at);
         ui.label = Default::default();
         let link = res("Windows_Color_Settings.Content");
         // On the second line, however tall the card is.
