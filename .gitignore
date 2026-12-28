@@ -5,3 +5,4 @@
 /PowerToys
 # Copies used while several branches are developed at once
 /.worktrees
+.claude/agents/
