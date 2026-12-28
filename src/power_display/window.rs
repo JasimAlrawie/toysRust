@@ -490,7 +490,7 @@ impl Flyout {
         }
         let mut x = WIDTH - 12. - 32.;
         let id = ui.id("settings");
-        if Self::glyph(ui, id, button(x), '\u{E713}', tr("Settings", "Configuración"), true) {
+        if Self::glyph(ui, id, button(x), '\u{E713}', tr("Settings", "Ajustes"), true) {
             if self.real {
                 open_settings(&self.root, self.private);
             }
@@ -510,13 +510,11 @@ impl Flyout {
         let list = [(tr("Refresh", "Actualizar").to_string(), Some(0), false), (tr("Identify monitors", "Identificar monitores").to_string(), Some(1), false)];
         match self.list(ui, id, at, &list) {
             Some(0) => self.discover(false, 0),
-            Some(_) => {
-                if self.real {
+            Some(_) if self.real => {
                     let shown = self.monitors.iter().map(|m| (m.gdi.clone(), m.number)).collect();
                     ui.after.push(Box::new(move || super::process::identify(shown)));
-                }
             }
-            None => {}
+            _ => {}
         }
         x -= 36.;
         if self.settings.linked || self.linkable().len() >= 2 {

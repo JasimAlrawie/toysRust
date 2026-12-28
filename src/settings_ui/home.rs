@@ -19,7 +19,7 @@ enum Launch {
     Signal,
 }
 
-const QUICK: [(&str, Launch); 11] = [
+const QUICK: [(&str, Launch); 12] = [
     ("ColorPicker", Launch::Signal),
     ("EnvironmentVariables", Launch::Window(Window::Editor(Editor::Environment))),
     ("FancyZones", Launch::Signal),
@@ -27,6 +27,7 @@ const QUICK: [(&str, Launch); 11] = [
     ("Keyboard Manager", Launch::Window(Window::Keyboard)),
     ("LightSwitch", Launch::Signal),
     ("MousePointerCrosshairs", Launch::Signal),
+    ("PowerDisplay", Launch::Signal),
     ("TextExtractor", Launch::Signal),
     ("RegistryPreview", Launch::Window(Window::Editor(Editor::Registry))),
     ("Measure Tool", Launch::Signal),
@@ -120,6 +121,7 @@ impl Settings {
             .into_iter()
             .flatten()
             .collect(),
+            "PowerDisplay" => one(res("PowerDisplay_ToggleWindow"), "activation_shortcut").into_iter().collect(),
             "MouseHighlighter" => one(res("MouseHighlighter_ShortDescription"), "activation_shortcut").into_iter().collect(),
             "MousePointerCrosshairs" => one(res("MouseCrosshairs_ShortDescription"), "activation_shortcut").into_iter().collect(),
             "MouseJump" => one(res("MouseJump_ShortDescription"), "activation_shortcut").into_iter().collect(),

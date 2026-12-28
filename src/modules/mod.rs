@@ -20,6 +20,7 @@ mod hide_cursor;
 mod highlighter;
 mod mouse_jump;
 mod peek;
+mod power_display;
 mod window_cycle;
 mod workspaces;
 pub mod zoomit;
@@ -229,6 +230,13 @@ pub const ALL: &[Info] = &[
         default_on: true,
         create: |cx| Box::new(run::Run::new(cx)),
         signals: &[crate::run::EVENT, crate::run::HOOK_EVENT],
+    },
+    Info {
+        key: crate::power_display::data::KEY,
+        title: "Power Display",
+        default_on: false,
+        create: |cx| Box::new(power_display::PowerDisplay::new(cx)),
+        signals: power_display::SIGNALS,
     },
     Info { key: zoomit::KEY, title: "ZoomIt", default_on: false, create: |cx| Box::new(zoomit::ZoomIt::new(cx)), signals: zoomit::SIGNALS },
 ];

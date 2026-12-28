@@ -194,7 +194,7 @@ impl Monitor {
 const BLACKLIST: [&str; 2] = ["LTM2C02", "GSM7714"];
 
 pub fn percent(current: u32, maximum: u32) -> u32 {
-    if maximum == 0 { 0 } else { (current.min(maximum) * 100 + maximum / 2) / maximum }
+    (current.min(maximum) * 100 + maximum / 2).checked_div(maximum).unwrap_or(0)
 }
 pub fn raw(percent: u32, maximum: u32) -> u32 {
     (percent.min(100) * maximum + 50) / 100

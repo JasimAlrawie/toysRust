@@ -74,19 +74,23 @@ pub fn targets() -> Vec<Target> {
         paths.clear();
     }
     paths.iter().enumerate().filter_map(|(i, path)| {
-        let mut source = DISPLAYCONFIG_SOURCE_DEVICE_NAME::default();
-        source.header = DISPLAYCONFIG_DEVICE_INFO_HEADER {
+        let mut source = DISPLAYCONFIG_SOURCE_DEVICE_NAME {
+            header: DISPLAYCONFIG_DEVICE_INFO_HEADER {
             r#type: DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
             size: size_of::<DISPLAYCONFIG_SOURCE_DEVICE_NAME>() as u32,
             adapterId: path.sourceInfo.adapterId,
             id: path.sourceInfo.id,
+            },
+            ..Default::default()
         };
-        let mut target = DISPLAYCONFIG_TARGET_DEVICE_NAME::default();
-        target.header = DISPLAYCONFIG_DEVICE_INFO_HEADER {
+        let mut target = DISPLAYCONFIG_TARGET_DEVICE_NAME {
+            header: DISPLAYCONFIG_DEVICE_INFO_HEADER {
             r#type: DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,
             size: size_of::<DISPLAYCONFIG_TARGET_DEVICE_NAME>() as u32,
             adapterId: path.targetInfo.adapterId,
             id: path.targetInfo.id,
+            },
+            ..Default::default()
         };
         if unsafe { DisplayConfigGetDeviceInfo(&mut source.header) } != 0 || unsafe { DisplayConfigGetDeviceInfo(&mut target.header) } != 0 {
             return None;

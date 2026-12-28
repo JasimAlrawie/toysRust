@@ -12,7 +12,7 @@ use crate::{
     sys,
     ui::{Ui, theme::{Mode, Theme}, window},
 };
-use serde_json::{Value, json};
+use serde_json::json;
 use std::{
     cell::{Cell, RefCell},
     mem::size_of,
@@ -363,7 +363,7 @@ fn menu(window: HWND) {
     let Some((root, private)) = TRAY.with_borrow(|t| t.as_ref().map(|t| (t.root.clone(), t.private))) else { return };
     let chosen = unsafe {
         let Ok(menu) = CreatePopupMenu() else { return };
-        for (id, text) in [(1, tr("Settings", "Configuración")), (2, tr("Exit", "Salir"))] {
+        for (id, text) in [(1, tr("Settings", "Ajustes")), (2, tr("Exit", "Salir"))] {
             let text = sys::wide(text);
             let _ = AppendMenuW(menu, MF_STRING, id, PCWSTR(text.as_ptr()));
         }
@@ -376,7 +376,7 @@ fn menu(window: HWND) {
     };
     match chosen {
         1 => open_settings(&root, private),
-        2 => send(private, "exit").then_some(()).unwrap_or_default(),
+        2 => _ = send(private, "exit"),
         _ => {}
     }
 }
@@ -586,6 +586,7 @@ impl crate::ui::View for Started {
 mod tests {
     use super::*;
     use crate::power_display::engine::tests::Fake;
+    use serde_json::Value;
 
     #[test]
     fn a_dragged_slider_asks_once() {
