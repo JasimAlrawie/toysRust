@@ -29,7 +29,7 @@ let words = null;
 /* Language: the one of the link (?lang=fr), the one chosen before, the one of the system, or English */
 const picker = document.getElementById("lang"), langs = [...document.querySelectorAll("#langs button")];
 async function speak(code) {
-  try { words = code === "en" ? null : await (await fetch(`site/lang/${code}.json?v=7`)).json() } catch { code = "en"; words = null }
+  try { words = code === "en" ? null : await (await fetch(`site/lang/${code}.json?v=8`)).json() } catch { code = "en"; words = null }
   document.documentElement.lang = code;
   for (const b of langs) {
     b.hidden = b.lang === code;
@@ -200,7 +200,7 @@ new IntersectionObserver(([e], seen) => {
      until both are level with the rest (`sink`), and there it takes their color (`camo`). */
   const hider = new Mascot(null, "iso"), DEEP = 78 / 104, clamp01 = x => Math.max(0, Math.min(1, x));
   Object.assign(hider.q, { camo: 1, sink: 1 });
-  let home = null, doing = "wait", since = 0, met = false, path = [], from = null, nap = 0, flown = 0, eye = [0, 0];
+  let home = null, doing = "wait", since = 0, met = false, path = [], from = null, nap = 0, flown = 0, owed = 0, eye = [0, 0];
   const start = what => { doing = what; since = 0; clearTimeout(nap); wake() };
   const good = e => e && e.tool === null && !e.always && e.x > A * 1.6 && e.x < W - A * 1.6 && e.y - e.base > (W <= 860 ? 0 : 150) && e.y - e.base < H - B * 2.4 && e.open;
   // Its next hiding place: far from here and from the pointer
@@ -284,7 +284,8 @@ new IntersectionObserver(([e], seen) => {
       const x = pointer.x - home.x, y = pointer.y - home.y + home.z, d = Math.max(120, Math.hypot(x, y));
       eye = [x / d, y / d];
     } else eye = [0, .15];
-    for (let k = Math.round(dt * 240); k-- > 0;) {
+    // What does not make a whole step is kept for the next picture: it moves the same at 60 and at 165 Hz
+    for (owed += dt * 240; owed >= 1; owed--) {
       since += 1 / 240;
       if (doing === "run") {
         const last = path.length === 1;

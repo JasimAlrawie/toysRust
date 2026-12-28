@@ -143,7 +143,7 @@ class Mascot {
     this.frame = requestAnimationFrame(now => {
       this.frame = 0;
       const gone = min(.05, (now - this.last) / 1000); this.last = now;
-      for (let k = round(gone * 240); k--;) this.step(1 / 240);
+      for (this.owed = (this.owed || 0) + gone * 240; this.owed >= 1; this.owed--) this.step(1 / 240);
       this.draw();
       // Left alone it only blinks, and in between it does not move.
       const wait = 2.9 - this.t % 2.9;
