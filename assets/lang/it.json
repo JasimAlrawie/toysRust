@@ -1038,12 +1038,12 @@
   "Report a bug" : "Segnala un bug",
   "Some monitors do not report what they can do, so they are left out. They can be asked anyway: they may go black for a moment, and a few react badly until they are turned off and on." : "Alcuni monitor non dicono cosa sanno fare e quindi non compaiono. Si possono interrogare comunque: potrebbero diventare neri per un attimo, e alcuni reagiscono male finché non si spengono e riaccendono.",
   "Ask them anyway" : "Interrogali comunque",
-  "A minute around ToysRust, with the brick in the logo." : "Un minuto in giro per ToysRust, con il mattoncino del logo.",
+  "A minute around ToysRust, with Bricky, the brick in the logo." : "Un minuto in giro per ToysRust, con Bricky, il mattoncino del logo.",
   "All yours" : "Tutto tuo",
   "Also in General" : "Anche in Generale",
   "Click me there for your tools at hand, or right-click me for the menu. If you do not see me, look behind the little arrow." : "Fai clic su di me per avere gli strumenti a portata di mano, o clic destro per il menu. Se non mi vedi, guarda dietro la freccina.",
   "Everything lives here" : "Qui c'è tutto",
-  "Hi! I'm the brick in the logo" : "Ciao! Sono il mattoncino del logo",
+  "Hi! I'm Bricky" : "Ciao! Sono Bricky",
   "I live by the clock" : "Vivo accanto all'orologio",
   "Make it your own, or start with one of these." : "Sistemalo come vuoi, oppure comincia da uno di questi.",
   "Many tools open with a few keys, in any program. This is where you choose them." : "Molti strumenti si aprono con pochi tasti, in qualsiasi programma. Qui è dove li scegli.",
@@ -1068,5 +1068,6 @@
   "Wide scrollbars" : "Barre di scorrimento larghe",
   "Always at full width, as when the pointer is on them." : "Sempre a tutta larghezza, come con il puntatore sopra.",
   "Notification sound" : "Suono delle notifiche",
-  "Off shows them in silence." : "Se disattivato, compaiono in silenzio."
+  "Off shows them in silence." : "Se disattivato, compaiono in silenzio.",
+  "PowerToys is already running. Exit it from its tray icon first." : "PowerToys è già in esecuzione. Chiudilo prima dalla sua icona nell’area di notifica."
 }

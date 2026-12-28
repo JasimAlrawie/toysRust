@@ -1,4 +1,4 @@
-//! The short tour of the first time: six stops over the real window, with the brick of the logo as the guide.
+//! The short tour of the first time: six stops over the real window, with Bricky, the brick of the logo, as the guide.
 //! It can be left at any moment and taken again from the General page.
 use super::{assets, mascot::{Mascot, Pose}, *};
 use crate::ui::{hotkey::describe, widgets::Kind as Button};
@@ -131,7 +131,7 @@ impl Settings {
         let on = self.data.enabled(i);
         let name = catalog::name(i);
         let (title, text) = match t.step {
-            0 => (tr("Hi! I'm the brick in the logo", "¡Hola! Soy la pieza del logotipo"), tr("ToysRust adds a box of small tools to Windows. Shall I show you around? It takes a minute.", "ToysRust añade a Windows una caja de pequeñas herramientas. ¿Te la enseño? Es un minuto.").to_string()),
+            0 => (tr("Hi! I'm Bricky", "¡Hola! Soy Bricky"), tr("ToysRust adds a box of small tools to Windows. Shall I show you around? It takes a minute.", "ToysRust añade a Windows una caja de pequeñas herramientas. ¿Te la enseño? Es un minuto.").to_string()),
             1 => (
                 tr("Everything lives here", "Aquí está todo"),
                 if side > 0. { tr("The tools are in groups. Open one, choose a tool and its options appear at the right. The box above finds anything by its name.", "Las herramientas están en grupos. Abre uno, elige una y sus opciones salen a la derecha. La caja de arriba encuentra cualquier cosa por su nombre.") }

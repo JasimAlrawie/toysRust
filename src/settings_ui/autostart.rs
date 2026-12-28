@@ -12,14 +12,23 @@ const RUN: &str = r"Microsoft\Windows\CurrentVersion\Run";
 const APPROVED: &str = r"Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 const NAME: PCWSTR = w!("ToysRust");
 
+/// Nobody asked for a window when Windows starts it.
 fn command(exe: &Path) -> String {
-    format!("\"{}\"", exe.display())
+    format!("\"{}\" {}", exe.display(), crate::app::BACKGROUND)
+}
+
+fn bytes(command: &str) -> Vec<u8> {
+    sys::wide(command).iter().flat_map(|c| c.to_le_bytes()).collect()
+}
+
+/// The entry up to 0.3.3, without the flag.
+fn is_old(run: &[u8], exe: &Path) -> bool {
+    run == bytes(&format!("\"{}\"", exe.display()))
 }
 
 /// Whether Windows will start this very executable. `run` is our value and `approved` the note about it.
 fn starts(run: &[u8], approved: &[u8], exe: &Path) -> bool {
-    let wanted: Vec<u8> = sys::wide(&command(exe)).iter().flat_map(|c| c.to_le_bytes()).collect();
-    run == wanted && approved.first().is_none_or(|b| b & 1 == 0)
+    (run == bytes(&command(exe)) || is_old(run, exe)) && approved.first().is_none_or(|b| b & 1 == 0)
 }
 
 fn value(key: &str) -> Vec<u8> {
@@ -68,11 +77,16 @@ pub fn set_at(software: &str, exe: &Path, on: bool) -> io::Result<()> {
 
 /// Takes the entry away only if it starts this executable.
 pub fn remove_at(software: &str, exe: &Path) -> io::Result<()> {
-    let wanted: Vec<u8> = sys::wide(&command(exe)).iter().flat_map(|c| c.to_le_bytes()).collect();
-    match value(&format!("{software}\\{RUN}")) == wanted {
+    match starts(&value(&format!("{software}\\{RUN}")), &[], exe) {
         true => set_at(software, exe, false),
         false => Ok(()),
     }
+}
+
+/// Gives the entry of an earlier version its flag.
+pub fn renew() -> io::Result<()> {
+    let exe = std::env::current_exe()?;
+    if enabled_at("Software", &exe) && is_old(&value(&format!("Software\\{RUN}")), &exe) { set(true) } else { Ok(()) }
 }
 
 #[cfg(test)]
@@ -82,8 +96,10 @@ mod tests {
     #[test]
     fn recognises_its_own_entry() {
         let exe = Path::new("C:\\Some Folder\\toysrust.exe");
-        assert_eq!(command(exe), "\"C:\\Some Folder\\toysrust.exe\"");
-        let run: Vec<u8> = sys::wide(&command(exe)).iter().flat_map(|c| c.to_le_bytes()).collect();
+        assert_eq!(command(exe), "\"C:\\Some Folder\\toysrust.exe\" --background");
+        let run = bytes(&command(exe));
+        let old = bytes("\"C:\\Some Folder\\toysrust.exe\"");
+        assert!(starts(&old, &[], exe) && is_old(&old, exe) && !is_old(&run, exe));
         assert!(starts(&run, &[], exe) && starts(&run, &[2, 0, 0, 0], exe));
         assert!(!starts(&run, &[3, 0, 0, 0], exe), "switched off in Task Manager");
         assert!(!starts(&run, &[], Path::new("C:\\elsewhere\\toysrust.exe")) && !starts(&[], &[], exe));

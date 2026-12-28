@@ -108,7 +108,7 @@ impl Settings {
             self.save_general("show_whats_new_after_updates", json!(!news));
         }
         let button = tr("Take the tour", "Hacer el recorrido");
-        let what = Card { art: Art::Glyph('\u{E7BE}'), desc: tr("A minute around ToysRust, with the brick in the logo.", "Un minuto por ToysRust, con la pieza del logotipo."), control: ui.button_width(button, None), ..Card::new(tr("Tour", "Recorrido")) };
+        let what = Card { art: Art::Glyph('\u{E7BE}'), desc: tr("A minute around ToysRust, with Bricky, the brick in the logo.", "Un minuto por ToysRust, con Bricky, la pieza del logotipo."), control: ui.button_width(button, None), ..Card::new(tr("Tour", "Recorrido")) };
         let at = cards::card(ui, c, &what);
         if ui.button(id_of(2, "tour"), at, button, None, Button::Standard, true) {
             self.start_tour();

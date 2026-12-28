@@ -273,7 +273,11 @@ pub fn run_install(quiet: bool, startup: Option<bool>, replaced: Option<HWND>) -
     }
     stop(&target.exe());
     install(from, &target, startup)?;
-    std::process::Command::new(target.exe()).current_dir(&target.dir).spawn()?;
+    let mut command = std::process::Command::new(target.exe());
+    if quiet {
+        command.arg(crate::app::BACKGROUND);
+    }
+    command.current_dir(&target.dir).spawn()?;
     Ok(())
 }
 
@@ -367,7 +371,7 @@ mod tests {
         let quoted = format!("\"{}\"", target.exe().display());
         assert!(target.exe().is_file() && target.dir.join(DLL).is_file() && target.menu.join(LINK).is_file());
         assert_eq!(read(&target, uninstall_key, "UninstallString").unwrap(), format!("{quoted} --uninstall"));
-        assert_eq!(read(&target, run, "ToysRust").unwrap(), quoted);
+        assert_eq!(read(&target, run, "ToysRust").unwrap(), format!("{quoted} --background"));
 
         // Again over itself, as an update: the new files arrive and the start with Windows stays.
         fs::write(from.join(EXE), "newer").unwrap();

@@ -1038,12 +1038,12 @@
   "Report a bug" : "报告错误",
   "Some monitors do not report what they can do, so they are left out. They can be asked anyway: they may go black for a moment, and a few react badly until they are turned off and on." : "某些显示器没有报告自己支持的功能，因此未列出。仍可直接询问它们：屏幕可能会短暂变黑，少数显示器可能会出现异常，需要关闭再打开才能恢复。",
   "Ask them anyway" : "仍然询问",
-  "A minute around ToysRust, with the brick in the logo." : "和徽标里的积木一起，用一分钟逛逛 ToysRust。",
+  "A minute around ToysRust, with Bricky, the brick in the logo." : "和徽标里的积木 Bricky 一起，用一分钟逛逛 ToysRust。",
   "All yours" : "都是你的了",
   "Also in General" : "也可在“常规”中找到",
   "Click me there for your tools at hand, or right-click me for the menu. If you do not see me, look behind the little arrow." : "在那里单击我即可随手使用工具，右键单击可打开菜单。如果看不到我，请到小箭头里找找。",
   "Everything lives here" : "一切都在这里",
-  "Hi! I'm the brick in the logo" : "你好！我是徽标里的积木",
+  "Hi! I'm Bricky" : "你好！我是 Bricky",
   "I live by the clock" : "我住在时钟旁边",
   "Make it your own, or start with one of these." : "按你的喜好设置，或从其中一个开始。",
   "Many tools open with a few keys, in any program. This is where you choose them." : "许多工具在任何程序中按几个键就能打开。在这里选择按键。",
@@ -1068,5 +1068,6 @@
   "Wide scrollbars" : "宽滚动条",
   "Always at full width, as when the pointer is on them." : "始终以完整宽度显示，如同指针悬停时。",
   "Notification sound" : "通知声音",
-  "Off shows them in silence." : "关闭后静音显示。"
+  "Off shows them in silence." : "关闭后静音显示。",
+  "PowerToys is already running. Exit it from its tray icon first." : "PowerToys 已在运行。请先从其托盘图标退出。"
 }

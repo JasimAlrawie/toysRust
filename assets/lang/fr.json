@@ -1038,12 +1038,12 @@
   "Report a bug" : "Signaler un bogue",
   "Some monitors do not report what they can do, so they are left out. They can be asked anyway: they may go black for a moment, and a few react badly until they are turned off and on." : "Certains écrans n’indiquent pas ce qu’ils savent faire et sont donc ignorés. On peut les interroger quand même : ils peuvent devenir noirs un instant, et quelques-uns réagissent mal jusqu’à ce qu’on les éteigne et les rallume.",
   "Ask them anyway" : "Les interroger quand même",
-  "A minute around ToysRust, with the brick in the logo." : "Une minute pour découvrir ToysRust, avec la brique du logo.",
+  "A minute around ToysRust, with Bricky, the brick in the logo." : "Une minute pour découvrir ToysRust, avec Bricky, la brique du logo.",
   "All yours" : "Tout est à vous",
   "Also in General" : "Aussi dans Général",
   "Click me there for your tools at hand, or right-click me for the menu. If you do not see me, look behind the little arrow." : "Cliquez sur moi pour avoir vos outils sous la main, ou faites un clic droit pour le menu. Si vous ne me voyez pas, regardez derrière la petite flèche.",
   "Everything lives here" : "Tout est ici",
-  "Hi! I'm the brick in the logo" : "Bonjour ! Je suis la brique du logo",
+  "Hi! I'm Bricky" : "Bonjour ! Je suis Bricky",
   "I live by the clock" : "J'habite près de l'horloge",
   "Make it your own, or start with one of these." : "Adaptez-le à vos goûts, ou commencez par l'un de ceux-ci.",
   "Many tools open with a few keys, in any program. This is where you choose them." : "Beaucoup d'outils s'ouvrent avec quelques touches, dans n'importe quel programme. C'est ici que vous les choisissez.",
@@ -1068,5 +1068,6 @@
   "Wide scrollbars" : "Barres de défilement larges",
   "Always at full width, as when the pointer is on them." : "Toujours en pleine largeur, comme au survol du pointeur.",
   "Notification sound" : "Son des notifications",
-  "Off shows them in silence." : "Désactivé, elles apparaissent en silence."
+  "Off shows them in silence." : "Désactivé, elles apparaissent en silence.",
+  "PowerToys is already running. Exit it from its tray icon first." : "PowerToys est déjà en cours d’exécution. Quittez-le d’abord depuis son icône de la zone de notification."
 }
