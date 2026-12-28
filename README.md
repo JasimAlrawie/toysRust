@@ -248,9 +248,20 @@ They are real windows of ToysRust, drawn off screen with made-up data. [make.py]
 
 ## Status
 
-All 37 utilities are there, with almost 400 automated tests, some of them against answers recorded from PowerToys itself. But ToysRust is young, and many situations have not been tried in daily use. What is still missing from each utility is in [the guide](docs/utilities.md).
+All 37 utilities are there, with almost 400 automated tests, some of them against answers recorded from PowerToys itself. How each one works, in detail, is in [the guide](docs/utilities.md).
 
 Found a problem or want something? [Tell us](https://github.com/iagoesteevezz/toysRust/issues/new).
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+- **Committers and reviewers:** [iagoesteevezz](https://github.com/iagoesteevezz)
+- **Approvers:** [iagoesteevezz](https://github.com/iagoesteevezz)
+
+Every release is built from this repository by [GitHub Actions](.github/workflows/release.yml), from a tag on the main branch, with a build provenance attestation, and scanned on VirusTotal before it is offered.
+
+**Privacy.** ToysRust sends no telemetry and collects no personal data. It connects to other systems only to check this repository's releases for updates (Settings › General), and when you ask it to: Mouse Without Borders with the computers you connect, or a web search from PowerToys Run or Command Palette.
 
 ## Thanks
 

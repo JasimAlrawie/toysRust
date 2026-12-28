@@ -173,7 +173,7 @@ La lingua, all’inizio inglese, si cambia in Settings › General, come il mate
 
 ## Stato
 
-Le 37 utilità ci sono, con quasi 400 test automatici, alcuni contro risposte registrate da PowerToys stesso. Ma ToysRust è giovane e molte situazioni non sono state provate nell’uso quotidiano. Ciò che manca a ciascuna utilità è nella [guida](../utilities.md).
+Le 37 utilità ci sono, con quasi 400 test automatici, alcuni contro risposte registrate da PowerToys stesso. Come funziona ciascuna, in dettaglio, è nella [guida](../utilities.md).
 
 Un problema o un’idea? [Scrivici](https://github.com/iagoesteevezz/toysRust/issues/new). Per compilarlo, vedi il [README in inglese](../../README.md#build-from-source).
 

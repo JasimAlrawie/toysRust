@@ -173,7 +173,7 @@ ToysRust 位于通知区域。点击图标会打开快速访问，其中有你�
 
 ## 现状
 
-37 个工具均已具备，并有近 400 项自动测试，其中一些与从 PowerToys 本身记录的结果进行了比对。但 ToysRust 还很年轻，许多情况尚未在日常使用中检验。各工具仍缺少的内容见[指南](../utilities.md)。
+37 个工具均已具备，并有近 400 项自动测试，其中一些与从 PowerToys 本身记录的结果进行了比对。各工具的详细说明见[指南](../utilities.md)。
 
 发现问题或有想法？[告诉我们](https://github.com/iagoesteevezz/toysRust/issues/new)。如需自行编译，请参阅[英文 README](../../README.md#build-from-source)。
 
