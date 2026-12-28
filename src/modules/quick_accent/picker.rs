@@ -32,6 +32,23 @@ fn key_name(vk: u32) -> String {
     }
 }
 
+/// The keys of one language with their characters, in the order of the keys: (label, characters).
+pub fn mappings(language: &str) -> Vec<(&'static str, Vec<&'static str>)> {
+    let punctuation = [("PLUS", 0xBB), ("COMMA", 0xBC), ("PERIOD", 0xBE), ("MINUS", 0xBD), ("MULTIPLY_", 0x6A), ("SLASH_", 0xBF), ("DIVIDE_", 0x6F), ("BACKSLASH", 0xDC)];
+    let mut found: Vec<(u32, &str, Vec<&str>)> = TABLE
+        .lines()
+        .filter_map(|line| {
+            let mut parts = line.split(' ');
+            (parts.next() == Some(language)).then_some(())?;
+            let name = parts.next()?.strip_prefix("VK_")?;
+            let vk = punctuation.iter().find(|p| p.0 == name).map_or_else(|| name.chars().next().map_or(0, u32::from), |p| p.1);
+            Some((vk, name.trim_end_matches('_'), parts.collect()))
+        })
+        .collect();
+    found.sort_by_key(|f| f.0);
+    found.into_iter().map(|(_, label, characters)| (label, characters)).collect()
+}
+
 /// .NET's invariant upper case: one code point to one code point.
 fn simple_upper(s: &str) -> String {
     s.chars().map(|c| char::from_u32(unsafe { windows::Win32::Globalization::u_toupper(c as i32) } as u32).unwrap_or(c)).collect()

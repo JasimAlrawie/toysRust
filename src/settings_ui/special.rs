@@ -178,7 +178,7 @@ impl Settings {
                         return top + 32.;
                     }
                     // Sets that are not the alphabet of a language.
-                    let special = |n: usize| ["CUR", "IPA", "PI", "ROM", "PIE", "SPECIAL"].contains(&options[n].0);
+                    let special = |n: usize| super::accent_guide::SPECIAL.contains(&options[n].0);
                     for (group, name) in [(false, res("QuickAccent_Group_Language")), (true, res("QuickAccent_Group_Special"))] {
                         let of_group: Vec<usize> = found.iter().copied().filter(|n| special(*n) == group).collect();
                         if of_group.is_empty() {

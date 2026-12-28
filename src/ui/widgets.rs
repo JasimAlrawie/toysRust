@@ -601,7 +601,7 @@ impl Ui {
         s.pos = s.pos.min(s.max);
         s.pos
     }
-    fn copy(&mut self, s: &str) {
+    pub(crate) fn copy(&mut self, s: &str) {
         match &mut self.clipboard {
             Clipboard::System => {
                 crate::sys::set_clipboard(&s.replace('\n', "\r\n"));

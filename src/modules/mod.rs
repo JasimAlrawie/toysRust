@@ -29,7 +29,7 @@ pub mod zoomit;
 pub mod light_switch;
 mod text_extractor;
 mod keyboard_manager;
-mod quick_accent;
+pub mod quick_accent;
 mod ruler;
 mod run;
 mod shortcut_guide;

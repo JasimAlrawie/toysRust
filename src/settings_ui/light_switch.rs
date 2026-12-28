@@ -5,6 +5,9 @@ use crate::{lang::res, modules::light_switch::today_sun, schedule, ui::widgets::
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use windows::Win32::Globalization::{GetTimeFormatEx, TIME_NOSECONDS};
 
+/// The answer to come, and when it was first awaited.
+type Detecting = (Receiver<Option<(f64, f64)>>, Option<f64>);
+
 /// The location dialog.
 pub struct Form {
     latitude: String,
@@ -12,7 +15,7 @@ pub struct Form {
     /// The boxes changed: the sun times show and it can be saved.
     edited: bool,
     /// The position Windows was asked for, and since when.
-    detecting: Option<(Receiver<Option<(f64, f64)>>, Option<f64>)>,
+    detecting: Option<Detecting>,
     error: &'static str,
 }
 

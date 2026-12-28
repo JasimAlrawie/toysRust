@@ -88,6 +88,21 @@ pub(super) fn update(hwnd: HWND, ui: &Ui) {
     }
 }
 
+/// Has screen readers say something about a window that is not one of ours, drawn by hand.
+pub fn say(hwnd: HWND, text: &str) {
+    type Host = unsafe extern "system" fn(HWND, *mut *mut std::ffi::c_void) -> HRESULT;
+    type Notify = unsafe extern "system" fn(*mut std::ffi::c_void, NotificationKind, NotificationProcessing, *mut std::ffi::c_void, *mut std::ffi::c_void) -> HRESULT;
+    let dll = w!("uiautomationcore.dll");
+    let (Ok(host), Ok(notify)) = (import::<Host>(dll, s!("UiaHostProviderFromHwnd")), import::<Notify>(dll, s!("UiaRaiseNotificationEvent"))) else { return };
+    let mut raw = std::ptr::null_mut();
+    if unsafe { host(hwnd, &mut raw) }.is_err() || raw.is_null() {
+        return;
+    }
+    let provider = unsafe { IRawElementProviderSimple::from_raw(raw) };
+    let (text, activity) = (BSTR::from(text), BSTR::from("ToysRust"));
+    let _ = unsafe { notify(provider.as_raw(), NotificationKind_ActionCompleted, NotificationProcessing_ImportantMostRecent, text.as_ptr() as *mut _, activity.as_ptr() as *mut _) };
+}
+
 fn raise_state(id: Id) {
     type Raise = unsafe extern "system" fn(*mut std::ffi::c_void, UIA_PROPERTY_ID, VARIANT, VARIANT) -> HRESULT;
     let Some(n) = node(id) else { return };

@@ -1,5 +1,6 @@
 //! The settings window. It runs in a process of its own (`toysrust --settings`), so it costs nothing
 //! while closed. It only edits PowerToys' files; the resident process picks the changes up.
+mod accent_guide;
 pub(crate) mod assets;
 pub(crate) mod autostart;
 pub(crate) mod cards;
@@ -385,6 +386,8 @@ pub enum Window {
     Oobe,
     /// "What's new".
     WhatsNew,
+    /// Quick Accent's character reference guide.
+    AccentGuide,
     /// One of the windows in `editors`, which run on their own.
     Editor(Editor),
 }
@@ -407,6 +410,8 @@ fn class_of(which: Window, private: bool) -> PCWSTR {
         (Window::Oobe, true) => w!("ToysRust.Oobe-private"),
         (Window::WhatsNew, false) => w!("ToysRust.WhatsNew"),
         (Window::WhatsNew, true) => w!("ToysRust.WhatsNew-private"),
+        (Window::AccentGuide, false) => w!("ToysRust.AccentGuide"),
+        (Window::AccentGuide, true) => w!("ToysRust.AccentGuide-private"),
         (Window::Editor(e), p) => e.class(p),
     }
 }
@@ -467,6 +472,7 @@ fn argument(which: Window) -> &'static str {
         Window::Zones => "--zones",
         Window::Oobe => "--oobe",
         Window::WhatsNew => "--whats-new",
+        Window::AccentGuide => "--accent-guide",
         _ => "--settings",
     }
 }
@@ -531,6 +537,10 @@ pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND,
         Window::WhatsNew => {
             let options = window::Options { title: catalog::own(res("ScoobeWindow_Title")).into(), size: (1100., 700.), ..options };
             (options, Box::new(oobe::News::new(data, host)))
+        }
+        Window::AccentGuide => {
+            let options = window::Options { title: res("QuickAccent_ReferenceGuide_WindowTitle").into(), size: (640., 760.), min: (480., 500.), ..options };
+            (options, Box::new(accent_guide::Guide::new(data.store.root)))
         }
         Window::Keyboard => {
             let options = window::Options { title: "Keyboard Manager".into(), size: (900., 680.), min: (600., 420.), ..options };

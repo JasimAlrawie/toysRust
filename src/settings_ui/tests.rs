@@ -356,6 +356,8 @@ pub(crate) mod capture {
         }
         let data = root.clone();
         shot("whats-new", (1100., 700.), false, move || Box::new(oobe::News::new(Data::new(data, true), HWND::default())));
+        let data = root.clone();
+        shot("accent-guide", (640., 760.), false, move || Box::new(accent_guide::Guide::new(data)));
         fs::remove_dir_all(root).unwrap();
     }
 }

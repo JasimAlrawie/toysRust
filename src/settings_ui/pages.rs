@@ -215,7 +215,7 @@ const fn custom(f: Field) -> Field {
     only_word(f, "preview_type", "Bezelled", "Custom")
 }
 /// Quick Accent's character sets, with the codes and names of PowerToys.
-const LANGUAGES: &[(&str, Text)] = &[
+pub const LANGUAGES: &[(&str, Text)] = &[
     ("BE_CYRL", res("QuickAccent_SelectedLanguage_Belarusian_Cyrillic")), ("BE", res("QuickAccent_SelectedLanguage_Belarusian")), ("BG", res("QuickAccent_SelectedLanguage_Bulgarian")),
     ("CA", res("QuickAccent_SelectedLanguage_Catalan")), ("CRH", res("QuickAccent_SelectedLanguage_Crimean")), ("HR", res("QuickAccent_SelectedLanguage_Croatian")), ("CUR", res("QuickAccent_SelectedLanguage_Currency")),
     ("CZ", res("QuickAccent_SelectedLanguage_Czech")), ("DK", res("QuickAccent_SelectedLanguage_Danish")), ("NL", res("QuickAccent_SelectedLanguage_Dutch")), ("EPO", res("QuickAccent_SelectedLanguage_Esperanto")), ("EST", res("QuickAccent_SelectedLanguage_Estonian")),
@@ -681,6 +681,7 @@ pub const PAGES: &[Page] = &[
             sub(field("do_not_activate_on_game_mode", res("QuickAccent_Prevent_Activation_On_Game_Mode.Content"), Kind::Check(true))),
             group(res("QuickAccent_Language.Header")),
             card("selected_lang", res("QuickAccent_SelectedLanguage.Header"), res("QuickAccent_SelectedLanguage.Description"), Kind::Sets(LANGUAGES)),
+            card("guide", res("QuickAccent_ReferenceGuide_Card.Header"), res("QuickAccent_ReferenceGuide_Card.Description"), Kind::Open(Window::AccentGuide, NONE)),
             no_sets(card("no-sets", res("QuickAccent_NoCharacterSets.Title"), res("QuickAccent_NoCharacterSets.Message"), Kind::Info(Tone::Warn, None))),
             group(res("QuickAccent_Toolbar.Header")),
             field("toolbar_position", res("QuickAccent_ToolbarPosition.Header"), Kind::Words { default: "Top center", options: &[("Top center", res("QuickAccent_ToolbarPosition_TopCenter.Content")), ("Bottom center", res("QuickAccent_ToolbarPosition_BottomCenter.Content")), ("Left", res("QuickAccent_ToolbarPosition_Left.Content")), ("Right", res("QuickAccent_ToolbarPosition_Right.Content")), ("Top right corner", res("QuickAccent_ToolbarPosition_TopRightCorner.Content")), ("Top left corner", res("QuickAccent_ToolbarPosition_TopLeftCorner.Content")), ("Bottom right corner", res("QuickAccent_ToolbarPosition_BottomRightCorner.Content")), ("Bottom left corner", res("QuickAccent_ToolbarPosition_BottomLeftCorner.Content")), ("Center", res("QuickAccent_ToolbarPosition_Center.Content"))] }),
