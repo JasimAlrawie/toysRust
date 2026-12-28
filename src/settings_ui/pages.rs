@@ -58,6 +58,8 @@ pub enum Kind {
     Folder(Text),
     /// Quick Accent's character sets, chosen in a dialog.
     Sets(&'static [(&'static str, Text)]),
+    /// Mouse Jump's window as it would look on two made-up screens.
+    JumpPreview,
     /// Light Switch's location, chosen in a dialog.
     Location,
     /// Light Switch's picture of the day, and the warning that replaces it without a location.
@@ -559,6 +561,7 @@ pub const PAGES: &[Page] = &[
             card("activation_shortcut", res("MouseUtils_MouseJump_ActivationShortcut.Header"), res("MouseUtils_MouseJump_ActivationShortcut.Description"), Kind::Keys(win(false, true, false, b'D'))),
             field("thumbnail_size", res("MouseUtils_MouseJump_ThumbnailSize.Header"), Kind::Size { width: 1600, height: 1200 }),
             card("appearance", res("MouseUtils_MouseJump_Appearance.Header"), NONE, Kind::None),
+            sub(field("preview", res("MouseUtils_MouseJump_Appearance.Header"), Kind::JumpPreview)),
             sub(card("preview_type", res("MouseUtils_MouseJump_PreviewType.Header"), res("MouseUtils_MouseJump_PreviewType.Description"), Kind::Words { default: "Bezelled", options: &[("Compact", res("MouseUtils_MouseJump_PreviewType_Compact.Text")), ("Bezelled", res("MouseUtils_MouseJump_PreviewType_Bezelled.Text")), ("Custom", res("MouseUtils_MouseJump_PreviewType_Custom.Text"))] })),
             sub(custom(card("background_color_1", res("MouseUtils_MouseJump_BackgroundColor1.Header"), res("MouseUtils_MouseJump_BackgroundColor1.Description"), Kind::Color { default: "#0D57D2", alpha: false }))),
             sub(custom(card("background_color_2", res("MouseUtils_MouseJump_BackgroundColor2.Header"), res("MouseUtils_MouseJump_BackgroundColor2.Description"), Kind::Color { default: "#0344C0", alpha: false }))),

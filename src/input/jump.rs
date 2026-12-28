@@ -1,6 +1,7 @@
 //! Mouse Jump: where everything goes in the preview of the screens, and where a click in it leads.
 //! Port of PowerToys' LayoutHelper and preview input, for one computer.
-use crate::{settings::{parse_color, Argb}, zones::Rect};
+use crate::{settings::{parse_color, Argb, Props}, zones::Rect};
+use serde_json::Value;
 
 /// Sizes in pixels. A color with no alpha is not drawn.
 #[derive(Clone, Copy, Debug)]
@@ -36,19 +37,58 @@ impl Style {
     }
 }
 
-/// `#RRGGBB`, `SystemColors.Highlight` or one of the few `Color.Name` that make sense here.
-pub fn color(s: Option<&str>, highlight: Argb) -> Argb {
-    match s {
-        Some("SystemColors.Highlight") => highlight,
-        Some("Color.Black") => rgb(0, 0, 0),
-        Some("Color.White") => rgb(255, 255, 255),
-        Some("Color.Red") => rgb(255, 0, 0),
-        Some("Color.Green") => rgb(0, 128, 0),
-        Some("Color.Blue") => rgb(0, 0, 255),
-        Some("Color.MidnightBlue") => MIDNIGHT,
-        Some(s) if s.len() == 7 && s.starts_with('#') => parse_color(s).unwrap_or(NONE),
-        _ => NONE,
+/// .NET's `KnownColor` names and their values.
+const NAMED: &str = "AliceBlue F0F8FF AntiqueWhite FAEBD7 Aqua 00FFFF Aquamarine 7FFFD4 Azure F0FFFF Beige F5F5DC Bisque FFE4C4 Black 000000 BlanchedAlmond FFEBCD Blue 0000FF BlueViolet 8A2BE2 Brown A52A2A BurlyWood DEB887 CadetBlue 5F9EA0 Chartreuse 7FFF00 Chocolate D2691E Coral FF7F50 CornflowerBlue 6495ED Cornsilk FFF8DC Crimson DC143C Cyan 00FFFF DarkBlue 00008B DarkCyan 008B8B DarkGoldenrod B8860B DarkGray A9A9A9 DarkGreen 006400 DarkKhaki BDB76B DarkMagenta 8B008B DarkOliveGreen 556B2F DarkOrange FF8C00 DarkOrchid 9932CC DarkRed 8B0000 DarkSalmon E9967A DarkSeaGreen 8FBC8F DarkSlateBlue 483D8B DarkSlateGray 2F4F4F DarkTurquoise 00CED1 DarkViolet 9400D3 DeepPink FF1493 DeepSkyBlue 00BFFF DimGray 696969 DodgerBlue 1E90FF Firebrick B22222 FloralWhite FFFAF0 ForestGreen 228B22 Fuchsia FF00FF Gainsboro DCDCDC GhostWhite F8F8FF Gold FFD700 Goldenrod DAA520 Gray 808080 Green 008000 GreenYellow ADFF2F Honeydew F0FFF0 HotPink FF69B4 IndianRed CD5C5C Indigo 4B0082 Ivory FFFFF0 Khaki F0E68C Lavender E6E6FA LavenderBlush FFF0F5 LawnGreen 7CFC00 LemonChiffon FFFACD LightBlue ADD8E6 LightCoral F08080 LightCyan E0FFFF LightGoldenrodYellow FAFAD2 LightGray D3D3D3 LightGreen 90EE90 LightPink FFB6C1 LightSalmon FFA07A LightSeaGreen 20B2AA LightSkyBlue 87CEFA LightSlateGray 778899 LightSteelBlue B0C4DE LightYellow FFFFE0 Lime 00FF00 LimeGreen 32CD32 Linen FAF0E6 Magenta FF00FF Maroon 800000 MediumAquamarine 66CDAA MediumBlue 0000CD MediumOrchid BA55D3 MediumPurple 9370DB MediumSeaGreen 3CB371 MediumSlateBlue 7B68EE MediumSpringGreen 00FA9A MediumTurquoise 48D1CC MediumVioletRed C71585 MidnightBlue 191970 MintCream F5FFFA MistyRose FFE4E1 Moccasin FFE4B5 NavajoWhite FFDEAD Navy 000080 OldLace FDF5E6 Olive 808000 OliveDrab 6B8E23 Orange FFA500 OrangeRed FF4500 Orchid DA70D6 PaleGoldenrod EEE8AA PaleGreen 98FB98 PaleTurquoise AFEEEE PaleVioletRed DB7093 PapayaWhip FFEFD5 PeachPuff FFDAB9 Peru CD853F Pink FFC0CB Plum DDA0DD PowderBlue B0E0E6 Purple 800080 RebeccaPurple 663399 Red FF0000 RosyBrown BC8F8F RoyalBlue 4169E1 SaddleBrown 8B4513 Salmon FA8072 SandyBrown F4A460 SeaGreen 2E8B57 SeaShell FFF5EE Sienna A0522D Silver C0C0C0 SkyBlue 87CEEB SlateBlue 6A5ACD SlateGray 708090 Snow FFFAFA SpringGreen 00FF7F SteelBlue 4682B4 Tan D2B48C Teal 008080 Thistle D8BFD8 Tomato FF6347 Turquoise 40E0D0 Violet EE82EE Wheat F5DEB3 White FFFFFF WhiteSmoke F5F5F5 Yellow FFFF00 YellowGreen 9ACD32";
+/// And its `SystemColors`, with the number Windows gives each one.
+const SYSTEM: &str = "ScrollBar 0 Desktop 1 ActiveCaption 2 InactiveCaption 3 Menu 4 Window 5 WindowFrame 6 MenuText 7 WindowText 8 ActiveCaptionText 9 ActiveBorder 10 InactiveBorder 11 AppWorkspace 12 Highlight 13 HighlightText 14 Control 15 ButtonFace 15 ControlDark 16 ButtonShadow 16 GrayText 17 ControlText 18 InactiveCaptionText 19 ControlLightLight 20 ButtonHighlight 20 ControlDarkDark 21 ControlLight 22 InfoText 23 Info 24 HotTrack 26 GradientActiveCaption 27 GradientInactiveCaption 28 MenuHighlight 29 MenuBar 30";
+
+fn entry<'a>(table: &'a str, name: &str) -> Option<&'a str> {
+    let mut words = table.split(' ');
+    while let (Some(k), Some(v)) = (words.next(), words.next()) {
+        if k == name {
+            return Some(v);
+        }
     }
+    None
+}
+
+/// `#RRGGBB`, `SystemColors.Name` or `Color.Name`, as PowerToys reads them. `system` is `GetSysColor`.
+pub fn color(s: Option<&str>, system: &dyn Fn(i32) -> Argb) -> Argb {
+    let found = s.and_then(|s| {
+        if let Some(name) = s.strip_prefix("SystemColors.") {
+            return entry(SYSTEM, name).and_then(|n| n.parse().ok()).map(system);
+        }
+        if let Some(name) = s.strip_prefix("Color.") {
+            return entry(NAMED, name).and_then(|hex| parse_color(&format!("#{hex}")));
+        }
+        (s.len() == 7 && s.starts_with('#')).then(|| parse_color(s)).flatten()
+    });
+    found.unwrap_or(NONE)
+}
+
+/// The window's style, from the module's settings file.
+pub fn style(settings: &Value, system: &dyn Fn(i32) -> Argb) -> Style {
+    let p = Props(settings);
+    let size = &settings["properties"]["thumbnail_size"];
+    let side = |k: &str, d: i32| size[k].as_i64().map_or(d, |v| v.clamp(160, 16384) as i32);
+    let canvas = (side("width", 1600), side("height", 1200));
+    let kind = p.str("preview_type").unwrap_or_default();
+    // COLOR_HIGHLIGHT
+    let highlight = system(13);
+    if kind.eq_ignore_ascii_case("compact") {
+        return Style::compact(canvas, highlight);
+    }
+    if !kind.eq_ignore_ascii_case("custom") {
+        return Style::bezelled(canvas, highlight);
+    }
+    // What is not in the file is as in the bezelled style, which is what PowerToys writes there.
+    let [bg1, bg2, border_color, bezel_color, screen, screen2] = [("background_color_1", "#0D57D2"), ("background_color_2", "#0344C0"), ("border_color", "SystemColors.Highlight"), ("bezel_color", "#222222"), ("screen_color_1", "Color.MidnightBlue"), ("screen_color_2", "Color.MidnightBlue")]
+        .map(|(k, d)| color(Some(p.str(k).unwrap_or(d)), system));
+    let [border, border_depth, padding, bezel, bezel_depth, margin] =
+        [("border_thickness", 6), ("border_3d_depth", 0), ("border_padding", 4), ("bezel_thickness", 15), ("bezel_3d_depth", 3), ("screen_margin", 4)].map(|(k, d)| p.int(k, d, 0..=99));
+    // One color alone paints flat.
+    let background = (if bg1.a == 0 { bg2 } else { bg1 }, if bg2.a == 0 { bg1 } else { bg2 });
+    Style { canvas, border, border_depth, border_color, padding, background, margin, bezel, bezel_depth, bezel_color, screen: if screen.a == 0 { screen2 } else { screen } }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -190,9 +230,10 @@ mod tests {
 
     #[test]
     fn colors() {
-        let h = rgb(1, 2, 3);
-        assert_eq!(color(Some("#0D57D2"), h), rgb(0x0D, 0x57, 0xD2));
-        assert_eq!(color(Some("SystemColors.Highlight"), h), h);
-        assert_eq!((color(Some("nonsense"), h), color(None, h)), (NONE, NONE));
+        let system = |n: i32| rgb(n as u8, 2, 3);
+        assert_eq!(color(Some("#0D57D2"), &system), rgb(0x0D, 0x57, 0xD2));
+        assert_eq!(color(Some("SystemColors.Highlight"), &system), rgb(13, 2, 3));
+        assert_eq!(color(Some("Color.RebeccaPurple"), &system), rgb(0x66, 0x33, 0x99));
+        assert_eq!((color(Some("nonsense"), &system), color(Some("Color.Nope"), &system), color(None, &system)), (NONE, NONE, NONE));
     }
 }

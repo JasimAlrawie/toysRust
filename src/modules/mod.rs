@@ -20,7 +20,7 @@ mod find_my_mouse;
 mod grab_and_move;
 mod hide_cursor;
 mod highlighter;
-mod mouse_jump;
+pub mod mouse_jump;
 pub mod mouse_without_borders;
 mod peek;
 mod window_cycle;

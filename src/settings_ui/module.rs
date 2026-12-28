@@ -1,5 +1,5 @@
 //! The page of a utility, and the one that gathers the mouse utilities.
-use super::{cards::{Art, Card, Col}, catalog::MOUSE, light_switch, pages::Page as ModulePage, *};
+use super::{cards::{Art, Card, Col}, catalog::MOUSE, jump_preview, light_switch, pages::Page as ModulePage, *};
 use crate::{lang::res, ui::widgets::Kind as Button};
 
 /// Controls of PowerToys' cards are at least this wide.
@@ -208,6 +208,10 @@ impl Settings {
                 return None;
             }
             Kind::Sets(options) => return self.sets(ui, c, i, page, f, options, enabled, expand),
+            Kind::JumpPreview => {
+                jump_preview::show(ui, c, &doc, title);
+                return None;
+            }
             Kind::Location => {
                 self.location(ui, c, i, page, enabled);
                 return None;
