@@ -26,16 +26,16 @@ pub fn bookmarks_path(dir: &Path) -> PathBuf {
 
 pub const DEFAULT_HOTKEY: Hotkey = Hotkey { win: true, ctrl: false, shift: false, alt: true, key: 0x20 };
 
-/// (prefix, command id). A prefix ending in a space only counts once the space is typed.
-pub const DEFAULT_ALIASES: &[(&str, &str)] = &[
-    (":", "com.microsoft.cmdpal.registry"),
-    ("$", "com.microsoft.cmdpal.windowsSettings"),
-    ("=", "com.microsoft.cmdpal.calculator"),
-    (">", "com.microsoft.cmdpal.run"),
-    ("<", "com.microsoft.cmdpal.windowwalker"),
-    ("??", "com.microsoft.cmdpal.websearch"),
-    ("file ", "com.microsoft.indexer.fileSearch"),
-    (")", "com.microsoft.cmdpal.timedate"),
+/// [prefix, command id]. A prefix ending in a space only counts once the space is typed.
+pub const DEFAULT_ALIASES: &[[&str; 2]] = &[
+    [":", "com.microsoft.cmdpal.registry"],
+    ["$", "com.microsoft.cmdpal.windowsSettings"],
+    ["=", "com.microsoft.cmdpal.calculator"],
+    [">", "com.microsoft.cmdpal.run"],
+    ["<", "com.microsoft.cmdpal.windowwalker"],
+    ["??", "com.microsoft.cmdpal.websearch"],
+    ["file ", "com.microsoft.indexer.fileSearch"],
+    [")", "com.microsoft.cmdpal.timedate"],
 ];
 
 #[derive(Clone, Debug, Default)]
@@ -83,7 +83,7 @@ impl Config {
         let text = |v: &Value| v.as_str().unwrap_or("").to_string();
         let aliases: Vec<(String, String)> = match doc["Aliases"].as_object() {
             Some(m) if !m.is_empty() => m.iter().map(|(k, v)| (k.clone(), text(&v["CommandId"]))).collect(),
-            _ => DEFAULT_ALIASES.iter().map(|(a, c)| (a.to_string(), c.to_string())).collect(),
+            _ => DEFAULT_ALIASES.iter().map(|[a, c]| (a.to_string(), c.to_string())).collect(),
         };
         let list = |k: &str| doc[k].as_array().cloned().unwrap_or_default();
         Self {
@@ -120,7 +120,7 @@ impl Config {
 pub fn set_alias(doc: &mut Value, command: &str, alias: &str) {
     let mut all: serde_json::Map<String, Value> = doc["Aliases"].as_object().cloned().unwrap_or_default();
     if all.is_empty() {
-        for (a, c) in DEFAULT_ALIASES {
+        for [a, c] in DEFAULT_ALIASES {
             all.insert(a.to_string(), json!({"CommandId": c, "Alias": a.trim_end(), "IsDirect": !a.ends_with(' ')}));
         }
     }

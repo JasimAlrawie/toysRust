@@ -1,6 +1,6 @@
 //! The palette, a process of its own. It hides rather than closes, so it is there at once the next
 //! time; the resident process shows it again.
-use super::{pages::*, settings::{self, Config}, *};
+use super::{pages::{Art, Cmd, Ctx, Do, ENTER, Item, Page, Sys, provider_of}, settings::{self, Config}, *};
 use crate::{
     app::{log_err, tr},
     run::{self, Action, Icon},
@@ -34,6 +34,8 @@ const SHOW: &str = "show";
 const EXIT: &str = "exit";
 /// Followed by the id of a command to run, for its own shortcut.
 const COMMAND: &str = "command:";
+/// The same, for a palette that is only just starting.
+const COMMAND_ENV: &str = "TOYSRUST_CMDPAL_COMMAND";
 
 pub fn class(private: bool) -> PCWSTR {
     if private { w!("ToysRust.CmdPal-private") } else { w!("ToysRust.CmdPal") }
@@ -95,6 +97,12 @@ impl Palette {
         me
     }
 
+    /// For pictures: closing them ends the window instead of hiding it.
+    #[cfg(test)]
+    pub fn quit_on_close(&mut self) {
+        self.quit = true;
+    }
+
     /// Settings and history as they are now.
     fn read(&mut self) {
         match Store::read(&settings::path(&self.dir)) {
@@ -150,6 +158,11 @@ impl Palette {
         self.page = Page::Home;
         self.confirm = None;
         self.set_query("");
+    }
+
+    /// A command that can have a shortcut of its own.
+    fn command_item(&self, id: &str) -> Option<Item> {
+        self.ctx().top_level().into_iter().chain(self.ctx().items(Page::System, "", unix_now())).find(|i| i.id == id)
     }
 
     /// Shown again after having been hidden.
@@ -316,7 +329,7 @@ impl Palette {
             VK_UP if n > 0 => self.selected = (self.selected + n - 1) % n,
             VK_NEXT if n > 0 => self.selected = (self.selected + ROWS).min(n - 1),
             VK_PRIOR if n > 0 => self.selected = self.selected.saturating_sub(ROWS),
-            VK_RETURN if mods.ctrl && !mods.shift && self.items.get(self.selected).is_some_and(|i| !i.more.iter().any(|c| c.key == (13, true, false))) => self.run_selected(ui, 1),
+            VK_RETURN if mods.ctrl && !mods.shift && self.items.get(self.selected).is_some_and(|i| !i.more.iter().any(|c| c.key == (13, true, false)) && secondary(i).is_some()) => self.run_selected(ui, 1),
             _ => {
                 let copying = key == VK_C && mods.ctrl && !mods.shift && selection;
                 let found = self.items.get(self.selected).and_then(|item| std::iter::once(&item.primary).chain(&item.more).position(|c| c.key == (vk, mods.ctrl, mods.shift) && !mods.alt));
@@ -481,14 +494,14 @@ impl Palette {
             ui.icon(p.glyph, 14., 20., y, ui.th.ink2);
             ui.say(run::text(p.title), CAPTION, 36., y, 300., ui.th.ink2);
         } else {
-            let r = rect(8., y - 15., 36. + ui.measure(tr("Settings", "Configuración"), CAPTION), 30.);
+            let r = rect(8., y - 15., 36. + ui.measure(tr("Settings", "Ajustes"), CAPTION), 30.);
             let id = id_of(1, "settings");
-            let st = ui.node(id, r, Role::Button, tr("Settings", "Configuración"), true, 0);
+            let st = ui.node(id, r, Role::Button, tr("Settings", "Ajustes"), true, 0);
             if st.hover {
                 ui.fill(r, 4., ui.th.hover);
             }
             ui.icon('\u{E713}', 14., r.x + 14., y, ui.th.ink);
-            ui.say(tr("Settings", "Configuración"), CAPTION, r.x + 28., y, r.w, ui.th.ink);
+            ui.say(tr("Settings", "Ajustes"), CAPTION, r.x + 28., y, r.w, ui.th.ink);
             if ui.clicked(id) {
                 return self.perform(ui, "", Do::Settings);
             }
@@ -501,7 +514,8 @@ impl Palette {
             return;
         }
         let Some(item) = self.items.get(self.selected) else { return };
-        let (primary, secondary, more) = (item.primary.name.clone(), item.more.first().map(|c| c.name.clone()), item.more.len() > 1);
+        let (primary, secondary) = (item.primary.name.clone(), secondary(item).map(|c| c.name.clone()));
+        let more = item.more.len() > secondary.is_some() as usize;
         if more && Self::bar_button(ui, &mut right, id_of(1, "more"), tr("More", "Más"), &["Ctrl", "K"]) {
             self.menu = if self.menu.is_some() { None } else { Some(Menu::default()) };
         }
@@ -604,6 +618,11 @@ impl Palette {
     }
 }
 
+/// The command of Ctrl+Enter: the first one, but pinning is only offered in the menu.
+fn secondary(item: &Item) -> Option<&Cmd> {
+    item.more.first().filter(|c| !matches!(c.does, Do::Pin(..)))
+}
+
 fn keys_text(key: (u16, bool, bool)) -> String {
     let (vk, ctrl, shift) = key;
     let name = match vk {
@@ -690,6 +709,7 @@ impl View for Palette {
             ui.label = Default::default();
             if let Typed::Changed(text) = typed
                 && self.menu.is_none()
+                && self.confirm.is_none()
             {
                 self.typed(ui, text);
             }
@@ -735,8 +755,7 @@ impl View for Palette {
                 let id = &m[COMMAND.len()..];
                 self.read();
                 self.home();
-                let found = self.ctx().top_level().into_iter().chain(self.ctx().items(Page::System, "", unix_now())).find(|i| i.id == id);
-                if let Some(item) = found {
+                if let Some(item) = self.command_item(id) {
                     move_to_place(self.cfg.summon_on, self.height());
                     self.perform(ui, &item.id, item.primary.does);
                 }
@@ -828,10 +847,18 @@ fn reveal(w: HWND) {
 }
 
 /// Runs a top-level command, for a command's own shortcut.
-pub fn command(private: bool, id: &str) {
-    if let Some(w) = running(private) {
-        reveal(w);
-        send(w, &format!("{COMMAND}{id}"));
+pub fn command(root: &Path, private: bool, id: &str) {
+    match running(private) {
+        Some(w) => {
+            reveal(w);
+            send(w, &format!("{COMMAND}{id}"));
+        }
+        None => {
+            // Inherited by the process about to be started.
+            unsafe { std::env::set_var(COMMAND_ENV, id) };
+            toggle(root, private);
+            unsafe { std::env::remove_var(COMMAND_ENV) };
+        }
     }
 }
 
@@ -868,6 +895,14 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
     reload();
     view.reload = Some(Box::new(reload));
     view.loading = Some((receiver, system));
+    if let Ok(id) = std::env::var(COMMAND_ENV) {
+        // Only its page is opened: nothing runs before the window is there to ask.
+        match view.command_item(&id) {
+            Some(Item { primary: Cmd { does: Do::Go(page), .. }, .. }) => view.go(page),
+            Some(item) => view.set_query(&item.title),
+            None => {}
+        }
+    }
     let theme = Theme::load(Mode::System);
     let height = view.height();
     let (x, y, w, _) = place(view.cfg.summon_on, height);

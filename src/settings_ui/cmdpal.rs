@@ -11,8 +11,8 @@ impl Settings {
         let top = c.y;
         let at = cards::card(ui, c, &what);
         if let Some(h) = cfg.hotkey {
-            let w = ui.caps_width(h, 13.);
-            ui.caps(h, at.right() - w, at.cy(), 13., true, 1.);
+            let w = ui.caps_width(h, 24.);
+            ui.caps(h, at.right() - w, at.cy(), 24., true, 1.);
         }
         ui.label = Default::default();
         let r = rect(c.x, top, c.w, c.y - top - 2.);

@@ -70,7 +70,7 @@ fn history() -> windows::core::Result<Vec<String>> {
         .filter_map(|item| {
             let view = item.Content().ok()?;
             view.Contains(&format).ok().filter(|&yes| yes)?;
-            Some(view.GetTextAsync().ok()?.join().ok()?.to_string())
+            Some(view.GetTextAsync().ok()?.join().ok()?.to_string_lossy())
         })
         .filter(|t| !t.trim().is_empty())
         .collect())

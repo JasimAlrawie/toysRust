@@ -44,7 +44,7 @@ impl Module for CmdPal {
             SHORTCUT => window::toggle(&self.cx.store.root, self.cx.private),
             n => {
                 if let Some((_, command)) = self.cfg.command_hotkeys.get((n - SHORTCUT - 1) as usize) {
-                    window::command(self.cx.private, command);
+                    window::command(&self.cx.store.root, self.cx.private, command);
                 }
             }
         }

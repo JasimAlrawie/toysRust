@@ -56,6 +56,7 @@ impl SettingsView {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn choice(&mut self, ui: &mut Ui, c: &mut Col, key: &'static str, title: &str, names: &'static [&str], options: &[&str], chosen: i64) {
         let at = cards::card(ui, c, &Card { control: 240., ..Card::new(title) });
         if let Some(i) = ui.dropdown(id_of(1, key), at, options, Some(chosen.max(0) as usize), true) {
@@ -68,7 +69,7 @@ impl SettingsView {
     }
 
     fn general(&mut self, ui: &mut Ui, c: &mut Col) {
-        let at = cards::card(ui, c, &Card { control: 240., art: Art::Glyph('\u{E765}'), ..Card::new(tr("Activation shortcut", "Método abreviado de activación")) });
+        let at = cards::card(ui, c, &Card { control: 240., art: Art::Glyph('\u{E765}'), ..Card::new(tr("Activation shortcut", "Atajo de activación")) });
         if let Some(h) = self.keys(ui, at, id_of(1, "Hotkey"), self.cfg.hotkey, settings::DEFAULT_HOTKEY) {
             self.change(|d| d["Hotkey"] = settings::hotkey_json(h));
             self.poke();
@@ -78,7 +79,7 @@ impl SettingsView {
         self.flag(ui, c, "HighlightSearchOnActivate", tr("Highlight the search box on activation", "Seleccionar la búsqueda al activar"), cfg.highlight_search);
         self.flag(ui, c, "KeepPreviousQuery", tr("Keep the previous query", "Conservar la consulta anterior"), cfg.keep_query);
         let was = cfg.ignore_full_screen;
-        self.flag(ui, c, "IgnoreShortcutWhenFullscreen", tr("Ignore the shortcut in full-screen apps", "Ignorar el método abreviado en aplicaciones a pantalla completa"), was);
+        self.flag(ui, c, "IgnoreShortcutWhenFullscreen", tr("Ignore the shortcut in full-screen apps", "Ignorar el atajo en aplicaciones a pantalla completa"), was);
         if was != self.cfg.ignore_full_screen {
             self.poke();
         }
@@ -129,7 +130,7 @@ impl SettingsView {
                     self.change(|d| settings::set_alias(d, p.command, word.trim_start()));
                 }
                 let own = self.cfg.command_hotkeys.iter().find(|h| h.1 == p.command).map(|h| h.0);
-                let at = cards::card(ui, c, &Card { control: 240., ..Card::new(tr("Global shortcut", "Método abreviado global")) });
+                let at = cards::card(ui, c, &Card { control: 240., ..Card::new(tr("Global shortcut", "Atajo global")) });
                 if let Some(h) = self.keys(ui, at, ui.id("hotkey"), own, Hotkey::default()) {
                     self.change(|d| {
                         let mut all = d["CommandHotkeys"].as_array().cloned().unwrap_or_default();
@@ -154,10 +155,10 @@ impl View for SettingsView {
         if let Some(i) = ui.segmented(id_of(1, "tabs"), w - 24., 56., &tabs, Some(self.extensions as usize), true) {
             self.extensions = i == 1;
         }
-        ui.say(tr("Settings", "Configuración"), TITLE, 24., 56., w - 320., ui.th.ink);
+        ui.say(tr("Settings", "Ajustes"), TITLE, 24., 56., w - 320., ui.th.ink);
         let area = rect(0., 80., w, ui.size.1 - 80.);
         ui.scroll_area(id_of(1, "page"), area, |ui, top| {
-            let mut c = Col::new(24., top, w - 48.);
+            let mut c = Col { x: 24., y: top, w: w - 48., inside: false };
             if self.extensions { self.extensions(ui, &mut c) } else { self.general(ui, &mut c) }
             c.y + 24.
         });
