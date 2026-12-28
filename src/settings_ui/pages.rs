@@ -1062,6 +1062,26 @@ pub const PAGES: &[Page] = &[
             any(field("position", ("Position", "Posición"), Kind::Choice { default: 1, options: PLACES }), "sign", 0, 0b11),
         ],
     },
+    Page {
+        key: "ActiveWindow",
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[
+            group(res("Shortcut.Header")),
+            card("activation_shortcut", ("Turn on or off", "Activar o desactivar"), ("Until ToysRust starts again", "Hasta que ToysRust se vuelva a iniciar"), Kind::Keys(win(true, true, false, b'F'))),
+            group(("Appearance", "Aspecto")),
+            open(field("border", ("Border around the active window", "Borde alrededor de la ventana activa"), Kind::Switch(true))),
+            sub(with(field("thickness", ("Thickness (px)", "Grosor (px)"), Kind::Slider { default: 3., min: 1., max: 20., step: 1. }), "border", true)),
+            sub(with(field("accent_color", ("Use the accent color of Windows", "Usar el color de énfasis de Windows"), Kind::Check(true)), "border", true)),
+            sub(only(field("border_color", ("Color", "Color"), Kind::Color { default: "#0078D4", alpha: false }), "accent_color", 1, 0)),
+            sub(with(field("round_corners", ("Round corners", "Esquinas redondeadas"), Kind::Check(true)), "border", true)),
+            open(field("dim", ("Darken the rest of the screen", "Oscurecer el resto de la pantalla"), Kind::Switch(false))),
+            sub(with(field("dim_level", ("How dark (%)", "Cuánto (%)"), Kind::Slider { default: 40., min: 5., max: 95., step: 5. }), "dim", false)),
+            group(res("ExcludedApps.Header")),
+            open(card("excluded", res("FancyZones_ExcludeApps.Header"), ("Windows of these apps get no border and darken nothing", "Las ventanas de estas aplicaciones no llevan borde ni oscurecen nada"), Kind::None)),
+            apps("excluded_apps"),
+        ],
+    },
     // Its plugins are listed below by `run_plugins.rs`. PowerToys' options that would do nothing
     // here (keyboard hook, input smoothing, pinyin, thumbnails) are left out.
     Page {

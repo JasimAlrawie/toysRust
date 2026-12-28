@@ -1228,5 +1228,18 @@
   "Top center" : "顶部居中",
   "Turn off every microphone of the computer with a shortcut, in any call, and see that it is off." : "在任何通话中使用快捷键关闭电脑的所有麦克风，并可看到已关闭的提示。",
   "While it is muted" : "静音期间",
-  "Works in every app, without opening it" : "适用于所有应用，无需打开应用"
+  "Works in every app, without opening it" : "适用于所有应用，无需打开应用",
+  "Active Window" : "活动窗口",
+  "Appearance" : "外观",
+  "Border around the active window" : "活动窗口边框",
+  "Color" : "颜色",
+  "Darken the rest of the screen" : "使屏幕其余部分变暗",
+  "How dark (%)" : "变暗程度 (%)",
+  "Put a border around the window you are using, and darken the rest if you like." : "为正在使用的窗口添加边框，还可以使其余部分变暗。",
+  "Round corners" : "圆角",
+  "Thickness (px)" : "粗细 (px)",
+  "Turn on or off" : "打开或关闭",
+  "Until ToysRust starts again" : "直到 ToysRust 再次启动",
+  "Use the accent color of Windows" : "使用 Windows 主题色",
+  "Windows of these apps get no border and darken nothing" : "这些应用的窗口没有边框，也不会使其他部分变暗"
 }

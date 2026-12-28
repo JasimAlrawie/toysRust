@@ -19,6 +19,14 @@ Keeps the active window above the others, with a colored border.
 - Shortcut: `Win+Ctrl+T`. Opacity up and down: `Win+Ctrl+=` and `Win+Ctrl+-`.
 - Options: border color, thickness and opacity, rounded corners, sound, excluded apps.
 
+## Active Window
+
+Puts a border around the window you are using and, if you like, darkens everything else.
+
+- Shortcut: `Win+Ctrl+Shift+F` turns it on and off until ToysRust starts again.
+- Options: the border, its thickness and color, how dark the rest of the screen gets, and excluded apps.
+- A maximized window has no border, and one that fills the screen darkens nothing.
+
 ## Awake
 
 Keeps the computer awake without changing the power plan.
