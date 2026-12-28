@@ -134,8 +134,12 @@ impl Style {
     }
 }
 
-/// Windows' "Text size" (Accessibility > Text size), from 1 to 2.25. `TOYSRUST_TEXT_SCALE` overrides it, for tests.
+/// The size chosen in ToysRust or, without one, Windows' "Text size" (Accessibility > Text size), from 1 to 2.25.
+/// `TOYSRUST_TEXT_SCALE` overrides the latter, for tests.
 pub fn text_scale() -> f32 {
+    if let Some(s) = crate::prefs::text_size() {
+        return s;
+    }
     static SCALE: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
     *SCALE.get_or_init(|| {
         if let Some(s) = std::env::var("TOYSRUST_TEXT_SCALE").ok().and_then(|s| s.parse::<f32>().ok()) {
@@ -211,7 +215,7 @@ impl TextEngine {
     }
 
     fn format(&mut self, st: Style) -> Result<IDWriteTextFormat> {
-        let key = hash((st.font, st.size.to_bits(), st.weight, st.wrap));
+        let key = hash((st.font, st.px().to_bits(), st.weight, st.wrap));
         if let Some(f) = self.formats.get(&key) {
             return Ok(f.clone());
         }
@@ -246,7 +250,7 @@ impl TextEngine {
     /// The same with semibold runs, each a (start, length) in UTF-16.
     pub fn rich(&mut self, text: &[u16], bold: &[(u32, u32)], st: Style, max_w: f32) -> Rc<Layout> {
         let max_w = max_w.max(1.);
-        let key = hash((text, bold, st.font, st.size.to_bits(), st.weight, st.wrap, max_w.to_bits()));
+        let key = hash((text, bold, st.font, st.px().to_bits(), st.weight, st.wrap, max_w.to_bits()));
         if let Some((l, used)) = self.cache.get_mut(&key) {
             *used = self.frame;
             return l.clone();

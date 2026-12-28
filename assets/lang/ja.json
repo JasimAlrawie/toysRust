@@ -1061,5 +1061,8 @@
   "Tour" : "ツアー",
   "ToysRust adds a box of small tools to Windows. Shall I show you around? It takes a minute." : "ToysRust は、小さなツールの詰まった箱を Windows に加えます。ご案内しましょうか? 1 分で終わります。",
   "{0} is off, so it uses nothing at all. Try its switch to turn it on." : "{0} はオフなので、何も消費しません。スイッチを試してオンにしてみましょう。",
-  "{0} is on. Try its switch: what is off uses nothing at all." : "{0} はオンです。スイッチを試してみましょう。オフのものは何も消費しません。"
+  "{0} is on. Try its switch: what is off uses nothing at all." : "{0} はオンです。スイッチを試してみましょう。オフのものは何も消費しません。",
+  "Text size" : "文字のサイズ",
+  "Of ToysRust's windows. Icons keep their size." : "ToysRust のウィンドウの文字。アイコンの大きさは変わりません。",
+  "Same as Windows" : "Windows と同じ"
 }

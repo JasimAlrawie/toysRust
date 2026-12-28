@@ -165,6 +165,7 @@ impl Settings {
         if let Some(n) = ui.dropdown(id_of(4, "accent"), at, &names, Some(prefs::accent_of(&own)), true) {
             self.data.save_own("accent", json!(n.checked_sub(1).map_or("windows", |i| prefs::ACCENTS[i].0)));
         }
+        self.text_size_setting(ui, c);
         self.material_settings(ui, c);
         let switches = [
             ("animations", true, '\u{E7F4}', tr("Animations", "Animaciones"), tr("Off stops them in ToysRust. On, Windows' own setting still counts.", "Desactivadas, ToysRust no anima nada. Activadas, sigue contando el ajuste de Windows.")),
@@ -177,6 +178,20 @@ impl Settings {
             if cards::switch_card(ui, id_of(4, key), c, Card { art: Art::Glyph(glyph), desc, ..Card::new(title) }, on, false) {
                 self.data.save_own(key, json!(!on));
             }
+        }
+    }
+
+    fn text_size_setting(&mut self, ui: &mut Ui, c: &mut Col) {
+        let sizes = prefs::TEXT_SIZES.map(|n| format!("{n} %"));
+        let mut names = vec![tr("Same as Windows", "Como en Windows")];
+        names.extend(sizes.iter().map(String::as_str));
+        let desc = tr("Of ToysRust's windows. Icons keep their size.", "De las ventanas de ToysRust. Los iconos no cambian de tamaño.");
+        let control = ui.dropdown_width(&names).max(240.);
+        let at = cards::card(ui, c, &Card { art: Art::Glyph('\u{E8D2}'), desc, control, ..Card::new(tr("Text size", "Tamaño del texto")) });
+        let now = prefs::text_size_of(&self.data.own);
+        let now = prefs::TEXT_SIZES.iter().position(|n| *n == now).map_or(0, |i| i + 1);
+        if let Some(n) = ui.dropdown(id_of(4, "text_size"), at, &names, Some(now), true) {
+            self.data.save_own("text_size", json!(n.checked_sub(1).map_or(0, |i| prefs::TEXT_SIZES[i])));
         }
     }
 
