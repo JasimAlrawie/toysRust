@@ -29,7 +29,7 @@
 <p align="center">
   <a href="https://github.com/iagoesteevezz/toysRust/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/iagoesteevezz/toysRust?label=version&labelColor=232326&color=f2742e"></a>
   <a href="https://github.com/iagoesteevezz/toysRust/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/iagoesteevezz/toysRust/total?labelColor=232326&color=3d3d44"></a>
-  <img alt="Windows 11 x64" src="https://img.shields.io/badge/Windows_11-x64-3d3d44?labelColor=232326">
+  <img alt="Windows 11 x64 and ARM64" src="https://img.shields.io/badge/Windows_11-x64_%7C_ARM64-3d3d44?labelColor=232326">
   <img alt="Written in Rust" src="https://img.shields.io/badge/written_in-Rust-3d3d44?labelColor=232326&logo=rust">
   <a href="https://github.com/iagoesteevezz/toysRust/releases/latest"><img alt="Every release is scanned on VirusTotal: the reports are at the end of its notes" src="https://img.shields.io/badge/VirusTotal-every_release_scanned-3d3d44?labelColor=232326"></a>
   <a href="../../LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-3d3d44?labelColor=232326"></a>
@@ -150,7 +150,7 @@ ToysRust **启用 15 个工具时占用 3.6 MB 专用内存**。在 PowerToys �
 
 ## 安装
 
-1. 从[最新版本](https://github.com/iagoesteevezz/toysRust/releases/latest)下载 `toysrust-…-x64.exe`。
+1. 从[最新版本](https://github.com/iagoesteevezz/toysRust/releases/latest)下载 `toysrust-…-x64.exe`（ARM 电脑请下载 `toysrust-…-arm64.exe`）。
 2. 如果装有 PowerToys，请从通知区域图标退出它。两者不能同时运行。
 3. 打开该文件。若要安装，请在 Settings › General 中选择 **Install on this computer**（界面初始为英文）。
 
@@ -167,7 +167,7 @@ ToysRust **启用 15 个工具时占用 3.6 MB 专用内存**。在 PowerToys �
 
 ## 快速上手
 
-ToysRust 位于通知区域。点击图标会打开快速访问，其中有你的工具及其开关；再点一下即可进入设置。欢迎指南会介绍每个工具。
+ToysRust 位于通知区域。点击图标会打开快速访问，其中有你的工具及其开关；再点一下即可进入设置。欢迎指南会介绍每个工具。首次使用时，徽标上的积木 Bricky 会带你参观。
 
 界面语言初始为英文，可在 Settings › General 中改为简体中文。窗口材质（Mica、亚克力或玻璃）、强调色和动画也在那里设置。
 

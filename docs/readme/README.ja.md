@@ -29,7 +29,7 @@
 <p align="center">
   <a href="https://github.com/iagoesteevezz/toysRust/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/iagoesteevezz/toysRust?label=version&labelColor=232326&color=f2742e"></a>
   <a href="https://github.com/iagoesteevezz/toysRust/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/iagoesteevezz/toysRust/total?labelColor=232326&color=3d3d44"></a>
-  <img alt="Windows 11 x64" src="https://img.shields.io/badge/Windows_11-x64-3d3d44?labelColor=232326">
+  <img alt="Windows 11 x64 and ARM64" src="https://img.shields.io/badge/Windows_11-x64_%7C_ARM64-3d3d44?labelColor=232326">
   <img alt="Written in Rust" src="https://img.shields.io/badge/written_in-Rust-3d3d44?labelColor=232326&logo=rust">
   <a href="https://github.com/iagoesteevezz/toysRust/releases/latest"><img alt="Every release is scanned on VirusTotal: the reports are at the end of its notes" src="https://img.shields.io/badge/VirusTotal-every_release_scanned-3d3d44?labelColor=232326"></a>
   <a href="../../LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-3d3d44?labelColor=232326"></a>
@@ -150,7 +150,7 @@ PC: AMD Ryzen 5 7600X、メモリ 32 GB、Windows 11 Pro。2026 年 12 月。
 
 ## インストール
 
-1. [最新リリース](https://github.com/iagoesteevezz/toysRust/releases/latest)から `toysrust-…-x64.exe` をダウンロードします。
+1. [最新リリース](https://github.com/iagoesteevezz/toysRust/releases/latest)から `toysrust-…-x64.exe`（ARM の PC では `toysrust-…-arm64.exe`）をダウンロードします。
 2. PowerToys を使っている場合は、通知領域のアイコンから終了します。2 つは同時に動きません。
 3. ファイルを開きます。インストールするには Settings › General の **Install on this computer** を選びます(最初の表示は英語です)。
 
@@ -167,7 +167,7 @@ PC: AMD Ryzen 5 7600X、メモリ 32 GB、Windows 11 Pro。2026 年 12 月。
 
 ## はじめに
 
-ToysRust は通知領域に常駐します。アイコンをクリックするとクイックアクセスが開き、ユーティリティとそのスイッチが並びます。設定はそこからもう 1 クリックです。ようこそガイドが各ユーティリティを説明します。
+ToysRust は通知領域に常駐します。アイコンをクリックするとクイックアクセスが開き、ユーティリティとそのスイッチが並びます。設定はそこからもう 1 クリックです。ようこそガイドが各ユーティリティを説明します。初回は、ロゴのブロック Bricky が案内します。
 
 最初は英語の表示言語は、Settings › General で日本語に変更できます。ウィンドウの素材(Mica、アクリル、ガラス)、アクセントカラー、アニメーションも同じ場所で選べます。
 

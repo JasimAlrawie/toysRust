@@ -3,6 +3,27 @@
 The "What's new" window shows this file. Newest first, each release headed `## version - yyyy-mm-dd`;
 `###` headings, `-` lists and `**bold**` are understood.
 
+## 0.4.0 - 2026-12-28
+
+### New
+
+- **Meet Bricky:** the brick of the logo has a name, and shows you around ToysRust the first time. The tour is also in General.
+- **ARM64:** a release has a program of its own for ARM PCs, next to the x64 one.
+- **Power Display:** hide a monitor from its card and bring it back with the eye, undo and redo your changes (`Ctrl+Z`, `Ctrl+Y`), and rest the pointer on an icon to read what it changes.
+- **Shortcut Guide:** the shortcuts of Windows are in your language, and those of more than 40 programs come inside. The bar can be dragged, the list glides, and the whole name of each program shows under the pointer.
+- **Quick Access:** each icon says what its utility does and its shortcut. Choose which icons appear and in what order in General. The window is as tall as what it shows.
+- **More settings:** text size, wide scrollbars and the sound of notifications.
+- **Command line:** `--help` and `--version`.
+
+### Fixes
+
+- **Opened by hand,** ToysRust shows its window, also when it was already running.
+- **Touchpads:** Shortcut Guide follows small turns, and the brightness, the magnifiers of Color Picker and ZoomIt and the tolerance of Screen Ruler move little by little.
+- **Large text** shrinks to fit before it is cut.
+- **Power Display** opens and closes reliably, and takes the place of one left behind by an older version.
+- **Slow network folders** no longer hold up PowerToys Run and Command Palette.
+- Windows paint only what changed.
+
 ## 0.3.3 - 2026-12-28
 
 ### Releases

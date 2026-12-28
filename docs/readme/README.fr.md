@@ -29,7 +29,7 @@
 <p align="center">
   <a href="https://github.com/iagoesteevezz/toysRust/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/iagoesteevezz/toysRust?label=version&labelColor=232326&color=f2742e"></a>
   <a href="https://github.com/iagoesteevezz/toysRust/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/iagoesteevezz/toysRust/total?labelColor=232326&color=3d3d44"></a>
-  <img alt="Windows 11 x64" src="https://img.shields.io/badge/Windows_11-x64-3d3d44?labelColor=232326">
+  <img alt="Windows 11 x64 and ARM64" src="https://img.shields.io/badge/Windows_11-x64_%7C_ARM64-3d3d44?labelColor=232326">
   <img alt="Written in Rust" src="https://img.shields.io/badge/written_in-Rust-3d3d44?labelColor=232326&logo=rust">
   <a href="https://github.com/iagoesteevezz/toysRust/releases/latest"><img alt="Every release is scanned on VirusTotal: the reports are at the end of its notes" src="https://img.shields.io/badge/VirusTotal-every_release_scanned-3d3d44?labelColor=232326"></a>
   <a href="../../LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-3d3d44?labelColor=232326"></a>
@@ -150,7 +150,7 @@ Chaque utilitaire a sa section dans [le guide](../utilities.md) (en anglais) : r
 
 ## Installer
 
-1. Téléchargez `toysrust-…-x64.exe` depuis la [dernière version](https://github.com/iagoesteevezz/toysRust/releases/latest).
+1. Téléchargez `toysrust-…-x64.exe` (`toysrust-…-arm64.exe` sur un PC ARM) depuis la [dernière version](https://github.com/iagoesteevezz/toysRust/releases/latest).
 2. Fermez PowerToys depuis son icône de la zone de notification, si vous l’avez. Les deux ne fonctionnent pas ensemble.
 3. Ouvrez le fichier. Pour le garder, choisissez **Install on this computer** dans Settings › General (l’interface démarre en anglais).
 
@@ -167,7 +167,7 @@ Chaque utilitaire a sa section dans [le guide](../utilities.md) (en anglais) : r
 
 ## Premiers pas
 
-ToysRust se trouve dans la zone de notification. Un clic sur son icône ouvre l’accès rapide, avec vos utilitaires et leurs interrupteurs ; les paramètres sont à un clic de plus. Le guide de bienvenue explique chaque utilitaire.
+ToysRust se trouve dans la zone de notification. Un clic sur son icône ouvre l’accès rapide, avec vos utilitaires et leurs interrupteurs ; les paramètres sont à un clic de plus. Le guide de bienvenue explique chaque utilitaire. La première fois, Bricky, la brique du logo, vous fait visiter.
 
 La langue, l’anglais au départ, se change dans Settings › General, comme le matériau des fenêtres (Mica, acrylique ou verre), la couleur d’accentuation et les animations.
 

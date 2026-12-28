@@ -16,7 +16,7 @@
  "mem_note": "Gemessen auf einem PC, an verschiedenen Tagen und nicht mit denselben aktiven Werkzeugen. <a href='https://github.com/iagoesteevezz/toysRust/blob/main/docs/readme/README.de.md#wie-leicht'>Alle Messungen</a>.",
  "tools_h": "Alle 37 Werkzeuge",
  "install_h": "Eine Datei, drei Schritte",
- "step_1": "Laden Sie <code>toysrust-…-x64.exe</code> aus der neuesten Version.",
+ "step_1": "Laden Sie <code>toysrust-…-x64.exe</code> (auf einem ARM-PC <code>toysrust-…-arm64.exe</code>) aus der neuesten Version.",
  "step_2": "Schließen Sie PowerToys über sein Symbol im Infobereich, falls vorhanden.",
  "step_3": "Öffnen Sie die Datei. Um sie zu behalten, wählen Sie <b>Install on this computer</b> unter Settings › General.",
  "warn": "Windows warnt möglicherweise bei einem neuen Download: <b>Weitere Informationen › Trotzdem ausführen</b>. Kein Konto, keine Werbung, keine Telemetrie; die installierte Kopie sucht einmal am Tag bei GitHub nach Updates.",
