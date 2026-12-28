@@ -1,7 +1,7 @@
 //! ZoomIt's recording of the screen, a region or a window to MP4, with or without sound, or to GIF. It runs on a
 //! thread of its own until it is told to stop; then the file is asked for and moved there.
 use super::{config::Config, export};
-use crate::{app::{log_err, tr}, comp::{Overlay, color}, settings::Argb, sys};
+use crate::{app::{log_err, tr}, comp::{Overlay, color}, modules::advanced_paste::clip, settings::Argb, sys};
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, atomic::{AtomicBool, Ordering}},
@@ -11,7 +11,7 @@ use std::{
 use windows::{
     Win32::{
         Foundation::*,
-        System::{Com::*, DataExchange::*, Memory::*, SystemInformation::GetLocalTime, Threading::{CreateEventW, SetEvent}},
+        System::{Com::*, SystemInformation::GetLocalTime, Threading::{CreateEventW, SetEvent}},
         UI::{Shell::{Common::COMDLG_FILTERSPEC, *}, WindowsAndMessaging::{SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE}},
     },
     core::*,
@@ -264,32 +264,6 @@ pub fn suggested_name(folder: &Path, last: &str, gif: bool, now: (u16, u16, u16,
     name
 }
 
-/// The `CF_HDROP` block of one file.
-pub fn drop_files(path: &str) -> Vec<u8> {
-    // DROPFILES: where the names start, a point, a flag and whether they are wide.
-    let mut data: Vec<u8> = [20u32, 0, 0, 0, 1].iter().flat_map(|v| v.to_le_bytes()).collect();
-    data.extend(path.encode_utf16().chain([0, 0]).flat_map(u16::to_le_bytes));
-    data
-}
-
-fn copy_file(owner: HWND, path: &str) {
-    const CF_HDROP: u32 = 15;
-    if !sys::open_clipboard(owner) {
-        return log_err("zoomit", Err("the clipboard is in use by another program"));
-    }
-    let data = drop_files(path);
-    unsafe {
-        if EmptyClipboard().is_ok()
-            && let Ok(mem) = GlobalAlloc(GMEM_MOVEABLE, data.len())
-        {
-            std::ptr::copy_nonoverlapping(data.as_ptr(), GlobalLock(mem) as *mut u8, data.len());
-            let _ = GlobalUnlock(mem);
-            let _ = SetClipboardData(CF_HDROP, Some(HANDLE(mem.0)));
-        }
-        let _ = CloseClipboard();
-    }
-}
-
 fn ask(last: &str, gif: bool) -> Result<Option<PathBuf>> {
     unsafe {
         let dialog: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)?;
@@ -342,7 +316,9 @@ pub fn save(temporary: PathBuf, gif: bool, key: String, busy: Arc<AtomicBool>) {
             let mut config = Config::load(&key);
             config.set_text("RecordingSaveLocation", path.to_string_lossy().into_owned());
             log_err("zoomit settings", config.save(&key));
-            copy_file(HWND(host as _), &path.to_string_lossy());
+            if clip::write(HWND(host as _), &clip::Out::File(path), false).is_none() {
+                log_err("zoomit", Err("the clipboard is in use by another program"));
+            }
             Ok(())
         };
         log_err("zoomit save recording", run());
@@ -398,8 +374,6 @@ mod tests {
         std::fs::write(dir.join("Demo.mp4"), []).unwrap();
         assert_eq!(suggested_name(&dir, r"C:\v\Demo.mp4", false, now), "Demo (1).mp4");
         std::fs::remove_dir_all(dir).unwrap();
-        let d = drop_files("a");
-        assert_eq!((d.len(), d[0], d[16], &d[20..]), (26, 20, 1, &[b'a', 0, 0, 0, 0, 0][..]));
     }
 
     struct Folder(PathBuf);

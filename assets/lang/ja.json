@@ -840,5 +840,9 @@
   "Global shortcut" : "グローバル ショートカット",
   "Extensions" : "拡張機能",
   "GIF animation" : "GIF アニメーション",
-  "MP4 video" : "MP4 ビデオ"
+  "MP4 video" : "MP4 ビデオ",
+  "No DemoType file specified" : "DemoType ファイルが指定されていません",
+  "Error loading DemoType file" : "DemoType ファイルの読み込みエラー",
+  "Unrecognized DemoType file content" : "DemoType ファイルの内容を認識できません",
+  "Unsupported DemoType file size (1048576 byte limit)" : "サポートされていない DemoType ファイル サイズです (上限 1048576 バイト)"
 }

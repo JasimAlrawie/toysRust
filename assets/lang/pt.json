@@ -840,5 +840,9 @@
   "Global shortcut" : "Atalho global",
   "Extensions" : "Extensões",
   "GIF animation" : "Animação GIF",
-  "MP4 video" : "Vídeo MP4"
+  "MP4 video" : "Vídeo MP4",
+  "No DemoType file specified" : "Nenhum arquivo do DemoType especificado",
+  "Error loading DemoType file" : "Erro ao carregar o arquivo do DemoType",
+  "Unrecognized DemoType file content" : "Conteúdo do arquivo do DemoType não reconhecido",
+  "Unsupported DemoType file size (1048576 byte limit)" : "Tamanho do arquivo do DemoType sem suporte (limite de 1048576 bytes)"
 }

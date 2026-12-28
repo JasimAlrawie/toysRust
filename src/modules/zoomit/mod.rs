@@ -1,7 +1,7 @@
 //! ZoomIt: zooms and draws on the screen for presentations, with a break timer, live zoom and snips. Its
 //! settings are in the registry, shared with ZoomIt and PowerToys (`config`).
 use super::*;
-use crate::{app::{self, log_err}, sys::{self, Event}};
+use crate::{app::{self, log_err, tr}, modules::advanced_paste::clip, sys::{self, Event}};
 use break_timer::BreakTimer;
 use config::Config;
 use live::LiveZoom;
@@ -17,6 +17,8 @@ use windows::{
 
 mod break_timer;
 pub mod config;
+mod demorun;
+mod demotype;
 mod draw;
 mod export;
 mod live;
@@ -40,6 +42,9 @@ const SNIP_SAVE: u8 = 7;
 const LIVE_DRAW: u8 = 8;
 const RECORD_REGION: u8 = 9;
 const RECORD_WINDOW: u8 = 10;
+const DEMO_TYPE: u8 = 11;
+/// The DemoType shortcut with Shift the other way: back to the part before.
+const DEMO_BACK: u8 = 12;
 
 pub const SIGNALS: &[&str] = &[
     "PowerToysZoomIt-ZoomEvent-1e4190d7-94bc-4ad5-adc0-9a8fd07cb393",
@@ -57,6 +62,7 @@ const REFRESH: usize = 1;
 const SECOND: usize = 2;
 const LENS: usize = 3;
 const RECORDED: usize = 4;
+const TYPED: usize = 5;
 
 /// The event PowerToys' settings, or ours, set after changing the registry.
 struct Refresh(HANDLE);
@@ -101,6 +107,8 @@ pub struct ZoomIt {
     saving: Arc<AtomicBool>,
     /// A region chosen to record, once the screen it was chosen on has gone: in pixels of the desktop.
     chosen: Option<RECT>,
+    demo: demorun::State,
+    typing: Option<demorun::Run>,
     _refresh: Option<Refresh>,
 }
 
@@ -109,7 +117,7 @@ impl ZoomIt {
         let key = config::key_path(cx.private, &cx.store.root);
         let refresh = Refresh::new(cx.private, cx.timer(REFRESH));
         log_err("zoomit", refresh.as_ref().map(|_| ()).map_err(Clone::clone));
-        Self { config: Config::load(&key), key, screen: None, pause: None, live: None, recording: None, saving: Default::default(), chosen: None, _refresh: refresh.ok(), cx }
+        Self { config: Config::load(&key), key, screen: None, pause: None, live: None, recording: None, saving: Default::default(), chosen: None, demo: Default::default(), typing: None, _refresh: refresh.ok(), cx }
     }
 
     fn options(&self, live: bool) -> Options {
@@ -233,6 +241,24 @@ impl ZoomIt {
         }
     }
 
+    fn demo_type(&mut self) {
+        // The shortcut again while typing does nothing: Escape ends it.
+        if self.typing.is_some() || self.screen.is_some() {
+            return;
+        }
+        let clipboard = clip::read(sys::host()).and_then(|c| c.text);
+        if let Err(e) = demorun::load(&mut self.demo, clipboard.as_deref(), self.config.text("DemoTypeFile")) {
+            sys::notify(sys::host(), "ZoomIt", demo_error(e));
+            return;
+        }
+        // Apart from the slot of live zoom's keys: module numbers stay below this.
+        let slot = self.cx.index + 64;
+        match demorun::Run::start(self.demo.script.clone(), &self.config, slot, self.cx.timer(TYPED)) {
+            Ok(run) => self.typing = Some(run),
+            Err(e) => log_err("zoomit demotype", Err(e)),
+        }
+    }
+
     /// Records a monitor, a window or a part of the screen.
     fn record(&mut self, source: record::Source, region: Option<RECT>) {
         let around = |r: RECT, by: i32| RECT { left: r.left - by, top: r.top - by, right: r.right + by, bottom: r.bottom + by };
@@ -331,6 +357,15 @@ impl ZoomIt {
         if matches!(id, RECORD | RECORD_REGION | RECORD_WINDOW) {
             return self.record_key(id);
         }
+        if id == DEMO_TYPE {
+            return self.demo_type();
+        }
+        if id == DEMO_BACK {
+            if self.typing.is_none() {
+                self.demo.script.lock().unwrap().back();
+            }
+            return;
+        }
         let now = sys::now();
         if self.screen.is_none() {
             match id {
@@ -408,6 +443,15 @@ fn take(screen: &Screen, config: &Config, key: &str, purpose: Purpose, region: O
     log_err("zoomit picture", taken);
 }
 
+fn demo_error(e: &'static str) -> &'static str {
+    match e {
+        "No DemoType file specified" => tr("No DemoType file specified", "No se ha elegido un archivo de DemoType"),
+        "Error loading DemoType file" => tr("Error loading DemoType file", "No se ha podido leer el archivo de DemoType"),
+        "Unrecognized DemoType file content" => tr("Unrecognized DemoType file content", "Contenido del archivo de DemoType no reconocido"),
+        _ => tr("Unsupported DemoType file size (1048576 byte limit)", "Tamaño del archivo de DemoType no admitido (máximo 1048576 bytes)"),
+    }
+}
+
 /// Gives the pointer back if the program crashes.
 fn crash() {
     screen::release_pointer();
@@ -445,6 +489,9 @@ impl Module for ZoomIt {
             // Live draw is the live zoom shortcut with Shift the other way.
             (LIVE_DRAW, Hotkey { shift: !live.shift, ..live }, false),
         ];
+        let demo = key("DemoTypeToggleKey");
+        keys.push((DEMO_TYPE, demo, false));
+        keys.push((DEMO_BACK, Hotkey { shift: !demo.shift, ..demo }, false));
         keys.extend(others.into_iter().filter(|(_, h)| held(h)).map(|(id, h)| (id, h, false)));
         keys
     }
@@ -485,6 +532,7 @@ impl Module for ZoomIt {
                     record::save(file, gif, self.key.clone(), self.saving.clone());
                 }
             }
+            Event::Timer(id) if id == self.cx.timer(TYPED) => self.typing = None,
             Event::Timer(id) if id == self.cx.timer(LENS) => {
                 if let Some(lens) = &mut self.live {
                     let on = lens.frame(self.screen.is_none());
