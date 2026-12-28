@@ -89,7 +89,7 @@ pub fn text_size_of(v: &Value) -> usize {
 /// The chosen text size as a factor, if it is not Windows'.
 pub fn text_size() -> Option<f32> {
     let n = TEXT.load(Relaxed);
-    (n > 0).then(|| n as f32 / 100.)
+    (n > 0).then_some(n as f32 / 100.)
 }
 
 /// The chosen accent, if it is not Windows'.

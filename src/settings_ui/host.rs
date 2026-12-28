@@ -340,8 +340,12 @@ impl Settings {
         }
     }
 
+    fn theme_names() -> [&'static str; 3] {
+        [res("Radio_Theme_Dark.Content"), res("Radio_Theme_Light.Content"), res("Radio_Theme_Default.Content")]
+    }
+
     pub(super) fn theme_box(&mut self, ui: &mut Ui, id: Id, at: Rect) {
-        let names = [res("Radio_Theme_Dark.Content"), res("Radio_Theme_Light.Content"), res("Radio_Theme_Default.Content")];
+        let names = Self::theme_names();
         let chosen = match mode_of(&self.data.general) {
             Mode::Dark => 0,
             Mode::Light => 1,
@@ -356,7 +360,9 @@ impl Settings {
     fn appearance(&mut self, ui: &mut Ui, c: &mut Col) {
         let y = c.y;
         // The second line is the link to Windows' own page of colors.
-        let at = cards::card(ui, c, &Card { art: Art::Glyph('\u{E790}'), desc: " ", control: 240., ..Card::new(res("ColorModeHeader.Header")) });
+        // Wider than usual with a larger text.
+        let control = ui.dropdown_width(&Self::theme_names()).max(240.);
+        let at = cards::card(ui, c, &Card { art: Art::Glyph('\u{E790}'), desc: " ", control, ..Card::new(res("ColorModeHeader.Header")) });
         self.theme_box(ui, id_of(2, "theme"), at);
         ui.label = Default::default();
         let link = res("Windows_Color_Settings.Content");
