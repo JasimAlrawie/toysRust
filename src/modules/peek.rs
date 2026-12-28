@@ -62,6 +62,9 @@ impl Peek {
     }
 
     fn activate(&mut self) {
+        // The key was kept without sending anything: without input of ours, Windows would leave the
+        // preview behind Explorer.
+        sys::empty_input();
         let front = unsafe { GetForegroundWindow() };
         let from = format!("@{}", front.0 as usize);
         if let Some(window) = self.window() {
