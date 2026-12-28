@@ -32,7 +32,11 @@ fn main() {
         println!("cargo::rustc-cfg=embedded_dll");
     }
     let out = format!("{dir}/toysrust.o");
-    let done = Command::new("windres").args(["-I", "assets", "assets/toysrust.rc", "-O", "coff", "-o", &out]).status();
+    // The version Windows shows is the one in Cargo.toml.
+    let version = env::var("CARGO_PKG_VERSION").unwrap();
+    let numbers = format!("VER_NUM={},0", version.split('-').next().unwrap().replace('.', ","));
+    let text = format!("VER_STR=\\\"{version}\\\"");
+    let done = Command::new("windres").args(["-I", "assets", "-D", &numbers, "-D", &text, "assets/toysrust.rc", "-O", "coff", "-o", &out]).status();
     assert!(done.is_ok_and(|s| s.success()), "windres failed: run `. ./env.sh` first (see README)");
     println!("cargo::rustc-link-arg={out}");
 }
