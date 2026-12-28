@@ -22,6 +22,7 @@ mod mouse_jump;
 mod peek;
 mod window_cycle;
 mod workspaces;
+pub mod zoomit;
 mod light_switch;
 mod text_extractor;
 mod keyboard_manager;
@@ -229,6 +230,7 @@ pub const ALL: &[Info] = &[
         create: |cx| Box::new(run::Run::new(cx)),
         signals: &[crate::run::EVENT, crate::run::HOOK_EVENT],
     },
+    Info { key: zoomit::KEY, title: "ZoomIt", default_on: false, create: |cx| Box::new(zoomit::ZoomIt::new(cx)), signals: zoomit::SIGNALS },
 ];
 
 pub fn index_of(key: &str) -> usize {
@@ -241,5 +243,5 @@ const fn keys(win: bool, ctrl: bool, shift: bool, alt: bool, key: u8) -> Hotkey 
 
 pub use awake::{set_mode as awake_set_mode, toggle_display as awake_toggle_display};
 pub use awake::menu as awake_menu;
-pub use color_picker_editor::Editor as ColorEditor;
+pub use color_picker_editor::{Editor as ColorEditor, Format as ColorFormat, formats as color_formats, save_formats as save_color_formats};
 pub use keyboard_manager::{EDITOR_SHORTCUT as KEYBOARD_EDITOR_SHORTCUT, Editor as KeyboardEditor};

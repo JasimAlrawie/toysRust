@@ -43,6 +43,16 @@ const PICTURES: &[(&str, &[u8], &[u8])] = pictures!(
     "WindowsSettings", "reg", "service", "history", "shutdown", "restart", "logoff", "lock", "sleep", "recyclebin", "firmwareSettings"
 );
 
+/// One of the pictures above, decoded once.
+pub(crate) fn picture(name: &str, dark: bool) -> Option<Image> {
+    thread_local!(static DONE: std::cell::RefCell<HashMap<(String, bool), Option<Image>>> = Default::default());
+    DONE.with_borrow_mut(|done| {
+        done.entry((name.to_string(), dark))
+            .or_insert_with(|| PICTURES.iter().find(|p| p.0 == name).and_then(|p| decode(if dark { p.1 } else { p.2 }, 0.).ok()))
+            .clone()
+    })
+}
+
 pub struct Launcher {
     pub root: PathBuf,
     pub host: Rc<dyn Host>,
@@ -249,13 +259,9 @@ impl Launcher {
         self.icons
             .entry((icon.clone(), dark))
             .or_insert_with(|| {
-                let picture = |name: &str| {
-                    let p = PICTURES.iter().find(|p| p.0 == name)?;
-                    decode(if dark { p.1 } else { p.2 }, 0.).ok()
-                };
                 match icon {
-                    Icon::Picture(name) => picture(name),
-                    Icon::Shell(path) => desktop::icon(path, "", size).or_else(|| picture("app")),
+                    Icon::Picture(name) => picture(name, dark),
+                    Icon::Shell(path) => desktop::icon(path, "", size).or_else(|| picture("app", dark)),
                 }
             })
             .clone()

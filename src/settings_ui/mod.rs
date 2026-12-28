@@ -14,9 +14,11 @@ mod perf;
 mod run_plugins;
 mod search;
 mod shell;
+mod special;
 #[cfg(test)]
 pub(crate) mod tests;
 
+use crate::modules::zoomit::config as zoomit;
 use crate::{
     app::{self, log_err, tr},
     editors::{self, Editor},
@@ -40,8 +42,16 @@ use windows::{
     core::*,
 };
 
+/// Mouse Highlighter's mode, as a property to show or hide rows by.
+const HIGHLIGHT: &str = "@highlight";
+
+/// Ours in the two languages, or PowerToys' text by the name of its resource.
 fn t((en, es): pages::Text) -> &'static str {
-    tr(en, es)
+    match (en, es) {
+        ("", "") => "",
+        (key, "") => catalog::own(crate::lang::res(key)),
+        _ => tr(en, es),
+    }
 }
 
 /// The settings files and what has been read from them.
@@ -68,6 +78,13 @@ impl Data {
             self.general = v;
         }
         for (doc, info) in self.docs.iter_mut().zip(ALL) {
+            if matches!(pages::of(info.key).map(|p| p.shape), Some(Shape::Registry)) {
+                let config = zoomit::Config::load(&zoomit::key_path(self.private, &self.store.root));
+                *doc = config.to_json();
+                // Not in PowerToys' JSON: the page shows which face it is.
+                doc["properties"]["Font"] = json!({ "value": config.font().0 });
+                continue;
+            }
             // Flat files are read as if their values were properties, like the others.
             let flat = match pages::of(info.key).map(|p| p.shape) {
                 Some(Shape::Flat(file)) => Some(self.store.root.join(info.key).join(file)),
@@ -98,8 +115,19 @@ impl Data {
         let r = self.store.set_enabled(ALL[i].key, on);
         self.done(r);
     }
+    fn zoomit_font(&self) -> Vec<u8> {
+        zoomit::Config::load(&zoomit::key_path(self.private, &self.store.root)).font_bytes()
+    }
     fn save(&mut self, page: &ModulePage, key: &str, v: Value) {
         let wrap = match page.shape {
+            Shape::Registry => {
+                let registry = zoomit::key_path(self.private, &self.store.root);
+                let mut config = zoomit::Config::load(&registry);
+                config.apply(key, &v);
+                let r = config.save(&registry).map_err(std::io::Error::other);
+                crate::modules::zoomit::settings_changed(self.private);
+                return self.done(r);
+            }
             Shape::Bare => false,
             Shape::Wrapped => !v.is_object() && !key.contains('/'),
             Shape::AllWrapped => true,
@@ -125,6 +153,8 @@ impl Data {
     fn keys_of(&self, i: usize, f: &Field) -> Option<Hotkey> {
         match f.kind {
             Kind::Keys(default) => Some(Props(&self.docs[i]).hotkey(f.key, default)),
+            // Its shortcut only counts while the action is shown.
+            Kind::Action(shown) if Props(&self.docs[i]).bool(shown, false) => Some(Props(&self.docs[i]).hotkey(f.key, Default::default())),
             _ => None,
         }
     }
@@ -133,11 +163,21 @@ impl Data {
         if f.word.is_some_and(|(key, default, want)| !p.str(key).unwrap_or(default).eq_ignore_ascii_case(want)) {
             return false;
         }
-        f.when.is_none_or(|(key, default, want)| {
+        f.when.is_none_or(|w| self.holds(i, w))
+    }
+    fn usable(&self, i: usize, f: &Field) -> bool {
+        f.gray.is_none_or(|w| self.holds(i, w))
+    }
+    fn holds(&self, i: usize, (key, default, mask): pages::When) -> bool {
+        let p = Props(&self.docs[i]);
+        let v = if key == HIGHLIGHT {
+            if p.bool("spotlight_mode", false) { 0 } else if p.bool("ripple_mode", true) { 2 } else { 1 }
+        } else {
             let v = key.split('/').fold(&p.0["properties"], |v, k| &v[k]);
             let v = v.get("value").unwrap_or(v);
-            v.as_i64().or_else(|| v.as_bool().map(i64::from)).unwrap_or(default) == want
-        })
+            v.as_i64().or_else(|| v.as_bool().map(i64::from)).unwrap_or(default)
+        };
+        (0..32).contains(&v) && mask >> v & 1 == 1
     }
     /// Another enabled module that already uses these keys.
     fn clash(&self, h: Hotkey, module: usize, key: &str) -> Option<String> {
@@ -177,8 +217,6 @@ pub struct Settings {
     /// Whether Windows starts us, and how to change it. None for a private instance, and in tests.
     pub startup: Option<Startup>,
     pub host_page: host::Page,
-    /// Which plugins of PowerToys Run are open, a bit each.
-    run_open: u32,
     pub page: Page,
     /// Groups of the navigation opened or closed by hand.
     groups: [Option<bool>; catalog::GROUPS.len()],
@@ -187,6 +225,13 @@ pub struct Settings {
     target: Option<(usize, &'static str)>,
     /// The appearance the theme in use was made for.
     mode: Mode,
+    /// Expanders opened or closed by hand.
+    opened: std::collections::HashMap<(usize, &'static str), bool>,
+    /// The dialog that is open.
+    dialog: Option<special::Dialog>,
+    /// A folder being chosen: (where it will arrive, module, property).
+    picking: Option<(std::sync::mpsc::Receiver<PathBuf>, usize, &'static str)>,
+    fonting: Option<std::sync::mpsc::Receiver<Vec<u8>>>,
     /// Text typed in a box and not saved yet: (module, field, text).
     pending: Option<(usize, &'static Field, String)>,
 }
@@ -194,7 +239,7 @@ pub struct Settings {
 impl Settings {
     pub fn new(data: Data, host: HWND) -> Self {
         let mode = host::mode_of(&data.general);
-        Self { data, host, monitor: Default::default(), startup: None, host_page: Default::default(), run_open: 0, page: Page::Home, groups: Default::default(), search: Default::default(), target: None, mode, pending: None }
+        Self { data, host, monitor: Default::default(), startup: None, host_page: Default::default(), page: Page::Home, groups: Default::default(), search: Default::default(), target: None, mode, opened: Default::default(), dialog: None, picking: None, fonting: None, pending: None }
     }
     fn flush(&mut self) {
         if let Some((i, f, text)) = self.pending.take()
@@ -235,6 +280,7 @@ impl View for Settings {
         if mode != self.mode {
             (self.mode, ui.th) = (mode, Theme::load(mode));
         }
+        self.picked();
         let (w, h) = ui.size;
         let narrow = w < shell::NARROW;
         let side = if narrow { 0. } else { shell::PANE };
@@ -274,6 +320,7 @@ impl View for Settings {
             Notice::Signal | Notice::Active(true) => {
                 self.data.reload();
                 self.host_page.picked();
+                self.picked();
             }
             Notice::SystemColors => ui.th = Theme::load(self.mode),
             Notice::Message(_) | Notice::Moved => {}
@@ -360,6 +407,7 @@ fn argument(which: Window) -> &'static str {
         Window::Keyboard => "--keyboard-editor",
         Window::Colors => "--color-editor",
         Window::Paste => "--advanced-paste",
+        Window::Zones => "--zones",
         _ => "--settings",
     }
 }

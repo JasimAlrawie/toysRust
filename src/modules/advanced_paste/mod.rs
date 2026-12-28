@@ -1,5 +1,5 @@
 //! Advanced Paste without its AI part: the clipboard is converted, replaced and Ctrl+V is pressed.
-mod clip;
+pub(crate) mod clip;
 mod convert;
 mod markup;
 mod window;

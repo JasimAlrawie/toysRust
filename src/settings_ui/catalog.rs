@@ -45,6 +45,7 @@ const ENTRIES: &[Entry] = &[
     mouse!("MouseJump", || res("MouseUtils_Enable_MouseJump.Header"), || res("MouseUtils_MouseJump.Description"), "MouseJump"),
     entry!("LightSwitch", || res("Shell_LightSwitch.Content"), || res("LightSwitch.ModuleDescription"), "LightSwitch", "LightSwitch", "LightSwitch", Some(|| res("LearnMore_LightSwitch.Text"))),
     entry!("TextExtractor", || res("Shell_TextExtractor.Content"), || res("TextExtractor.ModuleDescription"), "TextExtractor", "TextExtractor", "TextExtractor", Some(|| res("LearnMore_TextExtractor.Text"))),
+    entry!("ZoomIt", || res("Shell_ZoomIt.Content"), || res("ZoomIt.ModuleDescription"), "ZoomIt", "ZoomIt", "ZoomIt", Some(|| res("LearnMore_ZoomIt.Text"))),
     entry!("CropAndLock", || res("Shell_CropAndLock.Content"), || res("CropAndLock.ModuleDescription"), "CropAndLock", "CropAndLock", "CropAndLock", Some(|| res("LearnMore_CropAndLock.Text"))),
     entry!("AdvancedPaste", || res("Shell_AdvancedPaste.Content"), || res("AdvancedPaste.ModuleDescription"), "AdvancedPaste", "AdvancedPaste", "AdvancedPaste", Some(|| res("LearnMore_AdvancedPaste.Text"))),
     entry!("Keyboard Manager", || res("Shell_KeyboardManager.Content"), || res("KeyboardManager.ModuleDescription"), "KeyboardManager", "KBM", "KeyboardManager", Some(|| res("LearnMore_KBM.Text"))),
@@ -83,6 +84,37 @@ pub fn learn(i: usize) -> Option<(String, String)> {
     text.map(|t| (t().to_string(), format!("https://aka.ms/PowerToysOverview_{page}")))
 }
 
+const ROBERT: &str = "Robert Mikhayelyan";
+const KEVIN: &str = "Kevin Guo";
+const WOX: &str = "Wox";
+
+/// (text, address) of the credits PowerToys gives at the end of a page.
+pub fn attribution(key: &str) -> Vec<(&'static str, &'static str)> {
+    match key {
+        "PowerToys Run" => vec![(WOX, "https://github.com/Wox-launcher/Wox/"), (res("Attribution_PowerLauncher_WindowWalker.Text"), "https://github.com/betsegaw/windowwalker/")],
+        "ZoomIt" => vec![(res("Attribution_ZoomIt.Text"), "https://learn.microsoft.com/sysinternals/downloads/zoomit")],
+        "Awake" => vec![(res("SecondaryLink_Awake.Text"), "https://awake.den.dev")],
+        "ColorPicker" => vec![
+            (res("Attribution_ColorPicker.Text"), "https://github.com/martinchrzan/ColorPicker/"),
+            (res("Attribution_ColorPicker_UXConcept.Text"), "https://medium.com/@Niels9001/a-fluent-color-meter-for-powertoys-20407ededf0c"),
+        ],
+        "Measure Tool" => vec![(res("Attribution_Rooler.Text"), "https://github.com/peteblois/rooler")],
+        "Shortcut Guide" => vec![(res("Attribution_ShortcutGuide.Text"), "https://noraajunker.ch")],
+        "TextExtractor" => vec![(res("Attribution_TextExtractor.Text"), "https://github.com/TheJoeFin/Text-Grab")],
+        "CropAndLock" => vec![(ROBERT, "https://github.com/robmikh"), (KEVIN, "https://github.com/kevinguo305")],
+        "AltWindowCycle" => vec![(res("Attribution_AltWindowCycle.Text"), "https://github.com/wzhudev")],
+        "MouseUtils" => vec![
+            (res("Attribution_MouseUtils_FindMyMouse.Text"), "https://devblogs.microsoft.com/oldnewthing/author/oldnewthing"),
+            (res("Attribution_MouseUtils_MouseJump.Text"), "https://michael-clayton.com/projects/fancymouse.htm"),
+        ],
+        "QuickAccent" => vec![(res("Attribution_PowerAccent.Text"), "https://github.com/damienleroy/PowerAccent")],
+        "Image Resizer" => vec![(res("Attribution_ImageResizer.Text"), "https://github.com/bricelam/ImageResizer/")],
+        "NewPlus" => vec![(res("Attribution_NewPlus.Text"), "https://www.onegreatworld.com/products/productivity-plus-pack/")],
+        "PowerRename" => vec![(res("Attribution_PowerRename.Text"), "https://github.com/chrdavis/SmartRename")],
+        _ => Vec::new(),
+    }
+}
+
 /// The utilities that share the "Mouse utilities" page, in the order of `MouseUtilsPage.xaml`, with
 /// the resource of each section.
 pub const MOUSE: [(&str, Res); 7] = [
@@ -110,7 +142,7 @@ pub enum Item {
 pub const GROUPS: [(Res, &str, &[Item]); 5] = {
     use Item::{Module as M, Mouse};
     [
-        (|| res("Shell_TopLevelSystemTools.Content"), "SystemTools", &[M("AdvancedPaste"), M("Awake"), M("ColorPicker"), M("LightSwitch"), M("PowerToys Run"), M("Measure Tool"), M("Shortcut Guide"), M("TextExtractor")]),
+        (|| res("Shell_TopLevelSystemTools.Content"), "SystemTools", &[M("AdvancedPaste"), M("Awake"), M("ColorPicker"), M("LightSwitch"), M("PowerToys Run"), M("Measure Tool"), M("Shortcut Guide"), M("TextExtractor"), M("ZoomIt")]),
         (|| res("Shell_TopLevelWindowsAndLayouts.Content"), "WindowingAndLayouts", &[M("AlwaysOnTop"), M("CropAndLock"), M("FancyZones"), M("GrabAndMove"), M("AltWindowCycle"), M("Workspaces")]),
         (|| res("Shell_TopLevelInputOutput.Content"), "InputOutput", &[M("Keyboard Manager"), Mouse, M("QuickAccent")]),
         (|| res("Shell_TopLevelFileManagement.Content"), "FileManagement", &[M("File Locksmith"), M("Image Resizer"), M("NewPlus"), M("Peek"), M("PowerRename")]),

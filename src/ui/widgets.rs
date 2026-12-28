@@ -269,6 +269,35 @@ impl Ui {
         self.clicked(id)
     }
 
+    /// A "…" button with a menu of actions, some of them unavailable. Returns the one chosen.
+    pub fn more(&mut self, id: Id, r: Rect, name: &str, items: &[(&str, bool)], enabled: bool) -> Option<usize> {
+        self.label = (name.to_string(), std::mem::take(&mut self.label).0);
+        if self.button(id, r, "", Some('\u{E712}'), Kind::Subtle, enabled) {
+            self.open(id, true);
+        }
+        self.label = Default::default();
+        let shown: Vec<usize> = (0..items.len()).filter(|i| items[*i].1).collect();
+        let list = self.place(r, 180., shown.len() as f32 * ROW + 8.);
+        let hit = self.popup(id, |ui, t| {
+            ui.fade = t;
+            ui.fill(list, 7., ui.th.flyout);
+            ui.stroke(list, 7., ui.th.flyout_line, 1.);
+            let mut hit = None;
+            for (n, i) in shown.iter().enumerate() {
+                let item = rect(list.x + 4., list.y + 4. + n as f32 * ROW, list.w - 8., ROW);
+                if ui.list_item(id_of(id, *i), item, None, items[*i].0, false, id) {
+                    hit = Some(*i);
+                }
+            }
+            hit
+        });
+        let hit = hit.flatten();
+        if hit.is_some() {
+            self.close_popup();
+        }
+        hit
+    }
+
     /// Round thumb over a rail; the rail before the thumb is in the accent color.
     pub fn slider(&mut self, id: Id, r: Rect, value: f64, Span { min, max, step }: Span, enabled: bool) -> Option<f64> {
         let st = self.node(id, r, Role::Slider { value, min, max, step }, "", enabled, 0);
