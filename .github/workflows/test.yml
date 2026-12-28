@@ -22,11 +22,11 @@ jobs:
       matrix:
         include:
           - name: test
-            run: cargo test --locked --no-fail-fast
+            run: cargo test --locked --no-fail-fast && cargo test --locked --test cli -- --ignored
           - name: clippy
             run: cargo clippy --locked --all-targets -- -D warnings
           - name: test-arm64
-            run: cargo test --locked --no-fail-fast
+            run: cargo test --locked --no-fail-fast && cargo test --locked --test cli -- --ignored
             os: windows-11-arm
             arch: aarch64
     name: ${{ matrix.name }}

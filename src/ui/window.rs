@@ -258,6 +258,13 @@ fn system_command(hwnd: HWND, mut command: u32) {
     let _ = unsafe { PostMessageW(Some(hwnd), WM_SYSCOMMAND, WPARAM(command as usize), LPARAM(0)) };
 }
 
+/// What the view left to do once nobody holds it.
+fn work() {
+    for work in with(|w| std::mem::take(&mut w.ui.after)).into_iter().flatten() {
+        work();
+    }
+}
+
 /// Input for the view, in its own coordinates.
 fn input(hwnd: HWND, f: impl FnOnce(&mut Ui, &mut dyn View)) {
     let close = with(|w| {
@@ -266,6 +273,10 @@ fn input(hwnd: HWND, f: impl FnOnce(&mut Ui, &mut dyn View)) {
         std::mem::take(&mut w.ui.close)
     });
     repaint(hwnd);
+    // A hidden window is never painted, so what it was asked (to show itself, to leave) is done now.
+    if !unsafe { IsWindowVisible(hwnd) }.as_bool() {
+        work();
+    }
     if close == Some(true) {
         let _ = unsafe { PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)) };
     }
@@ -335,9 +346,7 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             if let Some(Some(change)) = with(|w| w.reframe(hwnd)) {
                 change();
             }
-            for work in with(|w| std::mem::take(&mut w.ui.after)).into_iter().flatten() {
-                work();
-            }
+            work();
             let active = with(|w| {
                 access::update(hwnd, &w.ui);
                 w.ui.active_window

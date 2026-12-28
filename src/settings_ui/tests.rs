@@ -944,6 +944,12 @@ fn the_tour_goes_through_the_window_and_can_be_left() {
         ui.key(&mut view, 0x1B, Mods::default());
         ui.pass(&mut view);
         assert!(view.tour.is_none() && !ui.any_popup());
+        // And from its button.
+        view.page = Page::General;
+        ui.pass(&mut view);
+        click(&mut ui, &mut view, "Tour: Take the tour");
+        ui.pass(&mut view);
+        assert!(view.tour.is_some() && ui.any_popup() && view.page == Page::Home);
     }
     fs::remove_dir_all(root).unwrap();
 }

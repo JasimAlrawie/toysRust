@@ -108,7 +108,8 @@ impl Settings {
     /// `column` where the cards of the page go from and how wide they are.
     pub(super) fn show_tour(&mut self, ui: &mut Ui, side: f32, column: (f32, f32)) {
         let owner = id_of(12, "tour");
-        let Some(mut t) = self.tour.take() else { return };
+        // One asked for in this very pass, from the General page, is prepared in the next.
+        let Some(mut t) = self.tour.take_if(|t| t.set.is_some()) else { return };
         if !ui.is_open(owner) {
             // Esc.
             return;
