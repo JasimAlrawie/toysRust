@@ -214,7 +214,8 @@ pub fn discover(hw: &mut dyn Hardware, max_compat: bool) -> Vec<Monitor> {
             let Some(b) = hw.panel(&t.id) else { continue };
             (m.brightness, m.brightness_read) = (b.min(100), true);
         } else {
-            let text = (0..3).find_map(|_| hw.capabilities(&t.id).filter(|s| !s.is_empty()));
+            // The hardware asks as many times as PowerToys does.
+            let text = hw.capabilities(&t.id).filter(|s| !s.is_empty());
             m.caps = text.as_deref().map(caps::parse).unwrap_or_default();
             m.caps_raw = text.unwrap_or_default();
             if m.caps.codes.is_empty() {

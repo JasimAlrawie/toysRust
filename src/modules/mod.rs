@@ -21,6 +21,8 @@ mod highlighter;
 mod mouse_jump;
 mod peek;
 mod power_display;
+/// For the settings' "Open Power Display" button.
+pub const POWER_DISPLAY_TOGGLE: &str = power_display::SIGNALS[0];
 mod window_cycle;
 mod workspaces;
 pub mod zoomit;

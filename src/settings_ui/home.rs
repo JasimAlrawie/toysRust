@@ -56,7 +56,7 @@ fn panel(ui: &mut Ui, x: f32, y: f32, w: f32, title: &str, f: impl FnOnce(&mut U
     )
 }
 
-fn signal(name: &str, private: bool) {
+pub(super) fn signal(name: &str, private: bool) {
     let suffix = if private { "-private" } else { "" };
     let name = sys::wide(&format!("Local\\{name}{suffix}"));
     unsafe {

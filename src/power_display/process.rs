@@ -254,6 +254,10 @@ pub(super) fn message(view: &mut Flyout, ui: &mut Ui, text: &str) {
             }
         }
         "show" => show(view, ui),
+        t if let Some(Ok(id)) = t.strip_prefix("apply ").map(str::parse) => {
+            view.read();
+            view.apply_profile(id);
+        }
         "light" => view.theme_changed(false),
         "dark" => view.theme_changed(true),
         "rescan" => view.discover(false, view.settings.refresh_delay),

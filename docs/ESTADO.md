@@ -29,6 +29,7 @@ Referencia: PowerToys, commit `bc4e1883` (26-12-2026).
 | ZoomIt | Zoom fijo, dibujo, cronómetro de descanso, zoom en vivo y recortes (copiar, guardar, texto), con los ajustes del registro que usa PowerToys. Sin grabación, DemoType, panorama, espejo, dictado, webcam, WebP, descanso en la segunda pantalla ni bloqueo del equipo. Los dibujos son vectores (no se pixelan al ampliar). La fuente del texto se toma del registro pero no hay diálogo para elegirla. |
 | Peek | Sin vista web: el HTML sale como código y los SVG no dibujan su texto. El texto no se puede seleccionar. Faltan SQLite, las carpetas especiales y el gráfico de uso de las unidades. Los PDF no se liberan hasta cerrar la ventana. |
 | PowerToys Run | Quince complementos: Programas, Calculadora, Carpetas, Comandos, Ventanas, Web, URI, Sistema, Configuración de Windows, Fecha y hora, Unidades, Generador, Registro, Servicios e Historial. Faltan OneNote, VS Code, el indizador de Windows, Windows Terminal y el de PowerToys, y las direcciones IP/MAC de Sistema. Sin espera al teclear, pinyin, miniaturas ni sustituir Win+R o Win+S. La Configuración de Windows solo está en inglés, el conversor admite menos unidades que UnitsNet, Fecha y hora no tiene formatos propios y no se leen las directivas de cada complemento. Sin probar en el escritorio real. |
+| Power Display | Panel de PowerToys (brillo, contraste, volumen, temperatura de color, fuente de entrada, energía, rotación, frecuencia, brillo vinculado, perfiles, identificar, icono de bandeja con rueda), DDC/CI y WMI, recuperación tras un cuelgue, página de ajustes completa y perfiles de Light Switch. Falta la línea de comandos y su canal IPC, y migrar los identificadores de monitor antiguos; los perfiles se ordenan con Subir/Bajar, sin arrastrar. |
 | Screen Ruler | – |
 | Shortcut Guide | Sin transparencias ni animaciones. Toma las listas de atajos de un PowerToys instalado o de `Assets\ShortcutGuide\Manifests` junto al `.exe`; sin ellas sale vacía. |
 | PowerRename, Image Resizer, File Locksmith, New+ | En Windows 11 sus menús salen en "Mostrar más opciones". Faltan "Cambiar tamaño aquí" al arrastrar, el editor de tamaños y el escalado con IA. New+ muestra 15 plantillas como mucho. |
@@ -49,7 +50,6 @@ Comparación con los 36 interruptores de módulos de PowerToys (`EnabledModules.
 |---|---:|---|
 | Advanced Paste: IA, acciones propias y conversión de audio y vídeo | – | Sin empezar |
 | Vistas previas y miniaturas del Explorador | 8.700 | Mediano; exige una DLL COM |
-| Power Display | 24.900 | Mediano; depende del monitor |
 | Mouse Without Borders | 32.100 | Grande; hacen falta dos equipos para probarlo |
 | Command Palette | 208.600 | El mayor; con extensiones de terceros |
 | Anfitrión: actualizaciones e instalador | – | Sin empezar |

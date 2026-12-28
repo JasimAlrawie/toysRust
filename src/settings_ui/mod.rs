@@ -11,6 +11,7 @@ mod module;
 mod pages;
 mod panel;
 mod perf;
+mod power_display;
 mod run_plugins;
 mod search;
 mod shell;
@@ -323,7 +324,13 @@ impl View for Settings {
                 self.picked();
             }
             Notice::SystemColors => ui.th = Theme::load(self.mode),
-            Notice::Message(_) | Notice::Moved => {}
+            // Another process of ours asks for a utility's page.
+            Notice::Message(key) => {
+                if let Some(i) = ALL.iter().position(|m| m.key == key) {
+                    self.go(ui, Page::Module(i));
+                }
+            }
+            Notice::Moved => {}
         }
     }
 }
@@ -456,6 +463,9 @@ pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND)
     let (options, view): (_, Box<dyn View>) = match which {
         Window::Settings => {
             let mut view = Settings::new(data, host);
+            if let Some(i) = std::env::var("TOYSRUST_PAGE").ok().and_then(|key| ALL.iter().position(|m| m.key == key)) {
+                view.page = Page::Module(i);
+            }
             view.startup = (!private).then(|| (autostart::enabled(), autostart::set as fn(bool) -> _));
             (options, Box::new(view))
         }
