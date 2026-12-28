@@ -8,6 +8,9 @@ The "What's new" window shows this file. Newest first, each release headed `## v
 ### Fixes
 
 - **Glass:** the opacity goes all the way down to 0 %. It used to stop at around 70 % without saying so; now a note tells you when texts may be hard to read.
+- **Power Display:** monitors that do not report what they can do (some LG UltraGear among them) are no longer left out without a word. The flyout says why, with the risk, and a button asks them anyway (the maximum compatibility mode of the settings).
+- **Windows that opened behind:** Peek, the Color Picker editor, Advanced Paste, Hosts, Environment Variables, Registry Preview, Workspaces and the windows opened from the tiles now come to the front.
+- **Mouse Without Borders:** the Reconnect and Toggle Easy Mouse shortcuts work while no other computer is connected.
 
 ## 0.3.1 - 2026-12-28
 
