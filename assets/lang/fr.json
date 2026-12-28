@@ -1064,5 +1064,7 @@
   "{0} is on. Try its switch: what is off uses nothing at all." : "{0} est activé. Essayez son interrupteur : ce qui est désactivé ne consomme rien du tout.",
   "Text size" : "Taille du texte",
   "Of ToysRust's windows. Icons keep their size." : "Des fenêtres de ToysRust. Les icônes gardent leur taille.",
-  "Same as Windows" : "Comme Windows"
+  "Same as Windows" : "Comme Windows",
+  "Wide scrollbars" : "Barres de défilement larges",
+  "Always at full width, as when the pointer is on them." : "Toujours en pleine largeur, comme au survol du pointeur."
 }

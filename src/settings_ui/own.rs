@@ -170,6 +170,7 @@ impl Settings {
         let switches = [
             ("animations", true, '\u{E7F4}', tr("Animations", "Animaciones"), tr("Off stops them in ToysRust. On, Windows' own setting still counts.", "Desactivadas, ToysRust no anima nada. Activadas, sigue contando el ajuste de Windows.")),
             ("compact", false, '\u{E73F}', tr("Compact view", "Vista compacta"), tr("Shorter rows in this window.", "Filas más bajas en esta ventana.")),
+            ("wide_scrollbars", false, '\u{E8CB}', tr("Wide scrollbars", "Barras de desplazamiento anchas"), tr("Always at full width, as when the pointer is on them.", "Siempre a todo su ancho, como al pasar el ratón por encima.")),
             ("notifications", true, '\u{EA8F}', tr("Notifications", "Notificaciones"), tr("Warnings that the utilities show next to the tray icon.", "Avisos que las utilidades muestran junto al icono de la bandeja.")),
             ("reopen_last_page", false, '\u{E81C}', tr("Open on the last page", "Abrir por la última página"), tr("This window starts where you left it instead of on Home.", "Esta ventana empieza donde la dejaste y no en Inicio.")),
         ];

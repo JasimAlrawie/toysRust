@@ -49,7 +49,7 @@ pub fn find(query: &str) -> (Vec<Hit>, Vec<Hit>) {
         }
     }
     let general = res("Shell_General.Content");
-    for title in [res("GeneralPage_RunAtStartUp.Header"), res("GeneralSettings_AlwaysRunAsAdminText.Header"), res("LanguageHeader.Header"), res("ColorModeHeader.Header"), res("General_SettingsBackupAndRestore.Header"), tr("Accent color", "Color de énfasis"), tr("Text size", "Tamaño del texto"), tr("Animations", "Animaciones"), tr("Compact view", "Vista compacta"), tr("Notifications", "Notificaciones"), tr("Open on the last page", "Abrir por la última página")] {
+    for title in [res("GeneralPage_RunAtStartUp.Header"), res("GeneralSettings_AlwaysRunAsAdminText.Header"), res("LanguageHeader.Header"), res("ColorModeHeader.Header"), res("General_SettingsBackupAndRestore.Header"), tr("Accent color", "Color de énfasis"), tr("Text size", "Tamaño del texto"), tr("Animations", "Animaciones"), tr("Compact view", "Vista compacta"), tr("Wide scrollbars", "Barras de desplazamiento anchas"), tr("Notifications", "Notificaciones"), tr("Open on the last page", "Abrir por la última página")] {
         if has(title) {
             settings.push(Hit { page: Page::General, target: None, title, place: general, desc: "", icon: "PowerToys" });
         }

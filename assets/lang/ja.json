@@ -1064,5 +1064,7 @@
   "{0} is on. Try its switch: what is off uses nothing at all." : "{0} はオンです。スイッチを試してみましょう。オフのものは何も消費しません。",
   "Text size" : "文字のサイズ",
   "Of ToysRust's windows. Icons keep their size." : "ToysRust のウィンドウの文字。アイコンの大きさは変わりません。",
-  "Same as Windows" : "Windows と同じ"
+  "Same as Windows" : "Windows と同じ",
+  "Wide scrollbars" : "太いスクロールバー",
+  "Always at full width, as when the pointer is on them." : "ポインターを重ねたときと同じ幅で常に表示します。"
 }

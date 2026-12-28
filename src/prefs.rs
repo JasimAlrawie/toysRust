@@ -25,6 +25,7 @@ static ACCENT: AtomicUsize = AtomicUsize::new(0);
 static STILL: AtomicBool = AtomicBool::new(false);
 static COMPACT: AtomicBool = AtomicBool::new(false);
 static QUIET: AtomicBool = AtomicBool::new(false);
+static WIDE: AtomicBool = AtomicBool::new(false);
 
 /// The materials chosen; None until something is read, which means the defaults.
 #[cfg(windows)]
@@ -64,12 +65,18 @@ pub fn apply(v: &Value) {
     ACCENT.store(accent_of(v), Relaxed);
     TEXT.store(text_size_of(v), Relaxed);
     STILL.store(!v["animations"].as_bool().unwrap_or(true), Relaxed);
+    WIDE.store(flag(v, "wide_scrollbars", false), Relaxed);
     COMPACT.store(v["compact"].as_bool().unwrap_or(false), Relaxed);
     QUIET.store(!v["notifications"].as_bool().unwrap_or(true), Relaxed);
 }
 
 pub fn accent_of(v: &Value) -> usize {
     ACCENTS.iter().position(|a| v["accent"].as_str() == Some(a.0)).map_or(0, |i| i + 1)
+}
+
+/// An option that is on or off; anything else in the file is its default.
+pub fn flag(v: &Value, key: &str, default: bool) -> bool {
+    v[key].as_bool().unwrap_or(default)
 }
 
 pub fn text_size_of(v: &Value) -> usize {
@@ -98,6 +105,11 @@ pub fn compact() -> bool {
     COMPACT.load(Relaxed)
 }
 
+/// Scrollbars as wide as under the pointer.
+pub fn wide_scrollbars() -> bool {
+    WIDE.load(Relaxed)
+}
+
 /// No balloons from the tray icon.
 pub fn quiet() -> bool {
     QUIET.load(Relaxed)
@@ -114,5 +126,13 @@ mod tests {
             assert_eq!(text_size_of(&v), 0, "{v}");
         }
         assert_eq!(text_size_of(&json!({"text_size": 125})), 125);
+    }
+
+    #[test]
+    fn scrollbars_are_thin_unless_asked() {
+        for v in [json!({}), json!({"wide_scrollbars": "yes"}), json!({"wide_scrollbars": 1})] {
+            assert!(!flag(&v, "wide_scrollbars", false), "{v}");
+        }
+        assert!(flag(&json!({"wide_scrollbars": true}), "wide_scrollbars", false));
     }
 }
