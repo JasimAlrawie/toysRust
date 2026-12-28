@@ -393,7 +393,6 @@
   "Open key" : "Abrir chave",
   "Open key in Registry Editor (Ctrl+Enter)" : "Abrir chave no Editor do Registro (Ctrl+Enter)",
   "Open services (Ctrl+O)" : "Abrir Serviços (Ctrl+O)",
-  "Open settings folder" : "Abrir pasta de configurações",
   "Open templates" : "Abrir modelos",
   "Open web addresses and URIs" : "Abrir endereços web e URIs",
   "Open website" : "Abrir site",
@@ -1034,5 +1033,7 @@
   "Administrator rights are needed to remove the lock screen service. Nothing was uninstalled." : "ロック画面サービスを削除するには管理者権限が必要です。何もアンインストールされていません。",
   "Do you want to install it now? ToysRust will restart." : "Deseja instalá-la agora? O ToysRust será reiniciado.",
   "Do you want to open the settings to download it?" : "Deseja abrir as configurações para baixá-la?",
-  "A new version is available:" : "Uma nova versão está disponível:"
+  "A new version is available:" : "Uma nova versão está disponível:",
+  "Documentation" : "Documentação",
+  "Report a bug" : "Relatar um bug"
 }

@@ -18,11 +18,11 @@ const T_CLICK: usize = 0xFF01;
 /// Looks whether the daily check for updates is due.
 const T_UPDATE: usize = 0xFF02;
 const MENU_EXIT: usize = 1;
-const MENU_FOLDER: usize = 2;
+const MENU_DOCS: usize = 2;
 const MENU_DISPLAY: usize = 3;
 const MENU_SETTINGS: usize = 4;
+const MENU_BUG: usize = 5;
 const MENU_AWAKE: usize = 100;
-const MENU_MODULE: usize = 200;
 
 /// For a module whose shortcuts changed outside the settings folder.
 pub fn reload_soon() {
@@ -158,13 +158,6 @@ impl App {
                 let text = sys::wide(text);
                 let _ = AppendMenuW(m, MF_STRING | if checked { MF_CHECKED } else { MF_UNCHECKED }, id, PCWSTR(text.as_ptr()));
             };
-            for (i, info) in ALL.iter().enumerate() {
-                item(menu, MENU_MODULE + i, info.title, self.modules[i].is_some());
-                if self.policies[i].is_some() {
-                    let _ = EnableMenuItem(menu, (MENU_MODULE + i) as u32, MF_GRAYED);
-                }
-            }
-            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
             if self.modules[modules::index_of("Awake")].is_some() {
                 for (i, (m, mins, text)) in awake_items.iter().enumerate() {
                     item(sub, MENU_AWAKE + i, text, *m == mode && (*mins == 0 || *mins == minutes));
@@ -175,7 +168,10 @@ impl App {
                 let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
             }
             item(menu, MENU_SETTINGS, tr("Settings", "Ajustes"), false);
-            item(menu, MENU_FOLDER, tr("Open settings folder", "Abrir carpeta de ajustes"), false);
+            // As PowerToys' menu, with our pages.
+            item(menu, MENU_DOCS, tr("Documentation", "Documentación"), false);
+            item(menu, MENU_BUG, tr("Report a bug", "Informar de un error"), false);
+            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
             item(menu, MENU_EXIT, tr("Exit", "Salir"), false);
             let at = sys::cursor();
             // Required for the menu to close when clicking elsewhere.
@@ -187,19 +183,16 @@ impl App {
         match chosen {
             MENU_EXIT => return false,
             MENU_SETTINGS => settings_ui::open(&self.store.root, self.private, sys::host()),
-            MENU_FOLDER => {
-                let path = sys::wide(&self.store.root.to_string_lossy());
-                unsafe { ShellExecuteW(None, w!("open"), PCWSTR(path.as_ptr()), None, None, SW_SHOWNORMAL) };
+            MENU_DOCS => settings_ui::cards::open_url("https://github.com/iagoesteevezz/toysRust/blob/main/docs/utilities.md"),
+            // Nothing is sent: the folder with the log, to attach, and our page for a new issue.
+            MENU_BUG => {
+                log_folder().into_iter().for_each(|d| settings_ui::cards::open_url(&d.to_string_lossy()));
+                settings_ui::cards::open_url("https://github.com/iagoesteevezz/toysRust/issues/new");
             }
             MENU_DISPLAY => log_err("save settings", modules::awake_toggle_display(&self.store)),
             i if (MENU_AWAKE..MENU_AWAKE + awake_items.len()).contains(&i) => {
                 let (mode, minutes, _) = awake_items[i - MENU_AWAKE];
                 log_err("save settings", modules::awake_set_mode(&self.store, mode, minutes));
-            }
-            i if (MENU_MODULE..MENU_MODULE + ALL.len()).contains(&i) => {
-                let i = i - MENU_MODULE;
-                let on = self.modules[i].is_none();
-                log_err("save settings", self.store.set_enabled(ALL[i].key, on));
             }
             _ => return true,
         }
