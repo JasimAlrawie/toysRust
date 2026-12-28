@@ -69,34 +69,12 @@ body:
     id: version
     attributes:
       label: ToysRust version
-      description: It is in Settings > General.
-      placeholder: 0.3.3
+      description: Leave it as it is if you have the newest one. Otherwise, the number is in Settings > General.
+      value: Latest
     validations:
       required: true
-  - type: input
-    id: windows
-    attributes:
-      label: Windows version
-      description: Press `Win+R` and type `winver`.
-      placeholder: Windows 11 25H2 (26200.1234)
-    validations:
-      required: true
-  - type: dropdown
-    id: powertoys
-    attributes:
-      label: Does it work in PowerToys?
-      options:
-        - I haven't tried
-        - It works there
-        - It fails there too
   - type: textarea
     id: more
     attributes:
-      label: Anything else about your computer?
-      description: An ARM processor, several monitors and their scale, a touchpad, a keyboard layout, other programs that use the same shortcut…
-  - type: textarea
-    id: log
-    attributes:
-      label: Log
-      description: Paste what `%LOCALAPPDATA%\ToysRust\toysrust.log` says, if it exists. Copy it before starting ToysRust again, which begins a new one, and remove private paths or names.
-      render: text
+      label: Anything else? (optional)
+      description: Several monitors, an ARM processor, a touchpad… or what `%LOCALAPPDATA%\ToysRust\toysrust.log` says, without private paths or names.
