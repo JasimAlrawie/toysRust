@@ -29,7 +29,7 @@ let words = null;
 /* Language: the one of the link (?lang=fr), the one chosen before, the one of the system, or English */
 const picker = document.getElementById("lang"), langs = [...document.querySelectorAll("#langs button")];
 async function speak(code) {
-  try { words = code === "en" ? null : await (await fetch(`site/lang/${code}.json?v=2`)).json() } catch { code = "en"; words = null }
+  try { words = code === "en" ? null : await (await fetch(`site/lang/${code}.json?v=3`)).json() } catch { code = "en"; words = null }
   document.documentElement.lang = code;
   for (const b of langs) {
     b.hidden = b.lang === code;
@@ -277,3 +277,9 @@ new IntersectionObserver(([e], seen) => {
   new ResizeObserver(() => { if (W && W <= 860) build() }).observe(document.querySelector(".pitch"));
   Promise.all([document.fonts.ready, ...icons.map(i => i.decode().catch(() => {}))]).then(() => { born = performance.now(); build() });
 }
+
+// The download buttons get the newest .exe straight away; without GitHub's answer they lead to its release page.
+fetch("https://api.github.com/repos/iagoesteevezz/toysRust/releases/latest").then(r => r.json()).then(r => {
+  const exe = r.assets.find(a => a.name.endsWith("-x64.exe"));
+  if (exe) for (const a of document.querySelectorAll("a.get")) a.href = exe.browser_download_url;
+}).catch(() => {});
