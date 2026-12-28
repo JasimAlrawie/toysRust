@@ -1066,5 +1066,7 @@
   "Of ToysRust's windows. Icons keep their size." : "用于 ToysRust 的窗口。图标大小保持不变。",
   "Same as Windows" : "与 Windows 相同",
   "Wide scrollbars" : "宽滚动条",
-  "Always at full width, as when the pointer is on them." : "始终以完整宽度显示，如同指针悬停时。"
+  "Always at full width, as when the pointer is on them." : "始终以完整宽度显示，如同指针悬停时。",
+  "Notification sound" : "通知声音",
+  "Off shows them in silence." : "关闭后静音显示。"
 }

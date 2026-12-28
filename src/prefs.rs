@@ -26,6 +26,7 @@ static STILL: AtomicBool = AtomicBool::new(false);
 static COMPACT: AtomicBool = AtomicBool::new(false);
 static QUIET: AtomicBool = AtomicBool::new(false);
 static WIDE: AtomicBool = AtomicBool::new(false);
+static MUTE: AtomicBool = AtomicBool::new(false);
 
 /// The materials chosen; None until something is read, which means the defaults.
 #[cfg(windows)]
@@ -66,6 +67,7 @@ pub fn apply(v: &Value) {
     TEXT.store(text_size_of(v), Relaxed);
     STILL.store(!v["animations"].as_bool().unwrap_or(true), Relaxed);
     WIDE.store(flag(v, "wide_scrollbars", false), Relaxed);
+    MUTE.store(!flag(v, "notification_sound", true), Relaxed);
     COMPACT.store(v["compact"].as_bool().unwrap_or(false), Relaxed);
     QUIET.store(!v["notifications"].as_bool().unwrap_or(true), Relaxed);
 }
@@ -110,6 +112,11 @@ pub fn wide_scrollbars() -> bool {
     WIDE.load(Relaxed)
 }
 
+/// Balloons make no sound.
+pub fn mute() -> bool {
+    MUTE.load(Relaxed)
+}
+
 /// No balloons from the tray icon.
 pub fn quiet() -> bool {
     QUIET.load(Relaxed)
@@ -134,5 +141,13 @@ mod tests {
             assert!(!flag(&v, "wide_scrollbars", false), "{v}");
         }
         assert!(flag(&json!({"wide_scrollbars": true}), "wide_scrollbars", false));
+    }
+
+    #[test]
+    fn notifications_sound_unless_asked() {
+        for v in [json!({}), json!({"notification_sound": "no"}), json!({"notification_sound": 0})] {
+            assert!(flag(&v, "notification_sound", true), "{v}");
+        }
+        assert!(!flag(&json!({"notification_sound": false}), "notification_sound", true));
     }
 }

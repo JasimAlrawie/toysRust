@@ -557,6 +557,9 @@ pub fn notify(host: HWND, title: &str, text: &str) {
         return;
     }
     let mut data = NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: host, uID: 1, uFlags: NIF_INFO, dwInfoFlags: NIIF_WARNING, ..Default::default() };
+    if crate::prefs::mute() {
+        data.dwInfoFlags |= NIIF_NOSOUND;
+    }
     // One less, for the final zero.
     let copy = |to: &mut [u16], from: &str| to.iter_mut().rev().skip(1).rev().zip(from.encode_utf16()).for_each(|(to, from)| *to = from);
     copy(&mut data.szInfoTitle, title);

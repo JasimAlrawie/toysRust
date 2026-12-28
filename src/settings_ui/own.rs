@@ -172,11 +172,14 @@ impl Settings {
             ("compact", false, '\u{E73F}', tr("Compact view", "Vista compacta"), tr("Shorter rows in this window.", "Filas más bajas en esta ventana.")),
             ("wide_scrollbars", false, '\u{E8CB}', tr("Wide scrollbars", "Barras de desplazamiento anchas"), tr("Always at full width, as when the pointer is on them.", "Siempre a todo su ancho, como al pasar el ratón por encima.")),
             ("notifications", true, '\u{EA8F}', tr("Notifications", "Notificaciones"), tr("Warnings that the utilities show next to the tray icon.", "Avisos que las utilidades muestran junto al icono de la bandeja.")),
+            ("notification_sound", true, '\u{E767}', tr("Notification sound", "Sonido de las notificaciones"), tr("Off shows them in silence.", "Desactivado, aparecen en silencio.")),
             ("reopen_last_page", false, '\u{E81C}', tr("Open on the last page", "Abrir por la última página"), tr("This window starts where you left it instead of on Home.", "Esta ventana empieza donde la dejaste y no en Inicio.")),
         ];
         for (key, default, glyph, title, desc) in switches {
             let on = own[key].as_bool().unwrap_or(default);
-            if cards::switch_card(ui, id_of(4, key), c, Card { art: Art::Glyph(glyph), desc, ..Card::new(title) }, on, false) {
+            // Nothing to sound without them.
+            let enabled = key != "notification_sound" || prefs::flag(&own, "notifications", true);
+            if cards::switch_card(ui, id_of(4, key), c, Card { art: Art::Glyph(glyph), desc, enabled, ..Card::new(title) }, on, false) {
                 self.data.save_own(key, json!(!on));
             }
         }

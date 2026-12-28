@@ -1066,5 +1066,7 @@
   "Of ToysRust's windows. Icons keep their size." : "ToysRust のウィンドウの文字。アイコンの大きさは変わりません。",
   "Same as Windows" : "Windows と同じ",
   "Wide scrollbars" : "太いスクロールバー",
-  "Always at full width, as when the pointer is on them." : "ポインターを重ねたときと同じ幅で常に表示します。"
+  "Always at full width, as when the pointer is on them." : "ポインターを重ねたときと同じ幅で常に表示します。",
+  "Notification sound" : "通知音",
+  "Off shows them in silence." : "オフにすると音を鳴らさずに表示します。"
 }

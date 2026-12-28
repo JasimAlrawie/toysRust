@@ -1066,5 +1066,7 @@
   "Of ToysRust's windows. Icons keep their size." : "Delle finestre di ToysRust. Le icone mantengono la loro dimensione.",
   "Same as Windows" : "Come in Windows",
   "Wide scrollbars" : "Barre di scorrimento larghe",
-  "Always at full width, as when the pointer is on them." : "Sempre a tutta larghezza, come con il puntatore sopra."
+  "Always at full width, as when the pointer is on them." : "Sempre a tutta larghezza, come con il puntatore sopra.",
+  "Notification sound" : "Suono delle notifiche",
+  "Off shows them in silence." : "Se disattivato, compaiono in silenzio."
 }
