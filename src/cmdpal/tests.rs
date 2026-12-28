@@ -43,7 +43,7 @@ fn folder(name: &str) -> PathBuf {
 }
 
 fn items(dir: &Path, cfg: &Config, page: Page, query: &str) -> Vec<Item> {
-    Ctx { sys: &Fake, cfg, state: &Value::Null, dir, root: dir.into() }.items(page, query, 0)
+    Ctx { sys: &Fake, cfg, state: &Value::Null, dir, root: dir.into(), extra: &[] }.items(page, query, 0)
 }
 
 #[test]

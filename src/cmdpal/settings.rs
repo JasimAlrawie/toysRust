@@ -57,6 +57,70 @@ pub struct Config {
     /// (provider id, command id)
     pub pinned: Vec<(String, String)>,
     pub disabled: Vec<String>,
+    pub enable_dock: bool,
+    pub dock: Dock,
+}
+
+/// One of the things on the dock: (provider id, command id).
+pub type Band = (String, String);
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Dock {
+    /// 0 left, 1 top, 2 right, 3 bottom.
+    pub side: i64,
+    pub always_on_top: bool,
+    pub labels: bool,
+    pub start: Vec<Band>,
+    pub center: Vec<Band>,
+    pub end: Vec<Band>,
+}
+
+pub const SIDE_NAMES: &[&str] = &["Left", "Top", "Right", "Bottom"];
+
+/// The bands Command Palette's dock starts with.
+const START: &[[&str; 2]] = &[["com.microsoft.cmdpal.builtin.core", "com.microsoft.cmdpal.home"]];
+const END: &[[&str; 2]] = &[
+    ["PerformanceMonitor", "com.microsoft.cmdpal.performanceWidget"],
+    ["PerformanceMonitor", "com.microsoft.cmdpal.performanceWidget.networkSpeed"],
+    ["com.microsoft.cmdpal.builtin.datetime", "com.microsoft.cmdpal.timedate.dockBand"],
+];
+
+impl Dock {
+    fn read(v: &Value) -> Dock {
+        let bands = |key: &str, default: &[[&str; 2]]| match v[key].as_array() {
+            Some(all) => all.iter().map(|b| (b["ProviderId"].as_str().unwrap_or("").to_string(), b["CommandId"].as_str().unwrap_or("").to_string())).collect(),
+            None => default.iter().map(|[p, c]| (p.to_string(), c.to_string())).collect(),
+        };
+        Dock {
+            side: choice(&v["Side"], SIDE_NAMES, 1).clamp(0, 3),
+            always_on_top: v["AlwaysOnTop"].as_bool().unwrap_or(true),
+            labels: v["ShowLabels"].as_bool().unwrap_or(true),
+            start: bands("StartBands", START),
+            center: bands("CenterBands", &[]),
+            end: bands("EndBands", END),
+        }
+    }
+
+    pub fn has(&self, command: &str) -> bool {
+        self.start.iter().chain(&self.center).chain(&self.end).any(|b| b.1 == command)
+    }
+}
+
+/// Adds a command at the end of the dock's start, or takes it off the dock.
+pub fn pin_to_dock(doc: &mut Value, provider: &str, command: &str, on: bool) {
+    // The lists not yet written hold the defaults.
+    let now = Dock::read(&doc["DockSettings"]);
+    if !doc["DockSettings"].is_object() {
+        doc["DockSettings"] = json!({});
+    }
+    for (key, bands) in [("StartBands", now.start), ("CenterBands", now.center), ("EndBands", now.end)] {
+        let mut all = doc["DockSettings"][key].as_array().cloned().unwrap_or_else(|| bands.iter().map(|b| json!({"ProviderId": b.0, "CommandId": b.1})).collect());
+        all.retain(|b| b["CommandId"] != command);
+        if on && key == "StartBands" {
+            all.push(json!({"ProviderId": provider, "CommandId": command}));
+        }
+        doc["DockSettings"][key] = Value::Array(all);
+    }
 }
 
 fn hotkey(v: &Value) -> Option<Hotkey> {
@@ -101,6 +165,8 @@ impl Config {
             aliases,
             pinned: list("PinnedCommands").iter().map(|p| (text(&p["ProviderId"]), text(&p["CommandId"]))).collect(),
             disabled: doc["ProviderSettings"].as_object().map(|m| m.iter().filter(|p| p.1["IsEnabled"] == false).map(|p| p.0.clone()).collect()).unwrap_or_default(),
+            enable_dock: flag("EnableDock", false),
+            dock: Dock::read(&doc["DockSettings"]),
         }
     }
 

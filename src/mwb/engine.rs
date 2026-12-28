@@ -237,6 +237,17 @@ impl<D: Desk> Engine<D> {
         }
     }
 
+    pub fn listening(&self) -> bool {
+        self.net.is_some()
+    }
+
+    /// Closes the ports and takes the pointer back.
+    pub fn stop(&mut self) {
+        self.net = None;
+        self.status.clear();
+        self.go_local(false);
+    }
+
     pub fn connect_missing(&mut self) {
         let Some(net) = &self.net else { return };
         for name in self.opts.matrix.iter().filter(|m| !m.is_empty() && !same(m, &self.setup.name)) {
