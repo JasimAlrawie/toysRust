@@ -525,12 +525,29 @@ fn crashed(root: &Path) -> bool {
     true
 }
 
+/// Closes the process of a ToysRust that is gone. The ones up to 0.3.3 do not listen while hidden.
+fn close_leftover(window: HWND) {
+    let mut pid = 0;
+    unsafe {
+        GetWindowThreadProcessId(window, Some(&mut pid));
+        let Ok(process) = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_TERMINATE, false, pid) else { return };
+        send_to(window, "exit");
+        if WaitForSingleObject(process, 2000) != WAIT_OBJECT_0 {
+            log_err("close the previous Power Display", TerminateProcess(process, 0));
+            WaitForSingleObject(process, 2000);
+        }
+        let _ = CloseHandle(process);
+    }
+}
+
 pub fn run(root: PathBuf, private: bool, icon: HICON, show_now: bool) -> Result<()> {
-    if running(private).is_some() {
+    if let Some(window) = running(private) {
         if show_now {
             send(private, "toggle");
+            return Ok(());
         }
-        return Ok(());
+        // The resident process starts one as it starts itself: any other is a leftover.
+        close_leftover(window);
     }
     if crashed(&root) {
         return Ok(());
