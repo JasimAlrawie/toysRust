@@ -23,6 +23,9 @@ mod highlighter;
 mod mouse_jump;
 pub mod mouse_without_borders;
 mod peek;
+mod power_display;
+/// For the settings' "Open Power Display" button.
+pub const POWER_DISPLAY_TOGGLE: &str = power_display::SIGNALS[0];
 mod window_cycle;
 mod workspaces;
 pub mod zoomit;
@@ -243,6 +246,13 @@ pub const ALL: &[Info] = &[
         default_on: true,
         create: |cx| Box::new(run::Run::new(cx)),
         signals: &[crate::run::EVENT, crate::run::HOOK_EVENT],
+    },
+    Info {
+        key: crate::power_display::data::KEY,
+        title: "Power Display",
+        default_on: false,
+        create: |cx| Box::new(power_display::PowerDisplay::new(cx)),
+        signals: power_display::SIGNALS,
     },
     Info {
         key: crate::cmdpal::KEY,

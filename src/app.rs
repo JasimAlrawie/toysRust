@@ -7,12 +7,14 @@ use windows::{
         Foundation::*,
         Storage::FileSystem::*,
         System::{Com::*, RemoteDesktop::*, Threading::*},
-        UI::{HiDpi::*, Shell::*, WindowsAndMessaging::*},
+        UI::{HiDpi::*, Input::KeyboardAndMouse::GetDoubleClickTime, Shell::*, WindowsAndMessaging::*},
     },
     core::*,
 };
 
 const T_RELOAD: usize = 0xFF00;
+/// Waits out a double click on the tray icon.
+const T_CLICK: usize = 0xFF01;
 const MENU_EXIT: usize = 1;
 const MENU_FOLDER: usize = 2;
 const MENU_DISPLAY: usize = 3;
@@ -28,6 +30,11 @@ pub fn reload_soon() {
 pub use crate::lang::tr;
 
 static LOG: OnceLock<PathBuf> = OnceLock::new();
+
+/// The folder of the log.
+pub fn log_folder() -> Option<&'static std::path::Path> {
+    LOG.get().and_then(|p| p.parent())
+}
 
 /// Errors go to a small log file; nothing is ever sent anywhere.
 pub fn log_err<E: Display>(what: &str, r: std::result::Result<(), E>) {
@@ -53,6 +60,16 @@ struct App {
     /// What group policies force on or off, by module.
     policies: Vec<Option<bool>>,
     icon: HICON,
+    click: Click,
+}
+
+/// What the presses on the tray icon have meant so far.
+#[derive(Default)]
+struct Click {
+    /// The flyout was up when the button went down: that press only closes it.
+    closing: bool,
+    waiting: bool,
+    double: bool,
 }
 
 impl App {
@@ -87,6 +104,11 @@ impl App {
             let keys = m.iter().flat_map(|m| m.hotkeys()).filter(|(_, k, _)| k.key != 0);
             binds.extend(keys.map(|(id, key, repeat)| Bind { key, module, id, repeat }));
         }
+        // The flyout's own shortcut, under an index of no module.
+        if self.quick_access() {
+            let keys = Props(&serde_json::json!({ "properties": { "keys": self.general["quick_access_shortcut"] } })).hotkey("keys", Default::default());
+            binds.extend((keys.key != 0).then_some(Bind { key: keys, module: ALL.len(), id: 0, repeat: false }));
+        }
         sys::set_binds(binds);
         sys::watch_keys(self.modules.iter().flatten().any(|m| m.watches_keys()));
     }
@@ -105,6 +127,11 @@ impl App {
             *d = s;
         }
         let _ = unsafe { Shell_NotifyIconW(action, &data) };
+    }
+
+    /// PowerToys' `enable_quick_access`: without it, a click on the icon opens the settings.
+    fn quick_access(&self) -> bool {
+        self.general["enable_quick_access"].as_bool().unwrap_or(true)
     }
 
     fn panel(&self) {
@@ -181,7 +208,26 @@ impl App {
     fn handle(&mut self, ev: Event) -> bool {
         match ev {
             Event::Quit => return false,
-            Event::Tray(WM_LBUTTONUP) => self.panel(),
+            // As PowerToys: one click shows the flyout once it cannot be a double one, which opens the settings.
+            Event::Tray(WM_LBUTTONDOWN) => self.click.closing = settings_ui::panel_open(self.private),
+            Event::Tray(WM_LBUTTONUP) if !self.click.waiting => {
+                (self.click.waiting, self.click.double) = (true, false);
+                sys::set_timer(T_CLICK, unsafe { GetDoubleClickTime() });
+            }
+            Event::Tray(WM_LBUTTONDBLCLK) => {
+                self.click.double = true;
+                settings_ui::open(&self.store.root, self.private, sys::host());
+            }
+            Event::Timer(T_CLICK) => {
+                sys::kill_timer(T_CLICK);
+                self.click.waiting = false;
+                match (self.click.double, self.quick_access()) {
+                    (true, _) => {}
+                    (false, false) => settings_ui::open(&self.store.root, self.private, sys::host()),
+                    (false, true) if !self.click.closing => self.panel(),
+                    (false, true) => {}
+                }
+            }
             Event::Tray(WM_RBUTTONUP | WM_CONTEXTMENU) => return self.menu(),
             Event::Tray(_) => {}
             Event::TaskbarCreated => {
@@ -192,6 +238,7 @@ impl App {
                 sys::kill_timer(T_RELOAD);
                 self.reload();
             }
+            Event::Hotkey { module, .. } if module == ALL.len() => self.panel(),
             // Addressed to one module.
             Event::Hotkey { module, .. } => self.modules[module].iter_mut().for_each(|m| m.event(&ev)),
             Event::Timer(id) => self.modules.get_mut(id >> 8).and_then(|m| m.as_mut()).into_iter().for_each(|m| m.event(&ev)),
@@ -230,6 +277,7 @@ fn start(root: PathBuf, private: bool) -> Result<()> {
         general: Value::Null,
         policies: gpo::modules(),
         icon: load_icon(icon_size())?,
+        click: Default::default(),
     };
     let _ = unsafe { WTSRegisterSessionNotification(host, NOTIFY_FOR_THIS_SESSION) };
 
@@ -261,6 +309,10 @@ fn start(root: PathBuf, private: bool) -> Result<()> {
     app.reload();
     let hook = sys::install_keyboard_hook()?;
     app.tray(NIM_ADD);
+    // A private instance is one under test: nothing pops up by itself.
+    if !private && let Some(which) = settings_ui::first_window(&app.store.root) {
+        settings_ui::open_window(which, &app.store.root, private, host);
+    }
 
     let mut msg = MSG::default();
     'run: loop {
@@ -329,12 +381,14 @@ pub fn run() {
     let mut args = std::env::args_os().skip(1);
     let (mut private, mut window, mut host) = (None, None, HWND::default());
     let mut launcher = false;
+    // Power Display's process: whether to show it at once.
+    let mut display = None;
     // Command Palette: true for its settings window.
     let mut palette: Option<bool> = None;
     let (mut tool, mut paths, mut peeked) = (None, vec![], None);
     let (mut replaced, mut restarted) = (None, false);
     let mut awake: Option<Vec<String>> = None;
-    let mut launched = None;
+    let (mut launched, mut page) = (None, None);
     let usage = "toysrust [--settings] [--settings-dir DIR]";
     while let Some(a) = args.next() {
         match a.to_str() {
@@ -342,6 +396,10 @@ pub fn run() {
             // Everything that follows is its.
             Some("--peek") => peeked = Some(args.by_ref().collect::<Vec<_>>()),
             Some("--zones") => window = Some(Window::Zones),
+            Some("--oobe") => window = Some(Window::Oobe),
+            Some("--whats-new") => window = Some(Window::WhatsNew),
+            // The page of the settings to show.
+            Some("--page") if let Some(p) = args.next() => page = p.into_string().ok(),
             Some("--keyboard-editor") => window = Some(Window::Keyboard),
             Some("--color-editor") => window = Some(Window::Colors),
             Some("--advanced-paste") => window = Some(Window::Paste),
@@ -353,6 +411,8 @@ pub fn run() {
             Some("--launch-workspace") => launched = Some(vec![]),
             // Everything after it is Awake's.
             Some(crate::run::FLAG) => launcher = true,
+            Some(crate::power_display::process::FLAG) => display = Some(false),
+            Some(crate::power_display::process::SHOW) if display.is_some() => display = Some(true),
             Some(crate::cmdpal::FLAG) => palette = Some(false),
             Some(crate::cmdpal::SETTINGS_FLAG) => palette = Some(true),
             Some("--awake") => awake = Some(args.by_ref().map(|a| a.to_string_lossy().into_owned()).collect()),
@@ -369,7 +429,7 @@ pub fn run() {
     let _ = std::fs::create_dir_all(&log_dir);
     let log = log_dir.join("toysrust.log");
     // A window adds to the log of the resident process.
-    if window.is_none() && tool.is_none() && awake.is_none() && peeked.is_none() && launched.is_none() && !launcher && palette.is_none() {
+    if window.is_none() && tool.is_none() && awake.is_none() && peeked.is_none() && launched.is_none() && !launcher && display.is_none() && palette.is_none() {
         let _ = std::fs::remove_file(&log);
     }
     let _ = LOG.set(log);
@@ -382,6 +442,8 @@ pub fn run() {
         prepare().and_then(|_| open(root, is_private, load_icon(icon_size())?))
     } else if launcher {
         prepare().and_then(|_| crate::run::window::run(root, is_private, load_icon(icon_size())?))
+    } else if let Some(show) = display {
+        prepare().and_then(|_| crate::power_display::process::run(root, is_private, load_icon(icon_size())?, show))
     } else if let Some(args) = launched {
         prepare().and_then(|_| crate::workspaces::launcher::run(&args, &root, is_private, load_icon(icon_size())?))
     } else if let Some(args) = awake {
@@ -393,7 +455,7 @@ pub fn run() {
     } else if let Some(Window::Editor(e)) = window {
         prepare().and_then(|_| editors::run(e, paths.pop(), root, is_private, load_icon(icon_size())?))
     } else if let Some(which) = window {
-        prepare().and_then(|_| settings_ui::run(which, root, is_private, load_icon(icon_size())?, host))
+        prepare().and_then(|_| settings_ui::run(which, root, is_private, load_icon(icon_size())?, host, page))
     } else {
         if let Some(old) = replaced {
             replace(old);

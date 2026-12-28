@@ -1,0 +1,29 @@
+# Changes of ToysRust
+
+The "What's new" window shows this file. Newest first, each release headed `## version - yyyy-mm-dd`;
+`###` headings, `-` lists and `**bold**` are understood.
+
+## 0.1.0 - 2026-12-28
+
+PowerToys rewritten in Rust: the same utilities, settings files and shortcuts, in a small program
+that only loads what is turned on.
+
+### Highlights
+
+- **Window management:** FancyZones with its editor, Always On Top, Crop And Lock, Grab And Move, Workspaces and Window Hopper.
+- **Mouse and keyboard:** the mouse utilities, Mouse Without Borders, Keyboard Manager and Quick Accent.
+- **Tools:** PowerToys Run, Color Picker, Text Extractor, Screen Ruler, ZoomIt, Advanced Paste, Awake, Light Switch and Shortcut Guide.
+- **Files:** Peek, PowerRename, Image Resizer, File Locksmith, New+ and the File Explorer add-ons.
+- **Advanced:** the editors of Hosts, Environment Variables and Registry Preview, and Command Not Found.
+
+### This version
+
+- **Welcome to ToysRust:** a guide to every utility, shown the first time ToysRust starts and from the navigation of the settings.
+- **What's new:** these notes, shown after an update unless you turn them off in General.
+- **Quick Access:** a click on the tray icon opens the flyout with your shortcuts to the utilities and all their switches.
+- **Eight languages** and support for screen readers, the keyboard, high contrast and larger text.
+
+### Differences with PowerToys
+
+- ToysRust never connects to the network, so it does not look for updates or send diagnostic data.
+- What is still missing of each utility is listed in `docs/ESTADO.md` of the repository.

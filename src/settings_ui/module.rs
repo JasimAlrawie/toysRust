@@ -24,7 +24,11 @@ impl Settings {
         let what = Card { art: Art::Icon(catalog::entry(i).icon), ..Card::new(catalog::name(i)) };
         let on = self.data.enabled(i);
         if cards::switch_card(ui, id_of(3, i), c, what, on, self.data.policies[i].is_some()) {
-            self.data.set_enabled(i, !on);
+            if !on && ALL[i].key == crate::power_display::data::KEY {
+                self.power_warn(ui, power_display::Warn::Module, 0);
+            } else {
+                self.data.set_enabled(i, !on);
+            }
         }
     }
 
@@ -95,6 +99,10 @@ impl Settings {
         let links: Vec<_> = catalog::learn(i).into_iter().collect();
         cards::intro(ui, c, Some(catalog::entry(i).picture), catalog::about(i), &links);
         self.error(ui, c);
+        let display = ALL[i].key == crate::power_display::data::KEY;
+        if display && self.power_crash(ui, c) {
+            return;
+        }
         if ALL[i].key == "ZoomIt" {
             c.y += ui.info(c.x, c.y, c.w, crate::ui::widgets::Tone::Warn, res("ZoomIt_SimultaneousStandaloneZoomItWarning.Title")) + 2.;
         }
@@ -110,6 +118,13 @@ impl Settings {
         }
         if ALL[i].key == crate::run::KEY {
             self.run_plugins(ui, c, i);
+        }
+        if ALL[i].key == "LightSwitch" {
+            self.light_switch_profiles(ui, c, i);
+        }
+        if display {
+            self.power_display(ui, c, i);
+            self.power_dialogs(ui, i);
         }
         cards::attribution(ui, c, &catalog::attribution(ALL[i].key));
     }
@@ -276,6 +291,7 @@ impl Settings {
                 ui.hotkey_width(h).max(150.) + cards::switch_width(ui) + 12.
             }
             Kind::Open(_, button) => ui.button_width(t(*button), None).max(120.),
+            Kind::Signal(_, button) => ui.button_width(t(*button), None).max(120.),
             Kind::Font(button) => ui.button_width(t(*button), None).max(100.),
             Kind::File(button) => ui.button_width(t(*button), None).max(100.),
             Kind::Background(options) => {
@@ -458,6 +474,12 @@ impl Settings {
             Kind::Open(which, button) => {
                 if ui.button(id, at, t(*button), None, Button::Standard, enabled) {
                     open_window(*which, &self.data.store.root, self.data.private, self.host);
+                }
+                None
+            }
+            Kind::Signal(name, button) => {
+                if ui.button(id, at, t(*button), None, Button::Standard, enabled) {
+                    panel::signal(name, self.data.private);
                 }
                 None
             }

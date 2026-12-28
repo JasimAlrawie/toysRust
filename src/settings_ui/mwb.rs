@@ -205,7 +205,7 @@ impl Settings {
         let width = ui.button_width(label, None);
         ui.label = (label.to_string(), res("MouseWithoutBorders_ReconnectTooltip.Text").to_string());
         if ui.button(ui.id("reconnect"), rect(r.right() - PAD - width, r.bottom() - ROW - 12., width, ROW), label, None, Button::Standard, enabled) {
-            super::home::signal(RECONNECT, self.data.private);
+            super::panel::signal(RECONNECT, self.data.private);
         }
         ui.label = Default::default();
         let control = cards::switch_width(ui);

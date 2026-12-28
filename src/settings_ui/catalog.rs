@@ -56,6 +56,7 @@ const ENTRIES: &[Entry] = &[
     entry!("CmdPal", || res("Shell_CmdPal.Content"), || res("CmdPal_Description.Text"), "CmdPal", "CmdPal", "CmdPal", Some(|| res("LearnMore_CmdPal.Text"))),
     entry!("PowerToys Run", || res("Shell_PowerLauncher.Content"), || res("PowerLauncher.ModuleDescription"), "PowerToysRun", "PowerToysRun", "PowerToysRun", Some(|| res("LearnMore_Run.Text"))),
     entry!("Peek", || res("Shell_Peek.Content"), || res("Peek.ModuleDescription"), "Peek", "Peek", "Peek", Some(|| res("LearnMore_Peek.Text"))),
+    entry!("PowerDisplay", || res("Shell_PowerDisplay.Content"), || res("PowerDisplay.ModuleDescription"), "PowerDisplay", "PowerDisplay", "PowerDisplay", Some(|| res("LearnMore_PowerDisplay.Text"))),
     entry!("PowerRename", || res("Shell_PowerRename.Content"), || res("PowerRename.ModuleDescription"), "PowerRename", "PowerRename", "PowerRename", Some(|| res("LearnMore_PowerRename.Text"))),
     entry!("Image Resizer", || res("Shell_ImageResizer.Content"), || res("ImageResizer.ModuleDescription"), "ImageResizer", "ImageResizer", "ImageResizer", Some(|| res("LearnMore_ImageResizer.Text"))),
     entry!("File Explorer", || res("FileExplorerPreview.ModuleTitle"), || res("FileExplorerPreview.ModuleDescription"), "FileExplorerPreview", "FileExplorerPreview", "FileExplorerAddOns", Some(|| res("LearnMore_PowerPreview.Text"))),
@@ -156,7 +157,7 @@ pub const GROUPS: [(Res, &str, &[Item]); 5] = {
     [
         (|| res("Shell_TopLevelSystemTools.Content"), "SystemTools", &[M("AdvancedPaste"), M("Awake"), M("CmdPal"), M("ColorPicker"), M("LightSwitch"), M("PowerToys Run"), M("Measure Tool"), M("Shortcut Guide"), M("TextExtractor"), M("ZoomIt")]),
         (|| res("Shell_TopLevelWindowsAndLayouts.Content"), "WindowingAndLayouts", &[M("AlwaysOnTop"), M("CropAndLock"), M("FancyZones"), M("GrabAndMove"), M("AltWindowCycle"), M("Workspaces")]),
-        (|| res("Shell_TopLevelInputOutput.Content"), "InputOutput", &[M("Keyboard Manager"), Mouse, M("MouseWithoutBorders"), M("QuickAccent")]),
+        (|| res("Shell_TopLevelInputOutput.Content"), "InputOutput", &[M("Keyboard Manager"), Mouse, M("MouseWithoutBorders"), M("PowerDisplay"), M("QuickAccent")]),
         (|| res("Shell_TopLevelFileManagement.Content"), "FileManagement", &[M("File Explorer"), M("File Locksmith"), M("Image Resizer"), M("NewPlus"), M("Peek"), M("PowerRename")]),
         (|| res("Shell_TopLevelAdvanced.Content"), "Advanced", &[M("CmdNotFound"), M("EnvironmentVariables"), M("Hosts"), M("RegistryPreview")]),
     ]
@@ -166,7 +167,7 @@ pub const GROUPS: [(Res, &str, &[Item]); 5] = {
 pub fn own(text: &'static str) -> &'static str {
     static MADE: Mutex<Option<HashMap<&'static str, &'static str>>> = Mutex::new(None);
     let mut made = MADE.lock().unwrap_or_else(|e| e.into_inner());
-    made.get_or_insert_with(HashMap::new).entry(text).or_insert_with(|| String::leak(text.replace("PowerToys", "ToysRust")))
+    made.get_or_insert_with(HashMap::new).entry(text).or_insert_with(|| String::leak(text.replace(&["Microsoft ", "PowerToys"].concat(), "PowerToys").replace("PowerToys", "ToysRust")))
 }
 
 #[cfg(test)]

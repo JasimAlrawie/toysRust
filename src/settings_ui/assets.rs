@@ -18,13 +18,13 @@ const ICONS: &[(&str, &[u8])] = files!(
     "ColorPicker", "LightSwitch", "ScreenRuler", "ShortcutGuide", "TextExtractor", "AlwaysOnTop", "CropAndLock", "FancyZones", "GrabAndMove",
     "WindowHopper", "KeyboardManager", "MouseUtils", "MouseWithoutBorders", "QuickAccent", "FindMyMouse", "MouseHighlighter", "MouseCrosshairs", "CursorWrap",
     "MouseJump", "MouseButtonLock", "CursorHide", "FileLocksmith", "ImageResizer", "NewPlus", "Peek", "PowerRename", "CommandNotFound",
-    "EnvironmentVariables", "Hosts", "RegistryPreview", "ZoomIt", "Workspaces", "PowerToysRun", "FileExplorerPreview", "CmdPal",
+    "EnvironmentVariables", "Hosts", "RegistryPreview", "PowerDisplay", "ZoomIt", "Workspaces", "PowerToysRun", "FileExplorerPreview", "CmdPal",
 );
 
 const PICTURES: &[(&str, &[u8])] = files!(
     "modules", ".jpg", "AdvancedPaste", "AlwaysOnTop", "Awake", "CmdNotFound", "ColorPicker", "CropAndLock", "EnvironmentVariables",
     "FancyZones", "FileLocksmith", "GrabAndMove", "HostsFileEditor", "ImageResizer", "KBM", "LightSwitch", "MouseUtils", "MouseWithoutBorders", "NewPlus", "Peek",
-    "PowerRename", "QuickAccent", "RegistryPreview", "ScreenRuler", "ShortcutGuide", "TextExtractor", "WindowHopper", "ZoomIt", "Workspaces", "PowerToysRun", "FileExplorerPreview", "CmdPal"
+    "PowerRename", "QuickAccent", "RegistryPreview", "ScreenRuler", "ShortcutGuide", "TextExtractor", "WindowHopper", "PowerDisplay", "ZoomIt", "Workspaces", "PowerToysRun", "FileExplorerPreview", "CmdPal"
 );
 
 // By name and radius: icons and pictures share names.
@@ -61,7 +61,7 @@ pub(crate) fn decode(bytes: &[u8], radius: f32) -> Result<Image> {
     }
 }
 
-fn load(name: &'static str, files: &[(&str, &[u8])], radius: f32) -> Option<Image> {
+pub(super) fn load(name: &'static str, files: &[(&str, &[u8])], radius: f32) -> Option<Image> {
     DECODED.with_borrow_mut(|d| {
         d.entry((name, radius as u32))
             .or_insert_with(|| {

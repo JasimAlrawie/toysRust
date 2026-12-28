@@ -1,68 +1,293 @@
-//! The small panel next to the tray icon: the switch of every module and the way to the settings.
+//! The flyout of the tray icon, as PowerToys' Quick Access (`QuickAccess.UI`): the utilities that
+//! can be opened from it, and behind "More" the switch of every one.
 use super::{assets, *};
-use crate::ui::widgets::Kind as Button;
+use crate::{editors::Editor, ui::{hotkey::describe, widgets::Kind as Button}};
+use windows::Win32::System::Threading::{EVENT_MODIFY_STATE, OpenEventW, SetEvent};
 
-const WIDTH: f32 = 320.;
-const HEAD: f32 = 48.;
-const ITEM: f32 = 40.;
-const FOOT: f32 = 56.;
+const WIDTH: f32 = 400.;
+const HEIGHT: f32 = 516.;
+/// The bar of buttons below the first page.
+const FOOT: f32 = 48.;
+const HEAD: f32 = 64.;
+pub const TILE: (f32, f32) = (116., 84.);
+const ITEM: f32 = 44.;
 
 pub fn size() -> (f32, f32) {
-    (WIDTH, (HEAD + ALL.len() as f32 * ITEM + 8. + FOOT).min(640.))
+    (WIDTH, HEIGHT)
+}
+
+/// What a utility does from "Quick access".
+#[derive(Clone, Copy)]
+pub enum Launch {
+    Window(Window),
+    /// The event, among its `signals`, that the resident process waits for.
+    Signal(usize),
+}
+
+/// (module, how, its shortcut), in the order of `QuickAccessViewModel.cs`. Those of utilities we do
+/// not have are skipped.
+const QUICK: [(&str, Launch, &str); 16] = [
+    ("ColorPicker", Launch::Signal(0), "ActivationShortcut"),
+    ("CmdPal", Launch::Signal(0), "Hotkey"),
+    ("EnvironmentVariables", Launch::Window(Window::Editor(Editor::Environment)), ""),
+    ("FancyZones", Launch::Signal(0), "fancyzones_editor_hotkey"),
+    ("Hosts", Launch::Window(Window::Editor(Editor::Hosts)), ""),
+    ("Keyboard Manager", Launch::Window(Window::Keyboard), "EditorShortcut"),
+    ("LightSwitch", Launch::Signal(0), "toggle-theme-hotkey"),
+    ("MousePointerCrosshairs", Launch::Signal(0), "activation_shortcut"),
+    ("MouseWithoutBorders", Launch::Signal(1), "ReconnectShortcut"),
+    ("PowerDisplay", Launch::Signal(0), "activation_shortcut"),
+    ("PowerToys Run", Launch::Signal(0), "open_powerlauncher"),
+    ("TextExtractor", Launch::Signal(0), "ActivationShortcut"),
+    ("RegistryPreview", Launch::Window(Window::Editor(Editor::Registry)), ""),
+    ("Measure Tool", Launch::Signal(0), "ActivationShortcut"),
+    ("Shortcut Guide", Launch::Signal(0), "open_shortcutguide"),
+    ("Workspaces", Launch::Window(Window::Editor(Editor::Workspaces)), "hotkey"),
+];
+
+pub struct Quick {
+    module: usize,
+    name: &'static str,
+    how: Launch,
+    /// Its tooltip.
+    keys: String,
+}
+
+/// The utilities of "Quick access" that are on.
+pub fn quick(data: &Data) -> Vec<Quick> {
+    QUICK
+        .iter()
+        .filter_map(|(key, how, field)| {
+            let module = ALL.iter().position(|m| m.key == *key).filter(|i| data.enabled(*i))?;
+            let name = if *key == "MouseWithoutBorders" { res("MouseWithoutBorders_ReconnectButton.Text") } else { catalog::name(module) };
+            Some(Quick { module, name, how: *how, keys: data.shortcut(module, field).map(describe).unwrap_or_default() })
+        })
+        .collect()
+}
+
+pub fn how(key: &str) -> Option<Launch> {
+    QUICK.iter().find(|q| q.0 == key).map(|q| q.1)
+}
+
+pub fn signal(name: &str, private: bool) {
+    let suffix = if private { "-private" } else { "" };
+    let name = sys::wide(&format!("Local\\{name}{suffix}"));
+    unsafe {
+        // There is nobody to tell without a resident process.
+        if let Ok(event) = OpenEventW(EVENT_MODIFY_STATE, false, PCWSTR(name.as_ptr())) {
+            let _ = SetEvent(event);
+            let _ = CloseHandle(event);
+        }
+    }
+}
+
+pub fn launch(data: &Data, host: HWND, module: usize, how: Launch) {
+    match how {
+        Launch::Window(which) => open_window(which, &data.store.root, data.private, host),
+        Launch::Signal(n) => signal(ALL[module].signals[n], data.private),
+    }
+}
+
+/// The items in rows of `columns` from `y`, as PowerToys' `QuickAccessList`. Returns where it ends
+/// and whether one was launched.
+#[allow(clippy::too_many_arguments)]
+pub fn tiles(ui: &mut Ui, data: &Data, host: HWND, items: &[Quick], x: f32, y: f32, columns: usize, gap: f32) -> (f32, bool) {
+    let mut launched = false;
+    for (n, item) in items.iter().enumerate() {
+        let r = rect(x + (n % columns) as f32 * TILE.0, y + (n / columns) as f32 * (TILE.1 + gap), TILE.0, TILE.1);
+        let id = id_of(4, ("quick", item.module));
+        ui.label = Default::default();
+        let st = ui.node(id, r, Role::Button, item.name, true, 0);
+        if st.press || st.hover {
+            ui.fill(r.inset(2., 2.), 4., if st.press { ui.th.press } else { ui.th.control });
+        }
+        assets::icon(ui, catalog::entry(item.module).icon, if st.press { 28. } else { 32. }, r.cx(), r.y + 28.);
+        // Long names take two lines, as in PowerToys.
+        let (w, ink) = (r.w - 8., ui.th.ink);
+        if ui.measure(item.name, CAPTION) <= w {
+            ui.centered(item.name, CAPTION, rect(r.x + 4., r.y + 50., w, 18.), ink);
+        } else {
+            ui.clipped(rect(r.x, r.y + 50., r.w, 34.), |ui| ui.paragraph(item.name, CAPTION, r.x + 4., r.y + 50., w, ink));
+        }
+        ui.ring(st, r.inset(2., 2.), 4.);
+        ui.tip(id, &item.keys);
+        if ui.clicked(id) {
+            launch(data, host, item.module, item.how);
+            launched = true;
+        }
+    }
+    let rows = items.len().div_ceil(columns) as f32;
+    (y + (rows * (TILE.1 + gap) - gap).max(0.), launched)
 }
 
 pub struct Panel {
     pub data: Data,
     host: HWND,
+    /// The second page, with every utility.
+    pub all: bool,
 }
 
 impl Panel {
     pub fn new(data: Data, host: HWND) -> Self {
-        Self { data, host }
+        Self { data, host, all: false }
     }
-}
 
-impl View for Panel {
-    fn view(&mut self, ui: &mut Ui) {
+    fn go(&mut self, ui: &mut Ui, all: bool) {
+        self.all = all;
+        ui.replay(id_of(4, "slide"), 200.);
+        // The focus stays on the way back.
+        ui.set_focus(id_of(4, if all { "back" } else { "more" }), false);
+    }
+
+    /// The first page: the shortcuts to the utilities and the buttons of the bar.
+    fn launcher(&mut self, ui: &mut Ui, dx: f32) {
         let (w, h) = ui.size;
-        super::logo(ui, 20., 24., HEAD / 2.);
-        ui.heading("ToysRust", HEADING, 42., HEAD / 2., w - 60.);
-        ui.fill(rect(0., HEAD - 1., w, 1.), 0., ui.th.line);
-        ui.scroll_area(id_of(4, "modules"), rect(0., HEAD, w, h - HEAD - FOOT), |ui, top| {
-            let mut y = top + 4.;
-            for i in 0..ALL.len() {
+        ui.fill(rect(0., 0., w, h - FOOT), 0., ui.th.card);
+        ui.fill(rect(0., h - FOOT, w, 1.), 0., ui.th.card_line);
+        ui.label = Default::default();
+        ui.heading(res("QuickAccessTxt.Text"), HEADING, 36. + dx, 46., w - 160.);
+        let more = res("MoreLabel.Text");
+        let bw = ui.measure(more, CAPTION) + 44.;
+        if header_button(ui, "more", rect(w - 36. - bw + dx, 34., bw, 26.), more, '\u{E76C}', false) {
+            self.go(ui, true);
+        }
+        let items = quick(&self.data);
+        ui.scroll_area(id_of(4, "quick"), rect(0., HEAD + 8., w, h - HEAD - 8. - FOOT), |ui, top| {
+            if items.is_empty() {
+                ui.say(res("NoActionsToShow.Text"), BODY, 36. + dx, top + 28., w - 72., ui.th.ink2);
+                return top + 56.;
+            }
+            let columns = ((w - 24.) / TILE.0).floor().max(1.) as usize;
+            let (end, launched) = tiles(ui, &self.data, self.host, &items, 12. + dx, top + 18., columns, 12.);
+            ui.close |= launched;
+            end + 24.
+        });
+        let buttons = [
+            ("docs", '\u{E8A5}', res("DocsTooltip.Text")),
+            ("bug", '\u{EBE8}', res("BugReportTooltip.Text")),
+            ("settings", '\u{E713}', res("SettingsTooltip.Text")),
+        ];
+        for (n, (id, glyph, name)) in buttons.into_iter().enumerate() {
+            let at = rect(w - 12. - 32. - (2 - n) as f32 * 40., h - FOOT + 8., 32., 32.);
+            let id = id_of(4, id);
+            ui.label = (name.to_string(), String::new());
+            let hit = ui.button(id, at, "", Some(glyph), Button::Subtle, true);
+            ui.label = Default::default();
+            ui.tip(id, name);
+            if !hit {
+                continue;
+            }
+            match n {
+                0 => cards::open_url("https://aka.ms/PowerToysOverview"),
+                // Nothing is sent anywhere: the folder with the log is what a report needs.
+                1 => app::log_folder().into_iter().for_each(|d| cards::open_url(&d.to_string_lossy())),
+                _ => open(&self.data.store.root, self.data.private, self.host),
+            }
+            ui.close = true;
+        }
+    }
+
+    fn apps(&mut self, ui: &mut Ui, dx: f32) {
+        let (w, h) = ui.size;
+        ui.fill(rect(0., 0., w, h), 0., ui.th.card);
+        ui.label = Default::default();
+        ui.heading(res("AllAppsTxt.Text"), HEADING, 24. + dx, 46., w - 180.);
+        let back = res("BackLabel.Text");
+        let bw = ui.measure(back, CAPTION) + 44.;
+        let at = rect(w - 24. - bw + dx, 34., bw, 26.);
+        if header_button(ui, "back", at, back, '\u{E76B}', true) {
+            self.go(ui, false);
+        }
+        let owner = id_of(4, "sort");
+        let button = rect(at.x - 40., 31., 32., 32.);
+        ui.label = (res("Dashboard_SortBy.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name").to_string(), String::new());
+        if ui.button(owner, button, "", Some('\u{E8CB}'), Button::Subtle, true) {
+            ui.open(owner, true);
+        }
+        ui.label = Default::default();
+        ui.tip(owner, res("Dashboard_SortBy_ToolTip.Text"));
+        let list = ui.place(button, 180., 2. * ROW + 8.);
+        let status = self.data.general["dashboard_sort_order"].as_i64() == Some(1);
+        let chosen = ui
+            .popup(owner, |ui, t| {
+                ui.fade = t;
+                ui.fill(list, 7., ui.th.flyout);
+                ui.stroke(list, 7., ui.th.flyout_line, 1.);
+                let mut chosen = None;
+                for (n, label) in [res("Dashboard_SortAlphabetical.Text"), res("Dashboard_SortByStatus.Text")].into_iter().enumerate() {
+                    let item = rect(list.x + 4., list.y + 4. + n as f32 * ROW, list.w - 8., ROW);
+                    let tick = (status == (n == 1)).then_some('\u{E73E}');
+                    if ui.list_item(id_of(owner, n), item, tick, label, status == (n == 1), owner) {
+                        chosen = Some(n);
+                    }
+                }
+                chosen
+            })
+            .flatten();
+        if let Some(n) = chosen {
+            ui.close_popup();
+            let saved = Store::update(&self.data.store.general_path(), |g| g["dashboard_sort_order"] = json!(n));
+            self.data.done(saved);
+        }
+        let mut order: Vec<usize> = (0..ALL.len()).collect();
+        order.sort_by_key(|i| (status && !self.data.enabled(*i), catalog::name(*i).to_lowercase()));
+        ui.scroll_area(id_of(4, "modules"), rect(0., HEAD + 4., w, h - HEAD - 4.), |ui, top| {
+            let mut y = top + 8.;
+            for i in order {
                 let on = self.data.enabled(i);
-                assets::icon(ui, catalog::entry(i).icon, 16., 24., y + ITEM / 2.);
-                ui.say(catalog::name(i), BODY, 42., y + ITEM / 2., w - 110., ui.th.ink);
-                ui.label = (catalog::name(i).to_string(), String::new());
-                if ui.toggle(id_of(4, i), w - 16., y + ITEM / 2., on, self.data.policies[i].is_none()) {
+                let cy = y + ITEM / 2.;
+                assets::icon(ui, catalog::entry(i).icon, 20., 30. + dx, cy);
+                let locked = self.data.policies[i].is_some();
+                let name = catalog::name(i);
+                let used = ui.say(name, BODY, 52. + dx, cy, w - 160., ui.th.ink);
+                if locked {
+                    ui.icon('\u{E72E}', 14., 64. + dx + used, cy, ui.th.ink2);
+                }
+                ui.label = (name.to_string(), String::new());
+                if ui.toggle(id_of(4, i), w - 24. + dx, cy, on, !locked) {
                     self.data.set_enabled(i, !on);
                 }
                 y += ITEM;
             }
-            y + 4.
+            y + 12.
         });
         ui.label = Default::default();
-        let y = h - FOOT;
-        ui.fill(rect(0., y, w, 1.), 0., ui.th.line);
+    }
+}
+
+/// "More >" and "< Back".
+fn header_button(ui: &mut Ui, id: &str, r: Rect, label: &str, glyph: char, before: bool) -> bool {
+    let id = id_of(4, id);
+    ui.label = Default::default();
+    let st = ui.node(id, r, Role::Button, label, true, 0);
+    ui.fill(r, 4., if st.press { ui.th.control_press } else if st.hover { ui.th.control_hover } else { ui.th.control });
+    ui.stroke(r, 4., ui.th.control_line, 1.);
+    let (text_x, icon_x) = if before { (r.x + 30., r.x + 14.) } else { (r.x + 10., r.right() - 14.) };
+    ui.say(label, CAPTION, text_x, r.cy(), r.w - 36., ui.th.ink);
+    ui.icon(glyph, 10., icon_x, r.cy(), ui.th.ink);
+    ui.ring(st, r, 4.);
+    ui.clicked(id)
+}
+
+impl View for Panel {
+    fn view(&mut self, ui: &mut Ui) {
+        // The pages slide in from their side.
+        let t = ui.anim(id_of(4, "slide"), 1., 200.);
+        if self.all {
+            self.apps(ui, (1. - t) * 60.);
+        } else {
+            self.launcher(ui, (t - 1.) * 60.);
+        }
         if self.data.error.is_some() {
-            ui.say(tr("The change could not be saved", "No se pudo guardar el cambio"), CAPTION, 16., y - 8., w - 32., ui.th.danger);
-        }
-        let half = (w - 40.) / 2.;
-        if ui.button(id_of(4, "settings"), rect(16., y + 12., half, ROW), tr("Settings", "Ajustes"), Some('\u{E713}'), Button::Standard, true) {
-            open(&self.data.store.root, self.data.private, self.host);
-            ui.close = true;
-        }
-        if ui.button(id_of(4, "exit"), rect(24. + half, y + 12., half, ROW), tr("Exit", "Salir"), Some('\u{E7E8}'), Button::Standard, !self.host.is_invalid()) {
-            let _ = unsafe { PostMessageW(Some(self.host), WM_CLOSE, WPARAM(0), LPARAM(0)) };
-            ui.close = true;
+            let h = ui.size.1;
+            ui.say(tr("The change could not be saved", "No se pudo guardar el cambio"), CAPTION, 16., h - if self.all { 10. } else { FOOT / 2. }, 240., ui.th.danger);
         }
     }
 
     fn notice(&mut self, ui: &mut Ui, n: Notice) {
         match n {
             Notice::Signal => self.data.reload(),
-            Notice::SystemColors => ui.th = Theme::load(Mode::System),
+            Notice::SystemColors => ui.th = Theme::load(host::mode_of(&self.data.general)),
             _ => {}
         }
     }
