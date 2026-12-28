@@ -1,0 +1,19 @@
+{
+  "AppAdminTitle": "Amministratore: Blocco file",
+  "AppTitle": "Blocco file",
+  "EmptyListDescription.Text": "Nessun risultato",
+  "EndTask.Text": "Termina attività",
+  "Files.Text": "File",
+  "NoFilesSelected.Text": "Nessun file selezionato",
+  "PathsTooltipDescription.Text": "Fare clic per visualizzare l'intero elenco di percorsi.",
+  "ProcessFilesListDialog.CloseButtonText": "Chiudi",
+  "ProcessFilesListDialog.Title": "File",
+  "ProcessID.Header": "ID processo",
+  "ProcessIsSystemUserWarning.Text": "Il processo appartiene a un utente di sistema. Se viene chiuso, il sistema potrebbe non funzionare correttamente.",
+  "Reload.Text": "Ricarica",
+  "RestartAsAdmin.Text": "Riavvia come amministratore",
+  "SelectedFilesListDialog.CloseButtonText": "Chiudi",
+  "SelectedFilesListDialog.Title": "Percorsi di file selezionati",
+  "ShowProcessFiles.Text": "Mostra file",
+  "User.Header": "Utente"
+}

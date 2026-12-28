@@ -1,0 +1,282 @@
+//! The General page, with the sections of PowerToys' `GeneralPage.xaml` that apply to us.
+use super::{cards::{Art, Card, Col}, catalog::own, *};
+use crate::{backup::{self, Done}, lang::{self, LANGS, res}, ui::widgets::Kind as Button};
+use std::sync::mpsc::{Receiver, channel};
+use windows::Win32::{System::{Com::*, Registry::*}, UI::Shell::*};
+
+/// Where PowerToys remembers the folder of its backups.
+const KEY: PCWSTR = w!("Software\\Microsoft\\PowerToys");
+const VALUE: PCWSTR = w!("SettingsBackupAndRestoreDir");
+
+#[derive(Default)]
+pub struct Page {
+    /// Read when first shown.
+    pub folder: Option<PathBuf>,
+    status: Option<(Tone, String)>,
+    /// The folder dialog runs on a thread of its own.
+    picking: Option<Receiver<PathBuf>>,
+    /// The two expanders, closed by the user or opened.
+    admin: Option<bool>,
+    restore: Option<bool>,
+}
+
+impl Page {
+    pub fn picked(&mut self) {
+        let Some(Ok(dir)) = self.picking.as_ref().map(Receiver::try_recv) else { return };
+        self.picking = None;
+        let data = sys::wide(&dir.to_string_lossy());
+        let saved = unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, KEY, VALUE, REG_SZ.0, Some(data.as_ptr() as *const _), (data.len() * 2) as u32) };
+        self.status = saved.ok().err().map(|e| (Tone::Bad, e.to_string()));
+        self.folder = Some(dir);
+    }
+}
+
+fn known_folder() -> Option<PathBuf> {
+    let mut buf = [0u16; 1024];
+    let mut size = 2048;
+    let found = unsafe { RegGetValueW(HKEY_CURRENT_USER, KEY, VALUE, RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr() as *mut _), Some(&mut size)) }.is_ok();
+    found.then(|| PathBuf::from(String::from_utf16_lossy(&buf[..(size as usize / 2).saturating_sub(1)])))
+}
+
+fn default_folder() -> PathBuf {
+    let documents = unsafe {
+        SHGetKnownFolderPath(&FOLDERID_Documents, KF_FLAG_DEFAULT, None).ok().map(|p| {
+            let s = p.to_string().unwrap_or_default();
+            CoTaskMemFree(Some(p.0 as _));
+            s
+        })
+    };
+    PathBuf::from(documents.unwrap_or_default()).join("PowerToys").join("Backup")
+}
+
+/// The system's dialog on a thread of its own, for a folder or for a file.
+pub(super) fn pick(owner: isize, folder: bool) -> Receiver<PathBuf> {
+    let (send, receive) = channel();
+    std::thread::spawn(move || unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let chosen = || -> Result<PathBuf> {
+            let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+            let folders = if folder { FOS_PICKFOLDERS } else { Default::default() };
+            dialog.SetOptions(dialog.GetOptions()? | folders | FOS_FORCEFILESYSTEM)?;
+            dialog.Show(Some(HWND(owner as _)))?;
+            let name = dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
+            let path = name.to_string().unwrap_or_default();
+            CoTaskMemFree(Some(name.0 as _));
+            Ok(path.into())
+        };
+        if let Ok(path) = chosen() {
+            let _ = send.send(path);
+        }
+    });
+    receive
+}
+
+fn now_seconds() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+}
+
+const THEMES: [&str; 3] = ["dark", "light", "system"];
+
+/// The appearance chosen in the settings, shared with PowerToys.
+pub fn mode_of(general: &Value) -> Mode {
+    match general["theme"].as_str() {
+        Some(t) if t.eq_ignore_ascii_case("dark") => Mode::Dark,
+        Some(t) if t.eq_ignore_ascii_case("light") => Mode::Light,
+        _ => Mode::System,
+    }
+}
+
+impl Settings {
+    pub(super) fn general(&mut self, ui: &mut Ui, c: &mut Col) {
+        let links = [
+            (res("GeneralPage_Documentation.Text").to_string(), "https://aka.ms/PowerToysOverview".to_string()),
+            (res("General_Repository.Text").to_string(), "https://aka.ms/powertoys".to_string()),
+        ];
+        cards::intro(ui, c, Some(""), own(res("General.ModuleDescription").lines().next().unwrap_or_default()), &links);
+        self.error(ui, c);
+
+        cards::group(ui, c, res("General_VersionAndUpdate.Header"));
+        let version = format!("ToysRust v{}", env!("CARGO_PKG_VERSION"));
+        let desc = tr("ToysRust never connects to the network, so it does not look for updates.", "ToysRust nunca se conecta a la red, así que no busca actualizaciones.");
+        cards::card(ui, c, &Card { art: Art::Glyph('\u{E895}'), desc, ..Card::new(&version) });
+        let news = self.data.general["show_whats_new_after_updates"].as_bool().unwrap_or(true);
+        let what = Card { art: Art::Glyph('\u{E789}'), ..Card::new(res("GeneralPage_ShowWhatsNewAfterUpdates.Content")) };
+        if cards::switch_card(ui, id_of(2, "news"), c, what, news, crate::gpo::no_news_after_updates()) {
+            self.save_general("show_whats_new_after_updates", json!(!news));
+        }
+
+        cards::group(ui, c, res("StartupAndPermissions.Header"));
+        if let Some((on, set)) = self.startup {
+            let desc = tr("Only for your user. PowerToys and ToysRust cannot run together, so turn off its automatic start.", "Solo para tu usuario. PowerToys y ToysRust no pueden funcionar a la vez, así que desactiva su inicio automático.");
+            let what = Card { art: Art::Glyph('\u{E7E8}'), desc, ..Card::new(res("GeneralPage_RunAtStartUp.Header")) };
+            if cards::switch_card(ui, id_of(2, "startup"), c, what, on, crate::gpo::run_at_startup().is_some()) {
+                let r = set(!on);
+                self.startup = Some((if r.is_ok() { !on } else { on }, set));
+                self.data.done(r);
+            }
+        }
+        self.administrator(ui, c);
+
+        self.quick_access_settings(ui, c);
+
+        cards::group(ui, c, res("Appearance_Behavior.Header"));
+        self.language(ui, c);
+        self.appearance(ui, c);
+
+        cards::group(ui, c, res("General_SettingsBackupAndRestoreTitle.Header"));
+        self.backup(ui, c);
+        let folder = self.data.store.root.to_string_lossy().into_owned();
+        let button = tr("Open folder", "Abrir carpeta");
+        let control = ui.button_width(button, None);
+        let at = cards::card(ui, c, &Card { art: Art::Glyph('\u{E8B7}'), desc: &folder, control, ..Card::new(tr("Settings files", "Archivos de ajustes")) });
+        if ui.button(id_of(2, "folder"), at, button, None, Button::Standard, true) {
+            let path = sys::wide(&folder);
+            unsafe { ShellExecuteW(None, w!("open"), PCWSTR(path.as_ptr()), None, None, SW_SHOWNORMAL) };
+        }
+    }
+
+    fn save_general(&mut self, key: &str, v: Value) {
+        let saved = Store::update(&self.data.store.general_path(), |g| g[key] = v);
+        self.data.done(saved);
+    }
+
+    /// The flyout of the tray icon and the shortcut that shows it.
+    fn quick_access_settings(&mut self, ui: &mut Ui, c: &mut Col) {
+        cards::group(ui, c, res("QuickAccessTitle.Title"));
+        let on = self.data.general["enable_quick_access"].as_bool().unwrap_or(true);
+        let desc = res("GeneralPage_EnableQuickAccess.Description");
+        let what = Card { art: Art::Glyph('\u{E7C4}'), desc, ..Card::new(res("GeneralPage_EnableQuickAccess.Header")) };
+        if cards::switch_card(ui, id_of(2, "quick"), c, what, on, false) {
+            self.save_general("enable_quick_access", json!(!on));
+        }
+        let keys = Props(&json!({ "properties": { "keys": self.data.general["quick_access_shortcut"] } })).hotkey("keys", Default::default());
+        let control = ui.hotkey_width(keys);
+        let what = Card { art: Art::Glyph('\u{E765}'), control, enabled: on, ..Card::new(res("GeneralPage_QuickAccessShortcut.Header")) };
+        let at = cards::card(ui, c, &what);
+        let data = &self.data;
+        if let Some(h) = ui.hotkey(id_of(2, "quick-keys"), at, keys, Default::default(), on, &|h| data.clash(h, usize::MAX, "")) {
+            self.save_general("quick_access_shortcut", model::hotkey(h));
+        }
+    }
+
+    fn administrator(&mut self, ui: &mut Ui, c: &mut Col) {
+        let elevated = sys::elevated();
+        let title = if elevated { res("GeneralSettings_RunningAsAdminText") } else { res("GeneralSettings_RunningAsUserText") };
+        let desc = tr("Needed to manage windows of programs that run as administrator.", "Necesario para manejar las ventanas de programas que se ejecutan como administrador.");
+        let button = own(res("GeneralPage_RestartAsAdmin_Button.Content"));
+        let control = if elevated { 0. } else { ui.button_width(button, None) };
+        let open = self.host_page.admin.unwrap_or(true);
+        let id = id_of(2, "admin");
+        let (at, now) = cards::expander(ui, id, c, Card { art: Art::Glyph('\u{E7EF}'), desc, control, ..Card::new(title) }, open);
+        self.host_page.admin = Some(now);
+        // Only the real instance can be replaced.
+        let possible = !self.data.private && !self.host.is_invalid();
+        if !elevated && ui.button(id_of(2, "elevate"), at, button, None, Button::Standard, possible) {
+            ui.close |= sys::run_as_administrator(&["--replace".into(), (self.host.0 as usize).to_string()]);
+        }
+        if !now {
+            return;
+        }
+        let title = res("GeneralSettings_AlwaysRunAsAdminText.Header");
+        let desc = tr("Windows asks for permission each time ToysRust starts.", "Windows pide permiso cada vez que se inicia ToysRust.");
+        let y = c.y;
+        let at = cards::card(ui, c, &Card { desc, control: 20., ..Card::new(title) });
+        let on = self.data.general["run_elevated"].as_bool().unwrap_or(false);
+        if ui.checkbox(id_of(2, "run_elevated"), at.x, (y + c.y) / 2., on, true) {
+            let saved = Store::update(&self.data.store.general_path(), |g| g["run_elevated"] = json!(!on));
+            self.data.done(saved);
+        }
+        let y = c.y;
+        cards::card(ui, c, &Card::new(""));
+        let link = res("GeneralPage_ToggleSwitch_AlwaysRunElevated_Link.Content");
+        cards::web_link(ui, c.x + 58., (y + c.y) / 2., link, "https://aka.ms/powertoysDetectedElevatedHelp");
+        cards::close(c);
+    }
+
+    /// The language of every window, shared with PowerToys through its `language.json`.
+    fn language(&mut self, ui: &mut Ui, c: &mut Col) {
+        let root = self.data.store.root.clone();
+        let mut names = vec![tr("Windows language", "Idioma de Windows")];
+        names.extend(LANGS.iter().map(|l| l.2));
+        let chosen = match lang::saved(&root) {
+            None => 1,
+            Some(t) if t.is_empty() => 0,
+            Some(t) => 1 + lang::of_tag(&t) as usize,
+        };
+        let desc = tr("Of all the windows of ToysRust. PowerToys uses the same choice.", "De todas las ventanas de ToysRust. PowerToys usa la misma elección.");
+        let control = ui.dropdown_width(&names).max(240.);
+        let at = cards::card(ui, c, &Card { art: Art::Glyph('\u{F2B7}'), desc, control, ..Card::new(res("LanguageHeader.Header")) });
+        if let Some(n) = ui.dropdown(id_of(2, "language"), at, &names, Some(chosen), true) {
+            let tag = if n == 0 { "" } else { LANGS[n - 1].1 };
+            let saved = lang::save(&root, tag);
+            if saved.is_ok() {
+                lang::set(lang::of_tag(tag));
+            }
+            self.data.done(saved);
+        }
+    }
+
+    fn appearance(&mut self, ui: &mut Ui, c: &mut Col) {
+        let names = [res("Radio_Theme_Dark.Content"), res("Radio_Theme_Light.Content"), res("Radio_Theme_Default.Content")];
+        let chosen = match mode_of(&self.data.general) {
+            Mode::Dark => 0,
+            Mode::Light => 1,
+            Mode::System => 2,
+        };
+        let control = ui.dropdown_width(&names).max(240.);
+        let y = c.y;
+        // The second line is the link to Windows' own page of colors.
+        let at = cards::card(ui, c, &Card { art: Art::Glyph('\u{E790}'), desc: " ", control, ..Card::new(res("ColorModeHeader.Header")) });
+        if let Some(n) = ui.dropdown(id_of(2, "theme"), at, &names, Some(chosen), true) {
+            let saved = Store::update(&self.data.store.general_path(), |g| g["theme"] = json!(THEMES[n]));
+            self.data.done(saved);
+        }
+        ui.label = Default::default();
+        let link = res("Windows_Color_Settings.Content");
+        cards::web_link(ui, c.x + 58., y + 44., link, "ms-settings:colors");
+    }
+
+    fn backup(&mut self, ui: &mut Ui, c: &mut Col) {
+        let folder = self.host_page.folder.get_or_insert_with(|| known_folder().unwrap_or_else(default_folder)).clone();
+        let labels = [res("General_SettingsBackupAndRestore_ButtonBackup.Content"), res("General_SettingsBackupAndRestore_ButtonRestore.Content")];
+        let widths = labels.map(|l| ui.button_width(l, None));
+        let desc = tr("Restoring applies the latest backup of the folder.", "Restaurar aplica la última copia de la carpeta.");
+        let what = Card { art: Art::Glyph('\u{E777}'), desc, control: widths[0] + widths[1] + 8., ..Card::new(res("General_SettingsBackupAndRestore.Header")) };
+        let open = self.host_page.restore.unwrap_or(true);
+        let (at, now) = cards::expander(ui, id_of(2, "restore-card"), c, what, open);
+        self.host_page.restore = Some(now);
+        let root = self.data.store.root.clone();
+        if ui.button(id_of(2, "backup"), rect(at.x, at.y, widths[0], at.h), labels[0], None, Button::Standard, true) {
+            let computer = std::env::var("COMPUTERNAME").unwrap_or_default();
+            self.host_page.status = Some(match backup::back_up(&root, &folder, now_seconds(), &computer) {
+                Ok(Done::Yes) => (Tone::Good, res("General_SettingsBackupAndRestore_BackupComplete").into()),
+                Ok(Done::Nothing) => (Tone::Info, res("General_SettingsBackupAndRestore_NothingToBackup").into()),
+                Ok(Done::Missing) => (Tone::Warn, res("General_SettingsBackupAndRestore_NoSettingsFilesFound").into()),
+                Err(e) => (Tone::Bad, e),
+            });
+        }
+        if ui.button(id_of(2, "restore"), rect(at.x + widths[0] + 8., at.y, widths[1], at.h), labels[1], None, Button::Standard, true) {
+            self.host_page.status = Some(match backup::restore(&root, &folder) {
+                Ok(Done::Yes) => (Tone::Good, tr("Settings restored.", "Ajustes restaurados.").into()),
+                Ok(Done::Nothing) => (Tone::Info, res("General_SettingsBackupAndRestore_NothingToRestore").into()),
+                Ok(Done::Missing) => (Tone::Warn, res("General_SettingsBackupAndRestore_NoBackupsFound").into()),
+                Err(e) => (Tone::Bad, e),
+            });
+            self.data.reload();
+        }
+        if now {
+            let shown = folder.to_string_lossy();
+            let change = res("General_SettingsBackupAndRestore_ButtonSelectLocation.Text");
+            let control = ui.button_width(change, None);
+            let at = cards::card(ui, c, &Card { desc: &shown, control, ..Card::new(res("General_SettingsBackupAndRestoreLocationText.Header")) });
+            // Writing the registry is left to the real instance.
+            if ui.button(id_of(2, "backup-folder"), at, change, None, Button::Standard, !self.data.private) {
+                self.host_page.picking = Some(pick(sys::host().0 as isize, true));
+            }
+            cards::close(c);
+        }
+        if let Some((tone, text)) = &self.host_page.status {
+            c.y += ui.info(c.x, c.y + 2., c.w, *tone, text) + 4.;
+        }
+    }
+}

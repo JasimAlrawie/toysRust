@@ -1,0 +1,178 @@
+DefaultShellName: +WindowsNT.Shell
+Index:
+- WindowFilter: '*'
+  BackgroundProcess: true
+  Apps:
+  - '+WindowsNT.Shell'
+- WindowFilter: '1Password.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'AgileBits.1Password'
+- WindowFilter: 'Ableton Live 12 Suite.exe;Ableton Live 12 Standard.exe;Ableton Live 12 Intro.exe;Ableton Live 12 Lite.exe;Ableton Live 11 Suite.exe;Ableton Live 11 Standard.exe;Ableton Live 11 Intro.exe;Ableton Live 11 Lite.exe;Ableton Live 10 Suite.exe;Ableton Live 10 Standard.exe;Ableton Live 10 Intro.exe;Ableton Live 10 Lite.exe;Ableton Live 9 Suite.exe;Ableton Live 9 Standard.exe;Ableton Live 9 Intro.exe;Ableton Live 9 Lite.exe;Live.exe'
+  BackgroundProcess: false
+  Apps:
+  - '+Ableton.Live'
+- WindowFilter: 'Claude.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Anthropic.Claude'
+- WindowFilter: 'Godot.exe'
+  BackgroundProcess: false
+  Apps:
+  - '+Godot.Godot'
+- WindowFilter: 'Greenshot.exe'
+  BackgroundProcess: true
+  Apps:
+  - 'Greenshot.Greenshot'
+- WindowFilter: 'Notepad.exe'
+  BackgroundProcess: false
+  Apps:
+  - '+WindowsNT.Notepad'
+- WindowFilter: 'ON1PhotoRAW.exe'
+  BackgroundProcess: false
+  Apps:
+  - '+ON1.PhotoRAW'
+- WindowFilter: 'Obsidian.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Obsidian.Obsidian'
+- WindowFilter: 'Postman.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Postman.Postman'
+- WindowFilter: 'Resolve.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'BlackmagicDesign.DaVinciResolve'
+- WindowFilter: 'WindowsTerminal.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Microsoft.WindowsTerminal'
+- WindowFilter: 'afterfx.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Adobe.AfterEffects'
+- WindowFilter: 'blender.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'BlenderFoundation.Blender'
+- WindowFilter: 'brave.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Brave.Brave'
+- WindowFilter: 'chrome.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Google.Chrome'
+- WindowFilter: 'code.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Microsoft.VisualStudioCode'
+- WindowFilter: 'discord.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Discord.Discord'
+- WindowFilter: 'excel.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Microsoft.Excel'
+- WindowFilter: 'explorer.exe'
+  BackgroundProcess: false
+  Apps:
+  - '+WindowsNT.WindowsExplorer'
+- WindowFilter: 'figma.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Figma.Figma'
+- WindowFilter: 'firefox.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Mozilla.Firefox'
+- WindowFilter: 'gimp-3.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'GIMP.GIMP'
+- WindowFilter: 'idea64.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'JetBrains.IntelliJIDEA.Community'
+- WindowFilter: 'illustrator.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Adobe.Illustrator'
+- WindowFilter: 'indesign.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Adobe.InDesign'
+- WindowFilter: 'inkscape.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Inkscape.Inkscape'
+- WindowFilter: 'ms-teams.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Microsoft.Teams'
+- WindowFilter: 'msaccess.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Microsoft.Access'
+- WindowFilter: 'msedge.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Microsoft.Edge'
+- WindowFilter: 'mspaint.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Microsoft.Paint'
+- WindowFilter: 'mspub.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Microsoft.Publisher'
+- WindowFilter: 'olk.exe'
+  BackgroundProcess: false
+  Apps:
+  - '+Microsoft.OutlookForWindows'
+- WindowFilter: 'onenote.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Microsoft.OneNote'
+- WindowFilter: 'outlook.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Microsoft.Outlook'
+- WindowFilter: 'photoshop.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Adobe.Photoshop'
+- WindowFilter: 'powerpnt.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Microsoft.PowerPoint'
+- WindowFilter: 'powertoys.exe'
+  BackgroundProcess: true
+  Apps:
+  - 'Microsoft.PowerToys'
+- WindowFilter: 'slack.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'SlackTechnologies.Slack'
+- WindowFilter: 'telegram.exe'
+  BackgroundProcess: true
+  Apps:
+  - 'Telegram.TelegramDesktop'
+- WindowFilter: 'visio.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Microsoft.Visio'
+- WindowFilter: 'winproj.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Microsoft.Project'
+- WindowFilter: 'winword.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Microsoft.Word'
+- WindowFilter: 'zoom.exe'
+  BackgroundProcess: false
+  Apps:
+  - 'Zoom.Zoom'

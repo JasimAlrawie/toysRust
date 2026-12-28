@@ -1,0 +1,19 @@
+{
+  "AppAdminTitle": "管理员:文件锁定程序",
+  "AppTitle": "File Locksmith",
+  "EmptyListDescription.Text": "找不到结果",
+  "EndTask.Text": "结束任务",
+  "Files.Text": "文件",
+  "NoFilesSelected.Text": "未选定文件",
+  "PathsTooltipDescription.Text": "单击以查看整个路径列表。",
+  "ProcessFilesListDialog.CloseButtonText": "关闭",
+  "ProcessFilesListDialog.Title": "文件",
+  "ProcessID.Header": "进程 ID",
+  "ProcessIsSystemUserWarning.Text": "进程属于系统用户。关闭它可能会导致系统出现故障。",
+  "Reload.Text": "重新加载",
+  "RestartAsAdmin.Text": "以管理员身份重启",
+  "SelectedFilesListDialog.CloseButtonText": "关闭",
+  "SelectedFilesListDialog.Title": "所选文件路径",
+  "ShowProcessFiles.Text": "显示文件",
+  "User.Header": "用户"
+}

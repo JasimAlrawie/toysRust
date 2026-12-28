@@ -1,0 +1,16 @@
+{
+  "BtnBounds.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name": "Begrenzungen (STRG+1)",
+  "BtnBoundsTooltip.Text": "Begrenzungen (STRG+1)",
+  "BtnClosePanelTooltip.Text": "Schließen (ESC)",
+  "BtnHorizontalSpacing.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name": "Horizontaler Abstand (STRG+3)",
+  "BtnHorizontalSpacingTooltip.Text": "Horizontaler Abstand (STRG+3)",
+  "BtnSpacing.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name": "Abstand (STRG+2)",
+  "BtnSpacingTooltip.Text": "Abstand (STRG+2)",
+  "BtnVerticalSpacing.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name": "Vertikaler Abstand (STRG+4)",
+  "BtnVerticalSpacingTooltip.Text": "Vertikaler Abstand (STRG+4)",
+  "MeasurementUnitAbbrCentimetre": "cm",
+  "MeasurementUnitAbbrDip": "DIP",
+  "MeasurementUnitAbbrInch": "in",
+  "MeasurementUnitAbbrMillimetre": "mm",
+  "MeasurementUnitAbbrPixel": "px"
+}

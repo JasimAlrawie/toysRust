@@ -1,0 +1,705 @@
+test single RemappedKey_ShouldSetTargetKeyState_OnKeyEvent
+single 41 42
+keys 41
+up 41
+down 42
+keys 41^
+up 41 42
+test single RemappedKey_ShouldPassOriginalKeyThrough_WhenInjectionFails
+single 41 42
+fail all
+keys 41
+down 41
+up 42
+test single RemappedKey_ShouldReleaseOriginalKey_WhenKeyDownInjectionFailedButKeyUpSucceeds
+single 41 42
+fail down
+keys 41
+down 41
+up 42
+keys 41^
+up 41 42
+test single RemappedKeyDisabled_ShouldNotChangeKeyState_OnKeyEvent
+single 41 100
+keys 41
+up 41
+keys 41^
+up 41
+test single RemappedKeyToWinBoth_ShouldSetWinLeftKeyState_OnKeyEvent
+single 41 104
+keys 41
+up 41
+down 5B
+keys 41^
+up 41 5B
+test single HandleSingleKeyRemapEvent_ShouldSendVirtualInputWithSuppressFlagExactlyOnce_WhenCapsLockIsMappedToCtrlAltShift
+count suppress
+single 14 11
+keys 14
+counted 1
+test single HandleSingleKeyRemapEvent_ShouldSendVirtualInputWithSuppressFlagExactlyOnce_WhenCtrlAltShiftIsMappedToCapsLock
+count suppress
+single 11 14
+keys 11
+counted 1
+test single HandleSingleKeyRemapEvent_ShouldSendVirtualInputWithSuppressFlagExactlyTwice_WhenCapsLockIsMappedToShortcutWithCtrlAltShift
+count suppress
+single 14 11+10+56
+keys 14
+counted 2
+test single HandleSingleKeyRemapEvent_ShouldSendVirtualInputWithSuppressFlagExactlyOnce_WhenCtrlAltShiftIsMappedToShortcutWithCapsLock
+count suppress
+single 11 11+14
+keys 11
+counted 1
+test single HandleSingleKeyRemapEvent_ShouldSendVirtualInputWithSuppressFlagExactlyOnce_WhenCtrlAltShiftIsMappedToNonModifierKey
+count suppress
+single A4 8
+keys A4
+counted 1
+test single RemappedKeyToTwoKeyShortcut_ShouldSetTargetKeyState_OnKeyEvent
+single 41 11+56
+keys 41
+up 41
+down 11 56
+keys 41^
+up 41 11 56
+test single RemappedKeyToThreeKeyShortcut_ShouldSetTargetKeyState_OnKeyEvent
+single 41 11+10+56
+keys 41
+up 41
+down 11 10 56
+keys 41^
+up 41 11 10 56
+test single RemappedKeyToShortcutContainingSourceKey_ShouldSetTargetKeyState_OnKeyEvent
+single A2 A2+56
+keys A2
+down A2 56
+keys A2^
+up A2 56
+test text HandleSingleKeyToTextRemapEvent_ShouldReleaseWinKeyAndNotRestore_WhenWinKeyIsHeld
+text 58 hello
+hold 5B
+down 5B
+keys 58
+up 5B
+test text HandleSingleKeyToTextRemapEvent_ShouldReleaseCtrlAndNotRestore_WhenCtrlIsHeld
+text 58 hello
+hold A2
+down A2
+keys 58
+up A2
+test text HandleSingleKeyToTextRemapEvent_ShouldReleaseAllHeldModifiers_AndNotRestore
+text 58 hello
+hold A2
+hold A0
+keys 58
+up A2 A0
+test text HandleSingleKeyToTextRemapEvent_ShouldNeverRePressModifier_WhenModifierIsHeld
+text 58 hello
+hold A2
+count modifierdown
+keys 58
+counted 0
+test text HandleSingleKeyToTextRemapEvent_ShouldFireAndReleaseAlt_WhenAltIsHeld
+text 58 hello
+hold 12
+hold A4
+down A4
+keys 58
+up A4
+test alone AloneRemap_ShouldNotInjectOnKeyDown_AndSuppressOriginal
+alone A3 16
+count key 16
+keys A3
+up A3 16
+counted 0
+test alone AloneRemap_ShouldInjectAloneAction_OnTapWithoutOtherKey
+alone A3 16
+count key 16
+keys A3
+counted 0
+keys A3^
+counted 2
+up A3
+test alone AloneRemap_ShouldPassOriginalKeyThrough_InCombination
+alone A3 16
+count key 16
+keys A3
+up A3
+keys 48
+down A3 48
+counted 0
+keys A3^
+up A3
+counted 0
+test alone AloneRemap_DisabledAloneTarget_ShouldInjectNothing_OnTap
+alone A3 100
+count all
+keys A3
+keys A3^
+counted 2
+up A3
+test alone AloneRemap_ShouldTapAgain_AfterPreviousCombinationCycle
+alone A3 16
+keys A3
+keys 48
+keys A3^
+count key 16
+keys A3
+keys A3^
+counted 2
+test alone AloneRemap_MousePromotion_ShouldPassOriginalKeyThrough_OnClick
+alone A3 16
+count key 16
+keys A3
+up A3
+click
+down A3
+counted 0
+keys A3^
+up A3
+counted 0
+test alone AloneRemap_MousePromotion_NoHeldKey_IsNoOp_AndTapStillFires
+alone A3 16
+click
+count key 16
+keys A3
+keys A3^
+counted 2
+test alone AloneRemap_ShortcutTarget_ShouldInjectFullShortcut_OnTap
+alone A3 11+41
+count key 41
+keys A3
+counted 0
+keys A3^
+counted 2
+up A3
+test alone AloneRemap_WinBothTarget_ShouldInjectLeftWin_OnTap
+alone A3 104
+count key 5B
+keys A3
+counted 0
+keys A3^
+counted 2
+test alone AloneRemap_SecondAloneKeyWhileFirstHeld_IsCombination_NotTap
+alone A2 1A
+alone A3 16
+count key 16 1A
+keys A2
+keys A3
+down A2 A3
+keys A3^
+up A3
+keys A2^
+up A2
+counted 0
+test alone AloneRemap_PromotionInjectionBlocked_DoesNotStrandCombination
+alone A3 16
+fail key A3
+count key 16
+keys A3
+keys 48
+up A3
+keys A3^
+counted 2
+test global RemappedTwoKeyShortcutWithDiffModifiers_ShouldSetTargetShortcutDown_OnKeyDown
+global 11+41 12+56
+keys 11 41
+up 11 41
+down 12 56
+test global RemappedTwoKeyShortcutWithSameModifiers_ShouldSetTargetShortcutDown_OnKeyDown
+global 11+41 11+56
+keys 11 41
+up 41
+down 11 56
+test global RemappedTwoKeyShortcutWithDiffModifiers_ShouldClearKeyboard_OnKeyUp
+global 11+41 12+56
+keys 11 41 41^ 11^
+up 11 41 12 56
+test global RemappedTwoKeyShortcutWithSameModifiers_ShouldClearKeyboard_OnKeyUp
+global 11+41 11+56
+keys 11 41 41^ 11^
+up 11 41 56
+test global RemappedTwoKeyShortcutInvokingAShortcutContainingThoseKeys_ShouldNotBeRemapped_OnKeyDown
+global 11+41 12+56
+keys 11 10 41
+down 11 10 41
+up 12 56
+test global RemappedThreeKeyShortcutWithDiffModifiers_ShouldSetTargetShortcutDown_OnKeyDown
+global 11+10+41 12+5B+56
+keys 11 10 41
+up 11 10 41
+down 12 5B 56
+test global RemappedThreeKeyShortcutWithPartiallyDiffModifiers_ShouldSetTargetShortcutDown_OnKeyDown
+global 11+10+41 12+11+56
+keys 11 10 41
+up 10 41
+down 12 11 56
+test global RemappedThreeKeyShortcutWithSameModifiers_ShouldSetTargetShortcutDown_OnKeyDown
+global 11+10+41 11+10+56
+keys 11 10 41
+up 41
+down 11 10 56
+test global RemappedThreeKeyShortcutWithDiffModifiers_ShouldClearKeyboard_OnKeyUp
+global 11+10+41 12+5B+56
+keys 11 10 41 41^ 10^ 11^
+up 11 10 41 12 5B 56
+test global RemappedThreeKeyShortcutWithPartiallyDiffModifiers_ShouldClearKeyboard_OnKeyUp
+global 11+10+41 12+11+56
+keys 11 10 41 41^ 10^ 11^
+up 11 10 41 12 56
+test global RemappedThreeKeyShortcutWithSameModifiers_ShouldClearKeyboard_OnKeyUp
+global 11+10+41 11+10+56
+keys 11 10 41 41^ 10^ 11^
+up 11 10 41 56
+test global RemappedThreeKeyShortcutInvokingAShortcutSubsetOfThoseKeys_ShouldNotBeRemapped_OnKeyDown
+global 11+10+41 12+56
+keys 11 41
+down 11 41
+up 10 12 56
+test global RemappedThreeKeyToTwoKeyShortcutWithDiffModifiers_ShouldSetTargetShortcutDown_OnKeyDown
+global 11+10+41 12+56
+keys 11 10 41
+up 11 10 41
+down 12 56
+test global RemappedThreeKeyToTwoKeyShortcutWithPartiallyDiffModifiers_ShouldSetTargetShortcutDown_OnKeyDown
+global 11+10+41 11+56
+keys 11 10 41
+up 10 41
+down 11 56
+test global RemappedThreeKeyToTwoKeyShortcutWithDiffModifiers_ShouldClearKeyboard_OnKeyUp
+global 11+10+41 12+56
+keys 11 10 41 41^ 10^ 11^
+up 11 10 41 12 56
+test global RemappedThreeKeyToTwoKeyShortcutWithPartiallyDiffModifiers_ShouldClearKeyboard_OnKeyUp
+global 11+10+41 11+56
+keys 11 10 41 41^ 10^ 11^
+up 11 10 41 56
+test global RemappedTwoKeyToThreeKeyShortcutWithDiffModifiers_ShouldSetTargetShortcutDown_OnKeyDown
+global 11+41 12+10+56
+keys 11 41
+up 11 41
+down 12 10 56
+test global RemappedTwoKeyToThreeKeyShortcutWithPartiallyDiffModifiers_ShouldSetTargetShortcutDown_OnKeyDown
+global 11+41 11+10+56
+keys 11 41
+up 41
+down 11 10 56
+test global RemappedTwoKeyToThreeKeyShortcutWithDiffModifiers_ShouldClearKeyboard_OnKeyUp
+global 11+41 12+10+56
+keys 11 41 41^ 11^
+up 11 41 12 10 56
+test global RemappedTwoKeyToThreeKeyShortcutWithPartiallyDiffModifiers_ShouldClearKeyboard_OnKeyUp
+global 11+41 11+10+56
+keys 11 41 41^ 11^
+up 11 41 10 56
+test global InvokingUnremappedShortcutAfterRemappedShortcutWithSameModifier_ShouldSetUnremappedShortcut_OnKeyDown
+global 11+41 12+10+56
+keys 11 41 41^ 43
+down 11
+up 41 12 10 56
+down 43
+test global RemappedShortcutWithWinBothModifier_ShouldSetRemappedShortcut_OnKeyEvent
+global 104+41 12+56
+global 12+44 104+42
+keys 5B 41
+up 5B 5C 41
+down 12 56
+keys 41^ 5B^
+up 5B 5C 41 12 56
+keys 5C 41
+up 5B 5C 41
+down 12 56
+keys 41^ 5C^
+up 5B 5C 41 12 56
+keys 12 44
+down 5B
+up 5C
+down 42
+up 12 44
+keys 44^ 12^
+up 5B 5C 42 12 44
+test global InvokingUnremappedShortcutWithLWinAfterRemappedShortcutWithWinBothModifier_ShouldSetUnremappedShortcutWithLWinKey_OnKeyDown
+global 104+41 12+56
+keys 5B 41 41^ 43
+down 5B 43
+up 5C 41 12 56
+test global InvokingUnremappedShortcutWithRWinAfterRemappedShortcutWithWinBothModifier_ShouldSetUnremappedShortcutWithRWinKey_OnKeyDown
+global 104+41 12+56
+keys 5C 41 41^ 43
+up 5B
+down 5C 43
+up 41 12 56
+test global RemappedShortcutModifiers_ShouldBeDetectedAsPressed_OnReleasingActionKeyButHoldingModifiers
+global 11+41 12+9
+keys 11 41 41^
+up 11 41
+down 12
+up 9
+test global TwoRemappedShortcutsWithDifferentModifiersThatShareModifiers_ShouldSetRemappedKeyStates_OnPressingSecondShortcutActionKeyAfterInvokingFirstShortcutRemap
+global 12+41 11+43
+global 12+56 11+58
+keys 12 41 41^ 56
+up 12 41 43 56
+down 11 58
+test global TwoRemappedShortcutsWithSameModifiersThatShareModifiers_ShouldSetRemappedKeyStates_OnPressingSecondShortcutActionKeyAfterInvokingFirstShortcutRemap
+global 11+41 11+43
+global 11+56 11+58
+keys 11 41 41^ 56
+up 41 43 56
+down 11 58
+test global RemappedTwoKeyShortcutToSingleKeyNotContainingThatKey_ShouldSetCorrectKeyStates_OnKeyEvents
+global 11+41 12
+keys 11 41
+up 11 41
+down 12
+keys 41^ 11^
+up 11 41 12
+test global RemappedThreeKeyShortcutToSingleKeyNotContainingThatKey_ShouldSetCorrectKeyStates_OnKeyEvents
+global 11+10+41 12
+keys 11 10 41
+up 11 10 41
+down 12
+keys 41^ 10^ 11^
+up 11 10 41 12
+test global RemappedTwoKeyShortcutToSingleKeyContainingThatKey_ShouldSetCorrectKeyStates_OnKeyEvents
+global 11+41 11
+keys 11 41
+down 11
+up 41
+keys 41^ 11^
+up 11 41
+test global RemappedThreeKeyShortcutToSingleKeyContainingThatKey_ShouldSetCorrectKeyStates_OnKeyEvents
+global 11+10+41 11
+keys 11 10 41
+down 11
+up 10 41
+keys 41^ 10^ 11^
+up 11 10 41
+test global RemappedShortcutToSingleKeyWhereKeyIsNotInShortcut_ShouldNotSetOriginalModifier_OnReleasingActionKey
+global 11+41 12
+keys 11 41 41^
+up 11 41 12
+invoked 11+41 true
+test global RemappedShortcutToSingleKeyWhereKeyIsAModifierInShortcut_ShouldNotSetOriginalModifier_OnReleasingActionKey
+global 11+41 11
+keys 11 41 41^
+up 11 41
+invoked 11+41 true
+test global RemappedShortcutToSingleKeyWhereKeyIsActionKeyInShortcut_ShouldNotSetOriginalModifier_OnReleasingActionKey
+global 11+41 41
+keys 11 41 41^
+up 11 41
+invoked 11+41 true
+test global RemappedShortcutToSingleKeyWhereKeyIsNotInShortcut_ShouldSetOriginalModifier_OnReleasingModifierKey
+global 11+41 12
+keys 11 41 11^
+up 11 41 12
+invoked 11+41 false
+test global RemappedShortcutToSingleKeyWhereKeyIsAModifierInShortcut_ShouldSetOriginalModifier_OnReleasingModifierKey
+global 11+41 11
+keys 11 41 11^
+up 11 41
+invoked 11+41 false
+test global RemappedShortcutToSingleKeyWhereKeyIsActionKeyInShortcut_ShouldSetOriginalModifier_ModifierKey
+global 11+41 41
+keys 11 41 11^
+up 11 41
+test global RemappedShortcutToSingleKey_ShouldBeInvoked_IfOtherKeysArePressedAlongWithIt
+global 11+41 12
+keys 42 11 41
+up 11 41
+down 12 42
+test global RemappedShortcutToSingleKey_ShouldRevertBackToPhysicalKeys_IfOtherKeysArePressedAlongWithItAndThenActionKeyIsReleased
+global 11+41 12
+keys 42 11 41 41^
+down 11
+up 41 12
+down 42
+invoked 11+41 false
+test global RemappedShortcutToSingleKey_ShouldNotBeInvoked_IfALargerRemappedShortcutToShortcutContainingThoseShortcutKeysIsInvoked
+global 11+41 12
+global 11+41+10 11+56
+keys 10 11 41
+down 11
+up 10 41 12
+down 56
+test global RemappedShortcutToSingleKey_ShouldNotBeInvoked_IfALargerRemappedShortcutToKeyContainingThoseShortcutKeysIsInvoked
+global 11+41 12
+global 11+41+10 42
+keys 10 11 41
+up 11 10 41 12
+down 42
+test global RemappedShortcutToSingleKey_ShouldBeInvokedAndThenRevertToPhysicalKeys_IfOtherKeysArePressedAfterItAndActionKeyIsReleased
+global 11+41 12
+keys 11 41 42
+up 11 41
+down 12 42
+invoked 11+41 true
+keys 41^
+down 11
+up 41 12
+down 42
+invoked 11+41 false
+test global RemappedShortcutToSingleKey_ShouldBeInvokedAndThenRevertToPhysicalKeys_IfOtherKeysArePressedAfterItAndModifierKeyIsReleased
+global 11+41 12
+keys 11 41 42
+up 11 41
+down 12 42
+invoked 11+41 true
+keys 11^
+up 11 41 12
+down 42
+invoked 11+41 false
+test global RemappedShortcutToSingleKey_ShouldBeInvokedAndThenRevertToPhysicalKeys_IfActionKeyIsReleasedAndThenOtherKeysArePressedAfterIt
+global 11+41 12
+keys 11 41 41^
+up 11 41 12
+invoked 11+41 true
+keys 42
+down 11
+up 41 12
+down 42
+invoked 11+41 false
+test global RemappedShortcutToWinBoth_ShouldSetLWinKeyState_OnKeyEvent
+global 11+41 104
+keys 11 41
+up 11 41
+down 5B
+keys 41^ 11^
+up 11 41 12
+test global TwoRemappedShortcutsThatShareModifiersWhereFirstOneRemapsToAKeyAndSecondOneRemapsToAShortcut_ShouldSetRemappedKeyStates_OnPressingSecondShortcutActionKeyAfterInvokingFirstShortcutRemap
+global 12+41 44
+global 12+56 11+58
+keys 12 41 41^ 56
+up 12 41 44 56
+down 11 58
+test global TwoRemappedShortcutsThatShareModifiersWhereFirstOneRemapsToAKeyAndSecondOneRemapsToAKey_ShouldSetRemappedKeyStates_OnPressingSecondShortcutActionKeyAfterInvokingFirstShortcutRemap
+global 12+41 44
+global 12+56 58
+keys 12 41 41^ 56
+up 12 41 44 56
+down 58
+test global TwoRemappedShortcutsThatShareModifiersWhereFirstOneRemapsToAShortcutAndSecondOneRemapsToAKey_ShouldSetRemappedKeyStates_OnPressingSecondShortcutActionKeyAfterInvokingFirstShortcutRemap
+global 12+41 11+43
+global 12+56 58
+keys 12 41 41^ 56
+up 12 41 44 56 11
+down 58
+test global InvokingUnremappedShortcutAfterRemappedShortcutToSingleKeyWithSameModifier_ShouldSetUnremappedShortcut_OnKeyDown
+global 11+41 56
+keys 11 41 41^ 43
+down 11
+up 41 56
+down 43
+test global HandleShortcutRemapEvent_ShouldSendVirtualInputWithSuppressFlagExactlyOnce_WhenWinCapsLockIsMappedToShortcutContainingCtrl
+count suppress
+global 104+14 11+41
+keys 5B 14
+counted 1
+test global HandleShortcutRemapEvent_ShouldSendVirtualInputWithSuppressFlagExactlyOnce_WhenWinCapsLockIsMappedToCtrl
+count suppress
+global 104+14 11
+keys 5B 14
+counted 1
+test global HandleShortcutRemapEvent_ShouldSendVirtualInputWithSuppressFlagExactlyOnce_WhenShortcutContainingCtrlIsMappedToWinCapsLockAndCtrlIsPressedWhileInvoked
+count suppress
+global 11+41 104+14
+keys 11 41 11
+counted 1
+test global HandleShortcutRemapEvent_ShouldSendVirtualInputWithSuppressFlagExactlyOnce_WhenShortcutContainingCtrlIsMappedToWinCapsLockAndShiftIsPressedWhileInvoked
+count suppress
+global 11+41 104+14
+keys 11 41 10
+counted 1
+test global HandleShortcutRemapEvent_ShouldSendVirtualInputWithSuppressFlagExactlyOnce_WhenShortcutContainingCtrlIsMappedToCapsLockAndCtrlIsPressedWhileInvoked
+count suppress
+global 11+41 14
+keys 11 41 11
+counted 1
+test global HandleShortcutRemapEvent_ShouldSendVirtualInputWithSuppressFlagExactlyOnce_WhenShortcutContainingCtrlIsMappedToCapsLockAndShiftIsPressedWhileInvoked
+count suppress
+global 11+41 14
+keys 11 41 10
+counted 1
+test global ShortcutRemap_ShouldNotGetReset_OnSendingKeyUpForAKeyNotPresentInTheShortcutAfterInvokingTheShortcut
+global 11+41 11+56
+keys 11 41 42^
+down 11
+up 41
+down 56
+invoked 11+41 true
+test global ShortcutDisable_ShouldDisableShortcut_OnExactMatch
+global 11+41 100
+keys 11 41
+up 11 41
+test global ShortcutDisable_ShouldNotDisableShortcut_OnSubsetMatch
+global 11+41 100
+keys 11 10 41
+down 11 10 41
+test global ShortcutDisable_ShouldNotDisableShortcutSuperset_AfterShortcutWasDisabled
+global 11+41 100
+keys 11 41
+keys 42
+down 11 41 42
+invoked 11+41 false
+test global ShortcutDisable_ShouldNotDisableShortcutSuperset_AfterActionKeyWasReleasedAndAnotherKeyWasPressedAfterIt
+global 11+41 100
+keys 11 41 41^
+up 11 41
+invoked 11+41 true
+keys 42
+down 11
+up 41
+down 42
+invoked 11+41 false
+test global ShortcutDisable_ShouldSetIsOriginalActionKeyPressed_OnExactMatch
+global 11+41 100
+keys 11 41
+action 11+41 true
+test global ShortcutDisable_ShouldResetIsOriginalActionKeyPressed_OnReleasingActionKey
+global 11+41 100
+keys 11 41
+action 11+41 true
+keys 41^
+action 11+41 false
+test global ShortcutDisable_ShouldSetIsOriginalActionKeyPressed_OnPressingActionKeyAfterReleasingActionKey
+global 11+41 100
+keys 11 41 41^
+action 11+41 false
+keys 41
+action 11+41 true
+test global ShortcutDisable_ShouldResetIsOriginalActionKeyPressed_OnReleasingModifierKey
+global 11+41 100
+keys 11 41
+action 11+41 true
+keys 11^
+action 11+41 false
+test global ShortcutDisable_ShouldResetIsOriginalActionKeyPressed_OnPressingAnotherKey
+global 11+41 100
+keys 11 41
+action 11+41 true
+keys 42
+action 11+41 false
+test global HandleShortcutRemapEvent_ShouldSendOneSetOfDummyKeyEventsBeforeReleasingTheModifier_WhenShortcutIsRemappedToAShortcutNotContainingOriginalShortcutModifiersOnInvoke
+count dummywith 5B
+global 104+41 11+56
+keys 5B 41
+counted 2
+up 5B
+test global HandleShortcutRemapEvent_ShouldSendOneSetOfDummyKeyEventsAfterSettingTheModifier_When3KeyShortcutIsRemappedToShortcutOnReleasingActionKeyAndAModifier
+global 104+11+41 11+56
+keys 5B 11 41
+count dummywith 5B
+keys 11^
+counted 2
+down 5B
+test global HandleShortcutRemapEvent_ShouldSendOneSetOfDummyKeyEventsBeforeReleasingTheModifier_WhenShortcutIsRemappedToASingleKeyOnInvoke
+count dummywith 5B
+global 104+41 56
+keys 5B 41
+counted 2
+up 5B
+test global HandleShortcutRemapEvent_ShouldSendOneSetOfDummyKeyEventsAfterSettingTheModifier_WhenShortcutIsRemappedToSingleKeyOnReleasingActionKeyAndAModifier
+global 104+11+41 56
+keys 5B 11 41
+count dummywith 5B
+keys 11^
+counted 2
+down 5B
+test global HandleShortcutRemapEvent_ShouldSendOneSetOfDummyKeyEventsAfterSettingTheModifier_WhenShortcutIsRemappedToSingleKeyOnInvokingTheShortcutAfterPressingAnotherKeyAndThenReleasingTheActionKey
+global 104+41 56
+keys 10 5B 41
+count dummywith 5B
+keys 41^
+counted 2
+down 5B
+test global AltGrPressedAndReleased_ShouldNotCorruptShortcutState_WhenNoShortcutIsActive
+global A2+59 8
+keys A2 A5 A5^ A2^
+keys A2 59
+invoked A2+59 true
+down 8
+keys 59^
+up 8
+keys A2^
+invoked A2+59 false
+up A2 8 59
+test global AltGrPressedAndReleased_ShouldNotPreventStateRevert_WhenShortcutToKeyRemapIsInvokedAndOtherKeyIsPressed
+global A2+59 8
+keys A2 A5 A5^ A2^
+keys A2 59 42
+invoked A2+59 true
+down 8
+keys 59^
+invoked A2+59 false
+up 8
+down A2 42
+test global MultipleAltGrPressReleaseCycles_ShouldNotCorruptShortcutState
+global A2+59 8
+keys A2 A5 A5^ A2^
+keys A2 A5 A5^ A2^
+keys A2 A5 A5^ A2^
+keys A2 59
+invoked A2+59 true
+keys 59^ A2^
+invoked A2+59 false
+up A2 8
+test app AppSpecificShortcut_ShouldGetRemapped_WhenAppIsInForeground
+app testprocess1.exe 11+41 12+56
+foreground testprocess1.exe
+keys 11 41
+up 11 41
+down 12 56
+test app AppSpecificShortcut_ShouldNotGetRemapped_WhenAppIsNotInForeground
+app testprocess1.exe 11+41 12+56
+foreground testprocess2.exe
+keys 11 41
+down 11 41
+up 12 56
+test app AppSpecificShortcut_ShouldSetCorrectActivatedApp_WhenRemapOccurs
+app testprocess1.exe 11+41 12+56
+foreground testprocess1.exe
+keys 11 41
+active testprocess1.exe
+keys 41^ 11^
+active none
+test app AppSpecificShortcut_ShouldClearKeyStates_WhenForegroundAppChangesAfterShortcutIsPressedOnRelease
+app testprocess1.exe 11+41 12+9
+foreground testprocess1.exe
+keys 11 41
+foreground testprocess2.exe
+keys 41^ 11^
+up 11 41 12 9
+test app AppSpecificShortcutToSingleKey_ShouldGetRemapped_WhenAppIsInForeground
+app testprocess1.exe 11+41 56
+foreground testprocess1.exe
+keys 11 41
+up 11 41
+down 56
+test app AppSpecificShortcutToSingleKey_ShouldNotGetRemapped_WhenAppIsNotInForeground
+app testprocess1.exe 11+41 56
+foreground testprocess2.exe
+keys 11 41
+down 11 41
+up 56
+test app AppSpecificShortcutToSingleKey_ShouldSetCorrectActivatedApp_WhenRemapOccurs
+app testprocess1.exe 11+41 56
+foreground testprocess1.exe
+keys 11 41
+active testprocess1.exe
+keys 41^ 11^
+active none
+test app AppSpecificShortcutToSingleKey_ShouldClearKeyStates_WhenForegroundAppChangesAfterShortcutIsPressedOnRelease
+app testprocess1.exe 11+41 56
+foreground testprocess1.exe
+keys 11 41
+foreground testprocess2.exe
+keys 41^ 11^
+up 11 41 56
+test app AppSpecificShortcutToDisable_ShouldDisable_WhenAppIsOnForeground
+app testprocess1.exe 11+41 100
+foreground testprocess1.exe
+keys 11 41
+up 11 41

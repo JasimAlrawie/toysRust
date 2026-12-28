@@ -1,0 +1,16 @@
+{
+  "BtnBounds.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name": "Límites (Ctrl+1)",
+  "BtnBoundsTooltip.Text": "Límites (Ctrl+1)",
+  "BtnClosePanelTooltip.Text": "Cerrar (Esc)",
+  "BtnHorizontalSpacing.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name": "Espaciado horizontal (Ctrl+3)",
+  "BtnHorizontalSpacingTooltip.Text": "Espaciado horizontal (Ctrl+3)",
+  "BtnSpacing.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name": "Espaciado (Ctrl+2)",
+  "BtnSpacingTooltip.Text": "Espaciado (Ctrl+2)",
+  "BtnVerticalSpacing.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name": "Espaciado vertical (Ctrl+4)",
+  "BtnVerticalSpacingTooltip.Text": "Espaciado vertical (Ctrl+4)",
+  "MeasurementUnitAbbrCentimetre": "cm",
+  "MeasurementUnitAbbrDip": "DIP",
+  "MeasurementUnitAbbrInch": "en",
+  "MeasurementUnitAbbrMillimetre": "mm",
+  "MeasurementUnitAbbrPixel": "px"
+}
