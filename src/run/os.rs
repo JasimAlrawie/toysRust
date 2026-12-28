@@ -169,6 +169,9 @@ fn listed(w: HWND) -> bool {
 }
 
 impl Host for System {
+    fn hold(&self, on: bool) {
+        self.later.hold.set(on);
+    }
     fn apps(&self) -> Rc<Vec<App>> {
         self.apps.borrow().clone()
     }

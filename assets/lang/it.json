@@ -628,7 +628,6 @@
   "To rename" : "Da rinominare",
   "Too many files to show" : "Troppi file da mostrare",
   "Top" : "In alto",
-  "ToysRust never connects to the network, so it does not look for updates." : "ToysRust non si connette mai alla rete, quindi non cerca aggiornamenti.",
   "ToysRust settings" : "Impostazioni di ToysRust",
   "Trigonometry unit" : "Unità trigonometrica",
   "Turquoise" : "Turchese",
@@ -977,5 +976,12 @@
   "This window starts where you left it instead of on Home." : "Questa finestra si apre dove l’hai lasciata invece che sulla Home.",
   "Undo" : "Annulla",
   "Warnings that the utilities show next to the tray icon." : "Avvisi che le utilità mostrano accanto all’icona nell’area di notifica.",
-  "Windows color" : "Colore di Windows"
+  "Windows color" : "Colore di Windows",
+  "Copies ToysRust to your user folder and adds it to the Start menu and to Windows' list of apps." : "Copia ToysRust nella cartella utente e lo aggiunge al menu Start e all’elenco delle app di Windows.",
+  "Could not check for updates." : "Impossibile verificare la disponibilità di aggiornamenti.",
+  "Install ToysRust for your user?" : "Installare ToysRust per il tuo utente?",
+  "Install on this computer" : "Installa in questo computer",
+  "Remove ToysRust from this computer?" : "Rimuovere ToysRust da questo computer?",
+  "Your settings are kept." : "Le impostazioni vengono conservate.",
+  "is missing" : "manca"
 }

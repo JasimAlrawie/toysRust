@@ -101,6 +101,8 @@ fn from(hay: &[char], words: &[Vec<char>], chars: i64, start: usize) -> Option<M
 
 /// The score, 0 if it does not match.
 pub fn score(query: &str, text: &str) -> i32 {
+    #[cfg(windows)]
+    let (query, text) = &(pinyin::spell(query), pinyin::spell(text));
     search(query, text).map_or(0, |m| m.score)
 }
 
@@ -117,5 +119,88 @@ mod tests {
         assert_eq!(score("cafe", "Café"), score("cafe", "Cafe"));
         // 100*(3+1)*2 / (1 + 2*(3+1)) + 20 (short) + 30 (all contained)
         assert_eq!(score("cmd", "cmd"), 88 + 50);
+    }
+}
+
+pub fn set_pinyin(on: bool) {
+    #[cfg(windows)]
+    pinyin::ON.set(on);
+    #[cfg(not(windows))]
+    let _ = on;
+}
+
+/// "Use Pinyin": Chinese is matched by its romanisation, as PowerToys' `Alphabet`. The readings are
+/// the ones of Windows' own ICU.
+#[cfg(windows)]
+mod pinyin {
+    use std::{borrow::Cow, cell::{Cell, OnceCell}};
+    use windows::Win32::Globalization::*;
+
+    thread_local! {
+        pub static ON: Cell<bool> = const { Cell::new(false) };
+        static HAN: OnceCell<usize> = const { OnceCell::new() };
+    }
+
+    fn han(c: char) -> bool {
+        matches!(c, '\u{3400}'..='\u{4DBF}' | '\u{4E00}'..='\u{9FFF}')
+    }
+
+    /// Without tone marks, and `v` for `ü`, as PowerToys writes it.
+    fn plain(c: char) -> char {
+        match c {
+            'ā' | 'á' | 'ǎ' | 'à' => 'a',
+            'ē' | 'é' | 'ě' | 'è' => 'e',
+            'ī' | 'í' | 'ǐ' | 'ì' => 'i',
+            'ō' | 'ó' | 'ǒ' | 'ò' => 'o',
+            'ū' | 'ú' | 'ǔ' | 'ù' => 'u',
+            'ǖ' | 'ǘ' | 'ǚ' | 'ǜ' | 'ü' => 'v',
+            'ń' | 'ň' | 'ǹ' => 'n',
+            c => c,
+        }
+    }
+
+    fn syllable(c: char) -> Option<String> {
+        let t = HAN.with(|h| {
+            *h.get_or_init(|| {
+                let id: Vec<u16> = "Han-Latin".encode_utf16().chain([0]).collect();
+                let mut status = U_ZERO_ERROR;
+                let t = unsafe { utrans_openU(id.as_ptr(), -1, UTRANS_FORWARD, std::ptr::null(), 0, std::ptr::null_mut(), &mut status) };
+                if status.0 > 0 { 0 } else { t as usize }
+            })
+        });
+        if t == 0 {
+            return None;
+        }
+        let mut buf = [0u16; 16];
+        let mut len = c.encode_utf16(&mut buf).len() as i32;
+        let (mut limit, mut status) = (len, U_ZERO_ERROR);
+        unsafe { utrans_transUChars(t as *const _, buf.as_mut_ptr(), &mut len, buf.len() as i32, 0, &mut limit, &mut status) };
+        (status.0 <= 0).then(|| String::from_utf16_lossy(&buf[..len as usize]).chars().map(plain).filter(|c| !c.is_whitespace()).collect())
+    }
+
+    /// The initials and then the whole spelling, so that either can be typed. Other text stays.
+    // shortcut: one reading per character (PowerToys tries all of a heteronym's).
+    pub fn spell(text: &str) -> Cow<'_, str> {
+        if !ON.get() || !text.chars().any(han) || text.chars().count() > 40 {
+            return text.into();
+        }
+        let parts: Vec<String> = text.chars().map(|c| han(c).then(|| syllable(c)).flatten().unwrap_or_else(|| c.to_string())).collect();
+        let initials: String = parts.iter().filter_map(|p| p.chars().next()).collect();
+        (initials + &parts.concat()).into()
+    }
+}
+
+#[cfg(all(test, windows))]
+mod pinyin_tests {
+    use super::*;
+
+    #[test]
+    fn chinese_is_found_by_its_pinyin() {
+        let name = "\u{5FAE}\u{8F6F}\u{7EFF}";
+        assert_eq!(score("wrl", name), 0);
+        set_pinyin(true);
+        assert!(score("wrl", name) > 0 && score("weiruan", name) > 0 && score("ruanlv", name) > 0);
+        assert_eq!(score("zzz", name), 0);
+        set_pinyin(false);
     }
 }

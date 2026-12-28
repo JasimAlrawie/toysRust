@@ -628,7 +628,6 @@
   "To rename" : "待重命名",
   "Too many files to show" : "文件过多，无法全部显示",
   "Top" : "上边",
-  "ToysRust never connects to the network, so it does not look for updates." : "ToysRust 从不连接网络，因此不会检查更新。",
   "ToysRust settings" : "ToysRust 设置",
   "Trigonometry unit" : "三角函数单位",
   "Turquoise" : "青绿色",
@@ -977,5 +976,12 @@
   "This window starts where you left it instead of on Home." : "本窗口从上次离开的页面打开，而不是主页。",
   "Undo" : "撤销",
   "Warnings that the utilities show next to the tray icon." : "各实用工具在托盘图标旁显示的警告。",
-  "Windows color" : "Windows 颜色"
+  "Windows color" : "Windows 颜色",
+  "Copies ToysRust to your user folder and adds it to the Start menu and to Windows' list of apps." : "将 ToysRust 复制到你的用户文件夹，并将其添加到“开始”菜单和 Windows 应用列表。",
+  "Could not check for updates." : "无法检查更新。",
+  "Install ToysRust for your user?" : "是否为当前用户安装 ToysRust?",
+  "Install on this computer" : "安装到此电脑",
+  "Remove ToysRust from this computer?" : "是否从此电脑中删除 ToysRust?",
+  "Your settings are kept." : "你的设置将会保留。",
+  "is missing" : "缺失"
 }

@@ -1,5 +1,5 @@
 //! The host: one thread, one message loop, one tray icon, one keyboard hook.
-use crate::{editors::{self, Editor}, file_explorer, file_windows::{self, Tool}, gpo, modules::{self, ALL, Cx, Module}, settings::{Props, Store, is_enabled}, settings_ui::{self, Window}, shell_menu::{self, Menu}, sys::{self, Bind, Event}};
+use crate::{editors::{self, Editor}, file_explorer, file_windows::{self, Tool}, gpo, install, update, modules::{self, ALL, Cx, Module}, settings::{Props, Store, is_enabled}, settings_ui::{self, Window}, shell_menu::{self, Menu}, sys::{self, Bind, Event}};
 use serde_json::Value;
 use std::{fmt::Display, io::Write, path::PathBuf, rc::Rc, sync::OnceLock};
 use windows::{
@@ -15,6 +15,8 @@ use windows::{
 const T_RELOAD: usize = 0xFF00;
 /// Waits out a double click on the tray icon.
 const T_CLICK: usize = 0xFF01;
+/// Looks whether the daily check for updates is due.
+const T_UPDATE: usize = 0xFF02;
 const MENU_EXIT: usize = 1;
 const MENU_FOLDER: usize = 2;
 const MENU_DISPLAY: usize = 3;
@@ -205,6 +207,28 @@ impl App {
         true
     }
 
+    /// PowerToys' `PeriodicUpdateWorker`: once a day, or two hours after a failure. The work and the
+    /// notification are on a thread that ends with them.
+    fn periodic_update_check(&self) {
+        let Some(dir) = log_folder().map(std::path::Path::to_path_buf) else { return };
+        let before = update::read(&dir);
+        let failed = matches!(before.status, update::Status::NetworkError | update::Status::DownloadFailed);
+        if update::now().saturating_sub(before.checked) < if failed { 2 } else { 24 } * 60 * 60 {
+            return;
+        }
+        let fetch = self.general["download_updates_automatically"].as_bool().unwrap_or(true) && !gpo::no_update_downloads();
+        let toast = self.general["show_new_updates_toast_notification"].as_bool().unwrap_or(true) && !gpo::no_update_toast();
+        let window = sys::host().0 as usize;
+        std::thread::spawn(move || {
+            let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+            let state = update::check(&dir, fetch, true);
+            if toast && !state.version.is_empty() && state.version != before.version {
+                notify(HWND(window as _), &state);
+            }
+            unsafe { CoUninitialize() };
+        });
+    }
+
     /// Returns false when it is time to exit.
     fn handle(&mut self, ev: Event) -> bool {
         match ev {
@@ -235,6 +259,10 @@ impl App {
                 self.tray(NIM_ADD);
                 self.modules.iter_mut().flatten().for_each(|m| m.event(&ev));
             }
+            Event::Timer(T_UPDATE) => {
+                sys::set_timer(T_UPDATE, 60 * 60 * 1000);
+                self.periodic_update_check();
+            }
             Event::Timer(T_RELOAD) => {
                 sys::kill_timer(T_RELOAD);
                 self.reload();
@@ -247,6 +275,17 @@ impl App {
         }
         true
     }
+}
+
+/// A balloon of the tray icon about a new version.
+fn notify(host: HWND, state: &update::State) {
+    let title = crate::lang::res(if state.status == update::Status::Ready { "General_UpdateReadyToInstallTitle" } else { "General_UpdateAvailableTitle" });
+    let mut data = NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: host, uID: 1, uFlags: NIF_INFO, dwInfoFlags: NIIF_INFO, ..Default::default() };
+    for (to, text) in [(&mut data.szInfoTitle[..], title), (&mut data.szInfo[..], &format!("ToysRust v{}", state.version))] {
+        let room = to.len() - 1;
+        to.iter_mut().take(room).zip(text.encode_utf16()).for_each(|(d, s)| *d = s);
+    }
+    let _ = unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) };
 }
 
 /// The one in assets/, which build.rs puts in the program.
@@ -308,6 +347,11 @@ fn start(root: PathBuf, private: bool) -> Result<()> {
         log_err("start with Windows", settings_ui::autostart::set(on));
     }
     app.reload();
+    // Only the installed program looks for updates by itself.
+    if !private && install::installed() {
+        std::env::current_exe().ok().and_then(|e| e.parent().map(install::clean_old));
+        sys::set_timer(T_UPDATE, 60 * 1000);
+    }
     let hook = sys::install_keyboard_hook()?;
     app.tray(NIM_ADD);
     // A private instance is one under test: nothing pops up by itself.
@@ -356,7 +400,7 @@ fn parse_rect(s: &str) -> Option<RECT> {
 }
 
 /// Waits for the instance that owns that window to leave, asking it to.
-fn replace(host: HWND) {
+pub(crate) fn replace(host: HWND) {
     let mut pid = 0;
     unsafe {
         GetWindowThreadProcessId(host, Some(&mut pid));
@@ -389,6 +433,8 @@ pub fn run() {
     let (mut tool, mut paths, mut peeked) = (None, vec![], None);
     let (mut replaced, mut restarted) = (None, false);
     let mut awake: Option<Vec<String>> = None;
+    // The installer: true to install, false to uninstall; without questions; start with Windows.
+    let (mut setup, mut quiet, mut startup): (Option<bool>, bool, Option<bool>) = (None, false, None);
     let (mut launched, mut page) = (None, None);
     let usage = "toysrust [--settings] [--settings-dir DIR]";
     while let Some(a) = args.next() {
@@ -409,6 +455,11 @@ pub fn run() {
             Some("--host") if let Some(h) = args.next().and_then(|a| a.to_str()?.parse::<usize>().ok()) => host = HWND(h as *mut _),
             Some("--settings-dir") if let Some(dir) = args.next() => private = Some(PathBuf::from(dir)),
             Some("--restartedElevated") => restarted = true,
+            Some("--install") => setup = Some(true),
+            Some("--uninstall") => setup = Some(false),
+            Some("--quiet") => quiet = true,
+            Some("--startup") => startup = Some(true),
+            Some("--no-startup") => startup = Some(false),
             // A workspace to launch, with what else its launcher takes.
             Some("--launch-workspace") => launched = Some(vec![]),
             // Everything after it is Awake's.
@@ -431,7 +482,7 @@ pub fn run() {
     let _ = std::fs::create_dir_all(&log_dir);
     let log = log_dir.join("toysrust.log");
     // A window adds to the log of the resident process.
-    if window.is_none() && tool.is_none() && awake.is_none() && peeked.is_none() && launched.is_none() && !launcher && display.is_none() && palette.is_none() {
+    if setup.is_none() && window.is_none() && tool.is_none() && awake.is_none() && peeked.is_none() && launched.is_none() && !launcher && display.is_none() && palette.is_none() {
         let _ = std::fs::remove_file(&log);
     }
     let _ = LOG.set(log);
@@ -440,6 +491,19 @@ pub fn run() {
     let root = private.unwrap_or_else(|| local.join("Microsoft").join("PowerToys"));
     crate::lang::load(&root);
     crate::prefs::load(&root);
+    if let Some(installing) = setup {
+        let done = prepare().map_err(std::io::Error::other).and_then(|_| {
+            if installing { install::run_install(quiet, startup, replaced) } else { install::run_uninstall(quiet) }
+        });
+        if let Err(e) = done {
+            if quiet {
+                log_err("setup", Err::<(), _>(&e));
+                std::process::exit(1);
+            }
+            message(&format!("ToysRust: {e}"));
+        }
+        return;
+    }
     let result = if let Some(settings) = palette {
         let open = if settings { crate::cmdpal::settings_window::run } else { crate::cmdpal::window::run };
         prepare().and_then(|_| open(root, is_private, load_icon(icon_size())?))

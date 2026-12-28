@@ -6,7 +6,7 @@ Reimplementación de [Microsoft PowerToys](https://github.com/microsoft/PowerToy
 
 - **Un solo proceso, un solo hilo.** Un módulo desactivado no existe: ni memoria, ni hooks, ni ventanas.
 - **Sustituto directo.** Lee y escribe la misma configuración (`%LOCALAPPDATA%\Microsoft\PowerToys`) y responde a los mismos eventos con nombre. No arranca si PowerToys está abierto.
-- **Un `.exe` de unos 1,4 MB**, sin instalador ni dependencias.
+- **Un `.exe` de unos 5 MB** y una DLL para el Explorador, sin dependencias.
 
 Estado: 30 módulos portados. En inglés por defecto, con siete idiomas más a elegir. Lo que falta está en [docs/ESTADO.md](docs/ESTADO.md).
 
@@ -35,6 +35,23 @@ winget install MartinStorsjo.LLVM-MinGW.UCRT
 rustup toolchain install stable-x86_64-pc-windows-gnullvm
 . ./env.sh                 # en Git Bash, una vez por terminal
 cargo build --release      # target/release/toysrust.exe and toysrust_explorer.dll (keep it next to the .exe)
+```
+
+## Instalar
+
+Con `toysrust.exe` y `toysrust_explorer.dll` en la misma carpeta (los de una release o los recién compilados):
+
+```sh
+./toysrust.exe --install          # pregunta, y ofrece iniciar con Windows
+./toysrust.exe --install --quiet  # sin preguntas
+```
+
+También está el botón "Instalar en este equipo" en Ajustes generales. Se instala solo para tu usuario, sin ser administrador, en `%LOCALAPPDATA%\Programs\ToysRust`, con acceso directo en el menú Inicio y entrada en "Aplicaciones instaladas". Se desinstala desde ahí o con `toysrust.exe --uninstall`; los ajustes se conservan.
+
+La copia instalada busca actualizaciones una vez al día en las releases de GitHub. Para publicar una, la etiqueta es la versión (`v0.2.0`) y el adjunto un zip con los dos archivos, `toysrust-0.2.0-x64.zip`:
+
+```powershell
+Compress-Archive target/release/toysrust.exe, target/release/toysrust_explorer.dll toysrust-0.2.0-x64.zip
 ```
 
 ## Usar

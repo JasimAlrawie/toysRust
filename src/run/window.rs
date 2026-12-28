@@ -64,6 +64,40 @@ pub(crate) fn picture(name: &str, dark: bool) -> Option<Image> {
     })
 }
 
+/// Files whose own icon says more than a picture of them would.
+fn has_thumbnail(path: &str) -> bool {
+    let path = std::path::Path::new(path);
+    path.is_file() && !path.extension().is_some_and(|x| ["exe", "lnk", "url", "appref-ms"].iter().any(|e| x.eq_ignore_ascii_case(e)))
+}
+
+/// Explorer's thumbnail of a file, or its icon if it has none.
+// shortcut: made on the launcher's thread as the row is first drawn; move to a thread if a handler is slow.
+fn thumbnail(path: &str, size: i32) -> Option<Image> {
+    use windows::Win32::UI::Shell::*;
+    if !has_thumbnail(path) {
+        return None;
+    }
+    let name = crate::sys::wide(path);
+    unsafe {
+        let factory: IShellItemImageFactory = SHCreateItemFromParsingName(PCWSTR(name.as_ptr()), None).ok()?;
+        let bitmap = factory.GetImage(SIZE { cx: size, cy: size }, SIIGBF_RESIZETOFIT).ok()?;
+        let mut shape = BITMAP::default();
+        let read = GetObjectW(bitmap.into(), size_of::<BITMAP>() as i32, Some(&mut shape as *mut _ as *mut _));
+        let (w, h) = (shape.bmWidth, shape.bmHeight.abs());
+        let mut info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..Default::default() }, ..Default::default() };
+        let mut pixels = vec![0u32; (w.max(0) * h) as usize];
+        let dc = CreateCompatibleDC(None);
+        let lines = if read > 0 && !pixels.is_empty() { GetDIBits(dc, bitmap, 0, h as u32, Some(pixels.as_mut_ptr() as *mut _), &mut info, DIB_RGB_COLORS) } else { 0 };
+        let _ = DeleteDC(dc);
+        let _ = DeleteObject(bitmap.into());
+        // Photographs come without an alpha channel: all of it zero.
+        if pixels.iter().all(|p| p >> 24 == 0) {
+            pixels.iter_mut().for_each(|p| *p |= 0xFF00_0000);
+        }
+        (lines == h && h > 0).then(|| Image { size: (w as u32, h as u32), pixels: Rc::new(pixels) })
+    }
+}
+
 pub struct Launcher {
     pub root: PathBuf,
     /// Uses private event names.
@@ -81,6 +115,8 @@ pub struct Launcher {
     icons: HashMap<(Icon, bool), Option<Image>>,
     /// Asked of the real window after painting; tests read it.
     pub done: Option<Action>,
+    /// Typed and not searched for yet: when to do it, and whether the slow sources are due too.
+    waiting: Option<(f64, bool)>,
     /// What the box must hold from the next pass on.
     put: Option<String>,
     /// The process is leaving.
@@ -93,24 +129,64 @@ pub struct Launcher {
 
 impl Launcher {
     pub fn new(root: PathBuf, host: Rc<dyn Host>) -> Self {
-        let mut me = Self { root, private: false, host, cfg: Config::read(&serde_json::Value::Null), query: String::new(), items: vec![], selected: 0, button: None, first: 0, used: Default::default(), icons: HashMap::new(), done: None, put: None, quit: false, loading: None, reload: None };
+        let mut me = Self { root, private: false, host, cfg: Config::read(&serde_json::Value::Null), query: String::new(), items: vec![], selected: 0, button: None, first: 0, waiting: None, used: Default::default(), icons: HashMap::new(), done: None, put: None, quit: false, loading: None, reload: None };
         me.read();
         me
     }
 
     /// Settings and history as they are now.
     fn read(&mut self) {
+        let thumbnails = self.cfg.thumbnails;
         match Store::read(&Store { root: self.root.clone() }.module_path(KEY)) {
             Ok(doc) => self.cfg = Config::read(&doc),
             // Being written right now: the last settings stay.
             Err(e) => log_err("read the settings", Err(e)),
         }
         self.used = Store::read(&os::used_path(&self.root)).unwrap_or_default();
+        if self.cfg.thumbnails != thumbnails {
+            self.icons.clear();
+        }
     }
 
     pub fn refresh(&mut self) {
         self.items = run_query(&self.query, &self.cfg, &*self.host, &self.used);
-        (self.selected, self.button, self.first) = (0, None, 0);
+        (self.selected, self.button, self.first, self.waiting) = (0, None, 0, None);
+    }
+
+    /// Searches again without disturbing what the user chose.
+    fn refresh_keeping(&mut self) {
+        let chosen = self.items.get(self.selected).map(Item::record_key);
+        self.refresh();
+        if let Some(i) = self.items.iter().position(|i| Some(i.record_key()) == chosen) {
+            self.selected = i;
+            self.first = i.saturating_sub(self.cfg.max_results - 1);
+        }
+    }
+
+    /// The Calculator's "=" takes effect once its result is there.
+    fn replace(&mut self) {
+        if let Some(text) = self.replacement() {
+            self.set_query(text);
+        }
+    }
+
+    /// "Input smoothing": the quick plugins first, the slow ones after a longer rest.
+    fn due(&mut self, ui: &mut Ui) {
+        let Some((at, slow)) = self.waiting else { return };
+        if ui.now < at {
+            ui.wake_at(at);
+        } else if slow {
+            self.refresh_keeping();
+        } else {
+            let host = self.host.clone();
+            host.hold(true);
+            self.refresh();
+            host.hold(false);
+            let next = ui.now + self.cfg.delay.map_or(0, |d| d.1) as f64;
+            self.waiting = Some((next, true));
+            ui.wake_at(next);
+            self.replace();
+        }
     }
 
     /// Shown again after having been hidden.
@@ -205,6 +281,10 @@ impl Launcher {
     fn keys(&mut self, ui: &mut Ui) {
         let Some(Ev::Key { vk, mods }) = ui.event.clone() else { return };
         let key = VIRTUAL_KEY(vk);
+        // Enter must not run a result of what was typed before.
+        if key == VK_RETURN && self.waiting.is_some() {
+            self.refresh();
+        }
         let (at_end, selection) = ui.caret_state().unwrap_or((true, false));
         let hints = self.hints();
         let n = if hints.is_empty() { self.items.len() } else { hints.len() };
@@ -275,12 +355,13 @@ impl Launcher {
     }
 
     fn image(&mut self, icon: &Icon, dark: bool, size: i32) -> Option<Image> {
+        let thumbnails = self.cfg.thumbnails;
         self.icons
             .entry((icon.clone(), dark))
             .or_insert_with(|| {
                 match icon {
                     Icon::Picture(name) => picture(name, dark),
-                    Icon::Shell(path) => desktop::icon(path, "", size).or_else(|| picture("app", dark)),
+                    Icon::Shell(path) => thumbnails.then(|| thumbnail(path, size)).flatten().or_else(|| desktop::icon(path, "", size)).or_else(|| picture("app", dark)),
                 }
             })
             .clone()
@@ -288,7 +369,10 @@ impl Launcher {
 
     fn draw_icon(&mut self, ui: &mut Ui, icon: &Icon, cx: f32, cy: f32) {
         if let Some(image) = self.image(icon, ui.th.dark, (24. * ui.scale).round() as i32) {
-            ui.image(rect(cx - 12., cy - 12., 24., 24.), &image);
+            // A thumbnail keeps the shape of its file.
+            let (w, h) = (image.size.0 as f32, image.size.1 as f32);
+            let k = 24. / w.max(h).max(1.);
+            ui.image(rect(cx - w * k / 2., cy - h * k / 2., w * k, h * k), &image);
         }
     }
 
@@ -458,11 +542,15 @@ impl View for Launcher {
         ui.label = Default::default();
         if let Typed::Changed(text) = typed {
             self.query = text;
-            self.refresh();
-            if let Some(text) = self.replacement() {
-                self.set_query(text);
+            match self.cfg.delay {
+                Some((quick, _)) => self.waiting = Some((ui.now + quick as f64, false)),
+                None => {
+                    self.refresh();
+                    self.replace();
+                }
             }
         }
+        self.due(ui);
         let hints = self.hints();
         if hints.is_empty() {
             self.results(ui);
@@ -503,14 +591,9 @@ impl View for Launcher {
                 } else if !answered {
                     return;
                 }
-                {
-                    // Without disturbing what the user chose.
-                    let chosen = self.items.get(self.selected).map(Item::record_key);
-                    self.refresh();
-                    if let Some(i) = self.items.iter().position(|i| Some(i.record_key()) == chosen) {
-                        self.selected = i;
-                        self.first = i.saturating_sub(self.cfg.max_results - 1);
-                    }
+                // What is still being typed is searched when it is due.
+                if self.waiting.is_none_or(|w| w.1) {
+                    self.refresh_keeping();
                 }
             }
             _ => {}
@@ -662,6 +745,36 @@ mod tests {
         me.put = Some(query.into());
         me.refresh();
         me
+    }
+
+    #[test]
+    fn typing_is_searched_after_a_rest() {
+        let root = std::env::temp_dir().join(format!("toysrust-run-delay-{}", std::process::id()));
+        let mut view = open(&root, "");
+        let mut ui = Ui::new(Theme::plain(true, Argb::rgb(0x4CC2FF))).unwrap();
+        (ui.size, ui.motion, ui.now) = ((WIDTH, 400.), false, 1000.);
+        view.cfg.delay = Some((50, 150));
+        view.query = "= 6*7".into();
+        view.waiting = Some((ui.now + 50., false));
+        ui.pass(&mut view);
+        assert!(view.items.is_empty());
+        ui.now += 60.;
+        ui.pass(&mut view);
+        assert_eq!(view.items[0].title, "42");
+        assert_eq!(view.waiting, Some((ui.now + 150., true)));
+        ui.now += 160.;
+        ui.pass(&mut view);
+        assert_eq!(view.waiting, None);
+        // Enter does not wait.
+        view.query = "= 6*8".into();
+        view.put = Some(view.query.clone());
+        view.waiting = Some((ui.now + 50., false));
+        ui.pass(&mut view);
+        ui.key(&mut view, VK_RETURN.0, Mods::default());
+        assert_eq!(view.done, Some(Action::Copy("48".into())));
+        ui.after.clear();
+        assert!(!has_thumbnail(r"C:\Windows") && !has_thumbnail(r"C:\Windows\notepad.exe") && has_thumbnail(r"C:\Windows\win.ini"));
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]
