@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Guide
+    url: https://github.com/iagoesteevezz/toysRust/blob/main/docs/utilities.md
+    about: What each utility does, its shortcut and its options.
+  - name: Latest release
+    url: https://github.com/iagoesteevezz/toysRust/releases/latest
+    about: Your problem may already be fixed in the newest version.

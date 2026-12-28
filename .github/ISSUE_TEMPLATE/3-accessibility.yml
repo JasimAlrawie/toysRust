@@ -1,0 +1,69 @@
+name: Accessibility
+description: Something is hard to use with a screen reader, the keyboard, large text or high contrast.
+labels: [accessibility]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everyone should be able to use ToysRust. **Write in the language you prefer.** Issues are public: leave out names, emails and anything private, also in pictures.
+  - type: dropdown
+    id: utility
+    attributes:
+      label: Where does it happen?
+      multiple: true
+      options:
+        - Settings, Quick Access or the notification area
+        - Installing or updating
+        - Always On Top
+        - Awake
+        - Color Picker
+        - FancyZones
+        - Mouse utilities
+        - Window Hopper
+        - Workspaces
+        - Grab And Move
+        - Mouse Without Borders
+        - Light Switch
+        - Text Extractor
+        - ZoomIt
+        - Crop And Lock
+        - Advanced Paste
+        - Keyboard Manager
+        - Quick Accent
+        - Screen Ruler
+        - Shortcut Guide
+        - Command Palette
+        - PowerToys Run
+        - Peek
+        - Power Display
+        - PowerRename
+        - Image Resizer
+        - File Explorer add-ons
+        - File Locksmith
+        - New+
+        - Hosts File Editor
+        - Environment Variables
+        - Registry Preview
+        - Command Not Found
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: barrier
+    attributes:
+      label: What gets in your way?
+    validations:
+      required: true
+  - type: input
+    id: tools
+    attributes:
+      label: What do you use?
+      placeholder: Narrator, NVDA, Magnifier, a contrast theme, text at 150 %…
+  - type: input
+    id: version
+    attributes:
+      label: ToysRust version
+      description: It is in Settings > General.
+      placeholder: 0.3.3
+    validations:
+      required: true
