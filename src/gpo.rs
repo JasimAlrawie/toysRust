@@ -42,6 +42,11 @@ pub fn file_explorer(handler: &str) -> Option<bool> {
     configured(&registry, &format!("ConfigureEnabledUtilityFileExplorer{handler}"))
 }
 
+/// Whether an administrator turned off "What's new" after updates.
+pub fn no_news_after_updates() -> bool {
+    configured(&registry, "DisableShowWhatsNewAfterUpdates") == Some(true)
+}
+
 /// Whether ToysRust must, or must not, start with Windows.
 pub fn run_at_startup() -> Option<bool> {
     configured(&registry, "ConfigureRunAtStartup")

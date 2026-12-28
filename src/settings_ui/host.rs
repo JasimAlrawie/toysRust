@@ -99,6 +99,11 @@ impl Settings {
         let version = format!("ToysRust v{}", env!("CARGO_PKG_VERSION"));
         let desc = tr("ToysRust never connects to the network, so it does not look for updates.", "ToysRust nunca se conecta a la red, así que no busca actualizaciones.");
         cards::card(ui, c, &Card { art: Art::Glyph('\u{E895}'), desc, ..Card::new(&version) });
+        let news = self.data.general["show_whats_new_after_updates"].as_bool().unwrap_or(true);
+        let what = Card { art: Art::Glyph('\u{E789}'), ..Card::new(res("GeneralPage_ShowWhatsNewAfterUpdates.Content")) };
+        if cards::switch_card(ui, id_of(2, "news"), c, what, news, crate::gpo::no_news_after_updates()) {
+            self.save_general("show_whats_new_after_updates", json!(!news));
+        }
 
         cards::group(ui, c, res("StartupAndPermissions.Header"));
         if let Some((on, set)) = self.startup {
@@ -111,6 +116,8 @@ impl Settings {
             }
         }
         self.administrator(ui, c);
+
+        self.quick_access_settings(ui, c);
 
         cards::group(ui, c, res("Appearance_Behavior.Header"));
         self.language(ui, c);
@@ -125,6 +132,30 @@ impl Settings {
         if ui.button(id_of(2, "folder"), at, button, None, Button::Standard, true) {
             let path = sys::wide(&folder);
             unsafe { ShellExecuteW(None, w!("open"), PCWSTR(path.as_ptr()), None, None, SW_SHOWNORMAL) };
+        }
+    }
+
+    fn save_general(&mut self, key: &str, v: Value) {
+        let saved = Store::update(&self.data.store.general_path(), |g| g[key] = v);
+        self.data.done(saved);
+    }
+
+    /// The flyout of the tray icon and the shortcut that shows it.
+    fn quick_access_settings(&mut self, ui: &mut Ui, c: &mut Col) {
+        cards::group(ui, c, res("QuickAccessTitle.Title"));
+        let on = self.data.general["enable_quick_access"].as_bool().unwrap_or(true);
+        let desc = res("GeneralPage_EnableQuickAccess.Description");
+        let what = Card { art: Art::Glyph('\u{E7C4}'), desc, ..Card::new(res("GeneralPage_EnableQuickAccess.Header")) };
+        if cards::switch_card(ui, id_of(2, "quick"), c, what, on, false) {
+            self.save_general("enable_quick_access", json!(!on));
+        }
+        let keys = Props(&json!({ "properties": { "keys": self.data.general["quick_access_shortcut"] } })).hotkey("keys", Default::default());
+        let control = ui.hotkey_width(keys);
+        let what = Card { art: Art::Glyph('\u{E765}'), control, enabled: on, ..Card::new(res("GeneralPage_QuickAccessShortcut.Header")) };
+        let at = cards::card(ui, c, &what);
+        let data = &self.data;
+        if let Some(h) = ui.hotkey(id_of(2, "quick-keys"), at, keys, Default::default(), on, &|h| data.clash(h, usize::MAX, "")) {
+            self.save_general("quick_access_shortcut", model::hotkey(h));
         }
     }
 

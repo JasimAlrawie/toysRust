@@ -61,7 +61,7 @@ pub(crate) fn decode(bytes: &[u8], radius: f32) -> Result<Image> {
     }
 }
 
-fn load(name: &'static str, files: &[(&str, &[u8])], radius: f32) -> Option<Image> {
+pub(super) fn load(name: &'static str, files: &[(&str, &[u8])], radius: f32) -> Option<Image> {
     DECODED.with_borrow_mut(|d| {
         d.entry((name, radius as u32))
             .or_insert_with(|| {

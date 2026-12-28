@@ -9,6 +9,7 @@ mod host;
 mod model;
 mod module;
 mod mwb;
+mod oobe;
 mod pages;
 mod panel;
 mod perf;
@@ -38,6 +39,7 @@ use windows::{
     Win32::{
         Foundation::*,
         Storage::FileSystem::*,
+        System::DataExchange::COPYDATASTRUCT,
         UI::{Shell::ShellExecuteW, WindowsAndMessaging::*},
     },
     core::*,
@@ -180,6 +182,11 @@ impl Data {
         };
         (0..32).contains(&v) && mask >> v & 1 == 1
     }
+    /// The shortcut a utility has in a setting, if it is set and counts.
+    fn shortcut(&self, i: usize, field: &str) -> Option<Hotkey> {
+        let f = pages::of(ALL[i].key)?.fields.iter().find(|f| f.key == field)?;
+        self.visible(i, f).then(|| self.keys_of(i, f)).flatten().filter(|h| h.key != 0)
+    }
     /// Another enabled module that already uses these keys.
     fn clash(&self, h: Hotkey, module: usize, key: &str) -> Option<String> {
         if h.key == 0 {
@@ -191,6 +198,11 @@ impl Data {
             hit.then(|| catalog::name(i).to_string())
         })
     }
+}
+
+/// Which window shows by itself when the resident process starts, if one does (see `oobe::first_window`).
+pub fn first_window(root: &std::path::Path) -> Option<Window> {
+    oobe::first_window(root, env!("CARGO_PKG_VERSION"), !crate::gpo::no_news_after_updates())
 }
 
 /// A switch that is on, and how to flip it.
@@ -208,6 +220,18 @@ pub enum Page {
     Performance,
     /// What the search box found.
     Search,
+}
+
+impl Page {
+    /// The page another window asks for: "Home", "General" or the key of a utility.
+    pub fn named(name: &str) -> Option<Self> {
+        match name {
+            "Home" => Some(Self::Home),
+            "General" => Some(Self::General),
+            key if catalog::is_mouse(key) => Some(Self::Mouse),
+            key => ALL.iter().position(|m| m.key == key).map(Self::Module),
+        }
+    }
 }
 
 pub struct Settings {
@@ -330,7 +354,12 @@ impl View for Settings {
                 self.picked();
             }
             Notice::SystemColors => ui.th = Theme::load(self.mode),
-            Notice::Message(_) | Notice::Moved => {}
+            Notice::Message(page) => {
+                if let Some(page) = Page::named(&page) {
+                    self.go(ui, page);
+                }
+            }
+            Notice::Moved => {}
         }
     }
 }
@@ -349,6 +378,10 @@ pub enum Window {
     Panel(RECT),
     /// FancyZones' layout editor.
     Zones,
+    /// "Welcome to PowerToys".
+    Oobe,
+    /// "What's new".
+    WhatsNew,
     /// One of the windows in `editors`, which run on their own.
     Editor(Editor),
 }
@@ -367,6 +400,10 @@ fn class_of(which: Window, private: bool) -> PCWSTR {
         (Window::Panel(_), true) => w!("ToysRust.Panel-private"),
         (Window::Zones, false) => w!("ToysRust.ZonesEditor"),
         (Window::Zones, true) => w!("ToysRust.ZonesEditor-private"),
+        (Window::Oobe, false) => w!("ToysRust.Oobe"),
+        (Window::Oobe, true) => w!("ToysRust.Oobe-private"),
+        (Window::WhatsNew, false) => w!("ToysRust.WhatsNew"),
+        (Window::WhatsNew, true) => w!("ToysRust.WhatsNew-private"),
         (Window::Editor(e), p) => e.class(p),
     }
 }
@@ -408,6 +445,16 @@ pub fn open_window(which: Window, root: &std::path::Path, private: bool, host: H
     }
 }
 
+/// The settings on the page of this name (see `Page::named`), already open or not.
+pub fn open_page(root: &std::path::Path, private: bool, host: HWND, page: &str) {
+    let Ok(w) = (unsafe { FindWindowW(class_of(Window::Settings, private), None) }) else {
+        return launch(&["--settings", "--page", page], root, private, host);
+    };
+    let data = COPYDATASTRUCT { dwData: 0, cbData: page.len() as u32, lpData: page.as_ptr() as *mut _ };
+    unsafe { SendMessageW(w, WM_COPYDATA, None, Some(LPARAM(&data as *const _ as isize))) };
+    open_window(Window::Settings, root, private, host);
+}
+
 /// Command line that opens it; see `app::run`.
 fn argument(which: Window) -> &'static str {
     match which {
@@ -415,6 +462,8 @@ fn argument(which: Window) -> &'static str {
         Window::Colors => "--color-editor",
         Window::Paste => "--advanced-paste",
         Window::Zones => "--zones",
+        Window::Oobe => "--oobe",
+        Window::WhatsNew => "--whats-new",
         _ => "--settings",
     }
 }
@@ -425,6 +474,11 @@ pub fn toggle_zones(root: &std::path::Path, private: bool, host: HWND) {
         Ok(w) => _ = unsafe { PostMessageW(Some(w), WM_CLOSE, WPARAM(0), LPARAM(0)) },
         Err(_) => launch(&["--zones"], root, private, host),
     }
+}
+
+/// Whether the panel is up, or on its way out.
+pub fn panel_open(private: bool) -> bool {
+    unsafe { FindWindowW(class_of(Window::Panel(RECT::default()), private), None) }.is_ok()
 }
 
 /// Shows the panel next to the tray icon. If it was just dismissed by this very click, it stays so.
@@ -440,7 +494,7 @@ fn changed(h: HANDLE) {
 }
 
 /// Entry point of the settings process. `root` is the folder of PowerToys' settings.
-pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND) -> Result<()> {
+pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND, page: Option<String>) -> Result<()> {
     if let Window::Paste = which {
         return crate::modules::advanced_paste::show(&root, icon, class_of(which, private));
     }
@@ -464,7 +518,16 @@ pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND)
         Window::Settings => {
             let mut view = Settings::new(data, host);
             view.startup = (!private).then(|| (autostart::enabled(), autostart::set as fn(bool) -> _));
+            view.page = page.and_then(|p| Page::named(&p)).unwrap_or(view.page);
             (options, Box::new(view))
+        }
+        Window::Oobe => {
+            let options = window::Options { title: catalog::own(res("OobeWindow_Title")).into(), size: (1100., 700.), ..options };
+            (options, Box::new(oobe::Welcome::new(data, host)))
+        }
+        Window::WhatsNew => {
+            let options = window::Options { title: catalog::own(res("ScoobeWindow_Title")).into(), size: (1100., 700.), ..options };
+            (options, Box::new(oobe::News::new(data, host)))
         }
         Window::Keyboard => {
             let options = window::Options { title: "Keyboard Manager".into(), size: (900., 680.), min: (600., 420.), ..options };

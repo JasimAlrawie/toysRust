@@ -233,8 +233,12 @@ impl TextEngine {
     }
 
     pub fn layout16(&mut self, text: &[u16], st: Style, max_w: f32) -> Rc<Layout> {
+        self.rich(text, &[], st, max_w)
+    }
+    /// The same with semibold runs, each a (start, length) in UTF-16.
+    pub fn rich(&mut self, text: &[u16], bold: &[(u32, u32)], st: Style, max_w: f32) -> Rc<Layout> {
         let max_w = max_w.max(1.);
-        let key = hash((text, st.font, st.size.to_bits(), st.weight, st.wrap, max_w.to_bits()));
+        let key = hash((text, bold, st.font, st.size.to_bits(), st.weight, st.wrap, max_w.to_bits()));
         if let Some((l, used)) = self.cache.get_mut(&key) {
             *used = self.frame;
             return l.clone();
@@ -243,6 +247,9 @@ impl TextEngine {
             let format = me.format(st)?;
             unsafe {
                 let raw = me.dwrite.CreateTextLayout(text, &format, max_w, 100_000.)?;
+                for &(start, length) in bold {
+                    raw.SetFontWeight(DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_RANGE { startPosition: start, length })?;
+                }
                 let mut m = DWRITE_TEXT_METRICS::default();
                 raw.GetMetrics(&mut m)?;
                 let mut cut = false;

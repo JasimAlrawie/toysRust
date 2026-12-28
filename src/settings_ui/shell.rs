@@ -8,19 +8,18 @@ pub const PANE: f32 = 320.;
 pub const NARROW: f32 = 1007.;
 const ITEM: f32 = 40.;
 
-const RELEASES: &str = "https://github.com/microsoft/PowerToys/releases";
 const ISSUES: &str = "https://github.com/microsoft/PowerToys/issues";
 
-struct NavItem<'a> {
-    art: Art,
-    label: &'a str,
-    current: bool,
-    child: bool,
+pub(super) struct NavItem<'a> {
+    pub art: Art,
+    pub label: &'a str,
+    pub current: bool,
+    pub child: bool,
     /// A group: open or not.
-    group: Option<bool>,
+    pub group: Option<bool>,
 }
 
-fn nav_item(ui: &mut Ui, id: Id, r: Rect, item: &NavItem) -> bool {
+pub(super) fn nav_item(ui: &mut Ui, id: Id, r: Rect, item: &NavItem) -> bool {
     ui.label = Default::default();
     let role = item.group.map_or(Role::Nav(item.current), Role::Expander);
     let st = ui.node(id, r, role, item.label, true, id_of(1, "nav"));
@@ -53,7 +52,7 @@ fn nav_item(ui: &mut Ui, id: Id, r: Rect, item: &NavItem) -> bool {
 impl Settings {
     /// The pane, in `area`. Returns true when a page was chosen.
     pub(super) fn navigation(&mut self, ui: &mut Ui, area: Rect) -> bool {
-        let footer = 3. * ITEM + 9.;
+        let footer = 4. * ITEM + 9.;
         let mut chosen = None;
         let (x, w) = (area.x + 4., area.w - 8.);
         ui.scroll_area(id_of(1, "side"), rect(area.x, area.y, area.w, area.h - footer), |ui, top| {
@@ -105,11 +104,19 @@ impl Settings {
         if nav_item(ui, id_of(1, "performance"), rect(x, y, w, 36.), &item) {
             chosen = Some(Page::Performance);
         }
-        for (glyph, label, url) in [('\u{E789}', res("WhatIsNew_NavViewItem.Content"), RELEASES), ('\u{ED15}', res("Feedback_NavViewItem.Content"), ISSUES)] {
+        let links = [
+            ('\u{F133}', super::catalog::own(res("OOBE_NavViewItem.Content")), Some(Window::Oobe)),
+            ('\u{E789}', res("WhatIsNew_NavViewItem.Content"), Some(Window::WhatsNew)),
+            ('\u{ED15}', res("Feedback_NavViewItem.Content"), None),
+        ];
+        for (glyph, label, which) in links {
             y += ITEM;
             let item = NavItem { art: Art::Glyph(glyph), label, current: false, child: false, group: None };
-            if nav_item(ui, id_of(1, url), rect(x, y, w, 36.), &item) {
-                cards::open_url(url);
+            if nav_item(ui, id_of(1, label), rect(x, y, w, 36.), &item) {
+                match which {
+                    Some(which) => open_window(which, &self.data.store.root, self.data.private, self.host),
+                    None => cards::open_url(ISSUES),
+                }
             }
         }
         if let Some(page) = chosen {
