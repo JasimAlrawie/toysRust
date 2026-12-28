@@ -201,9 +201,9 @@ pub fn raw(percent: u32, maximum: u32) -> u32 {
 }
 
 /// Every monitor that can be controlled. With `max_compat`, one whose capabilities cannot be read is
-/// asked about brightness, contrast and volume one by one.
-pub fn discover(hw: &mut dyn Hardware, max_compat: bool) -> Vec<Monitor> {
-    let mut found = vec![];
+/// asked about brightness, contrast and volume one by one. Without it, those are only counted.
+pub fn discover(hw: &mut dyn Hardware, max_compat: bool) -> (Vec<Monitor>, usize) {
+    let (mut found, mut silent) = (vec![], 0);
     for t in hw.targets() {
         let edid = t.id.split('#').nth(1).unwrap_or("");
         if t.id.is_empty() || BLACKLIST.iter().any(|b| b.eq_ignore_ascii_case(edid)) {
@@ -220,6 +220,7 @@ pub fn discover(hw: &mut dyn Hardware, max_compat: bool) -> Vec<Monitor> {
             m.caps_raw = text.unwrap_or_default();
             if m.caps.codes.is_empty() {
                 if !max_compat {
+                    silent += 1;
                     continue;
                 }
                 for code in [caps::BRIGHTNESS, caps::CONTRAST, caps::VOLUME] {
@@ -260,7 +261,7 @@ pub fn discover(hw: &mut dyn Hardware, max_compat: bool) -> Vec<Monitor> {
         found.push(m);
     }
     found.sort_by_key(|m| m.number);
-    found
+    (found, silent)
 }
 
 /// Changes one thing of one monitor. Values the monitor does not offer are not sent to it.
@@ -419,7 +420,7 @@ pub(crate) mod tests {
     #[test]
     fn discovery_reads_and_scales() {
         let mut hw = Fake::desk();
-        let m = discover(&mut hw, false);
+        let m = discover(&mut hw, false).0;
         assert_eq!(m.iter().map(|m| (m.number, m.name.as_str(), m.internal)).collect::<Vec<_>>(), [(1, "Built-in display", true), (2, "DELL P2416D", false), (3, "DELL U3011", false)]);
         assert_eq!((m[0].brightness, m[0].supports(Feature::Contrast)), (70, false));
         assert_eq!((m[1].brightness, m[1].max[0], m[1].contrast, m[1].color, m[1].input, m[1].power), (50, 80, 75, 5, 15, 1));
@@ -431,20 +432,21 @@ pub(crate) mod tests {
         let mut hw = Fake::desk();
         hw.caps.clear();
         hw.panel = None;
-        assert!(discover(&mut hw, false).is_empty());
-        let m = discover(&mut hw, true);
+        assert_eq!(discover(&mut hw, false), (vec![], 2));
+        let (m, silent) = discover(&mut hw, true);
+        assert_eq!(silent, 0);
         assert_eq!(m.len(), 2);
         assert!(m[0].supports(Feature::Brightness) && !m[0].supports(Feature::InputSource));
         // The blacklisted one is never asked.
         hw.targets[0].id = r"\\?\DISPLAY#GSM7714#9".into();
         hw.values.insert((hw.targets[0].id.clone(), 0x10), (1, 100));
-        assert_eq!(discover(&mut hw, true).len(), 1);
+        assert_eq!(discover(&mut hw, true).0.len(), 1);
     }
 
     #[test]
     fn writes_are_scaled_and_checked() {
         let mut hw = Fake::desk();
-        let mut m = discover(&mut hw, false);
+        let mut m = discover(&mut hw, false).0;
         assert!(set(&mut hw, &mut m[1], Feature::Brightness, 25));
         assert!(set(&mut hw, &mut m[0], Feature::Brightness, 130));
         assert!(set(&mut hw, &mut m[1], Feature::InputSource, 0x11));
@@ -460,7 +462,7 @@ pub(crate) mod tests {
     #[test]
     fn profiles_and_restore_only_touch_what_is_in_use() {
         let mut hw = Fake::desk();
-        let m = discover(&mut hw, false);
+        let m = discover(&mut hw, false).0;
         let id = m[1].id.clone();
         let profile = [ProfileMonitor { id: id.to_uppercase(), brightness: Some(30), contrast: Some(40), volume: Some(50), color_temperature: Some(8) }, ProfileMonitor { id: "gone".into(), brightness: Some(1), ..Default::default() }];
         let got = profile_changes(&m, &settings(vec![]), &profile);
@@ -478,7 +480,7 @@ pub(crate) mod tests {
     #[test]
     fn linked_and_wheel() {
         let mut hw = Fake::desk();
-        let m = discover(&mut hw, false);
+        let m = discover(&mut hw, false).0;
         let mut s = settings(vec![]);
         assert_eq!(linked_seed(&m, &s), Some(70));
         s.excluded = vec![m[0].id.clone()];
