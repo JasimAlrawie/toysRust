@@ -110,10 +110,6 @@ main > section { padding: clamp(72px, 10vw, 140px) var(--pad) }
 #stage img.on { clip-path: inset(0 round 14px); transition: clip-path .6s var(--out); z-index: 1 }
 
 /* When PowerToys is better */
-.honest { background: var(--paper) }
-.honest .lead { margin-top: 20px; font-size: 1.3rem }
-.honest ul { list-style: none; padding: 0; margin: 32px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); column-gap: 60px }
-.honest li { padding: 16px 0; border-bottom: 2px solid #2a100722; font-size: clamp(1.25rem, 2vw, 1.6rem); font-weight: 700; line-height: 1.2 }
 
 .install { background: var(--blue); color: #fff; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 48px clamp(32px, 5vw, 80px); align-items: center }
 .install img { border-radius: 14px; display: block }

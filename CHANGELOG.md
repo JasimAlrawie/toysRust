@@ -47,7 +47,6 @@ The "What's new" window shows this file. Newest first, each release headed `## v
 ### Differences with PowerToys
 
 - The only network connection is the daily check for updates of the installed copy; no diagnostic data is sent.
-- What is still missing of each utility is listed in `docs/ESTADO.md` of the repository.
 
 ## 0.1.0 - 2026-12-28
 
@@ -73,4 +72,3 @@ that only loads what is turned on.
 ### Differences with PowerToys
 
 - ToysRust never connects to the network, so it does not look for updates or send diagnostic data.
-- What is still missing of each utility is listed in `docs/ESTADO.md` of the repository.
