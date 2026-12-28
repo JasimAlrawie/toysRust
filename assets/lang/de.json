@@ -1031,5 +1031,8 @@
   "Extra blur of what is behind." : "Zusätzliche Unschärfe des Hintergrunds.",
   "Tint strength" : "Stärke der Tönung",
   "Tint color" : "Tönungsfarbe",
-  "Administrator rights are needed to remove the lock screen service. Nothing was uninstalled." : "Zum Entfernen des Sperrbildschirm-Dienstes sind Administratorrechte erforderlich. Es wurde nichts deinstalliert."
+  "Administrator rights are needed to remove the lock screen service. Nothing was uninstalled." : "Zum Entfernen des Sperrbildschirm-Dienstes sind Administratorrechte erforderlich. Es wurde nichts deinstalliert.",
+  "Do you want to install it now? ToysRust will restart." : "Möchtest du sie jetzt installieren? ToysRust wird neu gestartet.",
+  "Do you want to open the settings to download it?" : "Möchtest du die Einstellungen öffnen, um sie herunterzuladen?",
+  "A new version is available:" : "Eine neue Version ist verfügbar:"
 }

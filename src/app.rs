@@ -219,11 +219,12 @@ impl App {
         let fetch = self.general["download_updates_automatically"].as_bool().unwrap_or(true) && !gpo::no_update_downloads();
         let toast = self.general["show_new_updates_toast_notification"].as_bool().unwrap_or(true) && !gpo::no_update_toast();
         let window = sys::host().0 as usize;
+        let root = self.store.root.clone();
         std::thread::spawn(move || {
             let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
             let state = update::check(&dir, fetch, true);
             if toast && !state.version.is_empty() && state.version != before.version {
-                notify(HWND(window as _), &state);
+                ask(HWND(window as _), &dir, &root, &state);
             }
             unsafe { CoUninitialize() };
         });
@@ -278,14 +279,29 @@ impl App {
 }
 
 /// A balloon of the tray icon about a new version.
-fn notify(host: HWND, state: &update::State) {
-    let title = crate::lang::res(if state.status == update::Status::Ready { "General_UpdateReadyToInstallTitle" } else { "General_UpdateAvailableTitle" });
-    let mut data = NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: host, uID: 1, uFlags: NIF_INFO, dwInfoFlags: NIIF_INFO, ..Default::default() };
-    for (to, text) in [(&mut data.szInfoTitle[..], title), (&mut data.szInfo[..], &format!("ToysRust v{}", state.version))] {
-        let room = to.len() - 1;
-        to.iter_mut().take(room).zip(text.encode_utf16()).for_each(|(d, s)| *d = s);
+/// Asks whether to install the new version: a downloaded one installs and restarts ToysRust, one not yet
+/// downloaded opens the General page, where it can be. Runs on the checking thread, so the host keeps going.
+fn ask(host: HWND, dir: &std::path::Path, root: &std::path::Path, state: &update::State) {
+    let ready = state.status == update::Status::Ready;
+    let question = if ready {
+        tr("Do you want to install it now? ToysRust will restart.", "¿Quieres instalarla ahora? ToysRust se reiniciará.")
+    } else {
+        tr("Do you want to open the settings to download it?", "¿Quieres abrir los ajustes para descargarla?")
+    };
+    let text = format!("{} ToysRust {}\n\n{question}", tr("A new version is available:", "Hay una versión nueva:"), state.version);
+    let wide = sys::wide(&text);
+    let answer = unsafe { MessageBoxW(None, PCWSTR(wide.as_ptr()), w!("ToysRust"), MB_YESNO | MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST) };
+    if answer != IDYES {
+        return;
     }
-    let _ = unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) };
+    if !ready {
+        return settings_ui::open_page(root, false, host, "General");
+    }
+    // As the General page does: the new program closes this one and installs itself.
+    let started = update::unpack(dir, state).map_err(std::io::Error::other).and_then(|exe| {
+        std::process::Command::new(exe).args(["--install", "--quiet", "--replace", &(host.0 as usize).to_string()]).spawn().map(drop)
+    });
+    log_err("install the update", started);
 }
 
 /// The one in assets/, which build.rs puts in the program.
