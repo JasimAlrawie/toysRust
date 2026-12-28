@@ -1,5 +1,6 @@
 //! ToysRust: PowerToys-compatible utilities hosted in one process.
 pub mod backup;
+pub mod cmdpal;
 pub mod color;
 #[cfg(windows)]
 pub mod editors;

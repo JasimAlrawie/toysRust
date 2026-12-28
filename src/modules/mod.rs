@@ -6,6 +6,7 @@ mod always_on_top;
 mod awake;
 pub mod awake_cli;
 mod button_lock;
+mod cmdpal;
 mod color_picker;
 mod color_picker_editor;
 mod crop_and_lock;
@@ -242,6 +243,13 @@ pub const ALL: &[Info] = &[
         default_on: true,
         create: |cx| Box::new(run::Run::new(cx)),
         signals: &[crate::run::EVENT, crate::run::HOOK_EVENT],
+    },
+    Info {
+        key: crate::cmdpal::KEY,
+        title: "Command Palette",
+        default_on: true,
+        create: |cx| Box::new(cmdpal::CmdPal::new(cx)),
+        signals: &[crate::cmdpal::SHOW_EVENT, crate::cmdpal::EXIT_EVENT],
     },
     Info { key: zoomit::KEY, title: "ZoomIt", default_on: false, create: |cx| Box::new(zoomit::ZoomIt::new(cx)), signals: zoomit::SIGNALS },
 ];

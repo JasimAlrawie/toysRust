@@ -2,8 +2,9 @@
 //! while closed. It only edits PowerToys' files; the resident process picks the changes up.
 pub(crate) mod assets;
 pub(crate) mod autostart;
-mod cards;
+pub(crate) mod cards;
 mod catalog;
+mod cmdpal;
 mod home;
 mod host;
 mod model;
