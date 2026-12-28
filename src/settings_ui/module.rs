@@ -105,6 +105,9 @@ impl Settings {
             self.mouse_without_borders(ui, c, top, i);
         }
         self.fields(ui, c, top, i, false);
+        if ALL[i].key == crate::cmdpal::KEY {
+            self.cmdpal(ui, c, i);
+        }
         if ALL[i].key == crate::run::KEY {
             self.run_plugins(ui, c, i);
         }
