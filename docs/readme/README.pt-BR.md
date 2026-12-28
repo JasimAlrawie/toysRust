@@ -31,6 +31,7 @@
   <a href="https://github.com/iagoesteevezz/toysRust/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/iagoesteevezz/toysRust/total?labelColor=232326&color=3d3d44"></a>
   <img alt="Windows 11 x64" src="https://img.shields.io/badge/Windows_11-x64-3d3d44?labelColor=232326">
   <img alt="Written in Rust" src="https://img.shields.io/badge/written_in-Rust-3d3d44?labelColor=232326&logo=rust">
+  <a href="https://github.com/iagoesteevezz/toysRust/releases/latest"><img alt="Every release is scanned on VirusTotal: the reports are at the end of its notes" src="https://img.shields.io/badge/VirusTotal-every_release_scanned-3d3d44?labelColor=232326"></a>
   <a href="../../LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-3d3d44?labelColor=232326"></a>
 </p>
 
@@ -56,7 +57,7 @@
 > **O Windows pode avisar ao abrir.** O programa ainda não é assinado, então o SmartScreen pode mostrar “O Windows protegeu o seu PC”. Escolha **Mais informações › Executar assim mesmo** se você o baixou desta página.
 
 > [!IMPORTANT]
-> **Baixe o ToysRust somente nas [Releases](https://github.com/iagoesteevezz/toysRust/releases) deste repositório.** O GitHub mostra o SHA-256 ao lado de cada arquivo. A cópia instalada também se atualiza por lá.
+> **Baixe o ToysRust somente nas [Releases](https://github.com/iagoesteevezz/toysRust/releases) deste repositório.** O GitHub mostra o SHA-256 ao lado de cada arquivo. Cada versão passa pelo VirusTotal: os relatórios ficam no fim das notas. A cópia instalada também se atualiza por lá.
 
 <table>
   <tr>

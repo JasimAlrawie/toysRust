@@ -21,7 +21,6 @@ jobs:
     env:
       LLVM_MINGW: "20261215"
       RUSTUP_TOOLCHAIN: stable-x86_64-pc-windows-gnullvm
-      VT_API_KEY: ${{ secrets.VT_API_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -59,13 +58,6 @@ jobs:
           name: toysrust-${{ env.VERSION }}-x64
           path: dist/*.exe
 
-      - name: VirusTotal
-        if: env.VT_API_KEY != ''
-        uses: crazy-max/ghaction-virustotal@v4
-        with:
-          vt_api_key: ${{ secrets.VT_API_KEY }}
-          files: dist/*.exe
-
       - name: Publish
         if: github.ref_type == 'tag'
         env:
@@ -73,3 +65,11 @@ jobs:
         run: |
           awk -v v="$VERSION" '$0 ~ "^## " v " " {f=1; next} /^## /{f=0} f' CHANGELOG.md > notes.md
           gh release create "$GITHUB_REF_NAME" dist/*.exe --title "ToysRust $VERSION" --notes-file notes.md
+
+  virustotal:
+    needs: build
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/virustotal.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit
