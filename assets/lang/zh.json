@@ -393,7 +393,6 @@
   "Open key" : "打开项",
   "Open key in Registry Editor (Ctrl+Enter)" : "在注册表编辑器中打开项 (Ctrl+Enter)",
   "Open services (Ctrl+O)" : "打开服务 (Ctrl+O)",
-  "Open settings folder" : "打开设置文件夹",
   "Open templates" : "打开模板",
   "Open web addresses and URIs" : "打开网址和 URI",
   "Open website" : "打开网站",
@@ -1031,5 +1030,10 @@
   "Extra blur of what is behind." : "对背后内容进行额外模糊。",
   "Tint strength" : "色调强度",
   "Tint color" : "色调颜色",
-  "Administrator rights are needed to remove the lock screen service. Nothing was uninstalled." : "São precisos direitos de administrador para remover o serviço do ecrã de bloqueio. Nada foi desinstalado."
+  "Administrator rights are needed to remove the lock screen service. Nothing was uninstalled." : "São precisos direitos de administrador para remover o serviço do ecrã de bloqueio. Nada foi desinstalado.",
+  "Do you want to install it now? ToysRust will restart." : "要立即安装吗？ToysRust 将重新启动。",
+  "Do you want to open the settings to download it?" : "要打开设置以下载它吗？",
+  "A new version is available:" : "有新版本可用：",
+  "Documentation" : "文档",
+  "Report a bug" : "报告错误"
 }

@@ -18,11 +18,11 @@ const T_CLICK: usize = 0xFF01;
 /// Looks whether the daily check for updates is due.
 const T_UPDATE: usize = 0xFF02;
 const MENU_EXIT: usize = 1;
-const MENU_FOLDER: usize = 2;
+const MENU_DOCS: usize = 2;
 const MENU_DISPLAY: usize = 3;
 const MENU_SETTINGS: usize = 4;
+const MENU_BUG: usize = 5;
 const MENU_AWAKE: usize = 100;
-const MENU_MODULE: usize = 200;
 
 /// For a module whose shortcuts changed outside the settings folder.
 pub fn reload_soon() {
@@ -158,13 +158,6 @@ impl App {
                 let text = sys::wide(text);
                 let _ = AppendMenuW(m, MF_STRING | if checked { MF_CHECKED } else { MF_UNCHECKED }, id, PCWSTR(text.as_ptr()));
             };
-            for (i, info) in ALL.iter().enumerate() {
-                item(menu, MENU_MODULE + i, info.title, self.modules[i].is_some());
-                if self.policies[i].is_some() {
-                    let _ = EnableMenuItem(menu, (MENU_MODULE + i) as u32, MF_GRAYED);
-                }
-            }
-            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
             if self.modules[modules::index_of("Awake")].is_some() {
                 for (i, (m, mins, text)) in awake_items.iter().enumerate() {
                     item(sub, MENU_AWAKE + i, text, *m == mode && (*mins == 0 || *mins == minutes));
@@ -175,7 +168,10 @@ impl App {
                 let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
             }
             item(menu, MENU_SETTINGS, tr("Settings", "Ajustes"), false);
-            item(menu, MENU_FOLDER, tr("Open settings folder", "Abrir carpeta de ajustes"), false);
+            // As PowerToys' menu, with our pages.
+            item(menu, MENU_DOCS, tr("Documentation", "Documentación"), false);
+            item(menu, MENU_BUG, tr("Report a bug", "Informar de un error"), false);
+            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
             item(menu, MENU_EXIT, tr("Exit", "Salir"), false);
             let at = sys::cursor();
             // Required for the menu to close when clicking elsewhere.
@@ -187,19 +183,16 @@ impl App {
         match chosen {
             MENU_EXIT => return false,
             MENU_SETTINGS => settings_ui::open(&self.store.root, self.private, sys::host()),
-            MENU_FOLDER => {
-                let path = sys::wide(&self.store.root.to_string_lossy());
-                unsafe { ShellExecuteW(None, w!("open"), PCWSTR(path.as_ptr()), None, None, SW_SHOWNORMAL) };
+            MENU_DOCS => settings_ui::cards::open_url("https://github.com/iagoesteevezz/toysRust/blob/main/docs/utilities.md"),
+            // Nothing is sent: the folder with the log, to attach, and our page for a new issue.
+            MENU_BUG => {
+                log_folder().into_iter().for_each(|d| settings_ui::cards::open_url(&d.to_string_lossy()));
+                settings_ui::cards::open_url("https://github.com/iagoesteevezz/toysRust/issues/new");
             }
             MENU_DISPLAY => log_err("save settings", modules::awake_toggle_display(&self.store)),
             i if (MENU_AWAKE..MENU_AWAKE + awake_items.len()).contains(&i) => {
                 let (mode, minutes, _) = awake_items[i - MENU_AWAKE];
                 log_err("save settings", modules::awake_set_mode(&self.store, mode, minutes));
-            }
-            i if (MENU_MODULE..MENU_MODULE + ALL.len()).contains(&i) => {
-                let i = i - MENU_MODULE;
-                let on = self.modules[i].is_none();
-                log_err("save settings", self.store.set_enabled(ALL[i].key, on));
             }
             _ => return true,
         }
@@ -219,11 +212,12 @@ impl App {
         let fetch = self.general["download_updates_automatically"].as_bool().unwrap_or(true) && !gpo::no_update_downloads();
         let toast = self.general["show_new_updates_toast_notification"].as_bool().unwrap_or(true) && !gpo::no_update_toast();
         let window = sys::host().0 as usize;
+        let root = self.store.root.clone();
         std::thread::spawn(move || {
             let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
             let state = update::check(&dir, fetch, true);
             if toast && !state.version.is_empty() && state.version != before.version {
-                notify(HWND(window as _), &state);
+                ask(HWND(window as _), &dir, &root, &state);
             }
             unsafe { CoUninitialize() };
         });
@@ -278,14 +272,29 @@ impl App {
 }
 
 /// A balloon of the tray icon about a new version.
-fn notify(host: HWND, state: &update::State) {
-    let title = crate::lang::res(if state.status == update::Status::Ready { "General_UpdateReadyToInstallTitle" } else { "General_UpdateAvailableTitle" });
-    let mut data = NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: host, uID: 1, uFlags: NIF_INFO, dwInfoFlags: NIIF_INFO, ..Default::default() };
-    for (to, text) in [(&mut data.szInfoTitle[..], title), (&mut data.szInfo[..], &format!("ToysRust v{}", state.version))] {
-        let room = to.len() - 1;
-        to.iter_mut().take(room).zip(text.encode_utf16()).for_each(|(d, s)| *d = s);
+/// Asks whether to install the new version: a downloaded one installs and restarts ToysRust, one not yet
+/// downloaded opens the General page, where it can be. Runs on the checking thread, so the host keeps going.
+fn ask(host: HWND, dir: &std::path::Path, root: &std::path::Path, state: &update::State) {
+    let ready = state.status == update::Status::Ready;
+    let question = if ready {
+        tr("Do you want to install it now? ToysRust will restart.", "¿Quieres instalarla ahora? ToysRust se reiniciará.")
+    } else {
+        tr("Do you want to open the settings to download it?", "¿Quieres abrir los ajustes para descargarla?")
+    };
+    let text = format!("{} ToysRust {}\n\n{question}", tr("A new version is available:", "Hay una versión nueva:"), state.version);
+    let wide = sys::wide(&text);
+    let answer = unsafe { MessageBoxW(None, PCWSTR(wide.as_ptr()), w!("ToysRust"), MB_YESNO | MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST) };
+    if answer != IDYES {
+        return;
     }
-    let _ = unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) };
+    if !ready {
+        return settings_ui::open_page(root, false, host, "General");
+    }
+    // As the General page does: the new program closes this one and installs itself.
+    let started = update::unpack(dir, state).map_err(std::io::Error::other).and_then(|exe| {
+        std::process::Command::new(exe).args(["--install", "--quiet", "--replace", &(host.0 as usize).to_string()]).spawn().map(drop)
+    });
+    log_err("install the update", started);
 }
 
 /// The one in assets/, which build.rs puts in the program.

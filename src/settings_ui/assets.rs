@@ -1,4 +1,4 @@
-//! Pictures of PowerToys (MIT): the icons of the utilities and the small pictures of their pages.
+//! The icons of the utilities (PowerToys, MIT) and the pictures of their pages, which `art` draws.
 //! They are decoded with WIC the first time they are drawn, so only a process with a window does it.
 use crate::ui::{Ui, gfx::*};
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
@@ -21,13 +21,7 @@ const ICONS: &[(&str, &[u8])] = files!(
     "EnvironmentVariables", "Hosts", "RegistryPreview", "PowerDisplay", "ZoomIt", "Workspaces", "PowerToysRun", "FileExplorerPreview", "CmdPal",
 );
 
-const PICTURES: &[(&str, &[u8])] = files!(
-    "modules", ".jpg", "AdvancedPaste", "AlwaysOnTop", "Awake", "CmdNotFound", "ColorPicker", "CropAndLock", "EnvironmentVariables",
-    "FancyZones", "FileLocksmith", "GrabAndMove", "HostsFileEditor", "ImageResizer", "KBM", "LightSwitch", "MouseUtils", "MouseWithoutBorders", "NewPlus", "Peek",
-    "PowerRename", "QuickAccent", "RegistryPreview", "ScreenRuler", "ShortcutGuide", "TextExtractor", "WindowHopper", "PowerDisplay", "ZoomIt", "Workspaces", "PowerToysRun", "FileExplorerPreview", "CmdPal"
-);
-
-// By name and radius: icons and pictures share names.
+// By name and radius.
 thread_local!(static DECODED: RefCell<HashMap<(&'static str, u32), Option<Image>>> = RefCell::default());
 
 /// Premultiplied pixels of a PNG or JPEG, with corners rounded to `radius` pixels.
@@ -61,7 +55,7 @@ pub(crate) fn decode(bytes: &[u8], radius: f32) -> Result<Image> {
     }
 }
 
-pub(super) fn load(name: &'static str, files: &[(&str, &[u8])], radius: f32) -> Option<Image> {
+fn load(name: &'static str, files: &[(&str, &[u8])], radius: f32) -> Option<Image> {
     DECODED.with_borrow_mut(|d| {
         d.entry((name, radius as u32))
             .or_insert_with(|| {
@@ -83,19 +77,16 @@ pub fn icon(ui: &mut Ui, name: &'static str, size: f32, cx: f32, cy: f32) {
 pub const PICTURE: (f32, f32) = (160., 160. * 2. / 3.);
 
 pub fn picture(ui: &mut Ui, name: &'static str, x: f32, y: f32) {
-    // Pictures are 240 pixels wide and drawn 160 wide: 8 points of radius are 12 pixels.
-    if let Some(image) = load(name, PICTURES, 12.) {
-        ui.image(rect(x, y, PICTURE.0, PICTURE.1), &image);
-    }
+    super::art::draw(ui, name, rect(x, y, PICTURE.0, PICTURE.1), 8.);
 }
 
 #[cfg(test)]
 mod tests {
     #[test]
-    fn every_picture_decodes_and_stays_small() {
-        for (name, bytes) in super::ICONS.iter().chain(super::PICTURES) {
+    fn every_icon_decodes_and_stays_small() {
+        for (name, bytes) in super::ICONS {
             assert!(super::decode(bytes, 4.).is_ok(), "{name}");
         }
-        assert!(super::ICONS.iter().chain(super::PICTURES).map(|f| f.1.len()).sum::<usize>() < 300_000);
+        assert!(super::ICONS.iter().map(|f| f.1.len()).sum::<usize>() < 100_000);
     }
 }

@@ -1,6 +1,7 @@
 //! The settings window. It runs in a process of its own (`toysrust --settings`), so it costs nothing
 //! while closed. It only edits PowerToys' files; the resident process picks the changes up.
 mod accent_guide;
+mod art;
 pub(crate) mod assets;
 pub(crate) mod autostart;
 pub(crate) mod cards;
@@ -195,6 +196,10 @@ impl Data {
     }
     /// The shortcut a utility has in a setting, if it is set and counts.
     fn shortcut(&self, i: usize, field: &str) -> Option<Hotkey> {
+        // Command Palette keeps its settings in its own folder, not in a page of fields.
+        if ALL[i].key == "CmdPal" {
+            return crate::cmdpal::settings::Config::load(&crate::cmdpal::settings::folder(&self.store.root, self.private)).hotkey.filter(|h| h.key != 0);
+        }
         let f = pages::of(ALL[i].key)?.fields.iter().find(|f| f.key == field)?;
         self.visible(i, f).then(|| self.keys_of(i, f)).flatten().filter(|h| h.key != 0)
     }
@@ -577,7 +582,8 @@ pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND,
 
 /// Our icon, `size` wide.
 pub fn logo(ui: &mut Ui, size: f32, cx: f32, cy: f32) {
-    const PIXELS: i32 = 64;
+    // Enough for the large one of the welcome window at 300%; Direct2D scales it down well.
+    const PIXELS: i32 = 256;
     thread_local!(static LOGO: std::cell::OnceCell<Option<Image>> = const { std::cell::OnceCell::new() });
     let image = LOGO.with(|l| {
         l.get_or_init(|| {

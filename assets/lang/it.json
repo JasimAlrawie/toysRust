@@ -393,7 +393,6 @@
   "Open key" : "Apri chiave",
   "Open key in Registry Editor (Ctrl+Enter)" : "Apri chiave nell'Editor del Registro (Ctrl+Invio)",
   "Open services (Ctrl+O)" : "Apri Servizi (Ctrl+O)",
-  "Open settings folder" : "Apri cartella impostazioni",
   "Open templates" : "Apri modelli",
   "Open web addresses and URIs" : "Apri indirizzi web e URI",
   "Open website" : "Apri sito web",
@@ -1031,5 +1030,10 @@
   "Extra blur of what is behind." : "Sfocatura aggiuntiva di ciò che sta dietro.",
   "Tint strength" : "Intensità della tinta",
   "Tint color" : "Colore della tinta",
-  "Administrator rights are needed to remove the lock screen service. Nothing was uninstalled." : "Per rimuovere il servizio della schermata di blocco servono i diritti di amministratore. Non è stato disinstallato nulla."
+  "Administrator rights are needed to remove the lock screen service. Nothing was uninstalled." : "Per rimuovere il servizio della schermata di blocco servono i diritti di amministratore. Non è stato disinstallato nulla.",
+  "Do you want to install it now? ToysRust will restart." : "Vuoi installarla ora? ToysRust verrà riavviato.",
+  "Do you want to open the settings to download it?" : "Vuoi aprire le impostazioni per scaricarla?",
+  "A new version is available:" : "È disponibile una nuova versione:",
+  "Documentation" : "Documentazione",
+  "Report a bug" : "Segnala un bug"
 }

@@ -60,7 +60,7 @@ fn old(path: &Path) -> PathBuf {
 }
 
 /// Copies over a file that may be running: Windows lets it be renamed, not written.
-fn replace_file(from: &Path, to: &Path) -> io::Result<()> {
+pub(crate) fn replace_file(from: &Path, to: &Path) -> io::Result<()> {
     if to.exists() {
         let aside = old(to);
         let _ = fs::remove_file(&aside);
@@ -93,14 +93,17 @@ fn shortcut(at: &Path, exe: &Path, dir: &Path) -> Result<()> {
 
 /// Copies the program from `from` and records it. `startup` of None leaves that as it is.
 pub fn install(from: &Path, target: &Target, startup: Option<bool>) -> io::Result<()> {
-    if let Some(missing) = FILES.iter().find(|f| !from.join(f).is_file()) {
+    // A program that carries the DLL writes it itself.
+    if let Some(missing) = FILES.iter().find(|f| !from.join(f).is_file() && !(**f == DLL && file_explorer::has_embedded())) {
         return Err(io::Error::new(io::ErrorKind::NotFound, format!("{} {}", from.join(missing).display(), tr("is missing", "no está"))));
     }
     fs::create_dir_all(&target.dir)?;
     let mut size = 0;
     for name in FILES {
         let (source, to) = (from.join(name), target.dir.join(name));
-        if !same(&source, &to) {
+        if name == DLL && file_explorer::has_embedded() {
+            file_explorer::dll_beside(&target.exe())?;
+        } else if !same(&source, &to) {
             replace_file(&source, &to)?;
         }
         size += fs::metadata(&to)?.len();

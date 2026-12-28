@@ -13,59 +13,59 @@ pub struct Entry {
     pub icon: &'static str,
     /// Picture at the top of its page.
     pub picture: &'static str,
-    /// End of the address of its documentation, and the text of the link if PowerToys has one.
+    /// Anchor of its section in docs/utilities.md, and the text of the link if PowerToys has one.
     learn: (&'static str, Option<Res>),
 }
 
 macro_rules! entry {
-    ($key:literal, $name:expr, $about:expr, $icon:literal, $picture:literal, $page:literal, $learn:expr) => {
-        Entry { key: $key, name: $name, about: $about, icon: $icon, picture: $picture, learn: ($page, $learn) }
+    ($key:literal, $name:expr, $about:expr, $icon:literal, $picture:literal, $anchor:literal, $learn:expr) => {
+        Entry { key: $key, name: $name, about: $about, icon: $icon, picture: $picture, learn: ($anchor, $learn) }
     };
 }
 macro_rules! mouse {
     ($key:literal, $name:expr, $about:expr, $icon:literal) => {
-        Entry { key: $key, name: $name, about: $about, icon: $icon, picture: "MouseUtils", learn: ("MouseUtilities", Some(|| res("LearnMore_MouseUtils.Text"))) }
+        Entry { key: $key, name: $name, about: $about, icon: $icon, picture: "MouseUtils", learn: ("mouse-utilities", Some(|| res("LearnMore_MouseUtils.Text"))) }
     };
 }
 
 const ENTRIES: &[Entry] = &[
-    entry!("AlwaysOnTop", || res("Shell_AlwaysOnTop.Content"), || res("AlwaysOnTop.ModuleDescription"), "AlwaysOnTop", "AlwaysOnTop", "AlwaysOnTop", Some(|| res("LearnMore_AlwaysOnTop.Text"))),
-    entry!("Awake", || res("Shell_Awake.Content"), || res("Awake.ModuleDescription"), "Awake", "Awake", "Awake", Some(|| res("LearnMore_Awake.Text"))),
-    entry!("ColorPicker", || res("Shell_ColorPicker.Content"), || res("ColorPicker.ModuleDescription"), "ColorPicker", "ColorPicker", "ColorPicker", Some(|| res("LearnMore_ColorPicker.Text"))),
-    entry!("FancyZones", || res("Shell_FancyZones.Content"), || res("FancyZones.ModuleDescription"), "FancyZones", "FancyZones", "FancyZones", Some(|| res("LearnMore_FancyZones.Text"))),
+    entry!("AlwaysOnTop", || res("Shell_AlwaysOnTop.Content"), || res("AlwaysOnTop.ModuleDescription"), "AlwaysOnTop", "AlwaysOnTop", "always-on-top", Some(|| res("LearnMore_AlwaysOnTop.Text"))),
+    entry!("Awake", || res("Shell_Awake.Content"), || res("Awake.ModuleDescription"), "Awake", "Awake", "awake", Some(|| res("LearnMore_Awake.Text"))),
+    entry!("ColorPicker", || res("Shell_ColorPicker.Content"), || res("ColorPicker.ModuleDescription"), "ColorPicker", "ColorPicker", "color-picker", Some(|| res("LearnMore_ColorPicker.Text"))),
+    entry!("FancyZones", || res("Shell_FancyZones.Content"), || res("FancyZones.ModuleDescription"), "FancyZones", "FancyZones", "fancyzones", Some(|| res("LearnMore_FancyZones.Text"))),
     mouse!("FindMyMouse", || res("MouseUtils_Enable_FindMyMouse.Header"), || res("MouseUtils_FindMyMouse.Description"), "FindMyMouse"),
     mouse!("MouseHighlighter", || res("MouseUtils_Enable_MouseHighlighter.Header"), || res("MouseUtils_MouseHighlighter.Description"), "MouseHighlighter"),
     mouse!("MousePointerCrosshairs", || res("MouseUtils_Enable_MousePointerCrosshairs.Header"), || res("MouseUtils_MousePointerCrosshairs.Description"), "MouseCrosshairs"),
     mouse!("CursorWrap", || res("MouseUtils_Enable_CursorWrap.Header"), || res("MouseUtils_CursorWrap.Description"), "CursorWrap"),
     mouse!("MouseButtonLock", || res("MouseUtils_Enable_MouseButtonLock.Header"), || res("MouseUtils_MouseButtonLock.Description"), "MouseButtonLock"),
     mouse!("AutoHideCursor", || res("MouseUtils_Enable_AutoHideCursor.Header"), || res("MouseUtils_AutoHideCursor.Description"), "CursorHide"),
-    entry!("AltWindowCycle", || res("Shell_AltWindowCycle.Content"), || res("AltWindowCycle.ModuleDescription"), "WindowHopper", "WindowHopper", "WindowHopper", None),
-    entry!("Workspaces", || res("Shell_Workspaces.Content"), || res("Workspaces.ModuleDescription"), "Workspaces", "Workspaces", "Workspaces", Some(|| res("LearnMore_Workspaces.Text"))),
-    entry!("GrabAndMove", || res("Shell_GrabAndMove.Content"), || res("GrabAndMove.ModuleDescription"), "GrabAndMove", "GrabAndMove", "GrabAndMove", Some(|| res("LearnMore_GrabAndMove.Text"))),
+    entry!("AltWindowCycle", || res("Shell_AltWindowCycle.Content"), || res("AltWindowCycle.ModuleDescription"), "WindowHopper", "WindowHopper", "window-hopper", None),
+    entry!("Workspaces", || res("Shell_Workspaces.Content"), || res("Workspaces.ModuleDescription"), "Workspaces", "Workspaces", "workspaces", Some(|| res("LearnMore_Workspaces.Text"))),
+    entry!("GrabAndMove", || res("Shell_GrabAndMove.Content"), || res("GrabAndMove.ModuleDescription"), "GrabAndMove", "GrabAndMove", "grab-and-move", Some(|| res("LearnMore_GrabAndMove.Text"))),
     mouse!("MouseJump", || res("MouseUtils_Enable_MouseJump.Header"), || res("MouseUtils_MouseJump.Description"), "MouseJump"),
-    entry!("MouseWithoutBorders", || res("Shell_MouseWithoutBorders.Content"), || res("MouseWithoutBorders.ModuleDescription"), "MouseWithoutBorders", "MouseWithoutBorders", "MouseWithoutBorders", Some(|| res("LearnMore_MouseWithoutBorders.Text"))),
-    entry!("LightSwitch", || res("Shell_LightSwitch.Content"), || res("LightSwitch.ModuleDescription"), "LightSwitch", "LightSwitch", "LightSwitch", Some(|| res("LearnMore_LightSwitch.Text"))),
-    entry!("TextExtractor", || res("Shell_TextExtractor.Content"), || res("TextExtractor.ModuleDescription"), "TextExtractor", "TextExtractor", "TextExtractor", Some(|| res("LearnMore_TextExtractor.Text"))),
-    entry!("ZoomIt", || res("Shell_ZoomIt.Content"), || res("ZoomIt.ModuleDescription"), "ZoomIt", "ZoomIt", "ZoomIt", Some(|| res("LearnMore_ZoomIt.Text"))),
-    entry!("CropAndLock", || res("Shell_CropAndLock.Content"), || res("CropAndLock.ModuleDescription"), "CropAndLock", "CropAndLock", "CropAndLock", Some(|| res("LearnMore_CropAndLock.Text"))),
-    entry!("AdvancedPaste", || res("Shell_AdvancedPaste.Content"), || res("AdvancedPaste.ModuleDescription"), "AdvancedPaste", "AdvancedPaste", "AdvancedPaste", Some(|| res("LearnMore_AdvancedPaste.Text"))),
-    entry!("Keyboard Manager", || res("Shell_KeyboardManager.Content"), || res("KeyboardManager.ModuleDescription"), "KeyboardManager", "KBM", "KeyboardManager", Some(|| res("LearnMore_KBM.Text"))),
-    entry!("QuickAccent", || res("Shell_QuickAccent.Content"), || res("QuickAccent.ModuleDescription"), "QuickAccent", "QuickAccent", "QuickAccent", Some(|| res("LearnMore_QuickAccent.Text"))),
-    entry!("Measure Tool", || res("Shell_MeasureTool.Content"), || res("MeasureTool.ModuleDescription"), "ScreenRuler", "ScreenRuler", "ScreenRuler", Some(|| res("LearnMore_MeasureTool.Text"))),
-    entry!("Shortcut Guide", || res("Shell_ShortcutGuide.Content"), || res("ShortcutGuide.ModuleDescription"), "ShortcutGuide", "ShortcutGuide", "ShortcutGuide", Some(|| res("LearnMore_ShortcutGuide.Text"))),
-    entry!("CmdPal", || res("Shell_CmdPal.Content"), || res("CmdPal_Description.Text"), "CmdPal", "CmdPal", "CmdPal", Some(|| res("LearnMore_CmdPal.Text"))),
-    entry!("PowerToys Run", || res("Shell_PowerLauncher.Content"), || res("PowerLauncher.ModuleDescription"), "PowerToysRun", "PowerToysRun", "PowerToysRun", Some(|| res("LearnMore_Run.Text"))),
-    entry!("Peek", || res("Shell_Peek.Content"), || res("Peek.ModuleDescription"), "Peek", "Peek", "Peek", Some(|| res("LearnMore_Peek.Text"))),
-    entry!("PowerDisplay", || res("Shell_PowerDisplay.Content"), || res("PowerDisplay.ModuleDescription"), "PowerDisplay", "PowerDisplay", "PowerDisplay", Some(|| res("LearnMore_PowerDisplay.Text"))),
-    entry!("PowerRename", || res("Shell_PowerRename.Content"), || res("PowerRename.ModuleDescription"), "PowerRename", "PowerRename", "PowerRename", Some(|| res("LearnMore_PowerRename.Text"))),
-    entry!("Image Resizer", || res("Shell_ImageResizer.Content"), || res("ImageResizer.ModuleDescription"), "ImageResizer", "ImageResizer", "ImageResizer", Some(|| res("LearnMore_ImageResizer.Text"))),
-    entry!("File Explorer", || res("FileExplorerPreview.ModuleTitle"), || res("FileExplorerPreview.ModuleDescription"), "FileExplorerPreview", "FileExplorerPreview", "FileExplorerAddOns", Some(|| res("LearnMore_PowerPreview.Text"))),
-    entry!("File Locksmith", || res("Shell_FileLocksmith.Content"), || res("FileLocksmith.ModuleDescription"), "FileLocksmith", "FileLocksmith", "FileLocksmith", Some(|| res("LearnMore_FileLocksmith.Text"))),
-    entry!("NewPlus", || res("NewPlus_Product_Name.Content"), || res("NewPlus.ModuleDescription"), "NewPlus", "NewPlus", "NewPlus", Some(|| res("NewPlus_Learn_More.Text"))),
-    entry!("Hosts", || res("Shell_Hosts.Content"), || res("Hosts.ModuleDescription"), "Hosts", "HostsFileEditor", "HostsFileEditor", Some(|| res("LearnMore_Hosts.Text"))),
-    entry!("EnvironmentVariables", || res("Shell_EnvironmentVariables.Content"), || res("EnvironmentVariables.ModuleDescription"), "EnvironmentVariables", "EnvironmentVariables", "EnvironmentVariables", Some(|| res("LearnMore_EnvironmentVariables.Text"))),
-    entry!("RegistryPreview", || res("Shell_RegistryPreview.Content"), || res("RegistryPreview.ModuleDescription"), "RegistryPreview", "RegistryPreview", "RegistryPreview", Some(|| res("LearnMore_RegistryPreview.Text"))),
-    entry!("CmdNotFound", || res("Shell_CmdNotFound.Content"), || res("CmdNotFound.ModuleDescription"), "CommandNotFound", "CmdNotFound", "CmdNotFound", Some(|| res("LearnMore_CmdNotFound.Text"))),
+    entry!("MouseWithoutBorders", || res("Shell_MouseWithoutBorders.Content"), || res("MouseWithoutBorders.ModuleDescription"), "MouseWithoutBorders", "MouseWithoutBorders", "mouse-without-borders", Some(|| res("LearnMore_MouseWithoutBorders.Text"))),
+    entry!("LightSwitch", || res("Shell_LightSwitch.Content"), || res("LightSwitch.ModuleDescription"), "LightSwitch", "LightSwitch", "light-switch", Some(|| res("LearnMore_LightSwitch.Text"))),
+    entry!("TextExtractor", || res("Shell_TextExtractor.Content"), || res("TextExtractor.ModuleDescription"), "TextExtractor", "TextExtractor", "text-extractor", Some(|| res("LearnMore_TextExtractor.Text"))),
+    entry!("ZoomIt", || res("Shell_ZoomIt.Content"), || res("ZoomIt.ModuleDescription"), "ZoomIt", "ZoomIt", "zoomit", Some(|| res("LearnMore_ZoomIt.Text"))),
+    entry!("CropAndLock", || res("Shell_CropAndLock.Content"), || res("CropAndLock.ModuleDescription"), "CropAndLock", "CropAndLock", "crop-and-lock", Some(|| res("LearnMore_CropAndLock.Text"))),
+    entry!("AdvancedPaste", || res("Shell_AdvancedPaste.Content"), || res("AdvancedPaste.ModuleDescription"), "AdvancedPaste", "AdvancedPaste", "advanced-paste", Some(|| res("LearnMore_AdvancedPaste.Text"))),
+    entry!("Keyboard Manager", || res("Shell_KeyboardManager.Content"), || res("KeyboardManager.ModuleDescription"), "KeyboardManager", "KBM", "keyboard-manager", Some(|| res("LearnMore_KBM.Text"))),
+    entry!("QuickAccent", || res("Shell_QuickAccent.Content"), || res("QuickAccent.ModuleDescription"), "QuickAccent", "QuickAccent", "quick-accent", Some(|| res("LearnMore_QuickAccent.Text"))),
+    entry!("Measure Tool", || res("Shell_MeasureTool.Content"), || res("MeasureTool.ModuleDescription"), "ScreenRuler", "ScreenRuler", "screen-ruler", Some(|| res("LearnMore_MeasureTool.Text"))),
+    entry!("Shortcut Guide", || res("Shell_ShortcutGuide.Content"), || res("ShortcutGuide.ModuleDescription"), "ShortcutGuide", "ShortcutGuide", "shortcut-guide", Some(|| res("LearnMore_ShortcutGuide.Text"))),
+    entry!("CmdPal", || res("Shell_CmdPal.Content"), || res("CmdPal_Description.Text"), "CmdPal", "CmdPal", "command-palette", Some(|| res("LearnMore_CmdPal.Text"))),
+    entry!("PowerToys Run", || res("Shell_PowerLauncher.Content"), || res("PowerLauncher.ModuleDescription"), "PowerToysRun", "PowerToysRun", "powertoys-run", Some(|| res("LearnMore_Run.Text"))),
+    entry!("Peek", || res("Shell_Peek.Content"), || res("Peek.ModuleDescription"), "Peek", "Peek", "peek", Some(|| res("LearnMore_Peek.Text"))),
+    entry!("PowerDisplay", || res("Shell_PowerDisplay.Content"), || res("PowerDisplay.ModuleDescription"), "PowerDisplay", "PowerDisplay", "power-display", Some(|| res("LearnMore_PowerDisplay.Text"))),
+    entry!("PowerRename", || res("Shell_PowerRename.Content"), || res("PowerRename.ModuleDescription"), "PowerRename", "PowerRename", "powerrename", Some(|| res("LearnMore_PowerRename.Text"))),
+    entry!("Image Resizer", || res("Shell_ImageResizer.Content"), || res("ImageResizer.ModuleDescription"), "ImageResizer", "ImageResizer", "image-resizer", Some(|| res("LearnMore_ImageResizer.Text"))),
+    entry!("File Explorer", || res("FileExplorerPreview.ModuleTitle"), || res("FileExplorerPreview.ModuleDescription"), "FileExplorerPreview", "FileExplorerPreview", "file-explorer-add-ons", Some(|| res("LearnMore_PowerPreview.Text"))),
+    entry!("File Locksmith", || res("Shell_FileLocksmith.Content"), || res("FileLocksmith.ModuleDescription"), "FileLocksmith", "FileLocksmith", "file-locksmith", Some(|| res("LearnMore_FileLocksmith.Text"))),
+    entry!("NewPlus", || res("NewPlus_Product_Name.Content"), || res("NewPlus.ModuleDescription"), "NewPlus", "NewPlus", "new", Some(|| res("NewPlus_Learn_More.Text"))),
+    entry!("Hosts", || res("Shell_Hosts.Content"), || res("Hosts.ModuleDescription"), "Hosts", "HostsFileEditor", "hosts-file-editor", Some(|| res("LearnMore_Hosts.Text"))),
+    entry!("EnvironmentVariables", || res("Shell_EnvironmentVariables.Content"), || res("EnvironmentVariables.ModuleDescription"), "EnvironmentVariables", "EnvironmentVariables", "environment-variables", Some(|| res("LearnMore_EnvironmentVariables.Text"))),
+    entry!("RegistryPreview", || res("Shell_RegistryPreview.Content"), || res("RegistryPreview.ModuleDescription"), "RegistryPreview", "RegistryPreview", "registry-preview", Some(|| res("LearnMore_RegistryPreview.Text"))),
+    entry!("CmdNotFound", || res("Shell_CmdNotFound.Content"), || res("CmdNotFound.ModuleDescription"), "CommandNotFound", "CmdNotFound", "command-not-found", Some(|| res("LearnMore_CmdNotFound.Text"))),
 ];
 
 pub fn entry(i: usize) -> &'static Entry {
@@ -82,11 +82,20 @@ pub fn about(i: usize) -> &'static str {
     (entry(i).about)()
 }
 
-/// (text, address) of the link to PowerToys' documentation.
+/// (text, address) of the link to the documentation of the utility.
 pub fn learn(i: usize) -> Option<(String, String)> {
     let (page, text) = entry(i).learn;
-    text.map(|t| (t().to_string(), format!("https://aka.ms/PowerToysOverview_{page}")))
+    text.map(|t| (t().to_string(), format!("{DOCS}{page}")))
 }
+
+/// Our user documentation, up to the anchor.
+macro_rules! docs {
+    ($anchor:literal) => {
+        concat!("https://github.com/iagoesteevezz/toysRust/blob/main/docs/utilities.md#", $anchor)
+    };
+}
+pub(crate) use docs;
+const DOCS: &str = docs!("");
 
 const ROBERT: &str = "Robert Mikhayelyan";
 const KEVIN: &str = "Kevin Guo";
@@ -173,6 +182,24 @@ pub fn own(text: &'static str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every anchor the program links to is a heading of the documentation, as GitHub names them.
+    #[test]
+    fn every_documentation_link_has_its_section() {
+        let anchor = |title: &str| title.to_lowercase().chars().filter(|c| c.is_alphanumeric() || " -_".contains(*c)).collect::<String>().replace(' ', "-");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let doc = std::fs::read_to_string(root.join("docs/utilities.md")).unwrap();
+        let anchors: Vec<String> = doc.lines().filter(|l| l.starts_with('#')).map(|l| anchor(l.trim_start_matches('#').trim())).collect();
+        let mut used: Vec<String> = ENTRIES.iter().map(|e| e.learn.0.to_string()).collect();
+        for file in std::fs::read_dir(root.join("src/settings_ui")).unwrap() {
+            let code = std::fs::read_to_string(file.unwrap().path()).unwrap();
+            used.extend(code.split("docs!(\"").skip(1).filter_map(|s| s.split_once('"')).map(|s| s.0.to_string()).filter(|a| !a.is_empty()));
+        }
+        assert!(used.len() > ENTRIES.len());
+        for a in used {
+            assert!(anchors.contains(&a), "no section #{a}");
+        }
+    }
 
     #[test]
     fn every_module_has_an_entry_a_place_and_its_words() {

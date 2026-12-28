@@ -1,20 +1,9 @@
 //! "Welcome to PowerToys" (`OobeWindow.xaml`, the pages of `OOBE/Views`) and "What's new"
 //! (`ScoobeWindow.xaml`), each a window of its own. PowerToys reads the release notes from GitHub;
 //! ours are `CHANGELOG.md`, packed in the program.
-use super::{assets, cards::Art, catalog::own, panel, shell::{NavItem, nav_item}, *};
+use super::{art, assets, cards::Art, catalog::own, panel, shell::{NavItem, nav_item}, *};
 use crate::{lang::res, ui::widgets::Kind as Button};
 use windows::Win32::Globalization::{DATE_LONGDATE, DATE_SHORTDATE, ENUM_DATE_FORMATS_FLAGS};
-
-/// A still of each of PowerToys' pictures and videos, downscaled.
-macro_rules! heroes {
-    ($($name:literal),* $(,)?) => { &[$(($name, include_bytes!(concat!("../../assets/oobe/", $name, ".jpg")) as &[u8])),*] };
-}
-const HEROES: &[(&str, &[u8])] = heroes!(
-    "AdvancedPaste", "AlwaysOnTop", "Awake", "CmdNotFound", "CmdPal", "ColorPicker", "CropAndLock", "EnvironmentVariables", "FancyZones",
-    "FileExplorer", "FileLocksmith", "GrabAndMove", "HostsFileEditor", "ImageResizer", "KBM", "LightSwitch", "MouseUtils",
-    "MouseWithoutBorders", "NewPlus", "Peek", "PowerDisplay", "PowerRename", "QuickAccent", "RegistryPreview", "Run", "ScreenRuler",
-    "ShortcutGuide", "TextExtractor", "WindowHopper", "Workspaces", "ZoomIt",
-);
 
 const MOUSE: &str = "Mouse";
 
@@ -161,15 +150,6 @@ fn slots() -> impl Iterator<Item = (f32, f32)> {
         across.sort_by_key(|x| x.abs());
         across.into_iter().map(move |x| (x as f32 * 48., row as f32 * -46.))
     })
-}
-
-/// A picture that fills `r`, cropped evenly.
-fn cover(ui: &mut Ui, name: &'static str, r: Rect) {
-    // A radius of its own keeps it apart from the icon of the same name in the cache.
-    let Some(image) = assets::load(name, HEROES, 1.) else { return };
-    let (iw, ih) = (image.size.0 as f32, image.size.1 as f32);
-    let s = (r.w / iw).max(r.h / ih);
-    ui.clipped(r, |ui| ui.image(rect(r.cx() - iw * s / 2., r.cy() - ih * s / 2., iw * s, ih * s), &image));
 }
 
 /// What both windows share: title bar, pane (a popup when narrow) and page.
@@ -326,7 +306,7 @@ impl Welcome {
                 self.settings("Home");
             }
             if ui.link(id_of(8, "docs"), start + bw + 16., y + ROW / 2., docs) {
-                cards::open_url("https://aka.ms/PowerToysOverview");
+                cards::open_url(super::catalog::docs!("toysrust-utilities"));
             }
             y + ROW + 24.
         });
@@ -336,7 +316,7 @@ impl Welcome {
         let Some(i) = module(key) else { return };
         let picture = PAGES.iter().find(|p| p[0] == key).map_or("", |p| p[1]);
         let hero = 280f32.min(area.h * 0.45);
-        cover(ui, picture, rect(area.x, area.y, area.w, hero));
+        art::draw(ui, picture, rect(area.x, area.y, area.w, hero), 0.);
         let guide = guide(key);
         // The texts name the program; "PowerToys Run" is the name of the utility.
         let mine = |s: &'static str| if key == "PowerToys Run" { s } else { own(s) };
@@ -588,14 +568,13 @@ mod tests {
 
     #[test]
     fn every_page_has_its_words_and_picture() {
+        assert!(ALL.iter().enumerate().all(|(i, _)| art::has(catalog::entry(i).picture)));
         for [key, picture] in PAGES {
             let g = guide(key);
             assert!(!g.title.is_empty() && !g.about.is_empty(), "{key}");
             assert!(g.blocks.iter().all(|b| !matches!(b, Block::Head("") | Block::Text("") | Block::Keys(_, ""))), "{key}");
-            assert!(HEROES.iter().any(|h| h.0 == picture), "{key}");
+            assert!(art::has(picture), "{key}");
         }
-        assert!(HEROES.iter().all(|h| assets::decode(h.1, 0.).is_ok()));
-        assert!(HEROES.iter().map(|h| h.1.len()).sum::<usize>() < 450_000);
         assert_eq!(slots().count(), TILES.len());
     }
 

@@ -39,7 +39,7 @@ cargo build --release      # target/release/toysrust.exe and toysrust_explorer.d
 
 ## Instalar
 
-Con `toysrust.exe` y `toysrust_explorer.dll` en la misma carpeta (los de una release o los recién compilados):
+Con el `toysrust.exe` de una release (lleva dentro la DLL del Explorador y la escribe al instalarse), o con los dos archivos recién compilados en la misma carpeta:
 
 ```sh
 ./toysrust.exe --install          # pregunta, y ofrece iniciar con Windows
@@ -48,10 +48,13 @@ Con `toysrust.exe` y `toysrust_explorer.dll` en la misma carpeta (los de una rel
 
 También está el botón "Instalar en este equipo" en Ajustes generales. Se instala solo para tu usuario, sin ser administrador, en `%LOCALAPPDATA%\Programs\ToysRust`, con acceso directo en el menú Inicio y entrada en "Aplicaciones instaladas". Se desinstala desde ahí o con `toysrust.exe --uninstall`; los ajustes se conservan.
 
-La copia instalada busca actualizaciones una vez al día en las releases de GitHub. Para publicar una, la etiqueta es la versión (`v0.2.0`) y el adjunto un zip con los dos archivos, `toysrust-0.2.0-x64.zip`:
+La copia instalada busca actualizaciones una vez al día en las releases de GitHub y pregunta antes de instalarlas. Para publicar una, la etiqueta es la versión (`v0.3.0`) y el adjunto el programa con la DLL dentro, `toysrust-0.3.0-x64.exe`. Hasta que no queden copias 0.1.0 o 0.2.0, que solo entienden un zip, se adjunta también `toysrust-0.3.0-x64.zip` con los dos archivos:
 
 ```powershell
-Compress-Archive target/release/toysrust.exe, target/release/toysrust_explorer.dll toysrust-0.2.0-x64.zip
+cargo build --release -p toysrust-explorer
+$env:TOYSRUST_EXPLORER_DLL = "$PWD\target\release\toysrust_explorer.dll"; cargo build --release -p toysrust; Remove-Item Env:TOYSRUST_EXPLORER_DLL
+Copy-Item target/release/toysrust.exe toysrust-0.3.0-x64.exe
+Compress-Archive target/release/toysrust.exe, target/release/toysrust_explorer.dll toysrust-0.3.0-x64.zip
 ```
 
 ## Usar

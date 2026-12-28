@@ -22,8 +22,21 @@ fn main() {
         let text = serde_json::to_vec(&kept).unwrap();
         fs::write(format!("{dir}/res-{code}.json.z"), miniz_oxide::deflate::compress_to_vec(&text, 10)).unwrap();
     }
+    // A release carries the Explorer DLL inside the program (see README): `TOYSRUST_EXPLORER_DLL` names it.
+    println!("cargo::rerun-if-env-changed=TOYSRUST_EXPLORER_DLL");
+    println!("cargo::rustc-check-cfg=cfg(embedded_dll)");
+    if let Ok(dll) = env::var("TOYSRUST_EXPLORER_DLL") {
+        println!("cargo::rerun-if-changed={dll}");
+        let bytes = fs::read(&dll).unwrap_or_else(|e| panic!("TOYSRUST_EXPLORER_DLL {dll}: {e}"));
+        fs::write(format!("{dir}/explorer.dll.z"), miniz_oxide::deflate::compress_to_vec(&bytes, 10)).unwrap();
+        println!("cargo::rustc-cfg=embedded_dll");
+    }
     let out = format!("{dir}/toysrust.o");
-    let done = Command::new("windres").args(["-I", "assets", "assets/toysrust.rc", "-O", "coff", "-o", &out]).status();
+    // The version Windows shows is the one in Cargo.toml.
+    let version = env::var("CARGO_PKG_VERSION").unwrap();
+    let numbers = format!("VER_NUM={},0", version.split('-').next().unwrap().replace('.', ","));
+    let text = format!("VER_STR=\\\"{version}\\\"");
+    let done = Command::new("windres").args(["-I", "assets", "-D", &numbers, "-D", &text, "assets/toysrust.rc", "-O", "coff", "-o", &out]).status();
     assert!(done.is_ok_and(|s| s.success()), "windres failed: run `. ./env.sh` first (see README)");
     println!("cargo::rustc-link-arg={out}");
 }
