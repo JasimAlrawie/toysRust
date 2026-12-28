@@ -10,7 +10,7 @@ use crate::{
         options::Options,
         service, status_path,
     },
-    settings::{Props, Store},
+    settings::{Hotkey, Props, Store},
     sys::{self, Event},
 };
 use serde_json::{Value, json};
@@ -355,6 +355,8 @@ pub struct MouseWithoutBorders {
     status: Value,
     /// The service has the ports meanwhile.
     locked: bool,
+    /// Toggle Easy Mouse and reconnect. The engine only sees keys while connected.
+    keys: [Hotkey; 2],
 }
 
 /// The computer's name, as PowerToys sends it.
@@ -394,7 +396,7 @@ impl MouseWithoutBorders {
         sys::on_crash(cx.index, Some(hide_cursor::restore));
         sys::set_timer(cx.timer(T_TICK), 60_000);
         sys::set_timer(cx.timer(T_CLIPBOARD), 500);
-        Self { cx, engine: Default::default(), wake, hooked: false, known: Value::Null, status: Value::Null, locked: false }
+        Self { cx, engine: Default::default(), wake, hooked: false, known: Value::Null, status: Value::Null, locked: false, keys: Default::default() }
     }
 
     fn start(&self, opts: Options) -> Engine<Pc> {
@@ -491,6 +493,7 @@ impl MouseWithoutBorders {
 impl Module for MouseWithoutBorders {
     fn configure(&mut self, p: &Props) {
         let opts = Options::read(p);
+        self.keys = [opts.toggle_easy_mouse, opts.reconnect];
         let read = &p.0["properties"];
         self.known = if read.is_object() { read.clone() } else { json!({}) };
         if self.engine.borrow().is_none() {
@@ -500,6 +503,11 @@ impl Module for MouseWithoutBorders {
         } else {
             self.with(|e| e.configure(opts));
         }
+    }
+
+    /// Ids as in `signals`. While connected the engine's filter takes these keys before they get here.
+    fn hotkeys(&self) -> Vec<(u8, Hotkey, bool)> {
+        vec![(0, self.keys[0], false), (1, self.keys[1], false)]
     }
 
     fn event(&mut self, ev: &Event) {
