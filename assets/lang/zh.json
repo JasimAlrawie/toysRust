@@ -1069,5 +1069,15 @@
   "Always at full width, as when the pointer is on them." : "始终以完整宽度显示，如同指针悬停时。",
   "Notification sound" : "通知声音",
   "Off shows them in silence." : "关闭后静音显示。",
-  "PowerToys is already running. Exit it from its tray icon first." : "PowerToys 已在运行。请先从其托盘图标退出。"
+  "PowerToys is already running. Exit it from its tray icon first." : "PowerToys 已在运行。请先从其托盘图标退出。",
+  "Brightness: how much light the screen gives off. Lower it in a dark room." : "亮度：屏幕发出的光量。在昏暗的房间里请调低。",
+  "Contrast: the difference between the lightest and the darkest parts of the picture. If it is too high, details in the whites are lost." : "对比度：画面最亮与最暗部分之间的差异。过高时，白色区域的细节会丢失。",
+  "Volume: how loud the monitor's own speakers sound." : "音量：显示器自带扬声器的声音大小。",
+  "Refresh rate: how many times a second the picture is drawn. Higher looks smoother." : "刷新率：每秒绘制画面的次数。越高看起来越流畅。",
+  "Rotation: which way up the picture is, for a monitor that stands on its side." : "旋转：画面的朝向，用于竖放的显示器。",
+  "Hide this monitor" : "隐藏此显示器",
+  "Hidden monitors" : "已隐藏的显示器",
+  "Show again" : "重新显示",
+  "Redo" : "重做",
+  "All the monitors are hidden. The eye below brings them back." : "所有显示器都已隐藏。点击下方的眼睛图标即可恢复。"
 }

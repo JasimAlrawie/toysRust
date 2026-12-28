@@ -1069,5 +1069,15 @@
   "Always at full width, as when the pointer is on them." : "ポインターを重ねたときと同じ幅で常に表示します。",
   "Notification sound" : "通知音",
   "Off shows them in silence." : "オフにすると音を鳴らさずに表示します。",
-  "PowerToys is already running. Exit it from its tray icon first." : "PowerToys は既に実行中です。先に通知領域のアイコンから終了してください。"
+  "PowerToys is already running. Exit it from its tray icon first." : "PowerToys は既に実行中です。先に通知領域のアイコンから終了してください。",
+  "Brightness: how much light the screen gives off. Lower it in a dark room." : "明るさ: 画面が出す光の量です。暗い部屋では下げてください。",
+  "Contrast: the difference between the lightest and the darkest parts of the picture. If it is too high, details in the whites are lost." : "コントラスト: 画像の最も明るい部分と最も暗い部分の差です。高すぎると、白い部分の細部が失われます。",
+  "Volume: how loud the monitor's own speakers sound." : "音量: モニター内蔵スピーカーの音の大きさです。",
+  "Refresh rate: how many times a second the picture is drawn. Higher looks smoother." : "リフレッシュ レート: 1 秒間に画像が描画される回数です。高いほど滑らかに見えます。",
+  "Rotation: which way up the picture is, for a monitor that stands on its side." : "回転: 画像の向きです。縦置きにしたモニターで使います。",
+  "Hide this monitor" : "このモニターを隠す",
+  "Hidden monitors" : "非表示のモニター",
+  "Show again" : "再表示",
+  "Redo" : "やり直し",
+  "All the monitors are hidden. The eye below brings them back." : "すべてのモニターが非表示です。下の目のアイコンで元に戻せます。"
 }

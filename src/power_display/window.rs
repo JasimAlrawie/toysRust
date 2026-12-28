@@ -11,8 +11,8 @@ use crate::{
     ui::{gfx::*, widgets::*, *},
 };
 use serde_json::{Value, json};
-use std::{path::PathBuf, sync::mpsc};
-use windows::Win32::UI::WindowsAndMessaging::*;
+use std::{path::PathBuf, sync::mpsc, time::{Duration, Instant}};
+use windows::Win32::UI::{Input::KeyboardAndMouse::{VK_Y, VK_Z}, WindowsAndMessaging::*};
 
 pub const WIDTH: f32 = 348.;
 const MAX_HEIGHT: f32 = 650.;
@@ -20,6 +20,9 @@ const BAR: f32 = 48.;
 const EDGE: f32 = 16.;
 const HEADER: f32 = 24.;
 const SLIDER: f32 = 32.;
+const BRIGHTNESS: char = '\u{EC8A}';
+const CONTRAST: char = '\u{E7A1}';
+const VOLUME: char = '\u{E994}';
 
 /// What the flyout wants from the monitors.
 #[derive(Debug, PartialEq)]
@@ -33,6 +36,30 @@ pub enum Cmd {
 pub enum Reply {
     /// With how many were left out for not saying what they can do.
     Monitors(Vec<Monitor>, usize),
+}
+
+/// What can be undone: every level, and which monitors are linked and hidden.
+#[derive(Clone, Default, PartialEq)]
+struct Shape {
+    levels: Vec<(String, Feature, u32)>,
+    linked: bool,
+    excluded: Vec<String>,
+    hidden: Vec<String>,
+}
+
+struct Step {
+    before: Shape,
+    after: Shape,
+    at: Instant,
+}
+
+impl Step {
+    /// The levels it changed; None if it changed more than levels.
+    fn levels(&self) -> Option<Vec<(&str, Feature)>> {
+        let (a, b) = (&self.before, &self.after);
+        let same = (a.linked, &a.excluded, &a.hidden) == (b.linked, &b.excluded, &b.hidden);
+        same.then(|| b.levels.iter().filter(|l| !a.levels.contains(l)).map(|l| (l.0.as_str(), l.1)).collect())
+    }
 }
 
 pub struct Flyout {
@@ -55,25 +82,115 @@ pub struct Flyout {
     /// How tall the content is, and the height of the list that is open.
     pub wanted: f32,
     list_height: f32,
+    /// How everything was when the last step was written down.
+    last: Shape,
+    undo: Vec<Step>,
+    redo: Vec<Step>,
     /// Whether this is a real window that can be moved and hidden.
     pub real: bool,
 }
 
 impl Flyout {
     pub fn new(root: PathBuf, private: bool, send: Box<dyn Fn(Cmd)>, receive: Option<mpsc::Receiver<Reply>>) -> Self {
-        let mut me = Self { root, private, settings: Settings::read(&Value::Null), monitors: vec![], silent: 0, profiles: vec![], scanning: true, linked_at: 50, individual: false, send, receive, theme: None, max_height: MAX_HEIGHT, wanted: 0., list_height: 0., real: false };
+        let mut me = Self { root, private, settings: Settings::read(&Value::Null), monitors: vec![], silent: 0, profiles: vec![], scanning: true, linked_at: 50, individual: false, send, receive, theme: None, max_height: MAX_HEIGHT, wanted: 0., list_height: 0., last: Shape::default(), undo: vec![], redo: vec![], real: false };
         me.read();
         me
     }
 
     /// Settings and profiles as they are on disk now.
     pub fn read(&mut self) {
+        self.note();
         match Settings::load(&self.root) {
             Ok(s) => self.settings = s,
             // Being written right now: the last settings stay.
             Err(e) => log_err("read the settings", Err(e)),
         }
         self.profiles = data::load_profiles(&self.root);
+        // What the settings page changed is not for the flyout to undo.
+        self.last = self.shape();
+    }
+
+    fn shape(&self) -> Shape {
+        use Feature::*;
+        let all = [Brightness, Contrast, Volume, ColorTemperature, InputSource, PowerState, Rotation, RefreshRate];
+        Shape {
+            levels: self.monitors.iter().flat_map(|m| all.into_iter().filter(|f| m.supports(*f)).map(|f| (m.id.clone(), f, m.value(f)))).collect(),
+            linked: self.settings.linked,
+            excluded: self.settings.excluded.clone(),
+            hidden: self.monitors.iter().filter(|m| m.hidden(&self.settings)).map(|m| m.id.clone()).collect(),
+        }
+    }
+
+    /// Writes down what changed since the last time, as one step.
+    fn note(&mut self) {
+        let now = self.shape();
+        if now == self.last {
+            return;
+        }
+        let step = Step { before: std::mem::replace(&mut self.last, now.clone()), after: now, at: Instant::now() };
+        self.redo.clear();
+        // Turning the wheel or holding an arrow is one change, not twenty.
+        if let Some(top) = self.undo.last_mut()
+            && top.at.elapsed() < Duration::from_secs(1)
+            && step.levels().is_some_and(|l| top.levels() == Some(l))
+        {
+            (top.after, top.at) = (step.after, step.at);
+            return;
+        }
+        if self.undo.len() == 100 {
+            self.undo.remove(0);
+        }
+        self.undo.push(step);
+    }
+
+    /// Takes the last step back, or gives it again.
+    fn step(&mut self, back: bool) {
+        self.note();
+        let Some(step) = (if back { self.undo.pop() } else { self.redo.pop() }) else { return };
+        let (from, to) = if back { (&step.after, &step.before) } else { (&step.before, &step.after) };
+        for (id, f, v) in to.levels.iter().filter(|l| !from.levels.contains(l)) {
+            // A 0 here is a value the monitor did not tell, and no contrast at all is a black screen.
+            let unknown = *v == 0 && matches!(f, Feature::Contrast | Feature::ColorTemperature | Feature::InputSource | Feature::PowerState);
+            if !unknown {
+                self.set(id, *f, *v);
+            }
+        }
+        if from.linked != to.linked {
+            self.settings.linked = to.linked;
+            self.save("linked_levels_active", json!(to.linked));
+        }
+        if from.excluded != to.excluded {
+            self.settings.excluded = to.excluded.clone();
+            self.save("excluded_from_sync_monitor_ids", json!(to.excluded));
+        }
+        for id in from.hidden.iter().filter(|id| !to.hidden.contains(id)) {
+            self.set_hidden(id, false);
+        }
+        for id in to.hidden.iter().filter(|id| !from.hidden.contains(id)) {
+            self.set_hidden(id, true);
+        }
+        if let Some(seed) = engine::linked_seed(&self.monitors, &self.settings) {
+            self.linked_at = seed;
+        }
+        self.last = self.shape();
+        if back { self.redo.push(step) } else { self.undo.push(step) }
+    }
+
+    /// Takes a monitor out of the flyout or brings it back; the same switch as in the settings.
+    fn set_hidden(&mut self, id: &str, hidden: bool) {
+        // The worker writes this list too: the one on disk is the newest.
+        let mut list = Settings::load(&self.root).map_or_else(|_| self.settings.monitors.clone(), |s| s.monitors);
+        match list.iter_mut().find(|m| m["id"].as_str().is_some_and(|i| data::same_id(i, id))) {
+            Some(m) => m["isHidden"] = json!(hidden),
+            None => {
+                let Some(m) = self.monitors.iter().find(|m| m.id == id) else { return };
+                let mut entry = m.entry(&data::now());
+                entry["isHidden"] = json!(hidden);
+                list.push(entry);
+            }
+        }
+        self.save("monitors", json!(list));
+        self.settings.monitors = list;
     }
 
     pub fn discover(&mut self, restore: bool, delay: u32) {
@@ -90,7 +207,9 @@ impl Flyout {
     }
 
     pub fn found(&mut self, found: Vec<Monitor>) {
+        self.note();
         self.monitors = found;
+        self.last = self.shape();
         self.scanning = false;
         if let Some(seed) = engine::linked_seed(&self.monitors, &self.settings) {
             self.linked_at = seed;
@@ -258,8 +377,22 @@ impl Flyout {
         pressed
     }
 
+    /// The icon at the start of a row, which says what it is for when the pointer rests on it.
+    fn sign(ui: &mut Ui, row: Id, r: Rect, glyph: char, size: f32, about: &str) {
+        ui.icon(glyph, size, r.x + 10., r.cy(), ui.th.ink);
+        let id = id_of(row, "sign");
+        ui.node(id, rect(r.x - 2., r.y, 26., r.h), Role::Handle, "", true, 0);
+        ui.tip(id, about);
+    }
+
     fn slider_row(&self, ui: &mut Ui, id: Id, r: Rect, glyph: char, name: &str, value: u32) -> Option<u32> {
-        ui.icon(glyph, 16., r.x + 10., r.cy(), ui.th.ink);
+        let about = match glyph {
+            BRIGHTNESS => tr("Brightness: how much light the screen gives off. Lower it in a dark room.", "Brillo: cuánta luz da la pantalla. Bájalo si la habitación está a oscuras."),
+            CONTRAST => tr("Contrast: the difference between the lightest and the darkest parts of the picture. If it is too high, details in the whites are lost.", "Contraste: la diferencia entre lo más claro y lo más oscuro de la imagen. Si es demasiado alto, se pierden detalles en los blancos."),
+            _ => tr("Volume: how loud the monitor's own speakers sound.", "Volumen: lo alto que suenan los altavoces del propio monitor."),
+        };
+        Self::sign(ui, id, r, glyph, 16., about);
+        ui.label.1 = about.into();
         let track = rect(r.x + 28., r.y, r.w - 28., r.h);
         let step = self.settings.wheel_step.max(1) as f64;
         // The wheel over a slider moves it.
@@ -292,7 +425,7 @@ impl Flyout {
         let has_color = m.shown(Feature::ColorTemperature, &s) && !m.caps.values(caps::COLOR_PRESET).is_empty();
         let has_input = m.shown(Feature::InputSource, &s) && !m.caps.values(caps::INPUT_SOURCE).is_empty();
         let has_power = m.shown(Feature::PowerState, &s) && !m.caps.values(caps::POWER_MODE).is_empty();
-        let sliders = [(Feature::Brightness, '\u{EC8A}', tr("Brightness", "Brillo")), (Feature::Contrast, '\u{E7A1}', tr("Contrast", "Contraste")), (Feature::Volume, '\u{E994}', tr("Volume", "Volumen"))];
+        let sliders = [(Feature::Brightness, BRIGHTNESS, tr("Brightness", "Brillo")), (Feature::Contrast, CONTRAST, tr("Contrast", "Contraste")), (Feature::Volume, VOLUME, tr("Volume", "Volumen"))];
         let sliders: Vec<_> = sliders.into_iter().filter(|(f, ..)| m.shown(*f, &s)).collect();
         let rows = sliders.len() + m.shown(Feature::RefreshRate, &s) as usize + m.shown(Feature::Rotation, &s) as usize;
         let height = 8. + 32. + rows as f32 * (SLIDER + 8.) + 8.;
@@ -356,6 +489,13 @@ impl Flyout {
                 ui.line((at.cx() - 6., at.cy() + 6.), (at.cx() + 6., at.cy() - 6.), ui.th.ink2, 2.);
             }
         }
+        // The last one stays: hiding is for the others.
+        if self.monitors.iter().filter(|m| !m.hidden(&self.settings)).count() > 1 {
+            right -= 36.;
+            if Self::glyph(ui, key("hide"), rect(right, top, 32., 32.), '\u{ED1A}', tr("Hide this monitor", "Ocultar este monitor"), true) {
+                self.set_hidden(&m.id, true);
+            }
+        }
         let title = self.title(m);
         ui.say(&title, BODY, inner_x + 28., top + 16., right - inner_x - 32., ui.th.ink);
 
@@ -375,7 +515,8 @@ impl Flyout {
             row += SLIDER + 8.;
         }
         if m.shown(Feature::RefreshRate, &s) {
-            ui.icon('\u{E7F4}', 14., inner_x + 10., row + 16., ui.th.ink);
+            let about = tr("Refresh rate: how many times a second the picture is drawn. Higher looks smoother.", "Frecuencia de actualización: cuántas veces por segundo se dibuja la imagen. Cuanto más alta, más fluida se ve.");
+            Self::sign(ui, key("rate"), rect(inner_x, row, inner_w, SLIDER), '\u{E7F4}', 14., about);
             let label = tr("Refresh rate", "Frecuencia de actualización");
             ui.say(label, BODY, inner_x + 28., row + 16., inner_w - 28. - 116., ui.th.ink);
             let id = key("rate");
@@ -389,7 +530,8 @@ impl Flyout {
             row += SLIDER + 8.;
         }
         if m.shown(Feature::Rotation, &s) {
-            ui.icon('\u{E7AD}', 14., inner_x + 10., row + 16., ui.th.ink);
+            let about = tr("Rotation: which way up the picture is, for a monitor that stands on its side.", "Rotación: hacia dónde está girada la imagen, para un monitor puesto de lado.");
+            Self::sign(ui, key("rotation"), rect(inner_x, row, inner_w, SLIDER), '\u{E7AD}', 14., about);
             let names = [tr("Landscape", "Horizontal"), tr("Portrait", "Vertical"), tr("Landscape (flipped)", "Horizontal (volteado)"), tr("Portrait (flipped)", "Vertical (volteado)")];
             let id = key("rotation");
             let at = rect(inner_x + 28., row, inner_w - 28., SLIDER);
@@ -419,7 +561,7 @@ impl Flyout {
         let at = rect(x + 8., y + 52., w - 16., SLIDER);
         let name = tr("All displays brightness", "Brillo de todas las pantallas");
         ui.label = (name.into(), String::new());
-        if let Some(v) = self.slider_row(ui, ui.id("all"), at, '\u{EC8A}', name, self.linked_at) {
+        if let Some(v) = self.slider_row(ui, ui.id("all"), at, BRIGHTNESS, name, self.linked_at) {
             self.set_linked(v);
         }
         ui.label = Default::default();
@@ -466,7 +608,8 @@ impl Flyout {
         if self.silent > 0 {
             y = self.silent_card(ui, y);
         } else if monitors.is_empty() {
-            let h = ui.info(EDGE, y, WIDTH - 2. * EDGE, Tone::Info, tr("No monitors detected", "No se detectó ningún monitor"));
+            let text = if self.monitors.is_empty() { tr("No monitors detected", "No se detectó ningún monitor") } else { tr("All the monitors are hidden. The eye below brings them back.", "Todos los monitores están ocultos. El ojo de abajo los devuelve.") };
+            let h = ui.info(EDGE, y, WIDTH - 2. * EDGE, Tone::Info, text);
             return y + h + EDGE;
         }
         if self.settings.linked {
@@ -510,6 +653,28 @@ impl Flyout {
             if let Some(i) = self.list(ui, id, at, &list) {
                 let id = self.profiles[i].id;
                 self.apply_profile(id);
+            }
+        }
+        let mut x = if self.settings.profile_switcher && !self.profiles.is_empty() { 48. } else { 12. };
+        for (back, glyph, name, key) in [(true, '\u{E7A7}', tr("Undo", "Deshacer"), VK_Z), (false, '\u{E7A6}', tr("Redo", "Rehacer"), VK_Y)] {
+            let can = !self.scanning && !if back { &self.undo } else { &self.redo }.is_empty();
+            let id = id_of(2, ("step", back));
+            if Self::glyph(ui, id, button(x), glyph, name, can) || can && ui.shortcut(key, true) {
+                self.step(back);
+            }
+            x += 36.;
+        }
+        let hidden: Vec<(String, String)> = self.monitors.iter().filter(|m| m.hidden(&self.settings)).map(|m| (m.id.clone(), self.title(m))).collect();
+        if !hidden.is_empty() {
+            let id = ui.id("hidden");
+            let at = button(x);
+            if Self::glyph(ui, id, at, '\u{E7B3}', tr("Hidden monitors", "Monitores ocultos"), !self.scanning) {
+                ui.open(id, true);
+            }
+            let mut list = vec![(tr("Show again", "Volver a mostrar").to_string(), None, false)];
+            list.extend(hidden.iter().enumerate().map(|(i, h)| (h.1.clone(), Some(i), false)));
+            if let Some(i) = self.list(ui, id, at, &list) {
+                self.set_hidden(&hidden[i].0, false);
             }
         }
         let mut x = WIDTH - 12. - 32.;
@@ -558,6 +723,10 @@ impl Flyout {
 impl View for Flyout {
     fn view(&mut self, ui: &mut Ui) {
         self.list_height = 0.;
+        // A drag is written down when it ends.
+        if !ui.holding() {
+            self.note();
+        }
         let area = rect(0., 0., WIDTH, (ui.size.1 - BAR).max(0.));
         let mut content = 0.;
         let id = ui.id("content");
@@ -566,6 +735,9 @@ impl View for Flyout {
             content = end - top;
             end
         });
+        if !ui.holding() {
+            self.note();
+        }
         self.bar(ui, area.bottom());
         ui.spin = 0.;
         let content = content.max(100. - BAR);
@@ -668,6 +840,75 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
+    #[test]
+    fn hiding_undoing_and_redoing() {
+        let root = temp("undo");
+        let (mut view, sent) = all_on(&root, false);
+        let mut ui = start(&mut view);
+        let (undo, redo) = (tr("Undo", "Deshacer"), tr("Redo", "Rehacer"));
+        let can = |ui: &Ui, name: &str| ui.nodes.iter().any(|n| n.name == name && n.enabled);
+        assert!(!can(&ui, undo) && !can(&ui, redo), "nothing to undo yet");
+        // The icon of each slider is there for the pointer, so that it can say what it is.
+        for n in ui.nodes.iter().filter(|n| matches!(n.role, Role::Slider { .. })) {
+            let icon = ui.node_at((EDGE + 18., n.rect.cy())).expect("an icon");
+            assert_eq!(icon.id, id_of(n.id, "sign"), "{}", n.name);
+            assert!(!n.help.is_empty(), "{}", n.name);
+        }
+        let id = view.monitors[1].id.clone();
+        let was = view.monitors[1].brightness;
+        // Several moves of one slider in a row are one step.
+        for v in [was + 1, was + 2, was + 3] {
+            view.set(&id, Feature::Brightness, v);
+            ui.pass(&mut view);
+        }
+        view.set(&id, Feature::Contrast, 20);
+        ui.pass(&mut view);
+        assert_eq!(view.undo.len(), 2);
+        ui.pass(&mut view);
+        click(&mut ui, &mut view, undo);
+        assert_eq!((view.monitors[1].contrast, view.monitors[1].brightness), (75, was + 3));
+        click(&mut ui, &mut view, undo);
+        assert_eq!(view.monitors[1].brightness, was);
+        assert_eq!(sent.borrow().last(), Some(&Cmd::Set(id.clone(), Feature::Brightness, was)), "the monitor is told");
+        assert!(!can(&ui, undo));
+        click(&mut ui, &mut view, redo);
+        assert_eq!(view.monitors[1].brightness, was + 3);
+        // Something new leaves nothing to redo.
+        let cards = |ui: &Ui| ui.nodes.iter().filter(|n| n.name == tr("Hide this monitor", "Ocultar este monitor")).count();
+        assert_eq!(cards(&ui), 3);
+        click(&mut ui, &mut view, tr("Hide this monitor", "Ocultar este monitor"));
+        ui.pass(&mut view);
+        assert!(!can(&ui, redo) && cards(&ui) == 2);
+        let first = view.monitors[0].clone();
+        assert!(first.hidden(&Settings::load(&root).unwrap()), "it stays hidden the next time");
+        click(&mut ui, &mut view, undo);
+        ui.pass(&mut view);
+        assert!(cards(&ui) == 3 && !first.hidden(&Settings::load(&root).unwrap()));
+        click(&mut ui, &mut view, redo);
+        ui.pass(&mut view);
+        // The eye brings it back.
+        click(&mut ui, &mut view, tr("Hidden monitors", "Monitores ocultos"));
+        let title = view.title(&first);
+        click(&mut ui, &mut view, &title);
+        ui.pass(&mut view);
+        assert_eq!(cards(&ui), 3);
+        // A new search is not a change of the user.
+        let steps = view.undo.len();
+        let mut found = view.monitors.clone();
+        found[1].brightness = 5;
+        view.found(found);
+        ui.pass(&mut view);
+        assert_eq!(view.undo.len(), steps);
+        // The last monitor in sight cannot be hidden.
+        click(&mut ui, &mut view, tr("Hide this monitor", "Ocultar este monitor"));
+        ui.pass(&mut view);
+        click(&mut ui, &mut view, tr("Hide this monitor", "Ocultar este monitor"));
+        ui.pass(&mut view);
+        assert_eq!(cards(&ui), 0);
+        assert!(ui.cut.is_empty(), "{:?}", ui.cut);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
     fn silent(root: &std::path::Path) -> (Flyout, Sent) {
         let sent = Sent::default();
         let to = sent.clone();
@@ -705,6 +946,21 @@ mod tests {
             crate::settings_ui::tests::capture::shot(name, (WIDTH, height), true, move || Box::new(all_on(&at, linked).0));
             let _ = std::fs::remove_dir_all(root);
         }
+        let root = temp("shot-hidden");
+        let make = |root: &std::path::Path| {
+            let mut view = all_on(root, false).0;
+            let id = view.monitors[2].id.clone();
+            view.set_hidden(&id, true);
+            view
+        };
+        let height = {
+            let mut view = make(&root);
+            start(&mut view);
+            view.wanted
+        };
+        let at = root.clone();
+        crate::settings_ui::tests::capture::shot("power-display-hidden", (WIDTH, height), true, move || Box::new(make(&at)));
+        let _ = std::fs::remove_dir_all(root);
         let root = temp("shot-silent");
         let height = {
             let mut view = silent(&root).0;
