@@ -256,3 +256,19 @@ fn capture_cmdpal() {
         });
     }
 }
+
+/// `cargo test --release film_ -- --ignored`: a film for the README.
+#[test]
+#[ignore = "needs a desktop: opens a window off screen"]
+fn film_cmdpal() {
+    use crate::settings_ui::tests::capture::{Do, film};
+    let root = folder("film");
+    let at = root.clone();
+    let script = [(1200, Do::Type("note")), (2600, Do::Key(VK_DOWN.0)), (3000, Do::Key(VK_DOWN.0)), (3800, Do::Key(VK_HOME.0))];
+    film("cmdpal", (WIDTH, HEIGHT), true, 5200, &script, move || {
+        let mut view = open(&at, "");
+        view.quit_on_close();
+        Box::new(view)
+    });
+    let _ = std::fs::remove_dir_all(root);
+}

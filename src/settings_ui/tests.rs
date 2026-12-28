@@ -210,13 +210,73 @@ pub(crate) mod capture {
     use super::*;
     use windows::Win32::{Graphics::Gdi::*, Storage::Xps::*, System::Com::*, UI::HiDpi::*};
 
-    /// Runs the window on its own thread, takes its picture as a BMP and closes it.
+    /// What happens in a film.
+    pub enum Do {
+        /// The pointer clicks there, in pixels of the picture.
+        Click(i32, i32),
+        Type(&'static str),
+        Key(u16),
+    }
+
+    /// Films the window off screen, for the README: each frame that differs goes to `film-NAME/MILLISECONDS.bmp` in the
+    /// target folder, and the clicks to `clicks.txt` beside them. `docs/readme/make.py` puts them together.
+    pub fn film(name: &str, size: (f32, f32), flyout: bool, length: u64, script: &[(u64, Do)], view: impl FnOnce() -> Box<dyn View> + Send + 'static) {
+        use std::time::{Duration, Instant};
+        let dir = target().join(format!("film-{name}"));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let mut todo = std::collections::VecDeque::new();
+        let mut clicks = String::new();
+        for (at, what) in script {
+            match what {
+                Do::Click(x, y) => {
+                    let to = (*y as isize) << 16 | *x as isize;
+                    todo.extend([(*at, WM_MOUSEMOVE, 0, to), (*at, WM_LBUTTONDOWN, 1, to), (*at + 80, WM_LBUTTONUP, 0, to)]);
+                    clicks += &format!("{at} {x} {y}\n");
+                }
+                Do::Type(text) => todo.extend(text.encode_utf16().enumerate().map(|(i, c)| (at + i as u64 * 130, WM_CHAR, c as usize, 0))),
+                Do::Key(key) => todo.push_back((*at, WM_KEYDOWN, *key as usize, 0)),
+            }
+        }
+        fs::write(dir.join("clicks.txt"), clicks).unwrap();
+        with_window(name, size, flyout, view, |w| {
+            let (start, mut last) = (Instant::now(), vec![]);
+            while start.elapsed() < Duration::from_millis(length) {
+                let now = start.elapsed();
+                while todo.front().is_some_and(|e| e.0 <= now.as_millis() as u64) {
+                    let (_, message, wp, lp) = todo.pop_front().unwrap();
+                    unsafe { SendMessageW(w, message, Some(WPARAM(wp)), Some(LPARAM(lp))) };
+                }
+                let new = unsafe { picture(w) };
+                if new != last {
+                    fs::write(dir.join(format!("{:06}.bmp", now.as_millis())), &new).unwrap();
+                    last = new;
+                }
+                std::thread::sleep(Duration::from_millis(40).saturating_sub(start.elapsed() - now));
+            }
+        });
+    }
+
+    fn target() -> PathBuf {
+        std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/target")), PathBuf::from)
+    }
+
+    /// Takes the picture of the window as a BMP.
     pub fn shot(name: &str, size: (f32, f32), flyout: bool, view: impl FnOnce() -> Box<dyn View> + Send + 'static) {
+        with_window(name, size, flyout, view, |w| {
+            std::thread::sleep(std::time::Duration::from_millis(if name == "performance" { 9000 } else { 1500 }));
+            fs::write(target().join(format!("capture-{name}.bmp")), unsafe { picture(w) }).unwrap();
+        });
+    }
+
+    /// Runs the window on its own thread, hands it to `take` and closes it.
+    fn with_window(name: &str, size: (f32, f32), flyout: bool, view: impl FnOnce() -> Box<dyn View> + Send + 'static, take: impl FnOnce(HWND)) {
         // `TOYSRUST_LANG=de-DE` takes the pictures in that language.
         if let Ok(tag) = std::env::var("TOYSRUST_LANG") {
             crate::lang::set(crate::lang::of_tag(&tag));
         }
         let class: &'static [u16] = sys::wide(&format!("ToysRust.Capture.{name}")).leak();
+        let light = name.ends_with("-light");
         let thread = std::thread::spawn(move || unsafe {
             let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
             CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok().unwrap();
@@ -231,7 +291,8 @@ pub(crate) mod capture {
                 signal: None,
                 on_signal: |_| {},
             };
-            window::run(options, Theme::plain(true, Argb::rgb(0x4CC2FF)), view()).unwrap();
+            let theme = if light { Theme::plain(false, Argb::rgb(0x005FB8)) } else { Theme::plain(true, Argb::rgb(0x4CC2FF)) };
+            window::run(options, theme, view()).unwrap();
         });
         unsafe {
             let w = loop {
@@ -241,7 +302,15 @@ pub(crate) mod capture {
                 }
                 assert!(!thread.is_finished(), "no window");
             };
-            std::thread::sleep(std::time::Duration::from_millis(if name == "performance" { 9000 } else { 1500 }));
+            take(w);
+            PostMessageW(Some(w), WM_CLOSE, WPARAM(0), LPARAM(0)).unwrap();
+        }
+        thread.join().unwrap();
+    }
+
+    /// What the window shows, as a BMP file.
+    unsafe fn picture(w: HWND) -> Vec<u8> {
+        unsafe {
             let mut r = RECT::default();
             GetClientRect(w, &mut r).unwrap();
             let (width, height) = (r.right, r.bottom);
@@ -265,13 +334,10 @@ pub(crate) mod capture {
             }
             file.extend(std::slice::from_raw_parts(&header as *const _ as *const u8, 40));
             file.extend(px);
-            let target = std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/target")), PathBuf::from);
-            fs::write(target.join(format!("capture-{name}.bmp")), file).unwrap();
             let _ = DeleteDC(dc);
             let _ = DeleteObject(bmp.into());
-            PostMessageW(Some(w), WM_CLOSE, WPARAM(0), LPARAM(0)).unwrap();
+            file
         }
-        thread.join().unwrap();
     }
 
     /// The General page (with `TOYSRUST_FLYOUT`, the Quick Access panel) with each material of
@@ -413,6 +479,38 @@ pub(crate) mod capture {
                 Box::new(view)
             });
         }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// `cargo test --release film_ -- --ignored`: the films of the README. The clicks are for a screen at 125%.
+    #[test]
+    #[ignore = "needs a desktop: opens windows off screen"]
+    fn film_settings() {
+        let root = temp("film");
+        let data = root.clone();
+        let script = [
+            (1200, Do::Click(1387, 594)), // Crop And Lock on
+            (2400, Do::Click(145, 247)),  // Windowing & Layouts
+            (3400, Do::Click(140, 397)),  // FancyZones
+            (5200, Do::Click(700, 30)),
+            (5600, Do::Type("mouse")),
+        ];
+        film("settings", (1200., 800.), false, 8500, &script, move || {
+            let mut view = Settings::new(Data::new(data, true), HWND::default());
+            view.startup = Some((false, |_| Ok(())));
+            Box::new(view)
+        });
+        for name in ["readme-home-dark", "readme-home-light"] {
+            let data = root.clone();
+            shot(name, (1200., 800.), false, move || {
+                let mut view = Settings::new(Data::new(data, true), HWND::default());
+                view.startup = Some((false, |_| Ok(())));
+                Box::new(view)
+            });
+        }
+        let data = root.clone();
+        let script = [(2600, Do::Click(120, 286)), (4200, Do::Click(120, 336)), (5800, Do::Click(120, 536))];
+        film("welcome", (1100., 700.), false, 7800, &script, move || Box::new(oobe::Welcome::new(Data::new(data, true), HWND::default())));
         fs::remove_dir_all(root).unwrap();
     }
 

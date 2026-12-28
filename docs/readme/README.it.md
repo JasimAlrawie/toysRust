@@ -1,0 +1,184 @@
+<p align="center">
+  <a href="../../README.md">English</a> ·
+  <a href="README.es.md">Español</a> ·
+  <a href="README.fr.md">Français</a> ·
+  <a href="README.de.md">Deutsch</a> ·
+  <b>Italiano</b> ·
+  <a href="README.pt-BR.md">Português (Brasil)</a> ·
+  <a href="README.ja.md">日本語</a> ·
+  <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<img alt="ToysRust: Le utilità di PowerToys, riscritte in Rust per usare una minima parte della memoria." src="cover.webp" width="100%">
+
+<p align="center">
+  <b>Le utilità di PowerToys, riscritte in Rust per usare una minima parte della memoria.</b><br>
+  37 utilità, gli stessi file di impostazioni e le stesse scorciatoie, in un solo piccolo processo.<br>
+  Chiudi PowerToys, apri ToysRust e riprendi da dove eri.
+</p>
+
+<table align="center">
+  <tr>
+    <td align="center" width="25%"><h3>3,6 MB</h3>di memoria con 15 utilità attive<br><sub>PowerToys: 255 MB</sub></td>
+    <td align="center" width="25%"><h3>1</h3>processo in background<br><sub>PowerToys: 4 durante la misura</sub></td>
+    <td align="center" width="25%"><h3>6 MB</h3>su disco<br><sub>PowerToys: 1.062 MB</sub></td>
+    <td align="center" width="25%"><h3>37</h3>utilità<br><sub>in 8 lingue</sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  <a href="https://github.com/iagoesteevezz/toysRust/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/iagoesteevezz/toysRust?label=version&labelColor=232326&color=f2742e"></a>
+  <a href="https://github.com/iagoesteevezz/toysRust/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/iagoesteevezz/toysRust/total?labelColor=232326&color=3d3d44"></a>
+  <img alt="Windows 11 x64" src="https://img.shields.io/badge/Windows_11-x64-3d3d44?labelColor=232326">
+  <img alt="Written in Rust" src="https://img.shields.io/badge/written_in-Rust-3d3d44?labelColor=232326&logo=rust">
+  <a href="../../LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-3d3d44?labelColor=232326"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/iagoesteevezz/toysRust/releases/latest"><img alt="Scarica per Windows" src="https://img.shields.io/badge/Scarica_per_Windows-F2742E?style=for-the-badge&logoColor=white"></a>
+</p>
+
+<table align="center">
+  <tr>
+    <td align="center" width="33%"><a href="tour.webp"><img alt="Un giro nelle impostazioni" src="tour.webp" width="100%"></a><br><sub>Un giro nelle impostazioni</sub></td>
+    <td align="center" width="33%"><a href="launcher.webp"><img alt="Command Palette mentre scrivi" src="launcher.webp" width="100%"></a><br><sub>Command Palette mentre scrivi</sub></td>
+    <td align="center" width="33%"><a href="welcome.webp"><img alt="La guida di benvenuto" src="welcome.webp" width="100%"></a><br><sub>La guida di benvenuto</sub></td>
+  </tr>
+</table>
+
+> [!WARNING]
+> **Windows potrebbe avvisarti all’apertura.** Il programma non è ancora firmato, quindi SmartScreen può mostrare «PC protetto da Windows». Scegli **Ulteriori informazioni › Esegui comunque** se lo hai scaricato da questa pagina.
+
+> [!IMPORTANT]
+> **Scarica ToysRust solo dalle [Releases](https://github.com/iagoesteevezz/toysRust/releases) di questo repository.** GitHub mostra lo SHA-256 accanto a ogni file. Anche la copia installata si aggiorna da lì.
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><b>Leggero</b><br>Un’utilità disattivata non esiste: niente memoria, hook o finestre. Ogni finestra restituisce tutto ciò che usava quando la chiudi.</td>
+    <td width="33%" valign="top"><b>Sostituto diretto</b><br>Legge e scrive le stesse impostazioni di PowerToys. Zone, scorciatoie e tasti rimappati ci sono dal primo minuto, e restano se torni indietro.</td>
+    <td width="33%" valign="top"><b>Gratuito e privato</b><br>Nessun account, pubblicità o telemetria. La copia installata chiede a GitHub una volta al giorno se c’è una nuova versione. Licenza MIT.</td>
+  </tr>
+</table>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="home-dark.webp">
+  <img alt="La finestra delle impostazioni. Segue il tema chiaro o scuro di Windows." src="home-light.webp" width="100%">
+</picture>
+
+<sub>La finestra delle impostazioni. Segue il tema chiaro o scuro di Windows.</sub>
+
+## Quanto è leggero
+
+<img alt="Memoria a riposo: ToysRust completo 3,6 MB; PowerToys Awake 14,1 MB, Always On Top 18,4 MB, programma principale 92,4 MB, Color Picker 130,2 MB" src="compare-memory.webp" width="100%">
+
+ToysRust usa **3,6 MB di memoria privata con 15 utilità attive**. In PowerToys, solo Color Picker, Always On Top e Awake occupano 162,7 MB, ciascuno nel proprio processo, e il programma principale altri 92,4 MB. Sul processore non c’è una vera differenza: a riposo sono entrambi praticamente a zero.
+
+<img alt="Dimensioni su disco: ToysRust 6 MB, PowerToys 1.062 MB" src="compare-disk.webp" width="100%">
+
+<details>
+<summary><b>Tutte le misure e come sono state prese</b></summary>
+
+PC: AMD Ryzen 5 7600X, 32 GB di memoria, Windows 11 Pro. Dicembre 2026.
+
+| Processo | Memoria privata | Thread |
+|---|---:|---:|
+| **ToysRust 0.3.1**, 15 utilità attive | **3,6 MB** | **5** |
+| PowerToys 0.103, programma principale | 92,4 MB | 49 |
+| PowerToys.AlwaysOnTop | 18,4 MB | 3 |
+| PowerToys.Awake | 14,1 MB | 14 |
+| PowerToys.ColorPickerUI | 130,2 MB | 42 |
+
+- ToysRust: la copia installata, in uso quotidiano, 60 s a riposo: 0 ms di processore. Il suo working set, che conta la memoria condivisa con altri programmi, era di 28,9 MB. Con le impostazioni aperte, quella finestra occupava altri 56,3 MB fino alla chiusura.
+- PowerToys: 50 s a riposo, il giorno prima, sullo stesso PC. Ogni processo ha usato meno di 20 ms di processore.
+- Il confronto non è esatto: i due programmi non avevano attive le stesse utilità, e quello principale di PowerToys ne gestisce diverse.
+- Disco: la cartella di PowerToys su quel PC aveva 2.929 file.
+
+</details>
+
+## ToysRust e PowerToys a confronto
+
+|  | ToysRust | PowerToys |
+|---|---|---|
+| Memoria a riposo | **3,6 MB** | 255 MB |
+| Processi in background | **1** | Diversi, secondo cosa è attivo |
+| Dimensioni su disco | **6 MB** | 1.062 MB |
+| File di impostazioni | Gli stessi | Gli stessi |
+| Finestre di vetro e acrilico | **Sì, regolabili** | No |
+| Telemetria | **Nessuna** | Facoltativa |
+| IA in Advanced Paste | No, per scelta | **Sì** |
+| Plugin di terzi per PowerToys Run | No | **Sì** |
+| Firmato dall’autore | Non ancora | **Sì** |
+| Windows su ARM | No | **Sì** |
+| Esperienza | Nuovo: può avere difetti | **Anni di uso e milioni di utenti** |
+
+## Cosa fa
+
+Ogni utilità ha la sua sezione nella [guida](../utilities.md) (in inglese): scorciatoia, opzioni e differenze da PowerToys.
+
+**Finestre** — agganciale a zone, tienine una in primo piano, ritagliale o apri un’intera scrivania in un colpo.
+
+<sub><a href="../utilities.md#always-on-top">Always On Top</a> · <a href="../utilities.md#fancyzones">FancyZones</a> · <a href="../utilities.md#workspaces">Workspaces</a> · <a href="../utilities.md#window-hopper">Window Hopper</a> · <a href="../utilities.md#grab-and-move">Grab And Move</a> · <a href="../utilities.md#crop-and-lock">Crop And Lock</a></sub>
+
+**Strumenti** — trova e avvia qualsiasi cosa, preleva un colore, copia il testo dallo schermo, misura, ingrandisci e registra.
+
+<sub><a href="../utilities.md#command-palette">Command Palette</a> · <a href="../utilities.md#powertoys-run">PowerToys Run</a> · <a href="../utilities.md#color-picker">Color Picker</a> · <a href="../utilities.md#text-extractor">Text Extractor</a> · <a href="../utilities.md#screen-ruler">Screen Ruler</a> · <a href="../utilities.md#zoomit">ZoomIt</a> · <a href="../utilities.md#shortcut-guide">Shortcut Guide</a> · <a href="../utilities.md#awake">Awake</a> · <a href="../utilities.md#light-switch">Light Switch</a> · <a href="../utilities.md#power-display">Power Display</a></sub>
+
+**Tastiera e mouse** — rimappa i tasti, scrivi gli accenti, trova il puntatore o controlla più PC con un solo mouse.
+
+<sub><a href="../utilities.md#keyboard-manager">Keyboard Manager</a> · <a href="../utilities.md#quick-accent">Quick Accent</a> · <a href="../utilities.md#advanced-paste">Advanced Paste</a> · <a href="../utilities.md#mouse-without-borders">Mouse Without Borders</a> · <a href="../utilities.md#find-my-mouse">Find My Mouse</a> · <a href="../utilities.md#mouse-highlighter">Mouse Highlighter</a> · <a href="../utilities.md#mouse-pointer-crosshairs">Mouse Pointer Crosshairs</a> · <a href="../utilities.md#cursor-wrap">Cursor Wrap</a> · <a href="../utilities.md#mouse-button-lock">Mouse Button Lock</a> · <a href="../utilities.md#auto-hide-cursor">Auto Hide Cursor</a> · <a href="../utilities.md#mouse-jump">Mouse Jump</a></sub>
+
+**File** — anteprima con un tasto, rinomina o ridimensiona in blocco e scopri chi tiene aperto un file.
+
+<sub><a href="../utilities.md#peek">Peek</a> · <a href="../utilities.md#powerrename">PowerRename</a> · <a href="../utilities.md#image-resizer">Image Resizer</a> · <a href="../utilities.md#file-locksmith">File Locksmith</a> · <a href="../utilities.md#new">New+</a> · <a href="../utilities.md#file-explorer-add-ons">File Explorer add-ons</a></sub>
+
+**Sistema** — editor per ciò che Windows nasconde.
+
+<sub><a href="../utilities.md#hosts-file-editor">Hosts File Editor</a> · <a href="../utilities.md#environment-variables">Environment Variables</a> · <a href="../utilities.md#registry-preview">Registry Preview</a> · <a href="../utilities.md#command-not-found">Command Not Found</a></sub>
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img alt="FancyZones: i layout e l’editor delle zone" src="zones.webp" width="100%"><br><sub>FancyZones: i layout e l’editor delle zone</sub></td>
+    <td width="50%" valign="top"><img alt="Color Picker: cronologia, regolazioni e formati" src="colors.webp" width="100%"><br><sub>Color Picker: cronologia, regolazioni e formati</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img alt="PowerRename e Peek" src="files.webp" width="100%"><br><sub>PowerRename e Peek</sub></td>
+    <td width="50%" valign="top"><img alt="Workspaces e Power Display" src="displays.webp" width="100%"><br><sub>Workspaces e Power Display</sub></td>
+  </tr>
+</table>
+
+## Installazione
+
+1. Scarica `toysrust-…-x64.exe` dall’[ultima versione](https://github.com/iagoesteevezz/toysRust/releases/latest).
+2. Chiudi PowerToys dalla sua icona nell’area di notifica, se lo hai. I due non funzionano insieme.
+3. Apri il file. Per tenerlo, scegli **Install on this computer** in Settings › General (l’interfaccia parte in inglese).
+
+<details>
+<summary><b>Aggiornamenti, installazione silenziosa e disinstallazione</b></summary>
+
+- Si installa solo per il tuo utente, senza diritti di amministratore, in `%LOCALAPPDATA%\Programs\ToysRust`, con un collegamento nel menu Start.
+- La copia installata cerca una nuova versione una volta al giorno e chiede prima di installarla.
+- Da terminale: `toysrust.exe --install`, oppure `toysrust.exe --install --quiet` senza domande.
+- Per rimuoverlo: «App installate» di Windows o `toysrust.exe --uninstall`. Le impostazioni restano.
+- Serve Windows 11 a 64 bit. Non è stato provato su Windows 10.
+
+</details>
+
+## Primi passi
+
+ToysRust sta nell’area di notifica. Un clic sull’icona apre l’accesso rapido, con le tue utilità e i loro interruttori; le impostazioni sono a un altro clic. La guida di benvenuto spiega ogni utilità.
+
+La lingua, all’inizio inglese, si cambia in Settings › General, come il materiale delle finestre (Mica, acrilico o vetro), il colore principale e le animazioni.
+
+## Stato
+
+Le 37 utilità ci sono, con quasi 400 test automatici, alcuni contro risposte registrate da PowerToys stesso. Ma ToysRust è giovane e molte situazioni non sono state provate nell’uso quotidiano. Ciò che manca a ciascuna utilità è nella [guida](../utilities.md).
+
+Un problema o un’idea? [Scrivici](https://github.com/iagoesteevezz/toysRust/issues/new). Per compilarlo, vedi il [README in inglese](../../README.md#build-from-source).
+
+## Grazie
+
+Al team e alla comunità di [PowerToys](https://github.com/microsoft/PowerToys), del cui lavoro questo è un porting, e a [rustyfiles](https://github.com/gelenmedya/rustyfiles), che ha ispirato le nostre impostazioni e questo README.
+
+## Licenza
+
+[MIT](../../LICENSE). Alcune parti derivano da PowerToys, © Microsoft Corporation, anch’esso MIT: vedi [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md). ToysRust è un progetto indipendente, non affiliato a Microsoft.
