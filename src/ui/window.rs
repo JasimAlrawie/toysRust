@@ -7,7 +7,7 @@ use windows::{
         Foundation::*,
         Graphics::{Dwm::*, Gdi::*},
         System::{DataExchange::*, Memory::*, SystemInformation::GetTickCount64, Threading::INFINITE},
-        UI::{Controls::WM_MOUSELEAVE, HiDpi::*, Input::Ime::*, WindowsAndMessaging::*},
+        UI::{Controls::WM_MOUSELEAVE, HiDpi::*, Input::Ime::*, Shell::ABN_FULLSCREENAPP, WindowsAndMessaging::*},
     },
     core::*,
 };
@@ -16,6 +16,8 @@ pub const CAPTION: f32 = 48.;
 pub const CAP_MIN: Id = 2;
 pub const CAP_MAX: Id = 4;
 pub const CAP_CLOSE: Id = 6;
+/// What Windows tells a bar of the screen's edge (`APPBARDATA::uCallbackMessage`).
+pub const APPBAR: u32 = WM_APP + 40;
 pub(super) const WM_ACTIONS: u32 = WM_APP + 10;
 const T_PAINT: usize = 1;
 const T_CLOSE: usize = 2;
@@ -498,6 +500,7 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             }
             return default();
         }
+        WM_SETTINGCHANGE if sys::names(lp, "Environment") => sys::renew_environment(),
         WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED | WM_DWMCOLORIZATIONCOLORCHANGED => {
             input(hwnd, |ui, v| {
                 ui.motion = crate::comp::animations();
@@ -533,6 +536,7 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             });
             return answer.unwrap_or_else(default);
         }
+        APPBAR if wp.0 as u32 == ABN_FULLSCREENAPP => input(hwnd, |ui, v| v.notice(ui, Notice::FullScreen(lp.0 != 0))),
         WM_CLOSE => {
             input(hwnd, |ui, v| v.notice(ui, Notice::Closing));
             if with(|w| std::mem::take(&mut w.ui.keep)) != Some(true) {

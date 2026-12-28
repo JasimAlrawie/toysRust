@@ -78,6 +78,8 @@ fn a_mapping_is_added_disabled_and_deleted_in_powertoys_files() {
     assert_eq!(Editor::new(root.clone(), true).entries.len(), 1, "it is still there, disabled");
     ui.pass(&mut view);
     click(&mut ui, &mut view, &format!("{} A", tr("Delete", "Eliminar")));
+    assert_eq!(Editor::new(root.clone(), true).entries.len(), 1, "it asks first");
+    click(&mut ui, &mut view, tr("Yes", "Sí"));
     assert!(Editor::new(root.clone(), true).entries.is_empty());
     fs::remove_dir_all(root).unwrap();
 }

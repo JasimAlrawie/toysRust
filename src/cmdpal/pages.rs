@@ -59,6 +59,8 @@ pub enum Do {
     Pin(String, String, bool),
     PinDock(String, String, bool),
     RemoveBookmark(String),
+    /// Asks before doing it.
+    Ask(String, Box<Do>),
     SaveBookmark,
     /// Runs or opens a command of a third-party extension.
     Extension(u32),
@@ -225,9 +227,10 @@ impl Ctx<'_> {
                 let glyph = if b.target.contains("://") { '\u{E774}' } else { '\u{E728}' };
                 let mut item = Item::new("Bookmarks", b.name, b.target.clone(), Art::Glyph(glyph), cmd(tr("Open", "Abrir"), '\u{E8A7}', ENTER, Do::Act(open)));
                 item.id = b.id.clone();
+                let sure = format!("{}\n{}", tr("Are you sure you want to delete this entry?", "¿Seguro que quieres eliminar esta entrada?"), item.title.chars().take(40).collect::<String>());
                 item.more = vec![
                     cmd(tr("Copy address", "Copiar la dirección"), '\u{E8C8}', CTRL_ENTER, Do::Act(Action::Copy(b.target))),
-                    cmd(tr("Delete bookmark", "Eliminar el marcador"), '\u{E74D}', (0x2E, true, false), Do::RemoveBookmark(b.id)),
+                    cmd(tr("Delete bookmark", "Eliminar el marcador"), '\u{E74D}', (0x2E, true, false), Do::Ask(sure, Box::new(Do::RemoveBookmark(b.id)))),
                 ];
                 item
             })
@@ -398,9 +401,26 @@ impl Ctx<'_> {
         all
     }
 
+    /// The pinned commands (provider and id) that are inside a provider's page. Only the pages named are read.
+    pub fn inside(&self, pins: &[(String, String)]) -> Vec<Item> {
+        let mut out = vec![];
+        for p in PROVIDERS.iter().filter(|p| self.cfg.enabled(p.id) && pins.iter().any(|w| w.0 == p.id)) {
+            let page = match p.page {
+                Page::Apps => self.apps(""),
+                Page::System => self.system(""),
+                Page::Terminal => self.terminal(""),
+                Page::PowerToys => self.powertoys(""),
+                _ => continue,
+            };
+            out.extend(page.into_iter().filter(|i| pins.iter().any(|w| w.0 == p.id && w.1 == i.id)));
+        }
+        out
+    }
+
     fn home(&self, search: &str, now: i64) -> Vec<Item> {
         if search.is_empty() {
             let mut all = self.top_level();
+            all.extend(self.inside(&self.cfg.pinned));
             // Pinned first, in their order, and then what was used lately.
             let pinned = |i: &Item| self.cfg.pinned.iter().position(|p| p.1 == i.id).unwrap_or(usize::MAX);
             all.sort_by_key(|i| (pinned(i), -settings::weight(self.state, &i.id, now)));

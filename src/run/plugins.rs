@@ -8,6 +8,8 @@ pub struct App {
     pub name: String,
     /// Executable, or the package folder.
     pub path: String,
+    /// What its shortcut passes to the executable.
+    pub args: String,
     pub aumid: String,
     pub packaged: bool,
 }
@@ -223,8 +225,8 @@ pub fn programs(search: &str, apps: &[App]) -> Vec<Item> {
                 item.menu.push(run_as(&|v| Action::run(target.clone(), "", v))[0].clone());
             } else {
                 // Elevation needs the file itself when there is one.
-                let file = if is_exe { a.path.clone() } else { target.clone() };
-                item.menu.extend(run_as(&|v| Action::run(file.clone(), "", v)));
+                let (file, args) = if is_exe { (&a.path, a.args.as_str()) } else { (&target, "") };
+                item.menu.extend(run_as(&|v| Action::run(file, args, v)));
                 if is_exe {
                     item.menu.push(open_folder(&a.path));
                     item.menu.push(console(&parent(&a.path)));

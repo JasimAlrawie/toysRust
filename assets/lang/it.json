@@ -1189,5 +1189,11 @@
   "Open OneNote" : "Apri OneNote",
   "Open OneDrive" : "Apri OneDrive",
   "Open Yammer" : "Apri Yammer",
-  "Open LinkedIn" : "Apri LinkedIn"
+  "Open LinkedIn" : "Apri LinkedIn",
+  "Windows of programs run as administrator cannot be pinned unless ToysRust also runs as administrator." : "Le finestre dei programmi eseguiti come amministratore non si possono fissare se anche ToysRust non è eseguito come amministratore.",
+  "Allow this shortcut to run the following command as administrator until Keyboard Manager restarts?" : "Consentire a questa scorciatoia di eseguire il comando seguente come amministratore fino al riavvio di Keyboard Manager?",
+  "Click to split a zone, with Shift the other way. Drag across zones to merge them, drag the edges to resize. Keyboard: S splits, arrows move an edge, Delete removes it." : "Fai clic per dividere una zona, con Maiusc nell’altra direzione. Trascina tra le zone per unirle, trascina i bordi per ridimensionarle. Tastiera: S divide, le frecce spostano un bordo, Canc lo rimuove.",
+  "Drag zones and their edges. Arrows move the focused zone, with Shift they resize it, with Ctrl in small steps. Delete removes it." : "Trascina le zone e i loro bordi. Le frecce spostano la zona attiva, con Maiusc la ridimensionano, con Ctrl a piccoli passi. Canc la elimina.",
+  "The shortcut target could not be identified as a program. Its already-running action could not be applied." : "La destinazione del collegamento non è stata riconosciuta come programma: l’azione prevista se è già in esecuzione non è stata applicata.",
+  "Windows of programs run as administrator cannot be snapped unless ToysRust also runs as administrator." : "Le finestre dei programmi eseguiti come amministratore non si possono ancorare se anche ToysRust non è eseguito come amministratore."
 }

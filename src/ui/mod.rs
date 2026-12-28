@@ -45,6 +45,8 @@ pub enum Notice {
     Message(String),
     /// Colors or animation settings of Windows changed.
     SystemColors,
+    /// For a bar of the screen's edge: another program fills the screen, or has stopped.
+    FullScreen(bool),
     Closing,
 }
 

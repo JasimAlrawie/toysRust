@@ -1,6 +1,6 @@
 use super::*;
 use crate::sys::Event;
-use crate::{app::log_err, comp::*, logic::step_opacity, settings::Argb, sys::{self, WinEventHook}, win::{self, Opacity, dwm, ex_style}};
+use crate::{app::{log_err, tr}, comp::*, logic::step_opacity, settings::Argb, sys::{self, WinEventHook}, win::{self, Opacity, dwm, ex_style}};
 use windows::{
     UI::{Composition::*, ViewManagement::UIColorType},
     Win32::{
@@ -34,6 +34,9 @@ struct Pinned {
 }
 
 pub struct AlwaysOnTop {
+    cx: Cx,
+    /// Said once that a program run as administrator is out of reach.
+    warned: bool,
     pin: Hotkey,
     more: Hotkey,
     less: Hotkey,
@@ -92,7 +95,7 @@ impl AlwaysOnTop {
         let k = Hotkey::default();
         Self {
             pin: k, more: k, less: k, frame: true, thickness: 4, color: Argb { a: 255, r: 0, g: 153, b: 204 }, use_accent: true, opacity: 1., round: true, sound: true,
-            skip_games: true, in_menu: false, excluded: vec![], started: cx.private, windows: vec![], foreground: None, menu_hooks: vec![], menu_window: HWND::default(),
+            skip_games: true, in_menu: false, excluded: vec![], started: cx.private, windows: vec![], foreground: None, menu_hooks: vec![], menu_window: HWND::default(), warned: false, cx,
         }
     }
     fn play(&self, file: PCWSTR) {
@@ -112,6 +115,12 @@ impl AlwaysOnTop {
             let _ = unsafe { SetPropW(w, PINNED, Some(HANDLE(1 as _))) };
             self.track(w);
             self.play(w!("Media\\Speech On.wav"));
+        } else if !self.warned && win::out_of_reach(w) {
+            self.warned = true;
+            self.cx.warn_elevated("Always On Top", tr(
+                "Windows of programs run as administrator cannot be pinned unless ToysRust also runs as administrator.",
+                "Las ventanas de programas ejecutados como administrador no se pueden fijar si ToysRust no se ejecuta también como administrador.",
+            ));
         }
         self.update_menu(w);
     }

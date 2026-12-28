@@ -100,6 +100,13 @@ fn the_home_page_offers_commands_apps_and_fallbacks() {
     // Pinned commands come first.
     cfg.pinned = vec![("".into(), "com.microsoft.cmdpal.timedate".into())];
     assert_eq!(items(&dir, &cfg, Page::Home, "")[0].id, "com.microsoft.cmdpal.timedate");
+    // Also those of inside a page: once each, and not when typing finds them already.
+    let app = "shell:AppsFolder\\id.Notepad";
+    cfg.pinned = vec![("AllApps".into(), app.into()), ("com.microsoft.cmdpal.builtin.system".into(), format!("com.microsoft.cmdpal.system.{}", crate::app::tr("Lock", "Bloquear")))];
+    let home = items(&dir, &cfg, Page::Home, "");
+    assert_eq!((home[0].id.as_str(), home[1].provider), (app, "com.microsoft.cmdpal.builtin.system"));
+    assert_eq!(home.iter().filter(|i| i.id == app).count(), 1);
+    assert_eq!(home[0].more.iter().filter(|c| matches!(c.does, Do::Pin(..))).count(), 1);
     cfg.disabled = vec!["AllApps".into()];
     assert!(items(&dir, &cfg, Page::Home, "notepad").iter().all(|i| i.provider != "AllApps"));
 }

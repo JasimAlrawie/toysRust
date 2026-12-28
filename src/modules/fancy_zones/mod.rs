@@ -8,7 +8,7 @@ pub mod editor;
 use super::*;
 use crate::{
     app::{log_err, tr},
-    settings::{Argb, Store},
+    settings::Argb,
     settings_ui,
     sys::{self, Event, WinEventHook},
     win::{self, Opacity},
@@ -459,9 +459,8 @@ impl FancyZones {
     }
     /// Said once, unless the general settings turn these warnings off.
     fn warn_elevated(&mut self) {
-        let general = Store::read(&self.cx.store.general_path()).unwrap_or_default();
-        if !std::mem::replace(&mut self.warned, true) && general["enable_warnings_elevated_apps"].as_bool().unwrap_or(true) {
-            sys::notify(sys::host(), "FancyZones", tr(
+        if !std::mem::replace(&mut self.warned, true) {
+            self.cx.warn_elevated("FancyZones", tr(
                 "Windows of programs run as administrator cannot be snapped unless ToysRust also runs as administrator.",
                 "Las ventanas de programas ejecutados como administrador no se pueden ajustar si ToysRust no se ejecuta también como administrador.",
             ));

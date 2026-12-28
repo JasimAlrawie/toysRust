@@ -7,7 +7,7 @@ pub struct Fake;
 
 impl Host for Fake {
     fn apps(&self) -> Rc<Vec<App>> {
-        let app = |name: &str, path: &str, packaged| App { name: name.into(), path: path.into(), aumid: format!("id.{name}"), packaged };
+        let app = |name: &str, path: &str, packaged| App { name: name.into(), path: path.into(), args: if name.contains("Code") { "--new-window".into() } else { String::new() }, aumid: format!("id.{name}"), packaged };
         Rc::new(vec![app("Notepad", r"C:\Windows\notepad.exe", false), app("Calculator", r"C:\Program Files\WindowsApps\calc", true), app("Visual Studio Code", r"C:\Apps\Code.exe", false)])
     }
     fn windows(&self) -> Vec<Win> {
@@ -132,7 +132,7 @@ fn programs_offer_their_actions() {
     assert_eq!(code.title, "Visual Studio Code");
     assert_eq!(code.action, Action::open("shell:AppsFolder\\id.Visual Studio Code"));
     assert_eq!(code.menu.len(), 4);
-    assert_eq!(code.menu[0].action, Action::run(r"C:\Apps\Code.exe", "", Verb::Admin));
+    assert_eq!(code.menu[0].action, Action::run(r"C:\Apps\Code.exe", "--new-window", Verb::Admin));
     assert_eq!(code.text, ". Visual Studio Code");
     assert_eq!(ask(". calculator")[0].menu.len(), 1);
 }

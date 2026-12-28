@@ -350,6 +350,7 @@ impl Palette {
                 self.remember(id);
                 self.confirm = Some((question, Do::Act(*then)));
             }
+            Do::Ask(question, then) => self.confirm = Some((question, *then)),
             Do::Extension(handle) => {
                 self.remember(id);
                 self.extensions.message.clear();
@@ -792,7 +793,7 @@ fn keys_text(key: (u16, bool, bool)) -> String {
 }
 
 /// Commands that leave the palette: it is hidden by now.
-fn outside(does: &Do, root: &Path, private: bool) {
+pub(super) fn outside(does: &Do, root: &Path, private: bool) {
     match does {
         Do::Act(action) => run::os::perform(action, root, private),
         Do::Paste(text) => {
@@ -1047,6 +1048,18 @@ fn write_metadata() {
     log_err("write the extensions' metadata", std::fs::write(file, bytes));
 }
 
+/// Lists the installed applications on a thread of its own, and then signals `done`.
+pub(super) fn list_apps(sender: mpsc::Sender<Vec<run::plugins::App>>, done: HANDLE) {
+    let done = done.0 as usize;
+    std::thread::spawn(move || unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        if sender.send(run::os::installed()).is_ok() {
+            let _ = SetEvent(HANDLE(done as *mut _));
+        }
+        CoUninitialize();
+    });
+}
+
 /// The palette process.
 pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
     if running(private).is_some() {
@@ -1068,16 +1081,7 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
     }
     let (sender, receiver) = mpsc::channel();
     let wake = loaded.0 as isize;
-    let reload = move || {
-        let sender = sender.clone();
-        std::thread::spawn(move || unsafe {
-            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-            if sender.send(run::os::installed()).is_ok() {
-                let _ = SetEvent(HANDLE(wake as *mut _));
-            }
-            CoUninitialize();
-        });
-    };
+    let reload = move || list_apps(sender.clone(), loaded);
     reload();
     view.reload = Some(Box::new(reload));
     system.far.wake_with(|event| {

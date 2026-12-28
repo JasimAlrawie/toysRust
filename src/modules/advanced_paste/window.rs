@@ -158,6 +158,7 @@ impl View for Paste {
         if !self.o.close_on_blur {
             ui.caption_buttons();
         }
+        ui.close |= ui.shortcut(VK_ESCAPE, false);
     }
 
     fn notice(&mut self, ui: &mut Ui, n: Notice) {
