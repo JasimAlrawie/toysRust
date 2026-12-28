@@ -307,6 +307,9 @@ impl Host for System {
     fn month_name(&self, month: u32) -> String {
         locale(LOCALE_SMONTHNAME1 + month - 1)
     }
+    fn week_rule(&self) -> i64 {
+        locale(LOCALE_IFIRSTWEEKOFYEAR).parse().unwrap_or(0)
+    }
     fn first_day_of_week(&self) -> u32 {
         (locale(LOCALE_IFIRSTDAYOFWEEK).parse::<u32>().unwrap_or(6) + 1) % 7
     }

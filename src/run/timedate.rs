@@ -98,7 +98,7 @@ fn weekday(m: &Moment) -> u32 {
 }
 
 struct Format {
-    label: &'static str,
+    label: String,
     value: String,
     /// Shown in global searches when only "now" results are wanted.
     main: bool,
@@ -106,23 +106,153 @@ struct Format {
     calendar: bool,
 }
 
-fn formats(m: &Moment, host: &dyn Host, seconds: bool, weekday_in_date: bool) -> Vec<Format> {
-    let time = host.time_text(m, seconds);
-    let date = host.date_text(m, weekday_in_date);
+/// The options of the plugin.
+#[derive(Default)]
+pub struct Options {
+    pub only_now_global: bool,
+    pub seconds: bool,
+    pub weekday: bool,
+    pub hide_error: bool,
+    /// 0 first day, 1 first full week, 2 first four-day week; -1 as the system says.
+    pub week_rule: i64,
+    /// Sunday is 0; -1 as the system says.
+    pub first_day: i64,
+    /// `name=format` lines.
+    pub custom: Vec<String>,
+}
+
+fn weekday_of(year: i64, month: u32, day: u32) -> u32 {
+    (days(year, month, day) + 4).rem_euclid(7) as u32
+}
+
+/// The week of the year as .NET's calendars count it.
+pub fn week_of_year(year: i64, month: u32, day: u32, rule: i64, first: u32) -> i64 {
+    let mut of_year = days(year, month, day) - days(year, 1, 1);
+    let new_year = weekday_of(year, 1, 1) as i64;
+    if rule != 1 && rule != 2 {
+        return (of_year + (new_year - first as i64).rem_euclid(7)) / 7 + 1;
+    }
+    let full = if rule == 1 { 7 } else { 4 };
+    let mut offset = (first as i64 - new_year).rem_euclid(7);
+    if offset != 0 && offset >= full {
+        offset -= 7;
+    }
+    of_year -= offset;
+    if of_year >= 0 { of_year / 7 + 1 } else { week_of_year(year - 1, 12, 31, rule, first) }
+}
+
+fn first_day(o: &Options, host: &dyn Host) -> u32 {
+    u32::try_from(o.first_day).ok().filter(|d| *d < 7).unwrap_or_else(|| host.first_day_of_week())
+}
+
+fn week_rule(o: &Options, host: &dyn Host) -> i64 {
+    if (0..=2).contains(&o.week_rule) { o.week_rule } else { host.week_rule() }
+}
+
+fn month_week(m: &Moment, first: u32) -> i64 {
+    (m.day as i64 - 1 + ((weekday_of(m.year, m.month, 1) + 7 - first) % 7) as i64) / 7 + 1
+}
+
+fn days_in_month(year: i64, month: u32) -> i64 {
+    days(if month == 12 { year + 1 } else { year }, month % 12 + 1, 1) - days(year, month, 1)
+}
+
+/// A custom format: .NET's date format strings plus PowerToys' own words (DOW, WOY, UXT…).
+pub fn custom(format: &str, m: &Moment, host: &dyn Host, o: &Options) -> String {
+    let first = first_day(o, host);
+    let local = m.unix_ms + m.offset_min as i64 * 60_000;
+    let ole = local as f64 / 86_400_000. + 25_569.;
+    let word = |w: &str| -> Option<String> {
+        Some(match w {
+            "DOW" => ((weekday(m) + 7 - first) % 7 + 1).to_string(),
+            "DIM" => days_in_month(m.year, m.month).to_string(),
+            "WOM" => month_week(m, first).to_string(),
+            "WOY" => week_of_year(m.year, m.month, m.day, week_rule(o, host), first).to_string(),
+            "EAB" => "AD".into(),
+            "WFT" => ((m.unix_ms + 11_644_473_600_000) as i128 * 10_000).to_string(),
+            "UXT" => m.unix_ms.div_euclid(1000).to_string(),
+            "UMS" => m.unix_ms.to_string(),
+            "OAD" | "EXC" => ole.to_string(),
+            "EXF" => (ole - 1462.).to_string(),
+            _ => return None,
+        })
+    };
+    // One letter alone is a standard format.
+    match format {
+        "d" => return host.date_text(m, false),
+        "D" => return host.date_text(m, true),
+        "t" => return host.time_text(m, false),
+        "T" => return host.time_text(m, true),
+        _ => {}
+    }
+    let c: Vec<char> = format.chars().collect();
+    let (mut out, mut i) = (String::new(), 0);
+    while i < c.len() {
+        if let Some(value) = c.get(i..i + 3).and_then(|w| word(&w.iter().collect::<String>())) {
+            out += &value;
+            i += 3;
+            continue;
+        }
+        let ch = c[i];
+        let n = c[i..].iter().take_while(|&&x| x == ch).count();
+        let number = |v: i64| if n == 1 { v.to_string() } else { format!("{v:02}") };
+        i += n;
+        match ch {
+            '\\' => {
+                out.extend(c.get(i - n + 1));
+                i = i - n + 2;
+            }
+            '\'' | '"' => {
+                let start = i - n + 1;
+                let end = c[start..].iter().position(|&x| x == ch).map_or(c.len(), |p| start + p);
+                out.extend(&c[start..end]);
+                i = end + 1;
+            }
+            'y' if n <= 2 => out += &number(m.year % 100),
+            'y' => out += &format!("{:0n$}", m.year),
+            'M' if n <= 2 => out += &number(m.month as i64),
+            // shortcut: the short names are the first letters; ask Windows for its abbreviations if they differ.
+            'M' if n == 3 => out.extend(host.month_name(m.month).chars().take(3)),
+            'M' => out += &host.month_name(m.month),
+            'd' if n <= 2 => out += &number(m.day as i64),
+            'd' if n == 3 => out.extend(host.day_name(weekday(m)).chars().take(3)),
+            'd' => out += &host.day_name(weekday(m)),
+            'H' => out += &number(m.hour as i64),
+            'h' => out += &number((m.hour as i64 + 11) % 12 + 1),
+            'm' => out += &number(m.minute as i64),
+            's' => out += &number(m.second as i64),
+            't' => out.extend(if m.hour < 12 { "AM" } else { "PM" }.chars().take(n)),
+            'f' => out.extend(format!("{:03}0000", m.ms).chars().take(n.min(7))),
+            _ => out.extend(std::iter::repeat_n(ch, n)),
+        }
+    }
+    out
+}
+
+/// A number that could not be read: a letter or digit, then digits, and no date or time signs.
+fn bad_number(search: &str) -> bool {
+    let c: Vec<char> = search.chars().collect();
+    let word = |x: char| x.is_alphanumeric() || x == '_';
+    let digit_after = (1..c.len()).any(|i| c[i].is_ascii_digit() && (word(c[i - 1]) || (i > 1 && "+-".contains(c[i - 1]) && word(c[i - 2]))));
+    let lower = search.to_ascii_lowercase();
+    let prefixed = ["u", "ft"].iter().any(|p| lower.starts_with(p));
+    let signs = c.windows(3).any(|w| w[0].is_ascii_digit() && ".:/".contains(w[1]) && w[2].is_ascii_digit());
+    digit_after && !search.contains(char::is_whitespace) && (prefixed || !signs)
+}
+
+fn formats(m: &Moment, host: &dyn Host, o: &Options) -> Vec<Format> {
+    let time = host.time_text(m, o.seconds);
+    let date = host.date_text(m, o.weekday);
     let utc = moment(m.unix_ms, 0);
     let ymd = |m: &Moment| format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}", m.year, m.month, m.day, m.hour, m.minute, m.second);
     let offset = format!("{}{:02}:{:02}", if m.offset_min < 0 { '-' } else { '+' }, m.offset_min.abs() / 60, m.offset_min.abs() % 60);
     let start = days(m.year, 1, 1);
     let day_of_year = days(m.year, m.month, m.day) - start + 1;
-    let first = host.first_day_of_week();
-    // The week that has the first day is the first one.
-    let week = |day_of_period: i64, first_weekday: u32| (day_of_period - 1 + ((first_weekday + 7 - first) % 7) as i64) / 7 + 1;
-    let in_month = |y: i64, mo: u32| days(if mo == 12 { y + 1 } else { y }, mo % 12 + 1, 1) - days(y, mo, 1);
-    let start_weekday = |mo: u32| (days(m.year, mo, 1) + 4).rem_euclid(7) as u32;
-    let f = |label, value: String, words, calendar| Format { label, value, main: false, words, calendar };
+    let first = first_day(o, host);
+    let f = |label: &str, value: String, words, calendar| Format { label: label.to_string(), value, main: false, words, calendar };
     let main = |x: Format| Format { main: true, ..x };
-    let leap = in_month(m.year, 2) == 29;
-    vec![
+    let leap = days_in_month(m.year, 2) == 29;
+    let mut all = vec![
         main(f(tr("Time", "Hora"), time.clone(), "time now", false)),
         main(f(tr("Date", "Fecha"), date.clone(), "date now today", true)),
         main(f(tr("Date and time", "Fecha y hora"), format!("{date} {time}"), "date time now", true)),
@@ -134,11 +264,11 @@ fn formats(m: &Moment, host: &dyn Host, seconds: bool, weekday_in_date: bool) ->
         f(tr("Day of the week (week day)", "Día de la semana"), ((weekday(m) + 7 - first) % 7 + 1).to_string(), "date", true),
         f(tr("Day of the month", "Día del mes"), m.day.to_string(), "date", true),
         f(tr("Day of the year", "Día del año"), day_of_year.to_string(), "date", true),
-        f(tr("Week of the month", "Semana del mes"), week(m.day as i64, start_weekday(m.month)).to_string(), "date", true),
-        f(tr("Week of the year (calendar week, week number)", "Semana del año (número de semana)"), week(day_of_year, start_weekday(1)).to_string(), "date week", true),
+        f(tr("Week of the month", "Semana del mes"), month_week(m, first).to_string(), "date", true),
+        f(tr("Week of the year (calendar week, week number)", "Semana del año (número de semana)"), week_of_year(m.year, m.month, m.day, week_rule(o, host), first).to_string(), "date week", true),
         f(tr("Month", "Mes"), host.month_name(m.month), "date", true),
         f(tr("Month of the year", "Mes del año"), m.month.to_string(), "date", true),
-        f(tr("Days in month", "Días del mes"), in_month(m.year, m.month).to_string(), "date", true),
+        f(tr("Days in month", "Días del mes"), days_in_month(m.year, m.month).to_string(), "date", true),
         f(tr("Year", "Año"), m.year.to_string(), "date", true),
         f(tr("Leap year", "Año bisiesto"), if leap { tr("This is a leap year.", "Es un año bisiesto.") } else { tr("This is not a leap year.", "No es un año bisiesto.") }.into(), "date", true),
         f(tr("Unix epoch time", "Tiempo Unix"), m.unix_ms.div_euclid(1000).to_string(), "unix time now", false),
@@ -149,7 +279,14 @@ fn formats(m: &Moment, host: &dyn Host, seconds: bool, weekday_in_date: bool) ->
         f(tr("ISO 8601 UTC", "ISO 8601 UTC"), format!("{}Z", ymd(&utc)), "iso utc date time", true),
         f(tr("ISO 8601 with time zone", "ISO 8601 con zona horaria"), format!("{}{offset}", ymd(m)), "iso date time", true),
         f(tr("RFC1123", "RFC1123"), rfc1123(&utc), "rfc date time now", true),
-    ]
+    ];
+    for line in &o.custom {
+        let (name, format) = line.split_once('=').map_or((line.as_str(), ""), |(n, f)| (n.trim(), f.trim()));
+        let (format, at) = format.strip_prefix("UTC:").map_or((format, m), |f| (f, &utc));
+        let value = if format.is_empty() { format!("{} {line}", tr("Invalid custom format:", "Formato personalizado no válido:")) } else { custom(format, at, host, o) };
+        all.push(f(name, value, "date time custom format now", true));
+    }
+    all
 }
 
 fn rfc1123(m: &Moment) -> String {
@@ -159,7 +296,17 @@ fn rfc1123(m: &Moment) -> String {
 }
 
 /// `what::when` asks about another instant.
-pub fn query(keyword: bool, search: &str, host: &dyn Host, only_now_global: bool, seconds: bool, weekday_in_date: bool) -> Vec<Item> {
+pub fn query(keyword: bool, search: &str, host: &dyn Host, o: &Options) -> Vec<Item> {
+    let out = answers(keyword, search, host, o);
+    if out.is_empty() && bad_number(search) && (keyword || !o.hide_error) {
+        let title = tr("Error: Invalid input", "Error: entrada no válida");
+        let sub = tr("Valid prefixes: 'u' for Unix time, 'ums' for Unix time in milliseconds, 'ft' for Windows file time", "Prefijos válidos: «u» para tiempo Unix, «ums» para tiempo Unix en milisegundos, «ft» para hora de archivo de Windows");
+        return vec![Item::new(title, sub, "Warning", 0, Action::None)];
+    }
+    out
+}
+
+fn answers(keyword: bool, search: &str, host: &dyn Host, o: &Options) -> Vec<Item> {
     let now = host.now();
     let (what, when) = search.split_once("::").map_or((search, None), |(a, b)| (a.trim(), Some(b)));
     let m = match when {
@@ -169,27 +316,27 @@ pub fn query(keyword: bool, search: &str, host: &dyn Host, only_now_global: bool
         },
         // A date or number alone, with the keyword, is the instant itself.
         None => match parse(what, &now).filter(|_| keyword) {
-            Some(ms) => return all(&moment(ms, host.offset_at(ms)), "", keyword, host, false, seconds, weekday_in_date),
+            Some(ms) => return all(&moment(ms, host.offset_at(ms)), "", keyword, host, false, o),
             None => now,
         },
     };
-    all(&m, what, keyword, host, only_now_global && when.is_none(), seconds, weekday_in_date)
+    all(&m, what, keyword, host, o.only_now_global && when.is_none(), o)
 }
 
-fn all(m: &Moment, what: &str, keyword: bool, host: &dyn Host, only_main: bool, seconds: bool, weekday_in_date: bool) -> Vec<Item> {
+fn all(m: &Moment, what: &str, keyword: bool, host: &dyn Host, only_main: bool, o: &Options) -> Vec<Item> {
     let words: Vec<String> = what.to_lowercase().split_whitespace().map(String::from).collect();
-    formats(m, host, seconds, weekday_in_date)
+    formats(m, host, o)
         .into_iter()
         .filter_map(|f| {
             let label = f.label.to_lowercase();
             let starts = |text: &str, w: &str| text.split([' ', '(', ':']).any(|t| t.starts_with(w));
             let matched = words.iter().all(|w| starts(&label, w) || starts(f.words, w));
-            let score = if words.is_empty() { 0 } else { matcher::score(what, f.label).max(matcher::score(what, f.words)) };
+            let score = if words.is_empty() { 0 } else { matcher::score(what, &f.label).max(matcher::score(what, f.words)) };
             let shown = if keyword { words.is_empty() || matched || score > 50 } else { !words.is_empty() && matched && (!only_main || f.main) };
             let icon = if f.calendar { "calendar" } else { "time" };
             let sub = format!("{} - {}", f.label, tr("Select or press Ctrl+C to copy", "Elija o pulse Ctrl+C para copiar"));
             let mut item = Item::new(f.value.clone(), sub, icon, if keyword { score } else { score.max(1) }, Action::Copy(f.value));
-            item.text = if what.is_empty() { item.title.clone() } else { f.label.to_string() };
+            item.text = if what.is_empty() { item.title.clone() } else { f.label.clone() };
             shown.then_some(item)
         })
         .collect()
@@ -198,6 +345,20 @@ fn all(m: &Moment, what: &str, keyword: bool, host: &dyn Host, only_main: bool, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn weeks_and_custom_formats() {
+        // Monday first, as ISO 8601 with four days.
+        assert_eq!(week_of_year(2021, 1, 1, 2, 1), 53);
+        assert_eq!(week_of_year(2021, 1, 4, 2, 1), 1);
+        assert_eq!(week_of_year(2021, 1, 1, 0, 1), 1);
+        assert_eq!(week_of_year(2021, 1, 3, 1, 0), 1);
+        let m = moment(1_646_408_119_250, 60);
+        let o = Options { first_day: 1, week_rule: 2, ..Default::default() };
+        let host = &crate::run::tests::Fake;
+        assert_eq!(custom("yyyy-MM-dd HH:mm:ss.fff h tt 'at' \\d DOW WOY UXT", &m, host, &o), "2022-03-04 16:35:19.250 4 PM at d 5 9 1646408119");
+        assert!(bad_number("u12x") && bad_number("abc5") && !bad_number("1.5") && !bad_number("5") && !bad_number("week 5"));
+    }
 
     #[test]
     fn calendar_arithmetic() {

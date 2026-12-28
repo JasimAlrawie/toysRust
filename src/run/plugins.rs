@@ -83,6 +83,10 @@ pub trait Host {
     fn day_name(&self, weekday: u32) -> String;
     fn month_name(&self, month: u32) -> String;
     fn first_day_of_week(&self) -> u32;
+    /// 0 the week of January 1, 1 the first full one, 2 the first with four days.
+    fn week_rule(&self) -> i64 {
+        0
+    }
     fn browser(&self) -> Browser;
     fn uefi(&self) -> bool;
     /// PowerToys' general `settings.json`.
@@ -142,7 +146,10 @@ pub fn query(spec: &Spec, cfg: &PluginCfg, q: &Query, host: &dyn Host) -> Vec<It
             out
         }
         PluginId::WindowsSettings => win_settings(search),
-        PluginId::TimeDate => timedate::query(keyed, search, host, flag("OnlyDateTimeNowGlobal"), flag("TimeWithSeconds"), flag("DateWithWeekday")),
+        PluginId::TimeDate => {
+            let o = timedate::Options { only_now_global: flag("OnlyDateTimeNowGlobal"), seconds: flag("TimeWithSeconds"), weekday: flag("DateWithWeekday"), hide_error: flag("HideNumberMessageOnGlobalQuery"), week_rule: cfg.choice(spec, "CalendarFirstWeekRule"), first_day: cfg.choice(spec, "FirstDayOfWeek"), custom: cfg.lines("CustomFormats") };
+            timedate::query(keyed, search, host, &o)
+        }
         PluginId::UnitConverter => converter(search, host.decimal()),
         PluginId::ValueGenerator => generator(search, q, host),
         PluginId::Registry => registry(search, host),
