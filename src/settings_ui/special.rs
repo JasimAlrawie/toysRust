@@ -44,6 +44,29 @@ pub fn ocr_languages() -> Vec<String> {
     FOUND.with(|f| f.get_or_init(|| crate::ocr::languages().map(|l| l.into_iter().map(|l| l.name).collect()).unwrap_or_default()).clone())
 }
 
+/// The microphones: name, and id as ZoomIt keeps it (that of the WinRT device).
+pub fn microphones() -> Vec<(String, String)> {
+    use windows::Win32::{Devices::FunctionDiscovery::PKEY_Device_FriendlyName, Media::Audio::*, System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree, STGM_READ}};
+    thread_local!(static FOUND: std::cell::OnceCell<Vec<(String, String)>> = const { std::cell::OnceCell::new() });
+    let list = || -> windows::core::Result<Vec<(String, String)>> {
+        unsafe {
+            let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+            let all = devices.EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE)?;
+            (0..all.GetCount()?)
+                .map(|i| {
+                    let device = all.Item(i)?;
+                    let id = device.GetId()?;
+                    let text = id.to_string().unwrap_or_default();
+                    CoTaskMemFree(Some(id.0 as _));
+                    let name = device.OpenPropertyStore(STGM_READ)?.GetValue(&PKEY_Device_FriendlyName)?.to_string();
+                    Ok((name, format!(r"\\?\SWD#MMDEVAPI#{text}#{{2eef81be-33fa-4800-9670-1cd474972c3f}}")))
+                })
+                .collect()
+        }
+    };
+    FOUND.with(|f| f.get_or_init(|| list().unwrap_or_default()).clone())
+}
+
 /// The presets PowerToys starts with.
 fn default_sizes() -> Vec<Value> {
     [("$small$", 854, 480), ("$medium$", 1366, 768), ("$large$", 1920, 1080), ("$phone$", 320, 568)]

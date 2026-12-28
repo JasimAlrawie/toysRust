@@ -268,6 +268,13 @@ impl Config {
 
     /// `SaveSettingsJson` for one property: what PowerToys' settings page changed.
     pub fn apply(&mut self, name: &str, v: &Value) {
+        // PowerToys' name and words for it.
+        if name == "RecordFormat" {
+            if let Some(word) = v.as_str() {
+                self.set_dword("RecordingFormat", u32::from(word != "GIF"));
+            }
+            return;
+        }
         let Some(&(name, kind)) = SETTINGS.iter().find(|s| s.0 == name) else { return };
         match kind {
             Kind::Keys(_) if v.is_object() => {
@@ -371,6 +378,8 @@ mod tests {
         c.apply("BreakTimeout", &json!(25));
         c.apply("BreakSoundFile", &json!(r"C:\a ñ.wav"));
         c.apply("NotASetting", &json!(1));
+        c.apply("RecordFormat", &json!("GIF"));
+        assert_eq!(c.dword("RecordingFormat"), 0);
         c.save(&key.0).unwrap();
         let read = |name: &str| {
             let (k, n) = (sys::wide(&key.0), sys::wide(name));

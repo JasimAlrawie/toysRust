@@ -78,6 +78,8 @@ pub enum Kind {
     Sizes,
     /// The OCR languages of Windows.
     OcrLanguage,
+    /// The microphones of Windows, saved as ZoomIt names them.
+    Microphone,
 }
 
 /// A condition on a whole number (switches count as 0 or 1): (property, default, bit per value).
@@ -143,6 +145,9 @@ const fn res(key: &'static str) -> Text {
     (key, "")
 }
 const NONE: Text = ("", "");
+// Not written in the fields, where two words side by side would be taken for a text and its translation.
+const MP4: &str = "MP4";
+const GIF: &str = "GIF";
 const fn group(title: Text) -> Field {
     field("", title, Kind::Group)
 }
@@ -954,6 +959,16 @@ pub const PAGES: &[Page] = &[
             sub(only(field("BreakBackgroundFile", res("ZoomIt_Break_BackgroundFile.Header"), Kind::File(res("ZoomIt_Break_BackgroundFile_BrowseButton.Content"))), "BreakShowBackgroundFile", 0, 1)),
             sub(only(field("BreakBackgroundStretch", res("ZoomIt_Break_BackgroundStretch.Content"), Kind::Check(false)), "BreakShowBackgroundFile", 0, 1)),
             sub(field("break-faq", res("ZoomIt_BreakFAQ.Text"), Kind::Faq(None))),
+            group(res("ZoomIt_RecordGroup.Header")),
+            open(field("RecordToggleKey", res("ZoomIt_Record_Shortcut.Header"), Kind::Keys(ctrl(b'5')))),
+            sub(only_word(field("RecordScalingMP4", res("ZoomIt_Record_Scaling.Header"), Kind::Slider { default: 100., min: 10., max: 100., step: 10. }), "RecordFormat", MP4, MP4)),
+            sub(only_word(field("RecordScalingGIF", res("ZoomIt_Record_Scaling.Header"), Kind::Slider { default: 50., min: 10., max: 100., step: 10. }), "RecordFormat", MP4, GIF)),
+            sub(field("RecordAspectRatio", res("ZoomIt_Record_AspectRatio.Content"), Kind::Check(false))),
+            sub(field("RecordFormat", res("ZoomIt_Record_Format.Header"), Kind::Words { default: MP4, options: &[(GIF, (GIF, GIF)), (MP4, (MP4, MP4))] })),
+            sub(field("CaptureSystemAudio", res("ZoomIt_Record_CaptureSystemAudio.Content"), Kind::Check(true))),
+            sub(field("CaptureAudio", res("ZoomIt_Record_CaptureAudio.Content"), Kind::Check(false))),
+            sub(only(field("MicMonoMix", res("ZoomIt_Record_MicMonoMix.Content"), Kind::Check(false)), "CaptureAudio", 0, 1)),
+            sub(only(field("MicrophoneDeviceId", res("ZoomIt_Record_Microphone.Header"), Kind::Microphone), "CaptureAudio", 0, 1)),
             group(res("ZoomIt_SnipGroup.Header")),
             field("SnipToggleKey", res("ZoomIt_Snip_Shortcut.Header"), Kind::Keys(ctrl(b'6'))),
             field("SnipSaveToggleKey", res("ZoomIt_SnipSave_Shortcut.Header"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: true, alt: false, key: b'6' })),

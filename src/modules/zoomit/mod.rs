@@ -7,8 +7,9 @@ use config::Config;
 use live::LiveZoom;
 use draw::Ink;
 use screen::Screen;
+use record::Recording;
 use session::{Action, Options, Purpose, Session, Start};
-use std::rc::Rc;
+use std::{rc::Rc, sync::{Arc, atomic::{AtomicBool, Ordering}}};
 use windows::{
     Win32::{Foundation::*, System::Threading::CreateEventW, UI::Input::KeyboardAndMouse::*},
     core::*,
@@ -20,21 +21,25 @@ mod draw;
 mod export;
 mod live;
 mod paint;
+mod record;
 mod screen;
 mod session;
 mod zoom;
 
 pub const KEY: &str = "ZoomIt";
 
-/// Hotkeys, in the order of PowerToys' events in `signals`; the last two have none.
+/// Hotkeys, in the order of PowerToys' events in `signals`; those after `RECORD` have none.
 const ZOOM: u8 = 0;
 const DRAW: u8 = 1;
 const BREAK: u8 = 2;
 const LIVE: u8 = 3;
 const SNIP: u8 = 4;
 const SNIP_TEXT: u8 = 5;
-const SNIP_SAVE: u8 = 6;
-const LIVE_DRAW: u8 = 7;
+const RECORD: u8 = 6;
+const SNIP_SAVE: u8 = 7;
+const LIVE_DRAW: u8 = 8;
+const RECORD_REGION: u8 = 9;
+const RECORD_WINDOW: u8 = 10;
 
 pub const SIGNALS: &[&str] = &[
     "PowerToysZoomIt-ZoomEvent-1e4190d7-94bc-4ad5-adc0-9a8fd07cb393",
@@ -43,6 +48,7 @@ pub const SIGNALS: &[&str] = &[
     "PowerToysZoomIt-LiveZoomEvent-390bf0c7-616f-47dc-bafe-a2d228add20d",
     "PowerToysZoomIt-SnipEvent-2fd9c211-436d-4f17-a902-2528aaae3e30",
     "PowerToysZoomIt-SnipOcrEvent-a7c3b1d2-9e4f-4a6b-8d5c-1f2e3a4b5c6d",
+    "PowerToysZoomIt-RecordEvent-74539344-eaad-4711-8e83-23946e424512",
 ];
 
 /// Timers of the module.
@@ -50,6 +56,7 @@ const FRAME: usize = 0;
 const REFRESH: usize = 1;
 const SECOND: usize = 2;
 const LENS: usize = 3;
+const RECORDED: usize = 4;
 
 /// The event PowerToys' settings, or ours, set after changing the registry.
 struct Refresh(HANDLE);
@@ -89,6 +96,11 @@ pub struct ZoomIt {
     screen: Option<Screen>,
     pause: Option<BreakTimer>,
     live: Option<LiveZoom>,
+    recording: Option<Recording>,
+    /// The save dialog of the last recording is up.
+    saving: Arc<AtomicBool>,
+    /// A region chosen to record, once the screen it was chosen on has gone: in pixels of the desktop.
+    chosen: Option<RECT>,
     _refresh: Option<Refresh>,
 }
 
@@ -97,7 +109,7 @@ impl ZoomIt {
         let key = config::key_path(cx.private, &cx.store.root);
         let refresh = Refresh::new(cx.private, cx.timer(REFRESH));
         log_err("zoomit", refresh.as_ref().map(|_| ()).map_err(Clone::clone));
-        Self { config: Config::load(&key), key, screen: None, pause: None, live: None, _refresh: refresh.ok(), cx }
+        Self { config: Config::load(&key), key, screen: None, pause: None, live: None, recording: None, saving: Default::default(), chosen: None, _refresh: refresh.ok(), cx }
     }
 
     fn options(&self, live: bool) -> Options {
@@ -112,6 +124,7 @@ impl ZoomIt {
             width: c.dword("PenWidth").clamp(draw::MIN_WIDTH, draw::MAX_WIDTH),
             font_scale: c.dword("FontScale") as i32,
             live,
+            wide: c.bool("RecordAspectRatio"),
         }
     }
 
@@ -220,8 +233,75 @@ impl ZoomIt {
         }
     }
 
-    /// Does what the session asks for.
+    /// Records a monitor, a window or a part of the screen.
+    fn record(&mut self, source: record::Source, region: Option<RECT>) {
+        let around = |r: RECT, by: i32| RECT { left: r.left - by, top: r.top - by, right: r.right + by, bottom: r.bottom + by };
+        let (area, border) = match (region, source) {
+            (Some(r), _) => {
+                let m = sys::monitor_rect(POINT { x: r.left, y: r.top });
+                let area = ((r.left - m.left).max(0) as u32, (r.top - m.top).max(0) as u32, (r.right - r.left) as u32, (r.bottom - r.top) as u32);
+                (Some(area), around(r, 3))
+            }
+            (None, record::Source::Window(w)) => (None, around(crate::win::rect(HWND(w as _)).unwrap_or_default(), 3)),
+            // A full-screen overlay makes the taskbar opaque.
+            (None, _) => (None, around(sys::monitor_rect(sys::cursor()), -1)),
+        };
+        match Recording::start(source, area, border, record::Settings::of(&self.config), self.cx.timer(RECORDED)) {
+            Ok(r) => self.recording = Some(r),
+            Err(e) => log_err("zoomit record", Err(e)),
+        }
+    }
+
+    fn monitor_of(pt: POINT) -> record::Source {
+        use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromPoint};
+        record::Source::Monitor(unsafe { MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST) }.0 as isize)
+    }
+
+    /// The hotkeys of recording: they start it and, while recording, stop it.
+    fn record_key(&mut self, id: u8) {
+        if let Some(r) = &mut self.recording {
+            // The one of a region does not stop it.
+            if id != RECORD_REGION {
+                r.stop();
+            }
+            return;
+        }
+        if self.saving.load(Ordering::Relaxed) {
+            return;
+        }
+        match id {
+            RECORD_REGION => match &mut self.screen {
+                Some(s) => {
+                    s.session.select(Purpose::Record);
+                    s.later();
+                    self.act();
+                }
+                None => self.open(Start::Snip(Purpose::Record), false),
+            },
+            RECORD_WINDOW => {
+                use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, WindowFromPoint};
+                let window = unsafe { GetAncestor(WindowFromPoint(sys::cursor()), GA_ROOT) };
+                if window.is_invalid() {
+                    self.record(Self::monitor_of(sys::cursor()), None);
+                } else {
+                    self.record(record::Source::Window(window.0 as isize), None);
+                }
+            }
+            _ => self.record(Self::monitor_of(sys::cursor()), None),
+        }
+    }
+
+    /// Does what the session asks for, then records what it chose.
     fn act(&mut self) {
+        self.actions();
+        // Not while the still picture it was chosen on covers the screen with its selection.
+        let selecting = self.screen.as_ref().is_some_and(|s| matches!(s.session.mode, session::Mode::Select { .. }));
+        if !selecting && let Some(r) = self.chosen.take() {
+            self.record(Self::monitor_of(POINT { x: r.left, y: r.top }), Some(r));
+        }
+    }
+
+    fn actions(&mut self) {
         let Some(screen) = &mut self.screen else { return };
         for action in screen.actions() {
             match action {
@@ -233,6 +313,13 @@ impl ZoomIt {
                     self.config.set_dword("FontScale", screen.session.options.font_scale as u32);
                     log_err("zoomit settings", self.config.save(&self.key));
                 }
+                Action::Take(Purpose::Record, region) => {
+                    let area = screen.area;
+                    self.chosen = region.map(|(x, y, w, h)| {
+                        let (left, top) = (area.left + x as i32, area.top + y as i32);
+                        RECT { left, top, right: left + w as i32, bottom: top + h as i32 }
+                    });
+                }
                 Action::Take(purpose, region) => take(screen, &self.config, &self.key, purpose, region),
                 // The screen has done these.
                 Action::Clip(_) | Action::Warp(_) => {}
@@ -241,6 +328,9 @@ impl ZoomIt {
     }
 
     fn hotkey(&mut self, id: u8) {
+        if matches!(id, RECORD | RECORD_REGION | RECORD_WINDOW) {
+            return self.record_key(id);
+        }
         let now = sys::now();
         if self.screen.is_none() {
             match id {
@@ -293,6 +383,8 @@ fn take(screen: &Screen, config: &Config, key: &str, purpose: Purpose, region: O
     let taken = (|| -> Result<()> {
         let zoomed = picture(false)?;
         match purpose {
+            // Recording is not a picture.
+            Purpose::Record => {}
             Purpose::Copy => copy(&zoomed),
             Purpose::Text => export::copy_text(zoomed),
             Purpose::Save => {
@@ -337,7 +429,12 @@ impl Module for ZoomIt {
     fn hotkeys(&self) -> Vec<(u8, Hotkey, bool)> {
         let key = |name| self.config.hotkey(name);
         let live = key("LiveZoomToggleKey");
-        vec![
+        // A region with Shift the other way, a window with Alt, as long as some modifier is left.
+        let record = key("RecordToggleKey");
+        let held = |h: &Hotkey| h.win || h.ctrl || h.shift || h.alt;
+        let others = [(RECORD_REGION, Hotkey { shift: !record.shift, ..record }), (RECORD_WINDOW, Hotkey { alt: !record.alt, ..record })];
+        let mut keys = vec![
+            (RECORD, record, false),
             (ZOOM, key("ToggleKey"), false),
             (DRAW, key("DrawToggleKey"), false),
             (BREAK, key("BreakTimerKey"), false),
@@ -347,7 +444,9 @@ impl Module for ZoomIt {
             (SNIP_SAVE, key("SnipSaveToggleKey"), false),
             // Live draw is the live zoom shortcut with Shift the other way.
             (LIVE_DRAW, Hotkey { shift: !live.shift, ..live }, false),
-        ]
+        ];
+        keys.extend(others.into_iter().filter(|(_, h)| held(h)).map(|(id, h)| (id, h, false)));
+        keys
     }
 
     fn event(&mut self, ev: &Event) {
@@ -379,6 +478,11 @@ impl Module for ZoomIt {
                         VK_DOWN => lens.step(false),
                         _ => {}
                     }
+                }
+            }
+            Event::Timer(id) if id == self.cx.timer(RECORDED) => {
+                if let Some((file, gif)) = self.recording.take().and_then(Recording::finish) {
+                    record::save(file, gif, self.key.clone(), self.saving.clone());
                 }
             }
             Event::Timer(id) if id == self.cx.timer(LENS) => {
@@ -417,6 +521,9 @@ impl Module for ZoomIt {
                 // The break goes on behind the lock screen.
                 if matches!(ev, Event::DisplayChange) {
                     self.pause = None;
+                    if let Some(r) = &mut self.recording {
+                        r.stop();
+                    }
                 }
             }
             _ => {}
