@@ -4,6 +4,24 @@ use super::kind::extension;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Token { Comment, Text, Number, Keyword, Name }
 
+impl Token {
+    /// 0xRRGGBB, as Visual Studio Code paints it.
+    pub fn colour(self, dark: bool) -> u32 {
+        match (self, dark) {
+            (Token::Comment, true) => 0x6A9955,
+            (Token::Comment, false) => 0x008000,
+            (Token::Text, true) => 0xCE9178,
+            (Token::Text, false) => 0xA31515,
+            (Token::Number, true) => 0xB5CEA8,
+            (Token::Number, false) => 0x098658,
+            (Token::Keyword, true) => 0x569CD6,
+            (Token::Keyword, false) => 0x0000FF,
+            (Token::Name, true) => 0xDCDCAA,
+            (Token::Name, false) => 0x795E26,
+        }
+    }
+}
+
 pub struct Language {
     line: &'static [&'static str],
     block: Option<(&'static str, &'static str)>,

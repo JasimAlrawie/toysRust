@@ -10,6 +10,8 @@ pub struct Span {
     pub code: bool,
     pub strike: bool,
     pub link: Option<String>,
+    /// The source of a picture shown by its description.
+    pub image: Option<String>,
 }
 
 /// Text without its marks, and the pieces of it that look different. Offsets are in UTF-16 units,
@@ -109,7 +111,7 @@ fn inline_into(s: &str, out: &mut Rich, style: &Span) {
                     None
                 }
             }
-            '!' => linked(&rest[1..]).map(|(alt, _, len)| (format!("🖼 {alt}"), Span { italic: true, ..style.clone() }, len + 1, false)),
+            '!' => linked(&rest[1..]).map(|(alt, url, len)| (format!("🖼 {alt}"), Span { italic: true, image: Some(url), ..style.clone() }, len + 1, false)),
             '[' => linked(rest).map(|(text, url, len)| (text, Span { link: Some(url), ..style.clone() }, len, true)),
             '<' => rest.find('>').map(|end| {
                 let body = &rest[1..end];

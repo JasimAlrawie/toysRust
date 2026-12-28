@@ -1,11 +1,12 @@
 //! Reading files, off the window's thread: each file looked at gets a thread of its own, which
 //! sends what it finds and gives up as soon as another file is chosen.
-use super::{kind::{self, Kind}, markdown, shell::{self, Entry, Pixels}};
+use super::{kind::{self, Kind}, markdown, raster::{pixels, wic}, shell::{self, Entry, Pixels}};
+pub use super::raster::page;
 use crate::{app::tr, file_windows::Mail, sys};
 use std::{io::Read, path::{Path, PathBuf}, sync::{Arc, atomic::{AtomicU64, Ordering}}};
 use windows::{
-    Data::Pdf::{PdfDocument, PdfPageRenderOptions},
-    Storage::{StorageFile, Streams::{DataReader, InMemoryRandomAccessStream}},
+    Data::Pdf::PdfDocument,
+    Storage::StorageFile,
     Win32::{
         Foundation::{GENERIC_READ, PROPERTYKEY},
         Graphics::Imaging::*,
@@ -83,26 +84,10 @@ impl Job {
     }
 }
 
-fn wic() -> Result<IWICImagingFactory> {
-    unsafe { CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER) }
-}
-
 fn query(reader: &IWICMetadataQueryReader, name: PCWSTR) -> Option<u32> {
     let mut value = Default::default();
     unsafe { reader.GetMetadataByName(name, &mut value) }.ok()?;
     u32::try_from(&value).ok()
-}
-
-fn pixels(factory: &IWICImagingFactory, source: &IWICBitmapSource) -> Result<Pixels> {
-    unsafe {
-        let converter = factory.CreateFormatConverter()?;
-        converter.Initialize(source, &GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, None, 0., WICBitmapPaletteTypeCustom)?;
-        let (mut width, mut height) = (0, 0);
-        converter.GetSize(&mut width, &mut height)?;
-        let mut data = vec![0; (width * height * 4) as usize];
-        converter.CopyPixels(std::ptr::null(), width * 4, &mut data)?;
-        Ok(Pixels { width, height, data })
-    }
 }
 
 /// One picture, turned as the camera says and no larger than `largest`.
@@ -216,27 +201,6 @@ fn pdf(path: &Path) -> Result<Content> {
     // one, so they are simply never released.
     std::mem::forget(document.clone());
     Ok(Content::Pdf { document, pages })
-}
-
-/// Draws one page `width` pixels wide.
-pub fn page(document: &PdfDocument, index: usize, width: u32) -> Result<Pixels> {
-    let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-    let stream = InMemoryRandomAccessStream::new()?;
-    let options = PdfPageRenderOptions::new()?;
-    options.SetDestinationWidth(width.clamp(1, LARGEST / 2))?;
-    document.GetPage(index as u32)?.RenderWithOptionsToStreamAsync(&stream, &options)?.join()?;
-    let size = stream.Size()? as u32;
-    let reader = DataReader::CreateDataReader(&stream.GetInputStreamAt(0)?)?;
-    reader.LoadAsync(size)?.join()?;
-    let mut bytes = vec![0; size as usize];
-    reader.ReadBytes(&mut bytes)?;
-    let factory = wic()?;
-    unsafe {
-        let memory = factory.CreateStream()?;
-        memory.InitializeFromMemory(&bytes)?;
-        let decoder = factory.CreateDecoderFromStream(&memory, std::ptr::null(), WICDecodeMetadataCacheOnDemand)?;
-        pixels(&factory, &decoder.GetFrame(0)?.cast()?)
-    }
 }
 
 /// The start of the file, up to `most` bytes.
