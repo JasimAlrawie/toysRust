@@ -345,7 +345,8 @@ fn message(shared: &Arc<Shared>, socket: TcpStream, client: bool, wanted: &str) 
 }
 
 fn mapped(text: &str, machine: &str) -> Vec<IpAddr> {
-    text.lines()
+    // PowerToys' settings write lines ending in a lone CR.
+    text.split(['\r', '\n'])
         .filter_map(|l| {
             let mut words = l.split_whitespace();
             (same(words.next()?, machine)).then(|| words.next()?.parse().ok()).flatten()

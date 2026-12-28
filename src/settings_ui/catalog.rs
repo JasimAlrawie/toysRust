@@ -84,6 +84,40 @@ pub fn learn(i: usize) -> Option<(String, String)> {
     text.map(|t| (t().to_string(), format!("https://aka.ms/PowerToysOverview_{page}")))
 }
 
+const ROBERT: &str = "Robert Mikhayelyan";
+const KEVIN: &str = "Kevin Guo";
+const MM: &str = "Mouse without Borders";
+
+/// (text, address) of the credits PowerToys gives at the end of a page.
+pub fn attribution(key: &str) -> Vec<(&'static str, &'static str)> {
+    match key {
+        "ZoomIt" => vec![(res("Attribution_ZoomIt.Text"), "https://learn.microsoft.com/sysinternals/downloads/zoomit")],
+        "Awake" => vec![(res("SecondaryLink_Awake.Text"), "https://awake.den.dev")],
+        "ColorPicker" => vec![
+            (res("Attribution_ColorPicker.Text"), "https://github.com/martinchrzan/ColorPicker/"),
+            (res("Attribution_ColorPicker_UXConcept.Text"), "https://medium.com/@Niels9001/a-fluent-color-meter-for-powertoys-20407ededf0c"),
+        ],
+        "Measure Tool" => vec![(res("Attribution_Rooler.Text"), "https://github.com/peteblois/rooler")],
+        "Shortcut Guide" => vec![(res("Attribution_ShortcutGuide.Text"), "https://noraajunker.ch")],
+        "TextExtractor" => vec![(res("Attribution_TextExtractor.Text"), "https://github.com/TheJoeFin/Text-Grab")],
+        "CropAndLock" => vec![(ROBERT, "https://github.com/robmikh"), (KEVIN, "https://github.com/kevinguo305")],
+        "AltWindowCycle" => vec![(res("Attribution_AltWindowCycle.Text"), "https://github.com/wzhudev")],
+        "MouseWithoutBorders" => vec![
+            (MM, "http://aka.ms/mm"),
+            (res("Attribution_MouseWithoutBorders_OriginalContributors.Text"), "https://github.com/microsoft/PowerToys/blob/main/COMMUNITY.md#mouse-without-borders-original-contributors"),
+        ],
+        "MouseUtils" => vec![
+            (res("Attribution_MouseUtils_FindMyMouse.Text"), "https://devblogs.microsoft.com/oldnewthing/author/oldnewthing"),
+            (res("Attribution_MouseUtils_MouseJump.Text"), "https://michael-clayton.com/projects/fancymouse.htm"),
+        ],
+        "QuickAccent" => vec![(res("Attribution_PowerAccent.Text"), "https://github.com/damienleroy/PowerAccent")],
+        "Image Resizer" => vec![(res("Attribution_ImageResizer.Text"), "https://github.com/bricelam/ImageResizer/")],
+        "NewPlus" => vec![(res("Attribution_NewPlus.Text"), "https://www.onegreatworld.com/products/productivity-plus-pack/")],
+        "PowerRename" => vec![(res("Attribution_PowerRename.Text"), "https://github.com/chrdavis/SmartRename")],
+        _ => Vec::new(),
+    }
+}
+
 /// The utilities that share the "Mouse utilities" page, in the order of `MouseUtilsPage.xaml`, with
 /// the resource of each section.
 pub const MOUSE: [(&str, Res); 7] = [

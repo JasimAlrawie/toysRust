@@ -1,34 +1,50 @@
-//! The controls of `MouseWithoutBordersPage.xaml`: the key, connecting, the layout and the options.
-use super::{cards::{Card, Col}, pages::{self, Shape}, *};
-use crate::mwb::{self, engine::ENCRYPTED, machines::{MAX_MACHINE, same}, options::{DEFAULT_KEYS, Options}, wire};
-use crate::ui::widgets::Kind as Button;
+//! The top of `MouseWithoutBordersPage.xaml`, the security key and the device layout; the options
+//! below them are an entry of `pages.rs`.
+use super::{cards::{Art, Card, Col}, *};
+use crate::mwb::{self, engine::ENCRYPTED, machines::{MAX_MACHINE, same}, options::Options, wire};
+use crate::ui::widgets::{Kind as Button, Tone};
+use windows::Win32::UI::Input::KeyboardAndMouse::{VK_LEFT, VK_RIGHT};
 
 const KEY: &str = crate::modules::mouse_without_borders::KEY;
 const RECONNECT: &str = "PowerToysMWB-ReconnectEvent-b8d7c6a5-f4e3-2b1c-0a9d-8e7f6a5b4c3d";
+/// A device of the layout.
+const TILE: (f32, f32) = (136., 90.);
 
 #[derive(Default)]
 pub struct Form {
     device: String,
     key: String,
-    shown: bool,
-    /// Text being typed in a box that saves when left: (property or place in the matrix, text).
-    editing: Option<(&'static str, String)>,
+    /// The tile being dragged and where the pointer is.
+    drag: Option<(usize, (f32, f32))>,
     status: Value,
     read_at: f64,
-    top: f32,
 }
 
-const SLOTS: [&str; MAX_MACHINE] = ["machine1", "machine2", "machine3", "machine4"];
+/// The colors of PowerToys' borders.
+fn status_of(status: Option<&str>) -> (&'static str, Option<Argb>) {
+    match status {
+        Some("Connected") => (tr("Connected", "Conectado"), Some(Argb::rgb(0x008000))),
+        Some("Resolving") => (tr("Connecting...", "Conectando..."), Some(Argb::rgb(0xFFFF00))),
+        Some("Connecting") => (tr("Connecting...", "Conectando..."), Some(Argb::rgb(0xFFA500))),
+        Some("InvalidKey") => (tr("Invalid security key", "Clave de seguridad no válida"), Some(Argb::rgb(0xA52A2A))),
+        Some("Timeout") => (tr("Not found", "No encontrado"), Some(Argb::rgb(0xFFC0CB))),
+        Some(_) => (tr("Error", "Error"), Some(Argb::rgb(0xFF0000))),
+        None => (tr("Not connected", "Sin conexión"), None),
+    }
+}
+
+/// The machines with the one at `from` moved to `to`, the others keeping their order.
+fn moved(mut matrix: [String; MAX_MACHINE], from: usize, to: usize) -> [String; MAX_MACHINE] {
+    if from < to {
+        matrix[from..=to].rotate_left(1);
+    } else {
+        matrix[to..=from].rotate_right(1);
+    }
+    matrix
+}
 
 impl Settings {
-    fn mwb_save(&mut self, key: &str, v: Value) {
-        if let Some(page) = pages::of(KEY) {
-            debug_assert!(matches!(page.shape, Shape::Except(_)));
-            self.data.save(page, key, v);
-        }
-    }
-
-    /// Writes several properties at once, so the resident process never sees half of a pairing.
+    /// Writes a pairing at once, so the resident process never sees half of it.
     fn mwb_pair(&mut self, key: String, matrix: [String; MAX_MACHINE], easy_mouse: Option<i32>) {
         let pool: Vec<String> = matrix.iter().map(|m| if m.is_empty() { ":".into() } else { format!("{m}:") }).collect();
         let r = Store::update(&self.data.store.module_path(KEY), |d| {
@@ -47,256 +63,169 @@ impl Settings {
         self.data.done(r);
     }
 
-    /// A card with a switch.
-    fn mwb_switch(&mut self, ui: &mut Ui, c: &mut Col, i: usize, key: &'static str, (title, desc): (&str, &str), (value, enabled): (bool, bool)) {
-        self.reveal(ui, c, self.mwb.top, i, key);
-        let control = cards::switch_width(ui);
-        let at = cards::card(ui, c, &Card { desc, enabled, control, ..Card::new(title) });
-        if cards::switch(ui, ui.id(key), at, value, enabled) {
-            self.mwb_save(key, json!(!value));
-        }
-    }
-
-    /// A box that saves what was typed when it is left.
-    fn mwb_box(&mut self, ui: &mut Ui, id: Id, at: Rect, tag: &'static str, saved: &str, opts: BoxOpts) -> Option<String> {
-        let value = match &self.mwb.editing {
-            Some((t, text)) if *t == tag => text.clone(),
-            _ => saved.to_string(),
-        };
-        match ui.text_box(id, at, &value, opts) {
-            Typed::No => None,
-            Typed::Changed(s) => {
-                self.mwb.editing = Some((tag, s));
-                None
-            }
-            Typed::Done(s) => {
-                self.mwb.editing = None;
-                (s != saved).then_some(s)
-            }
-        }
-    }
-
     pub(super) fn mouse_without_borders(&mut self, ui: &mut Ui, c: &mut Col, top: f32, i: usize) {
-        self.mwb.top = top;
         let enabled = self.data.enabled(i);
-        let doc = self.data.docs[i].clone();
-        let o = Options::read(&Props(&doc));
+        let o = Options::read(&Props(&self.data.docs[i]));
         let me = crate::modules::mouse_without_borders::machine_name();
         if ui.now >= self.mwb.read_at {
             self.mwb.status = Store::read(&mwb::status_path(self.data.private)).unwrap_or(Value::Null);
             self.mwb.read_at = ui.now + 1000.;
         }
         ui.wake_at(self.mwb.read_at);
-        self.mwb_pairing(ui, c, i, &o, &me, enabled);
-        self.mwb_layout(ui, c, i, &o, &me, enabled);
-        self.mwb_options(ui, c, i, &o, &doc, enabled);
+        self.mwb_pairing(ui, c, top, i, &o, &me, enabled);
+        self.mwb_layout(ui, c, top, i, &o, &me, enabled);
         ui.label = Default::default();
     }
 
-    fn mwb_pairing(&mut self, ui: &mut Ui, c: &mut Col, i: usize, o: &Options, me: &str, enabled: bool) {
+    #[allow(clippy::too_many_arguments)]
+    fn mwb_pairing(&mut self, ui: &mut Ui, c: &mut Col, top: f32, i: usize, o: &Options, me: &str, enabled: bool) {
         cards::group(ui, c, res("MouseWithoutBorders_KeySettings.Header"));
-        self.reveal(ui, c, self.mwb.top, i, "SecurityKey");
+        self.reveal(ui, c, top, i, "SecurityKey");
         // PowerToys' service mode keeps the key for itself.
         let encrypted = o.key.starts_with(ENCRYPTED);
-        if encrypted {
-            c.y += ui.info(c.x, c.y, c.w, Tone::Bad, res("MouseWithoutBorders_PairingSetupRequired.Title")) + 8.;
+        let open = self.opened.get(&(i, "SecurityKey")).copied().unwrap_or(false);
+        let (new_key, connect) = (res("MouseWithoutBorders_NewKey.Content"), res("MouseWithoutBorders_Connect.Content"));
+        let widths = (ui.button_width(new_key, None), if open { 0. } else { ui.button_width(connect, None) + 8. });
+        let card = Card { art: Art::Glyph('\u{E8D7}'), desc: res("MouseWithoutBorders_SecurityKey.Description"), enabled, control: 170. + 8. + widths.0 + widths.1, ..Card::new(res("MouseWithoutBorders_SecurityKey.Header")) };
+        let (at, mut now) = cards::expander(ui, ui.id("key"), c, card, open);
+        let shown = if encrypted { "" } else { &o.key };
+        let text = rect(at.x, at.y, (at.w - 8. - widths.0 - widths.1).max(40.), at.h);
+        ui.label = (res("MouseWithoutBorders_SecurityKey.Header").to_string(), String::new());
+        let id = ui.id("shown key");
+        // Read only: it can be selected and copied, and typing does not stay.
+        if !matches!(ui.text_box(id, text, shown, BoxOpts { enabled, mono: true, ..Default::default() }), Typed::No) {
+            ui.reset_text(id);
         }
-        let new_key = res("MouseWithoutBorders_NewKey.Content");
-        let shown = if encrypted || o.key.is_empty() { String::new() } else if self.mwb.shown { o.key.clone() } else { "\u{2022}".repeat(o.key.chars().count()) };
-        let widths = [ui.button_width(tr("Show", "Mostrar"), None).max(ui.button_width(tr("Hide", "Ocultar"), None)), ui.button_width(tr("Copy", "Copiar"), None), ui.button_width(new_key, None)];
-        let card = Card { desc: res("MouseWithoutBorders_SecurityKey.Description"), enabled, control: 190. + widths.iter().sum::<f32>() + 18., ..Card::new(res("MouseWithoutBorders_SecurityKey.Header")) };
-        let at = cards::card(ui, c, &card);
-        let buttons = widths.iter().sum::<f32>() + 18.;
-        ui.say(&shown, BODY, at.x, at.cy(), (at.w - buttons).max(0.), ui.th.ink2);
-        let mut x = at.right() - buttons + 6.;
-        let mut button = |ui: &mut Ui, label: &str, w: f32, on: bool| {
-            let r = rect(x, at.y, w, at.h);
-            x += w + 6.;
-            ui.button(ui.id(label), r, label, None, Button::Standard, on)
-        };
-        let usable = !shown.is_empty();
-        if button(ui, if self.mwb.shown { tr("Hide", "Ocultar") } else { tr("Show", "Mostrar") }, widths[0], usable) {
-            self.mwb.shown = !self.mwb.shown;
-        }
-        if button(ui, tr("Copy", "Copiar"), widths[1], usable) {
-            sys::set_clipboard(&o.key);
-        }
-        if button(ui, new_key, widths[2], enabled) {
+        let b = rect(text.right() + 8., at.y, widths.0, at.h);
+        if ui.button(ui.id("new key"), b, new_key, None, Button::Accent, enabled) {
             let mut matrix: [String; MAX_MACHINE] = Default::default();
             matrix[0] = me.to_string();
             self.mwb_pair(wire::random_key(), matrix, Some(1));
         }
-
-        let copy = res("MouseWithoutBorders_CopyMachineName.Text");
-        let width = ui.button_width(copy, None);
-        let at = cards::card(ui, c, &Card { desc: me, enabled, control: width, ..Card::new(res("MouseWithoutBorders_ThisMachineNameLabel.Header")) });
-        if ui.button(ui.id("copy name"), at, copy, None, Button::Standard, enabled) {
-            sys::set_clipboard(me);
+        if !open && ui.button(ui.id("show connect"), rect(b.right() + 8., at.y, widths.1 - 8., at.h), connect, None, Button::Accent, enabled) {
+            (now, c.inside) = (true, true);
         }
-
-        // Connecting to a machine that has the key already.
-        let connect = res("MouseWithoutBorders_Connect.Content");
-        let button = ui.button_width(connect, None);
-        let at = cards::card(ui, c, &Card { enabled, control: 420. + button, ..Card::new(connect) });
-        let field = ((at.w - button - 12.) / 2.).max(60.);
-        for (n, (text, hint)) in [(&mut self.mwb.device, res("MWB_PCNameLabel.PlaceholderText")), (&mut self.mwb.key, res("MWB_SecurityKeyLabel.PlaceholderText"))].into_iter().enumerate() {
-            ui.label = (hint.to_string(), connect.to_string());
-            let r = rect(at.x + n as f32 * (field + 6.), at.y, field, at.h);
-            if let Typed::Changed(s) | Typed::Done(s) = ui.text_box(ui.id(hint), r, text, BoxOpts { placeholder: hint, enabled, ..Default::default() }) {
-                *text = s;
+        self.opened.insert((i, "SecurityKey"), now);
+        if now {
+            let r = cards::panel(ui, c, ROW + 20.);
+            let button = ui.button_width(connect, None);
+            let field = ((r.w - 58. - PAD - button - 16.) / 2.).clamp(60., 248.);
+            let mut x = r.right() - PAD - button - 2. * (field + 8.);
+            for (text, hint) in [(&mut self.mwb.key, res("MWB_SecurityKeyLabel.PlaceholderText")), (&mut self.mwb.device, res("MWB_PCNameLabel.PlaceholderText"))] {
+                ui.label = (hint.to_string(), connect.to_string());
+                if let Typed::Changed(s) | Typed::Done(s) = ui.text_box(ui.id(hint), rect(x, r.y + 10., field, ROW), text, BoxOpts { placeholder: hint, enabled, ..Default::default() }) {
+                    *text = s;
+                }
+                x += field + 8.;
             }
+            let (device, key) = (self.mwb.device.trim().to_uppercase(), self.mwb.key.trim().to_string());
+            let ready = enabled && !device.is_empty() && !same(&device, me) && wire::key_is_valid(&key) && !key.starts_with(ENCRYPTED);
+            ui.label = Default::default();
+            if ui.button(ui.id("connect"), rect(x, r.y + 10., button, ROW), connect, None, Button::Accent, ready) {
+                self.mwb_pair(key, [device, me.to_string(), String::new(), String::new()], None);
+                (self.mwb.device, self.mwb.key) = Default::default();
+            }
+            cards::close(c);
         }
-        let (device, key) = (self.mwb.device.trim().to_uppercase(), self.mwb.key.trim().to_string());
-        let ready = enabled && !device.is_empty() && !same(&device, me) && wire::key_is_valid(&key) && !key.starts_with(ENCRYPTED);
-        if ui.button(ui.id("connect"), rect(at.right() - button, at.y, button, at.h), connect, None, Button::Accent, ready) {
-            let matrix = [device, me.to_string(), String::new(), String::new()];
-            self.mwb_pair(key, matrix, None);
-            (self.mwb.device, self.mwb.key) = Default::default();
+        ui.label = Default::default();
+        if encrypted {
+            c.y += ui.info(c.x, c.y, c.w, Tone::Info, res("MouseWithoutBorders_PairingSetupRequired.Title")) + 2.;
+        }
+
+        let name = res("MouseWithoutBorders_ThisMachineNameLabel.Header");
+        let width = ui.measure(me, BODY) + 40.;
+        let at = cards::card(ui, c, &Card { enabled, control: width, ..Card::new(name) });
+        ui.say(me, BODY, at.x, at.cy(), width - 36., ui.th.ink2);
+        ui.label = (res("MouseWithoutBorders_CopyMachineNameButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name").to_string(), String::new());
+        if ui.button(ui.id("copy name"), rect(at.right() - 32., at.y, 32., at.h), "", Some('\u{E8C8}'), Button::Subtle, enabled) {
+            sys::set_clipboard(me);
         }
     }
 
-    fn mwb_layout(&mut self, ui: &mut Ui, c: &mut Col, i: usize, o: &Options, me: &str, enabled: bool) {
+    #[allow(clippy::too_many_arguments)]
+    fn mwb_layout(&mut self, ui: &mut Ui, c: &mut Col, top: f32, i: usize, o: &Options, me: &str, enabled: bool) {
         cards::group(ui, c, res("MouseWithoutBorders_DeviceLayoutSettings.Header"));
-        self.reveal(ui, c, self.mwb.top, i, "MachineMatrixString");
-        c.y += ui.paragraph(tr("Type the device names; the arrows rearrange their order.", "Escribe los nombres de los equipos; las flechas cambian su orden."), CAPTION, c.x + 1., c.y, c.w, ui.th.ink2) + 8.;
-        let columns = if o.one_row && c.w >= 560. { MAX_MACHINE } else { 2 };
-        let (w, h) = ((c.w - (columns - 1) as f32 * 8.) / columns as f32, 112.);
-        let mut matrix = o.matrix.clone();
-        let mut changed = false;
-        for slot in 0..MAX_MACHINE {
-            let r = rect(c.x + (slot % columns) as f32 * (w + 8.), c.y + (slot / columns) as f32 * (h + 8.), w, h);
-            ui.card(r);
+        self.reveal(ui, c, top, i, "MachineMatrixString");
+        let fit = (((c.w - 2. * PAD) / (TILE.0 + 8.)) as usize).max(1);
+        let columns = if o.one_row { MAX_MACHINE } else { 2 }.min(fit);
+        let rows = MAX_MACHINE.div_ceil(columns);
+        let desc = res("MouseWithoutBorders_DeviceLayoutSettings.Description");
+        let head = ui.paragraph_height(desc, CAPTION, c.w - 2. * PAD) + 20.;
+        let r = cards::panel(ui, c, head + rows as f32 * (TILE.1 + 8.) + ROW + 20.);
+        ui.paragraph(desc, CAPTION, r.x + PAD, r.y + 12., r.w - 2. * PAD, ui.th.ink2);
+        let left = r.x + (r.w - columns as f32 * (TILE.0 + 8.) + 8.) / 2.;
+        let tiles: [Rect; MAX_MACHINE] = std::array::from_fn(|n| rect(left + (n % columns) as f32 * (TILE.0 + 8.), r.y + head + (n / columns) as f32 * (TILE.1 + 8.), TILE.0, TILE.1));
+        let mut change = None;
+        for (slot, &at) in tiles.iter().enumerate() {
             let name = o.matrix[slot].as_str();
-            let status = if name.is_empty() {
-                ""
+            let (status, border) = if name.is_empty() {
+                ("", None)
             } else if same(name, me) {
-                tr("This device", "Este equipo")
+                ("", Some(Argb::rgb(0x008000)))
             } else {
-                let found = self.mwb.status.as_object().and_then(|s| s.iter().find(|s| same(s.0, name)));
-                match found.and_then(|s| s.1.as_str()) {
-                    Some("Connected") => tr("Connected", "Conectado"),
-                    Some("Resolving" | "Connecting") => tr("Connecting...", "Conectando..."),
-                    Some("InvalidKey") => tr("Invalid security key", "Clave de seguridad no válida"),
-                    Some("Timeout") => tr("Not found", "No encontrado"),
-                    Some(_) => tr("Error", "Error"),
-                    None => tr("Not connected", "Sin conexión"),
-                }
+                status_of(self.mwb.status.as_object().and_then(|s| s.iter().find(|s| same(s.0, name))).and_then(|s| s.1.as_str()))
             };
-            let title = format!("{} {}", res("MWB_PCNameLabel.PlaceholderText"), slot + 1);
-            ui.say(&title, CAPTION, r.x + PAD, r.y + 16., r.w - 2. * PAD, ui.th.ink2);
-            ui.label = (title.clone(), status.to_string());
-            let at = rect(r.x + 8., r.y + 28., r.w - 16., ROW);
-            if let Some(new) = self.mwb_box(ui, ui.id(SLOTS[slot]), at, SLOTS[slot], name, BoxOpts { placeholder: &title, enabled, ..Default::default() }) {
-                // One place per machine.
-                let new = new.trim().to_uppercase();
-                matrix.iter_mut().filter(|m| same(m, &new)).for_each(String::clear);
-                matrix[slot] = new;
-                changed = true;
+            let id = ui.id(("tile", slot));
+            ui.label = (format!("{} {}", res("MWB_PCNameLabel.PlaceholderText"), slot + 1), status.to_string());
+            let st = ui.node(id, at, Role::Button, name, enabled && !name.is_empty(), 0);
+            ui.fill(at, 4., if st.hover || st.press { ui.th.hover } else { ui.th.card });
+            ui.stroke(at, 4., border.unwrap_or(ui.th.card_line), 2.);
+            ui.ring(st, at, 4.);
+            ui.icon('\u{E7F8}', 32., at.x + at.w / 2., at.y + 36., if name.is_empty() { ui.th.ink3 } else { ui.th.ink });
+            let w = ui.measure(name, CAPTION).min(at.w - 12.);
+            ui.say(name, CAPTION, at.x + (at.w - w) / 2., at.bottom() - 16., w + 1., ui.th.ink2);
+            match ui.event {
+                Some(Ev::Press { id: hit, at, .. }) if hit == id => self.mwb.drag = Some((slot, at)),
+                Some(Ev::Drag { id: hit, at }) if hit == id => self.mwb.drag = Some((slot, at)),
+                _ => {}
             }
-            ui.say(status, CAPTION, r.x + PAD, r.y + 74., r.w - 2. * PAD, ui.th.ink2);
-            for (n, (glyph, label, to)) in [('\u{E76B}', tr("Move left", "Mover a la izquierda"), slot.checked_sub(1)), ('\u{E76C}', tr("Move right", "Mover a la derecha"), Some(slot + 1).filter(|&s| s < MAX_MACHINE))].into_iter().enumerate() {
-                let b = rect(r.right() - 68. + n as f32 * 32., r.bottom() - 32., 28., 26.);
-                ui.label = (label.to_string(), title.clone());
-                let icon = glyph.to_string();
-                if ui.button(ui.id((SLOTS[slot], label)), b, "", icon.chars().next(), Button::Subtle, enabled && !name.is_empty() && to.is_some())
-                    && let Some(to) = to
-                {
-                    matrix.swap(slot, to);
-                    changed = true;
+            // The keyboard moves the device that has the focus.
+            if let Some((key, _)) = ui.key_for(id) {
+                let to = if key == VK_LEFT { slot.checked_sub(1) } else if key == VK_RIGHT { Some(slot + 1).filter(|&s| s < MAX_MACHINE) } else { None };
+                if let Some(to) = to {
+                    ui.take_key();
+                    change = Some((slot, to));
                 }
             }
         }
-        c.y += MAX_MACHINE.div_ceil(columns) as f32 * (h + 8.);
-        if changed {
-            self.mwb_save("MachineMatrixString", json!(matrix));
+        // Released, here or anywhere else.
+        if matches!(ui.event, Some(Ev::Click(_)))
+            && let Some((from, at)) = self.mwb.drag.take()
+            && let Some(to) = tiles.iter().position(|t| (t.x..t.right()).contains(&at.0) && (t.y..t.bottom()).contains(&at.1))
+            && to != from
+        {
+            change = Some((from, to));
+        }
+        if let Some((from, to)) = change
+            && let Some(page) = pages::of(KEY)
+        {
+            self.data.save(page, "MachineMatrixString", json!(moved(o.matrix.clone(), from, to)));
         }
         let label = res("MouseWithoutBorders_ReconnectButton.Text");
         let width = ui.button_width(label, None);
-        let at = cards::card(ui, c, &Card { desc: res("MouseWithoutBorders_ReconnectTooltip.Text"), enabled, control: width, ..Card::new(label) });
-        if ui.button(ui.id("reconnect"), at, label, None, Button::Standard, enabled) {
+        ui.label = (label.to_string(), res("MouseWithoutBorders_ReconnectTooltip.Text").to_string());
+        if ui.button(ui.id("reconnect"), rect(r.right() - PAD - width, r.bottom() - ROW - 12., width, ROW), label, None, Button::Standard, enabled) {
             super::home::signal(RECONNECT, self.data.private);
         }
-        self.mwb_switch(ui, c, i, "MatrixOneRow", (res("MouseWithoutBorders_MatrixOneRow.Header"), res("MouseWithoutBorders_MatrixOneRow.Description")), (o.one_row, enabled));
-    }
-
-    fn mwb_options(&mut self, ui: &mut Ui, c: &mut Col, i: usize, o: &Options, doc: &Value, enabled: bool) {
-        cards::group(ui, c, res("MouseWithoutBorders_Settings.Header"));
-        self.mwb_switch(ui, c, i, "WrapMouse", (res("MouseWithoutBorders_WrapMouse.Content"), ""), (o.wrap, enabled));
-        self.mwb_switch(ui, c, i, "MoveMouseRelatively", (res("MouseWithoutBorders_MoveMouseRelatively.Header"), res("MouseWithoutBorders_MoveMouseRelatively.Description")), (o.relative, enabled));
-        self.mwb_switch(ui, c, i, "BlockMouseAtScreenCorners", (res("MouseWithoutBorders_BlockMouseAtScreenCorners.Content"), ""), (o.block_corners, enabled));
-        self.mwb_switch(ui, c, i, "HideMouseAtScreenEdge", (res("MouseWithoutBorders_HideMouseAtScreenEdge.Header"), res("MouseWithoutBorders_HideMouseAtScreenEdge.Description")), (o.hide_mouse, enabled));
-        self.mwb_switch(ui, c, i, "ShareClipboard", (res("MouseWithoutBorders_ShareClipboard.Header"), res("MouseWithoutBorders_ShareClipboard.Description")), (o.share_clipboard, enabled));
-        self.mwb_switch(ui, c, i, "TransferFile", (res("MouseWithoutBorders_TransferFile.Content"), ""), (o.transfer_file, enabled && o.share_clipboard));
-        self.mwb_switch(ui, c, i, "SameSubnetOnly", (res("MouseWithoutBorders_SameSubnetOnly.Header"), res("MouseWithoutBorders_SameSubnetOnly.Description")), (o.same_subnet, enabled));
-        self.mwb_switch(ui, c, i, "BlockScreenSaverOnOtherMachines", (res("MouseWithoutBorders_BlockScreenSaverOnOtherMachines.Header"), res("MouseWithoutBorders_BlockScreenSaverOnOtherMachines.Description")), (o.block_screensaver, enabled));
-        self.mwb_switch(ui, c, i, "ShowClipboardAndNetworkStatusMessages", (res("MouseWithoutBorders_ShowClipboardAndNetworkStatusMessages.Header"), res("MouseWithoutBorders_ShowClipboardAndNetworkStatusMessages.Description")), (o.status_messages, enabled));
-
-        cards::group(ui, c, res("MouseWithoutBorders_EasyMouseSettings_Group.Header"));
-        let modes = [res("MouseWithoutBorders_EasyMouseOption_Disabled.Content"), res("MouseWithoutBorders_EasyMouseOption_Enabled.Content"), res("MouseWithoutBorders_EasyMouseOption_Ctrl.Content"), res("MouseWithoutBorders_EasyMouseOption_Shift.Content")];
-        self.reveal(ui, c, self.mwb.top, i, "EasyMouse");
-        let width = ui.dropdown_width(&modes).max(160.);
-        let at = cards::card(ui, c, &Card { desc: res("MouseWithoutBorders_EasyMouseOption.Description"), enabled, control: width, ..Card::new(res("MouseWithoutBorders_EasyMouseOption.Header")) });
-        if let Some(n) = ui.dropdown(ui.id("EasyMouse"), at, &modes, Some(o.easy_mouse as usize), enabled) {
-            self.mwb_save("EasyMouse", json!(n));
-        }
-        let easy = enabled && o.easy_mouse != 0;
-        self.mwb_switch(ui, c, i, "DisableEasyMouseWhenForegroundWindowIsFullscreen", (res("MouseWithoutBorders_DisableEasyMouseWhenForegroundWindowIsFullscreen.Header"), res("MouseWithoutBorders_DisableEasyMouseWhenForegroundWindowIsFullscreen.Description")), (o.disable_in_fullscreen, easy));
-        if o.disable_in_fullscreen {
-            let title = res("MouseWithoutBorders_DisableEasyMouseWhenForegroundWindowIsFullscreen_Expander.Header");
-            let desc = res("MouseWithoutBorders_DisableEasyMouseWhenForegroundWindowIsFullscreen_Expander.Description");
-            let saved = o.fullscreen_excluded.join("\n");
-            let placeholder = res("MouseWithoutBorders_DisableEasyMouseWhenForegroundWindowIsFullscreen_TextBoxControl.PlaceholderText").replace("\r\n", "\n");
-            if let Some(text) = self.mwb_lines(ui, c, ("apps", title, desc), &saved, &placeholder, easy) {
-                let apps: Vec<&str> = text.split(['\n', '\r']).map(str::trim).filter(|a| !a.is_empty()).collect();
-                self.mwb_save("EasyMouseFullscreenSwitchBlockExcludedApps", json!(apps));
-            }
-        }
-
-        cards::group(ui, c, res("MouseWithoutBorders_KeyboardShortcuts_Group.Header"));
-        let keys = [
-            ("ToggleEasyMouseShortcut", res("MouseWithoutBorders_ToggleEasyMouseShortcut.Header"), res("MouseWithoutBorders_ToggleEasyMouseShortcut.Description"), o.toggle_easy_mouse, DEFAULT_KEYS[0]),
-            ("LockMachineShortcut", res("MouseWithoutBorders_LockMachinesShortcut.Header"), res("MouseWithoutBorders_LockMachinesShortcut.Description"), o.lock_machines, DEFAULT_KEYS[1]),
-            ("Switch2AllPCShortcut", res("MouseWithoutBorders_Switch2AllPcShortcut.Header"), "", o.switch_all, DEFAULT_KEYS[3]),
-            ("ReconnectShortcut", res("MouseWithoutBorders_ReconnectShortcut.Header"), "", o.reconnect, DEFAULT_KEYS[2]),
-        ];
-        for (key, title, desc, value, default) in keys {
-            self.reveal(ui, c, self.mwb.top, i, key);
-            let width = ui.hotkey_width(value).max(150.);
-            let at = cards::card(ui, c, &Card { desc, enabled, control: width, ..Card::new(title) });
-            let data = &self.data;
-            if let Some(h) = ui.hotkey(ui.id(key), at, value, default, enabled, &|h| data.clash(h, i, key)) {
-                self.mwb_save(key, model::hotkey(h));
-            }
-        }
-        let sets = [res("MouseWithoutBorders_SwitchBetweenMachineShortcut_F1.Content"), res("MouseWithoutBorders_SwitchBetweenMachineShortcut_1.Content"), tr("Disabled", "Desactivado")];
-        const FIRST: [u32; 3] = [0x70, b'1' as u32, 0];
-        let width = ui.dropdown_width(&sets).max(160.);
-        let at = cards::card(ui, c, &Card { desc: res("MouseWithoutBorders_SwitchBetweenMachineShortcut.Description"), enabled, control: width, ..Card::new(res("MouseWithoutBorders_SwitchBetweenMachineShortcut.Header")) });
-        if let Some(n) = ui.dropdown(ui.id("HotKeySwitchMachine"), at, &sets, FIRST.iter().position(|&k| k == o.switch_key), enabled) {
-            self.mwb_save("HotKeySwitchMachine", json!(FIRST[n]));
-        }
-
-        cards::group(ui, c, res("MouseWithoutBorders_AdvancedSettings_Group.Header"));
-        self.reveal(ui, c, self.mwb.top, i, "Name2IP");
-        let title = res("MouseWithoutBorders_IPAddressMapping.Header");
-        let desc = res("MouseWithoutBorders_IPAddressMapping.Description");
-        let saved = doc["properties"]["Name2IP"]["value"].as_str().unwrap_or("").replace("\r\n", "\n").replace('\r', "\n");
-        if let Some(text) = self.mwb_lines(ui, c, ("Name2IP", title, desc), &saved, res("MouseWithoutBorders_IPAddressMapping_TextBoxControl.PlaceholderText"), enabled) {
-            self.mwb_save("Name2IP", json!(text.replace('\n', "\r\n")));
+        ui.label = Default::default();
+        let control = cards::switch_width(ui);
+        let at = cards::card(ui, c, &Card { desc: res("MouseWithoutBorders_MatrixOneRow.Description"), enabled, control, ..Card::new(res("MouseWithoutBorders_MatrixOneRow.Header")) });
+        if cards::switch(ui, ui.id("MatrixOneRow"), at, o.one_row, enabled)
+            && let Some(page) = pages::of(KEY)
+        {
+            self.data.save(page, "MatrixOneRow", json!(!o.one_row));
         }
     }
+}
 
-    /// A card with a box of several lines.
-    fn mwb_lines(&mut self, ui: &mut Ui, c: &mut Col, (tag, title, desc): (&'static str, &str, &str), saved: &str, placeholder: &str, enabled: bool) -> Option<String> {
-        let head = 40. + ui.paragraph_height(desc, CAPTION, c.w - 32.);
-        let r = rect(c.x, c.y, c.w, head + 108.);
-        ui.card(r);
-        ui.say(title, BODY, r.x + PAD, r.y + 22., c.w - 32., if enabled { ui.th.ink } else { ui.th.ink3 });
-        ui.paragraph(desc, CAPTION, r.x + PAD, r.y + 36., c.w - 32., ui.th.ink2);
-        ui.label = (title.to_string(), desc.to_string());
-        let at = rect(r.x + PAD, r.y + head + 4., c.w - 2. * PAD, 92.);
-        let typed = self.mwb_box(ui, ui.id(tag), at, tag, saved, BoxOpts { lines: true, placeholder, enabled, ..Default::default() });
-        c.y += r.h + 2.;
-        typed
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_dragged_device_moves_and_the_others_keep_their_order() {
+        let m = ["A", "B", "C", ""].map(String::from);
+        assert_eq!(moved(m.clone(), 0, 2), ["B", "C", "A", ""].map(String::from));
+        assert_eq!(moved(m, 3, 1), ["A", "", "B", "C"].map(String::from));
     }
 }

@@ -225,7 +225,7 @@ impl Config {
         hotkey_of(self.dword(name))
     }
 
-    fn font_bytes(&self) -> Vec<u8> {
+    pub fn font_bytes(&self) -> Vec<u8> {
         let stored = match self.values.get("Font") {
             // ZoomIt fills an empty face with the default when it shows its settings.
             Some(Val::Binary(b)) if b.len() == size_of::<LOGFONTW>() && b[28..30] != [0, 0] => Some(b.clone()),
@@ -289,6 +289,11 @@ impl Config {
                 if let Some(t) = v.as_str() {
                     // The buffers hold MAX_PATH characters.
                     self.set_text(name, t.chars().take(259).collect());
+                }
+            }
+            Kind::Font => {
+                if let Some(b) = serde_json::from_value::<Vec<u8>>(v.clone()).ok().filter(|b| b.len() == size_of::<LOGFONTW>()) {
+                    self.values.insert(name, Val::Binary(b));
                 }
             }
             _ => {}

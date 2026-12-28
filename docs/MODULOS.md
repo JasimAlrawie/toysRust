@@ -10,7 +10,7 @@ Un solo proceso, un solo hilo, un solo bucle de mensajes ([app.rs](../src/app.rs
 4. **Hooks solo mientras hacen falta** y limitados al hilo de la ventana que interesa. El hook de ratón se pide con `sys::use_mouse_hook(cx.index, …)`.
 5. **Compatible con PowerToys**: mismas claves, valores por defecto y archivos en `%LOCALAPPDATA%\Microsoft\PowerToys`, mismos eventos con nombre. Los campos desconocidos se conservan (`Store::update`).
 6. **Modo privado** (`cx.private`): convive con un PowerToys real, así que no toca sus ventanas ni sus marcas.
-7. **Sin red ni telemetría.** Los errores van al registro local con `log_err`.
+7. **Sin red ni telemetría.** Los errores van al registro local con `log_err`. La excepción es Mouse Without Borders: usa la red, solo entre los equipos del propio usuario.
 
 ## Piezas comunes
 

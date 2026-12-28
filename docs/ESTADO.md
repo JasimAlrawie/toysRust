@@ -20,7 +20,7 @@ Referencia: PowerToys, commit `bc4e1883` (26-12-2026).
 | Quick Accent | Sin transparencias ni animaciones. |
 | Light Switch, Text Extractor | – |
 | Crop And Lock | – |
-| Mouse Without Borders | Sin el servicio: no controla la pantalla de bloqueo, los avisos de UAC ni ventanas de administrador, y no lee la clave que PowerToys cifra en modo servicio. Faltan dibujar el cursor en equipos sin ratón, la validación inversa de IP, la captura de pantalla remota y el botón del cortafuegos; la disposición se ordena con flechas en vez de arrastrar. La red está probada en un solo equipo (contra el código de PowerToys en `tests/mwb.rs`); falta probarlo con dos. |
+| Mouse Without Borders | Sin el servicio: no controla la pantalla de bloqueo, los avisos de UAC ni ventanas de administrador, y no lee la clave que PowerToys cifra en modo servicio. Faltan dibujar el cursor en equipos sin ratón, la validación inversa de IP, la captura de pantalla remota y el botón del cortafuegos. La red está probada en un solo equipo (contra el código de PowerToys en `tests/mwb.rs`); falta probarlo con dos. |
 | Advanced Paste | Faltan la IA, las acciones propias, la conversión de audio y vídeo y el historial del portapapeles. El Markdown sale de un conversor propio y puede variar. |
 | Hosts | Sin ping. Se reordena con botones, no arrastrando. |
 | Variables de entorno | Se vuelve a leer al activar la ventana. Las variables existentes se copian a un perfil de una en una. |
