@@ -18,24 +18,33 @@
 <link rel="stylesheet" href="site/style.css">
 </head>
 <body>
-<a class="skip" href="#tour" data-es="Saltar al contenido">Skip to content</a>
+<a class="skip" href="#tour" data-t="skip">Skip to content</a>
 
 <header class="hero">
   <canvas id="field" aria-hidden="true"></canvas>
   <nav>
     <a class="brand" href="./"><img src="site/logo.svg" alt="" width="34" height="34">ToysRust</a>
-    <a class="wide" href="#memory" data-es="Memoria">Memory</a>
-    <a class="wide" href="#tools" data-es="Utilidades">Utilities</a>
-    <a class="wide" href="#install" data-es="Instalar">Install</a>
+    <a class="wide" href="#memory" data-t="nav_memory">Memory</a>
+    <a class="wide" href="#tools" data-t="nav_tools">Utilities</a>
+    <a class="wide" href="#install" data-t="nav_install">Install</a>
     <a href="https://github.com/iagoesteevezz/toysRust">GitHub</a>
-    <button id="lang" type="button" lang="es" aria-label="Cambiar a español">Español</button>
+    <select id="lang" aria-label="Language">
+      <option value="en">English</option>
+      <option value="es" lang="es">Español</option>
+      <option value="fr" lang="fr">Français</option>
+      <option value="de" lang="de">Deutsch</option>
+      <option value="it" lang="it">Italiano</option>
+      <option value="pt-BR" lang="pt-BR">Português</option>
+      <option value="ja" lang="ja">日本語</option>
+      <option value="zh-CN" lang="zh-CN">简体中文</option>
+    </select>
   </nav>
   <div class="pitch">
-    <h1 data-es="37 utilidades. Un&nbsp;solo proceso diminuto.">37 Windows tools. One&nbsp;tiny process.</h1>
-    <p data-es="ToysRust es PowerToys reescrito en Rust. Conserva tus ajustes y atajos, y gasta 3,6&nbsp;MB de memoria.">ToysRust is PowerToys rewritten in Rust. It keeps your settings and shortcuts, and uses 3.6&nbsp;MB of memory.</p>
+    <h1 data-t="h1">37 Windows tools. One&nbsp;tiny process.</h1>
+    <p data-t="pitch">ToysRust is PowerToys rewritten in Rust. It keeps your settings and shortcuts, and uses 3.6&nbsp;MB of memory.</p>
     <div class="go">
-      <a class="button" href="https://github.com/iagoesteevezz/toysRust/releases/latest" data-es="Descargar para Windows">Download for Windows</a>
-      <small data-es="Gratis, código abierto. Windows&nbsp;11 de 64&nbsp;bits.">Free and open source. 64-bit Windows&nbsp;11.</small>
+      <a class="button" href="https://github.com/iagoesteevezz/toysRust/releases/latest" data-t="download">Download for Windows</a>
+      <small data-t="free">Free and open source. 64-bit Windows&nbsp;11.</small>
     </div>
   </div>
   <div id="tip" aria-hidden="true"><b></b><span></span></div>
@@ -43,28 +52,28 @@
 
 <main>
 <section id="tour" class="tour">
-  <picture><source media="(prefers-reduced-motion: reduce)" srcset="site/tour-still.webp"><img src="readme/tour.webp" width="1280" height="840" alt="The settings window of ToysRust: turning on a utility, opening FancyZones and searching for mouse" data-es-alt="La ventana de ajustes de ToysRust: se activa una utilidad, se abre FancyZones y se busca mouse"></picture>
+  <picture><source media="(prefers-reduced-motion: reduce)" srcset="site/tour-still.webp"><img src="readme/tour.webp" width="1280" height="840" alt="The settings window of ToysRust: turning on a utility, opening FancyZones and searching for mouse" data-t-alt="tour_alt"></picture>
   <div>
-    <h2 data-es="<span>Cierra PowerToys.</span> <span>Abre ToysRust.</span> <span>Ya está.</span>"><span>Close PowerToys.</span> <span>Open ToysRust.</span> <span>Done.</span></h2>
-    <p data-es="Lee y escribe los mismos archivos de configuración. Tus zonas, atajos y teclas reasignadas están ahí desde el primer minuto, y siguen ahí si decides volver.">It reads and writes the same settings files. Your zones, shortcuts and remapped keys are there from the first minute, and still there if you decide to go back.</p>
+    <h2 data-t="tour_h"><span>Close PowerToys.</span> <span>Open ToysRust.</span> <span>Done.</span></h2>
+    <p data-t="tour_p">It reads and writes the same settings files. Your zones, shortcuts and remapped keys are there from the first minute, and still there if you decide to go back.</p>
   </div>
 </section>
 
 <section id="memory" class="memory studs">
   <div class="words">
-    <h2 data-es="Esta pieza son 3,6&nbsp;MB.">This brick is 3.6&nbsp;MB.</h2>
-    <p data-es="Es toda la memoria privada que usa ToysRust con 15 utilidades activas. El muro es PowerToys: 255&nbsp;MB, 71 piezas iguales.">It is all the private memory ToysRust uses with 15 utilities on. The wall is PowerToys: 255&nbsp;MB, 71 bricks just like it.</p>
-    <p data-es="En disco, 6&nbsp;MB frente a 1062. En procesador no hay diferencia real: en reposo, los dos están casi a cero.">On disk it is 6&nbsp;MB against 1,062. In processor time there is no real difference: both are close to zero when idle.</p>
-    <p class="note" data-es="Medido en un mismo PC, en días distintos y sin las mismas utilidades activas. <a href='https://github.com/iagoesteevezz/toysRust/blob/main/docs/readme/README.es.md#cuánto-gasta'>Todas las medidas</a>.">Measured on one PC, on different days and without the same utilities on. <a href="https://github.com/iagoesteevezz/toysRust#how-light">Every measurement</a>.</p>
+    <h2 data-t="mem_h">This brick is 3.6&nbsp;MB.</h2>
+    <p data-t="mem_1">It is all the private memory ToysRust uses with 15 utilities on. The wall is PowerToys: 255&nbsp;MB, 71 bricks just like it.</p>
+    <p data-t="mem_2">On disk it is 6&nbsp;MB against 1,062. In processor time there is no real difference: both are close to zero when idle.</p>
+    <p class="note" data-t="mem_note">Measured on one PC, on different days and without the same utilities on. <a href="https://github.com/iagoesteevezz/toysRust#how-light">Every measurement</a>.</p>
   </div>
-  <div class="piles" role="img" aria-label="ToysRust: 1 brick. PowerToys: 71 bricks." data-es-label="ToysRust: 1 pieza. PowerToys: 71 piezas.">
+  <div class="piles" role="img" aria-label="ToysRust: 1 brick. PowerToys: 71 bricks." data-t-label="piles">
     <div class="one"><i class="b"></i><b>ToysRust</b></div>
     <div class="many"><div id="wall"></div><b>PowerToys</b></div>
   </div>
 </section>
 
 <section id="tools" class="tools studs">
-  <h2 data-es="Las 37 utilidades">All 37 utilities</h2>
+  <h2 data-t="tools_h">All 37 utilities</h2>
   <div class="shelf">
     <div id="groups"></div>
     <div id="stage" aria-hidden="true"></div>
@@ -72,38 +81,38 @@
 </section>
 
 <section class="honest studs">
-  <h2 data-es="Cuándo te conviene PowerToys">When PowerToys is the better pick</h2>
-  <p class="lead" data-es="ToysRust es joven y puede tener fallos. Quédate con el original si necesitas algo de esto:">ToysRust is young and has rough edges. Stay with the original if you need any of these:</p>
+  <h2 data-t="honest_h">When PowerToys is the better pick</h2>
+  <p class="lead" data-t="lead">ToysRust is young and has rough edges. Stay with the original if you need any of these:</p>
   <ul>
-    <li data-es="Pegado con IA en Advanced Paste">AI in Advanced Paste</li>
-    <li data-es="Complementos de terceros en PowerToys Run">Third-party PowerToys Run plugins</li>
-    <li data-es="Windows en ARM">Windows on ARM</li>
-    <li data-es="Un programa firmado por su editor">A program signed by its publisher</li>
+    <li data-t="no_ai">AI in Advanced Paste</li>
+    <li data-t="no_plugins">Third-party PowerToys Run plugins</li>
+    <li data-t="no_arm">Windows on ARM</li>
+    <li data-t="no_sign">A program signed by its publisher</li>
   </ul>
-  <p data-es="Lo que cambia en cada utilidad está en <a href='https://github.com/iagoesteevezz/toysRust/blob/main/docs/utilities.md'>la guía</a> (en inglés).">What differs in each utility is in <a href="https://github.com/iagoesteevezz/toysRust/blob/main/docs/utilities.md">the guide</a>.</p>
+  <p data-t="guide">What differs in each utility is in <a href="https://github.com/iagoesteevezz/toysRust/blob/main/docs/utilities.md">the guide</a>.</p>
 </section>
 
 <section id="install" class="install studs">
   <div>
-    <h2 data-es="Un archivo, tres pasos">One file, three steps</h2>
+    <h2 data-t="install_h">One file, three steps</h2>
     <ol>
-      <li data-es="Descarga <code>toysrust-…-x64.exe</code> de la última versión.">Download <code>toysrust-…-x64.exe</code> from the latest release.</li>
-      <li data-es="Cierra PowerToys desde su icono de la bandeja, si lo tienes.">Close PowerToys from its tray icon, if you have it.</li>
-      <li data-es="Ábrelo. Para dejarlo instalado, elige <b>Install on this computer</b> en Settings › General.">Open it. To keep it, choose <b>Install on this computer</b> in Settings › General.</li>
+      <li data-t="step_1">Download <code>toysrust-…-x64.exe</code> from the latest release.</li>
+      <li data-t="step_2">Close PowerToys from its tray icon, if you have it.</li>
+      <li data-t="step_3">Open it. To keep it, choose <b>Install on this computer</b> in Settings › General.</li>
     </ol>
-    <a class="button" href="https://github.com/iagoesteevezz/toysRust/releases/latest" data-es="Descargar para Windows">Download for Windows</a>
-    <p class="note" data-es="Aún no está firmado, así que Windows puede avisar: <b>Más información › Ejecutar de todas formas</b>. Sin cuenta, sin anuncios y sin telemetría; la copia instalada busca actualizaciones en GitHub una vez al día.">It is not signed yet, so Windows may warn you: <b>More info › Run anyway</b>. No account, no ads, no telemetry; the installed copy checks GitHub for updates once a day.</p>
+    <a class="button" href="https://github.com/iagoesteevezz/toysRust/releases/latest" data-t="download">Download for Windows</a>
+    <p class="note" data-t="warn">It is not signed yet, so Windows may warn you: <b>More info › Run anyway</b>. No account, no ads, no telemetry; the installed copy checks GitHub for updates once a day.</p>
   </div>
-  <picture><source media="(prefers-reduced-motion: reduce)" srcset="site/welcome-still.webp"><img src="readme/welcome.webp" width="960" height="630" loading="lazy" alt="The welcome window of ToysRust, with a pile of toy bricks" data-es-alt="La ventana de bienvenida de ToysRust, con un montón de piezas de juguete"></picture>
+  <picture><source media="(prefers-reduced-motion: reduce)" srcset="site/welcome-still.webp"><img src="readme/welcome.webp" width="960" height="630" loading="lazy" alt="The welcome window of ToysRust, with a pile of toy bricks" data-t-alt="welcome_alt"></picture>
 </section>
 </main>
 
 <footer>
-  <a href="https://github.com/iagoesteevezz/toysRust" data-es="Código fuente">Source code</a>
-  <a href="https://github.com/iagoesteevezz/toysRust/issues/new" data-es="Informar de un fallo">Report a bug</a>
-  <a href="https://github.com/sponsors/iagoesteevezz" data-es="Patrocinar">Sponsor</a>
-  <a href="https://buymeacoffee.com/iagoestevez" data-es="Invítame a un café">Buy me a coffee</a>
-  <p data-es="Licencia MIT. ToysRust es un proyecto independiente, sin relación con Microsoft. Los iconos de las utilidades y parte del código proceden de PowerToys, © Microsoft Corporation, licencia MIT.">MIT license. ToysRust is an independent project, not affiliated with Microsoft. The utilities' icons and parts of the code come from PowerToys, © Microsoft Corporation, MIT license.</p>
+  <a href="https://github.com/iagoesteevezz/toysRust" data-t="source">Source code</a>
+  <a href="https://github.com/iagoesteevezz/toysRust/issues/new" data-t="bug">Report a bug</a>
+  <a href="https://github.com/sponsors/iagoesteevezz" data-t="sponsor">Sponsor</a>
+  <a href="https://buymeacoffee.com/iagoestevez" data-t="coffee">Buy me a coffee</a>
+  <p data-t="legal">MIT license. ToysRust is an independent project, not affiliated with Microsoft. The utilities' icons and parts of the code come from PowerToys, © Microsoft Corporation, MIT license.</p>
 </footer>
 <script src="site/main.js"></script>
 </body>

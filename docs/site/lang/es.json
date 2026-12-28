@@ -1,0 +1,77 @@
+{
+ "skip": "Saltar al contenido",
+ "nav_memory": "Memoria",
+ "nav_tools": "Utilidades",
+ "nav_install": "Instalar",
+ "h1": "37 utilidades. Un&nbsp;solo proceso diminuto.",
+ "pitch": "ToysRust es PowerToys reescrito en Rust. Conserva tus ajustes y atajos, y gasta 3,6&nbsp;MB de memoria.",
+ "download": "Descargar para Windows",
+ "free": "Gratis, código abierto. Windows&nbsp;11 de 64&nbsp;bits.",
+ "tour_h": "<span>Cierra PowerToys.</span> <span>Abre ToysRust.</span> <span>Ya está.</span>",
+ "tour_p": "Lee y escribe los mismos archivos de configuración. Tus zonas, atajos y teclas reasignadas están ahí desde el primer minuto, y siguen ahí si decides volver.",
+ "mem_h": "Esta pieza son 3,6&nbsp;MB.",
+ "mem_1": "Es toda la memoria privada que usa ToysRust con 15 utilidades activas. El muro es PowerToys: 255&nbsp;MB, 71 piezas iguales.",
+ "mem_2": "En disco, 6&nbsp;MB frente a 1062. En procesador no hay diferencia real: en reposo, los dos están casi a cero.",
+ "mem_note": "Medido en un mismo PC, en días distintos y sin las mismas utilidades activas. <a href='https://github.com/iagoesteevezz/toysRust/blob/main/docs/readme/README.es.md#cuánto-gasta'>Todas las medidas</a>.",
+ "tools_h": "Las 37 utilidades",
+ "honest_h": "Cuándo te conviene PowerToys",
+ "lead": "ToysRust es joven y puede tener fallos. Quédate con el original si necesitas algo de esto:",
+ "no_ai": "Pegado con IA en Advanced Paste",
+ "no_plugins": "Complementos de terceros en PowerToys Run",
+ "no_arm": "Windows en ARM",
+ "no_sign": "Un programa firmado por su editor",
+ "guide": "Lo que cambia en cada utilidad está en <a href='https://github.com/iagoesteevezz/toysRust/blob/main/docs/utilities.md'>la guía</a> (en inglés).",
+ "install_h": "Un archivo, tres pasos",
+ "step_1": "Descarga <code>toysrust-…-x64.exe</code> de la última versión.",
+ "step_2": "Cierra PowerToys desde su icono de la bandeja, si lo tienes.",
+ "step_3": "Ábrelo. Para dejarlo instalado, elige <b>Install on this computer</b> en Settings › General.",
+ "warn": "Aún no está firmado, así que Windows puede avisar: <b>Más información › Ejecutar de todas formas</b>. Sin cuenta, sin anuncios y sin telemetría; la copia instalada busca actualizaciones en GitHub una vez al día.",
+ "source": "Código fuente",
+ "bug": "Informar de un fallo",
+ "sponsor": "Patrocinar",
+ "coffee": "Invítame a un café",
+ "legal": "Licencia MIT. ToysRust es un proyecto independiente, sin relación con Microsoft. Los iconos de las utilidades y parte del código proceden de PowerToys, © Microsoft Corporation, licencia MIT.",
+ "tour_alt": "La ventana de ajustes de ToysRust: se activa una utilidad, se abre FancyZones y se busca mouse",
+ "welcome_alt": "La ventana de bienvenida de ToysRust, con un montón de piezas de juguete",
+ "piles": "ToysRust: 1 pieza. PowerToys: 71 piezas.",
+ "hints": {
+  "Hold Shift while dragging": "Shift mientras arrastras",
+  "Hold Alt and drag": "Alt y arrastra",
+  "From the tray icon": "Desde el icono de la bandeja",
+  "Hold a letter, press Space": "Mantén una letra y pulsa Espacio",
+  "One mouse, several PCs": "Un ratón, varios PC",
+  "Press Ctrl twice": "Pulsa Ctrl dos veces",
+  "Drag without holding": "Arrastra sin mantener pulsado",
+  "Hides while you type": "Se esconde al escribir",
+  "Space, in Explorer": "Espacio, en el Explorador",
+  "Right-click your files": "Clic derecho en tus archivos",
+  "Right-click your pictures": "Clic derecho en tus imágenes",
+  "Right-click a file": "Clic derecho en un archivo",
+  "Right-click a folder": "Clic derecho en una carpeta",
+  "Previews and thumbnails": "Vistas previas y miniaturas",
+  "Open it from Settings": "Ábrelo desde los ajustes",
+  "In PowerShell": "En PowerShell"
+ },
+ "groups": [
+  [
+   "Ventanas",
+   "Encájalas en zonas, deja una siempre encima o abre un escritorio entero de golpe."
+  ],
+  [
+   "Herramientas",
+   "Abre lo que sea, captura un color, copia texto de la pantalla, mide, amplía y graba."
+  ],
+  [
+   "Teclado y ratón",
+   "Reasigna teclas, escribe acentos, encuentra el puntero o maneja varios PC con un ratón."
+  ],
+  [
+   "Archivos",
+   "Vista previa con una tecla, nombres y tamaños en bloque, y quién tiene abierto un archivo."
+  ],
+  [
+   "Sistema",
+   "Editores para lo que Windows esconde."
+  ]
+ ]
+}

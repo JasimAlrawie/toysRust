@@ -1,0 +1,77 @@
+{
+ "skip": "Zum Inhalt springen",
+ "nav_memory": "Speicher",
+ "nav_tools": "Werkzeuge",
+ "nav_install": "Installieren",
+ "h1": "37 Werkzeuge. Ein&nbsp;winziger Prozess.",
+ "pitch": "ToysRust ist PowerToys, neu in Rust geschrieben. Einstellungen und Kürzel bleiben, der Speicherbedarf liegt bei 3,6&nbsp;MB.",
+ "download": "Für Windows herunterladen",
+ "free": "Kostenlos und quelloffen. Windows&nbsp;11, 64&nbsp;Bit.",
+ "tour_h": "<span>PowerToys schließen.</span> <span>ToysRust öffnen.</span> <span>Fertig.</span>",
+ "tour_p": "Es liest und schreibt dieselben Einstellungsdateien. Zonen, Kürzel und neu belegte Tasten sind sofort da, und bleiben es, wenn Sie zurückwechseln.",
+ "mem_h": "Dieser Stein ist 3,6&nbsp;MB.",
+ "mem_1": "Das ist der gesamte private Speicher von ToysRust mit 15 aktiven Werkzeugen. Die Mauer ist PowerToys: 255&nbsp;MB, 71 gleiche Steine.",
+ "mem_2": "Auf der Festplatte sind es 6&nbsp;MB gegen 1.062. Bei der Prozessorzeit gibt es keinen echten Unterschied: Im Leerlauf liegen beide fast bei null.",
+ "mem_note": "Gemessen auf einem PC, an verschiedenen Tagen und nicht mit denselben aktiven Werkzeugen. <a href='https://github.com/iagoesteevezz/toysRust/blob/main/docs/readme/README.de.md#wie-leicht'>Alle Messungen</a>.",
+ "tools_h": "Alle 37 Werkzeuge",
+ "honest_h": "Wann PowerToys die bessere Wahl ist",
+ "lead": "ToysRust ist jung und hat Ecken und Kanten. Bleiben Sie beim Original, wenn Sie etwas davon brauchen:",
+ "no_ai": "KI in Advanced Paste",
+ "no_plugins": "Fremde Plugins für PowerToys Run",
+ "no_arm": "Windows auf ARM",
+ "no_sign": "Ein vom Herausgeber signiertes Programm",
+ "guide": "Was bei jedem Werkzeug anders ist, steht in <a href='https://github.com/iagoesteevezz/toysRust/blob/main/docs/utilities.md'>der Anleitung</a> (auf Englisch).",
+ "install_h": "Eine Datei, drei Schritte",
+ "step_1": "Laden Sie <code>toysrust-…-x64.exe</code> aus der neuesten Version.",
+ "step_2": "Schließen Sie PowerToys über sein Symbol im Infobereich, falls vorhanden.",
+ "step_3": "Öffnen Sie die Datei. Um sie zu behalten, wählen Sie <b>Install on this computer</b> unter Settings › General.",
+ "warn": "Das Programm ist noch nicht signiert, daher warnt Windows möglicherweise: <b>Weitere Informationen › Trotzdem ausführen</b>. Kein Konto, keine Werbung, keine Telemetrie; die installierte Kopie sucht einmal am Tag bei GitHub nach Updates.",
+ "source": "Quellcode",
+ "bug": "Fehler melden",
+ "sponsor": "Unterstützen",
+ "coffee": "Kaffee spendieren",
+ "legal": "MIT-Lizenz. ToysRust ist ein unabhängiges Projekt ohne Verbindung zu Microsoft. Die Symbole der Werkzeuge und Teile des Codes stammen aus PowerToys, © Microsoft Corporation, MIT-Lizenz.",
+ "tour_alt": "Das Einstellungsfenster von ToysRust: Ein Werkzeug wird aktiviert, FancyZones geöffnet und nach mouse gesucht",
+ "welcome_alt": "Das Willkommensfenster von ToysRust mit einem Haufen Spielsteine",
+ "piles": "ToysRust: 1 Stein. PowerToys: 71 Steine.",
+ "groups": [
+  [
+   "Fenster",
+   "In Zonen einrasten, eines im Vordergrund halten oder einen ganzen Arbeitsplatz auf einmal öffnen."
+  ],
+  [
+   "Hilfsmittel",
+   "Alles starten, Farben aufnehmen, Text vom Bildschirm kopieren, messen, zoomen und aufnehmen."
+  ],
+  [
+   "Tastatur und Maus",
+   "Tasten neu belegen, Akzente tippen, den Zeiger finden oder mehrere PCs mit einer Maus steuern."
+  ],
+  [
+   "Dateien",
+   "Vorschau per Taste, viele Dateien umbenennen oder skalieren und sehen, wer eine Datei offen hält."
+  ],
+  [
+   "System",
+   "Editoren für das, was Windows versteckt."
+  ]
+ ],
+ "hints": {
+  "Hold Shift while dragging": "Umschalt beim Ziehen halten",
+  "Hold Alt and drag": "Alt halten und ziehen",
+  "From the tray icon": "Über das Symbol im Infobereich",
+  "Hold a letter, press Space": "Buchstaben halten, Leertaste drücken",
+  "One mouse, several PCs": "Eine Maus, mehrere PCs",
+  "Press Ctrl twice": "Zweimal Strg drücken",
+  "Drag without holding": "Ziehen ohne Festhalten",
+  "Hides while you type": "Verschwindet beim Tippen",
+  "Space, in Explorer": "Leertaste im Explorer",
+  "Right-click your files": "Rechtsklick auf Ihre Dateien",
+  "Right-click your pictures": "Rechtsklick auf Ihre Bilder",
+  "Right-click a file": "Rechtsklick auf eine Datei",
+  "Right-click a folder": "Rechtsklick in einen Ordner",
+  "Previews and thumbnails": "Vorschau und Miniaturansichten",
+  "Open it from Settings": "Über die Einstellungen öffnen",
+  "In PowerShell": "In PowerShell"
+ }
+}
