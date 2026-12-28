@@ -54,7 +54,7 @@
 </table>
 
 > [!WARNING]
-> **Windows warnt möglicherweise beim Öffnen.** Das Programm ist noch nicht signiert, daher kann SmartScreen „Der Computer wurde durch Windows geschützt“ anzeigen. Wählen Sie **Weitere Informationen › Trotzdem ausführen**, wenn Sie es von dieser Seite haben.
+> **Windows warnt möglicherweise beim Öffnen.** Bei neuen Programmen kann SmartScreen „Der Computer wurde durch Windows geschützt“ anzeigen. Wählen Sie **Weitere Informationen › Trotzdem ausführen**, wenn Sie es von dieser Seite haben.
 
 > [!IMPORTANT]
 > **Laden Sie ToysRust nur aus den [Releases](https://github.com/iagoesteevezz/toysRust/releases) dieses Repositorys.** GitHub zeigt neben jeder Datei ihren SHA-256. Jedes Release wird auf VirusTotal geprüft: Die Berichte stehen am Ende seiner Notizen. Auch die installierte Kopie aktualisiert sich von dort.

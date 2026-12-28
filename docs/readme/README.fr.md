@@ -54,7 +54,7 @@
 </table>
 
 > [!WARNING]
-> **Windows peut vous avertir à l’ouverture.** Le programme n’est pas encore signé : SmartScreen peut afficher « Windows a protégé votre ordinateur ». Choisissez **Informations complémentaires › Exécuter quand même** si vous l’avez téléchargé depuis cette page.
+> **Windows peut vous avertir à l’ouverture.** Avec les nouveaux programmes, SmartScreen peut afficher « Windows a protégé votre ordinateur ». Choisissez **Informations complémentaires › Exécuter quand même** si vous l’avez téléchargé depuis cette page.
 
 > [!IMPORTANT]
 > **Téléchargez ToysRust uniquement depuis les [Releases](https://github.com/iagoesteevezz/toysRust/releases) de ce dépôt.** GitHub affiche le SHA-256 à côté de chaque fichier. Chaque version est analysée sur VirusTotal : les rapports sont à la fin de ses notes. La copie installée se met aussi à jour depuis là.

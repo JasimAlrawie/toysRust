@@ -54,7 +54,7 @@
 </table>
 
 > [!WARNING]
-> **打开时 Windows 可能会发出警告。** 程序尚未签名，SmartScreen 可能会显示“Windows 已保护你的电脑”。如果你是从本页面下载的，请选择**更多信息 › 仍要运行**。
+> **打开时 Windows 可能会发出警告。** 对于新程序，SmartScreen 可能会显示“Windows 已保护你的电脑”。如果你是从本页面下载的，请选择**更多信息 › 仍要运行**。
 
 > [!IMPORTANT]
 > **请只从本仓库的 [Releases](https://github.com/iagoesteevezz/toysRust/releases) 下载 ToysRust。** GitHub 会在每个文件旁显示其 SHA-256。每个版本都经过 VirusTotal 扫描，报告附在其发布说明末尾。已安装的版本也从那里更新。
