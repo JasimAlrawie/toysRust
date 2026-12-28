@@ -641,7 +641,12 @@ impl Ui {
         self.push(r, Cmd::Image { r, image: image.clone() });
     }
     pub fn custom(&mut self, r: Rect, draw: impl Fn(&windows::Win32::Graphics::Direct2D::ID2D1DeviceContext) -> windows::core::Result<()> + 'static) {
-        self.push(r, Cmd::Custom(Rc::new(draw)));
+        self.push(r, Cmd::Custom { r, key: None, draw: Rc::new(draw) });
+    }
+    /// The same for a drawing that stays within `r` and is told from others by `look`, so that it is only painted
+    /// again when it changes.
+    pub fn custom_as(&mut self, r: Rect, look: impl std::hash::Hash, draw: impl Fn(&windows::Win32::Graphics::Direct2D::ID2D1DeviceContext) -> windows::core::Result<()> + 'static) {
+        self.push(r, Cmd::Custom { r, key: Some(id_of(1, look)), draw: Rc::new(draw) });
     }
     pub fn put(&mut self, l: &Rc<Layout>, x: f32, y: f32, c: Argb) {
         self.push(rect(x, y, l.w.max(1.), l.h), Cmd::Text { x, y, l: l.clone(), c: c.alpha(self.fade) });

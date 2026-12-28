@@ -965,3 +965,40 @@ fn film_tour() {
     });
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn painting_only_what_changed_looks_the_same() {
+    use crate::ui::gfx::Renderer;
+    let root = temp("repaint");
+    let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
+    view.page = of_module("ColorPicker");
+    let mut ui = start(&mut view, (1100., 800.));
+    let (size, back) = ((1375, 1000), Argb::rgb(0x202020));
+    let mut kept = Renderer::offscreen(size).unwrap();
+    let mut parts = 0;
+    ui.motion = true;
+    for frame in 0..150 {
+        ui.now += 33.;
+        // The pointer goes around, a page changes, it scrolls and the tour begins and goes on.
+        ui.mouse_move(&mut view, ((frame * 37 % 1100) as f32, (frame * 23 % 800) as f32));
+        match frame {
+            20 => view.page = Page::Home,
+            30 => ui.wheel((700., 500.), -3.),
+            40 => view.start_tour(),
+            90 | 120 => drop(ui.key(&mut view, 0x0D, Mods::default())),
+            _ => {}
+        }
+        ui.pass(&mut view);
+        kept.draw(ui.layers(), back, 1.25).unwrap();
+        parts += kept.partial() as usize;
+        if frame % 12 == 0 || (40..46).contains(&frame) {
+            let mut fresh = Renderer::offscreen(size).unwrap();
+            fresh.draw(ui.layers(), back, 1.25).unwrap();
+            let (a, b) = (kept.pixels().unwrap(), fresh.pixels().unwrap());
+            let off = a.iter().zip(&b).filter(|(a, b)| a.abs_diff(**b) > 2).count();
+            assert!(off == 0, "frame {frame}: {off} bytes differ");
+        }
+    }
+    assert!(parts > 80, "{parts}");
+    fs::remove_dir_all(root).unwrap();
+}

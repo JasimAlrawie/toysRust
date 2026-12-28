@@ -48,6 +48,14 @@ impl Rect {
         let (x, y) = (self.x.max(o.x), self.y.max(o.y));
         rect(x, y, (self.right().min(o.right()) - x).max(0.), (self.bottom().min(o.bottom()) - y).max(0.))
     }
+    /// The smallest that holds both. An empty one adds nothing.
+    pub fn union(&self, o: &Rect) -> Rect {
+        if self.is_empty() || o.is_empty() {
+            return if self.is_empty() { *o } else { *self };
+        }
+        let (x, y) = (self.x.min(o.x), self.y.min(o.y));
+        rect(x, y, self.right().max(o.right()) - x, self.bottom().max(o.bottom()) - y)
+    }
     pub fn is_empty(&self) -> bool {
         self.w <= 0. || self.h <= 0.
     }
@@ -301,8 +309,57 @@ pub enum Cmd {
     Image { r: Rect, image: Image },
     Clip(Rect),
     Unclip,
-    /// Drawing of its own that the toolkit knows nothing about.
-    Custom(Draw),
+    /// Drawing of its own that the toolkit knows nothing about. It stays within `r`, and one with the same `key`
+    /// is the same drawing; without a key nothing is known of either.
+    Custom { r: Rect, key: Option<u64>, draw: Draw },
+}
+
+impl Cmd {
+    /// Where it may leave paint. None if it is not known.
+    fn bounds(&self) -> Option<Rect> {
+        match self {
+            Cmd::Fill { r, .. } | Cmd::Stroke { r, .. } | Cmd::Gradient { r, .. } | Cmd::Image { r, .. } | Cmd::Custom { r, key: Some(_), .. } => Some(r.inset(-1., -1.)),
+            Cmd::Line { a, b, w, .. } => Some(rect(a.0.min(b.0), a.1.min(b.1), (a.0 - b.0).abs(), (a.1 - b.1).abs()).inset(-w - 1., -w - 1.)),
+            // Some letters stick out of their line.
+            Cmd::Text { x, y, l, .. } => Some(rect(*x, *y, l.w, l.h).inset(-8., -4.)),
+            Cmd::Clip(_) | Cmd::Unclip | Cmd::Custom { .. } => None,
+        }
+    }
+    fn same(&self, other: &Cmd) -> bool {
+        match (self, other) {
+            (Cmd::Fill { r, radius, c }, Cmd::Fill { r: r2, radius: d2, c: c2 }) => (r, radius, c) == (r2, d2, c2),
+            (Cmd::Stroke { r, radius, c, w }, Cmd::Stroke { r: r2, radius: d2, c: c2, w: w2 }) => (r, radius, c, w) == (r2, d2, c2, w2),
+            (Cmd::Gradient { r, radius, from, to, down }, Cmd::Gradient { r: r2, radius: d2, from: f2, to: t2, down: n2 }) => (r, radius, from, to, down) == (r2, d2, f2, t2, n2),
+            (Cmd::Line { a, b, c, w }, Cmd::Line { a: a2, b: b2, c: c2, w: w2 }) => (a, b, c, w) == (a2, b2, c2, w2),
+            (Cmd::Text { x, y, l, c }, Cmd::Text { x: x2, y: y2, l: l2, c: c2 }) => (x, y, c) == (x2, y2, c2) && Rc::ptr_eq(l, l2),
+            (Cmd::Image { r, image }, Cmd::Image { r: r2, image: i2 }) => r == r2 && image.size == i2.size && Rc::ptr_eq(&image.pixels, &i2.pixels),
+            (Cmd::Clip(r), Cmd::Clip(r2)) => r == r2,
+            (Cmd::Unclip, Cmd::Unclip) => true,
+            (Cmd::Custom { r, key: Some(k), .. }, Cmd::Custom { r: r2, key: Some(k2), .. }) => (r, k) == (r2, k2),
+            _ => false,
+        }
+    }
+}
+
+/// The part of the window where two drawings differ. None if it may be all of it.
+fn difference(old: &[Vec<Cmd>], new: &[Vec<Cmd>]) -> Option<Rect> {
+    let mut all = Rect::default();
+    if old.len() != new.len() {
+        return None;
+    }
+    for (a, b) in old.iter().zip(new) {
+        let start = a.iter().zip(b).take_while(|(a, b)| a.same(b)).count();
+        let (a, b) = (&a[start..], &b[start..]);
+        let end = a.iter().rev().zip(b.iter().rev()).take_while(|(a, b)| a.same(b)).count();
+        let (a, b) = (&a[..a.len() - end], &b[..b.len() - end]);
+        let alike = a.len() == b.len();
+        for (i, cmd) in a.iter().enumerate().chain(b.iter().enumerate()) {
+            if !(alike && a[i].same(&b[i])) {
+                all = all.union(&cmd.bounds()?);
+            }
+        }
+    }
+    Some(all)
 }
 
 // ---- devices ---------------------------------------------------------------
@@ -316,6 +373,10 @@ pub struct Renderer {
     ctx: ID2D1DeviceContext,
     target: Target,
     size: (u32, u32),
+    /// What is on screen, with its background and scale, and where it differs from what was before.
+    /// None when nothing drawn before can be kept.
+    shown: Option<(Vec<Vec<Cmd>>, Argb, f32)>,
+    changed: Option<Rect>,
 }
 
 fn bitmap_props(options: D2D1_BITMAP_OPTIONS, alpha: D2D1_ALPHA_MODE) -> D2D1_BITMAP_PROPERTIES1 {
@@ -384,7 +445,7 @@ impl Renderer {
             visual.SetContent(&swap)?;
             target.SetRoot(&visual)?;
             comp.Commit()?;
-            let mut me = Self { ctx, target: Target::Window { swap, _comp: (comp, target, visual) }, size };
+            let mut me = Self { ctx, target: Target::Window { swap, _comp: (comp, target, visual) }, size, shown: None, changed: None };
             me.bind()?;
             Ok(me)
         }
@@ -395,7 +456,7 @@ impl Renderer {
         let (ctx, _) = create_device(&[D3D_DRIVER_TYPE_WARP])?;
         let bitmap = unsafe { ctx.CreateBitmap(D2D_SIZE_U { width: size.0, height: size.1 }, None, 0, &bitmap_props(D2D1_BITMAP_OPTIONS_TARGET, D2D1_ALPHA_MODE_PREMULTIPLIED)) }?;
         unsafe { ctx.SetTarget(&bitmap) };
-        Ok(Self { ctx, target: Target::Bitmap(bitmap), size })
+        Ok(Self { ctx, target: Target::Bitmap(bitmap), size, shown: None, changed: None })
     }
 
     fn bind(&mut self) -> Result<()> {
@@ -413,6 +474,7 @@ impl Renderer {
             return Ok(());
         }
         self.size = size;
+        self.shown = None;
         if let Target::Window { swap, .. } = &self.target {
             unsafe {
                 self.ctx.SetTarget(None::<&ID2D1Image>);
@@ -424,6 +486,7 @@ impl Renderer {
 
     /// Draws with Direct2D directly, one unit per pixel, and shows the result.
     pub fn paint(&mut self, draw: impl FnOnce(&ID2D1DeviceContext) -> Result<()>) -> Result<()> {
+        self.shown = None;
         unsafe {
             self.ctx.SetDpi(96., 96.);
             self.ctx.BeginDraw();
@@ -437,18 +500,42 @@ impl Renderer {
         }
     }
 
-    /// Draws every layer from back to front and shows the result.
+    /// Draws every layer from back to front and shows the result. Only what changed is painted: the work is done
+    /// by the processor, and it is as much as the pixels.
     pub fn draw(&mut self, layers: &[Vec<Cmd>], back: Argb, scale: f32) -> Result<()> {
+        let changed = self.shown.take().filter(|s| (s.1, s.2) == (back, scale)).and_then(|s| difference(&s.0, layers));
+        // The buffer at hand is the one of two pictures ago.
+        let part = match (changed, self.changed) {
+            (Some(a), Some(b)) => Some(a.union(&b)),
+            _ => None,
+        };
+        self.changed = changed;
         let ctx = &self.ctx;
         unsafe {
             ctx.SetDpi(96. * scale, 96. * scale);
             ctx.BeginDraw();
-            ctx.Clear(Some(&back.d2d()));
-            let brush = ctx.CreateSolidColorBrush(&Argb::rgb(0).d2d(), None)?;
-            for cmd in layers.iter().flatten() {
-                self.replay(cmd, &brush, scale)?;
+            if let Some(r) = part {
+                let (out, back) = (|v: f32| (v * scale).floor() / scale, |v: f32| (v * scale).ceil() / scale);
+                ctx.PushAxisAlignedClip(&D2D_RECT_F { left: out(r.x), top: out(r.y), right: back(r.right()), bottom: back(r.bottom()) }, D2D1_ANTIALIAS_MODE_ALIASED);
+            }
+            if part.is_none_or(|r| !r.is_empty()) {
+                ctx.Clear(Some(&back.d2d()));
+                let brush = ctx.CreateSolidColorBrush(&Argb::rgb(0).d2d(), None)?;
+                for cmd in layers.iter().flatten() {
+                    // A pixel more, for the edges that are rounded to whole ones.
+                    if let (Some(r), Some(b)) = (part, cmd.bounds())
+                        && r.inset(-1., -1.).intersect(&b).is_empty()
+                    {
+                        continue;
+                    }
+                    self.replay(cmd, &brush, scale)?;
+                }
+            }
+            if part.is_some() {
+                ctx.PopAxisAlignedClip();
             }
             ctx.EndDraw(None, None)?;
+            self.shown = Some((layers.to_vec(), back, scale));
             match &self.target {
                 Target::Window { swap, .. } => swap.Present(1, DXGI_PRESENT(0)).ok(),
                 Target::Bitmap(_) => Ok(()),
@@ -498,10 +585,16 @@ impl Renderer {
                 }
                 Cmd::Clip(r) => ctx.PushAxisAlignedClip(&snap(r), D2D1_ANTIALIAS_MODE_ALIASED),
                 Cmd::Unclip => ctx.PopAxisAlignedClip(),
-                Cmd::Custom(draw) => draw(ctx)?,
+                Cmd::Custom { draw, .. } => draw(ctx)?,
             }
         }
         Ok(())
+    }
+
+    /// Whether the last drawing kept something of the ones before, for tests.
+    #[cfg(test)]
+    pub fn partial(&self) -> bool {
+        self.changed.is_some()
     }
 
     /// The pixels of an off-screen drawing as RGBA rows, for tests.
