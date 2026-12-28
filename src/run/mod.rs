@@ -7,6 +7,7 @@ mod com;
 mod sqlite;
 pub mod later;
 pub mod matcher;
+pub mod onenote;
 pub mod plugins;
 pub mod powertoys;
 pub mod search;
@@ -81,6 +82,8 @@ pub enum Action {
     Signal(&'static str, u64),
     /// Shows the settings on the page of a utility.
     Settings(&'static str),
+    /// Shows a page of OneNote.
+    OneNote(String),
     /// Starts a packaged application with arguments.
     Activate { aumid: String, args: String },
     /// A command of the Shell plugin, counted in its history.
@@ -173,6 +176,7 @@ pub enum PluginId {
     Terminal,
     Indexer,
     VsCode,
+    OneNote,
 }
 
 pub struct Spec {
@@ -239,6 +243,7 @@ pub const PLUGINS: &[Spec] = &[
         Opt { key: "ExcludedPatterns", label: ("Excluded patterns", "Patrones excluidos"), desc: ("Files and folders matching a pattern are not shown. Add one pattern per line.", "No se muestran los archivos y carpetas que coincidan con un patrón. Un patrón por línea."), kind: OptKind::Lines },
     ] },
     Spec { id: PluginId::VsCode, guid: "525995402BEF4A8CA860D92F6D108092", file_name: "VS Code Workspaces", name: ("VS Code Workspaces", "Áreas de trabajo de VS Code"), about: ("Open folders, workspaces and remote machines used in VS Code", "Abrir carpetas, áreas de trabajo y equipos remotos usados en VS Code"), keyword: "{", on: false, global: false, icon: "code", options: &[] },
+    Spec { id: PluginId::OneNote, guid: "0778F0C264114FEC8A3DF59447CF0A74", file_name: "OneNote", name: ("OneNote", "OneNote"), about: ("Search your OneNote notebooks (needs the desktop app)", "Buscar en los blocs de notas de OneNote (requiere la aplicación de escritorio)"), keyword: "o:", on: false, global: true, icon: "oneNote", options: &[] },
 ];
 
 pub fn text(t: Text) -> &'static str {

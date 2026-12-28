@@ -1,5 +1,5 @@
 //! The real computer: what the plugins ask about it, and what a chosen result does to it.
-use super::{Action, KEY, Power, Verb, com, later::Later, plugins::*, sqlite, vscode, terminal::Terminal, timedate::{Moment, moment}};
+use super::{Action, KEY, Power, Verb, com, later::Later, onenote, plugins::*, sqlite, vscode, terminal::Terminal, timedate::{Moment, moment}};
 use crate::{app::{log_err, tr}, settings::Store, sys, win, workspaces::desktop};
 use serde_json::{Value, json};
 use std::{cell::RefCell, path::{Path, PathBuf}, rc::Rc};
@@ -268,6 +268,10 @@ impl Host for System {
         let (text, excluded) = (text.to_string(), excluded.to_vec());
         self.later.ask("files", &question, move || com::files(&text, &excluded))
     }
+    fn onenote(&self, text: &str) -> Vec<onenote::Page> {
+        let asked = text.to_string();
+        self.later.ask("onenote", text, move || com::pages(&asked))
+    }
     fn vscode(&self) -> Vec<vscode::Source> {
         self.later.ask("vscode", "", installed_vscode)
     }
@@ -349,6 +353,7 @@ pub fn perform(action: &Action, root: &Path, private: bool) {
                 });
             }
         }
+        Action::OneNote(id) => log_err("open the page", com::open_page(id)),
         Action::Settings(page) => crate::settings_ui::open_page(root, private, HWND::default(), page),
         Action::Activate { aumid, args } => log_err("start the application", activate(aumid, args)),
         Action::Open { file, args, dir, verb, hidden } => execute(file, args, dir, *verb, *hidden),

@@ -883,5 +883,6 @@
   "Project folder in" : "Cartella di progetto in",
   "SSH remote machine" : "Computer remoto SSH",
   "VS Code Workspaces" : "Aree di lavoro di VS Code",
-  "Workspace in" : "Area di lavoro in"
+  "Workspace in" : "Area di lavoro in",
+  "Search your OneNote notebooks (needs the desktop app)" : "Cerca nei blocchi appunti di OneNote (richiede l’app desktop)"
 }

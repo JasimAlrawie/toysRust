@@ -1,9 +1,9 @@
 //! What needs late-bound COM: Windows Search's database.
-use super::search;
-use crate::app::log_err;
+use super::{onenote, search};
+use crate::{app::log_err, win};
 use windows::{
     Win32::{
-        System::{Com::*, Ole::DISPID_PROPERTYPUT, Search::*, Variant::VARIANT},
+        System::{Com::*, Ole::DISPID_PROPERTYPUT, Search::*, Variant::*},
     },
     core::*,
 };
@@ -31,6 +31,45 @@ pub fn get(object: &IDispatch, name: &str) -> Result<VARIANT> {
 
 fn object(v: VARIANT) -> Result<IDispatch> {
     IDispatch::try_from(&v)
+}
+
+fn one_note() -> Result<IDispatch> {
+    unsafe { CoCreateInstance(&CLSIDFromProgID(w!("OneNote.Application"))?, None, CLSCTX_LOCAL_SERVER) }
+}
+
+/// The pages OneNote finds, as its XML; empty without the desktop OneNote.
+fn find_pages(text: &str) -> Result<String> {
+    let app = one_note()?;
+    let mut xml = BSTR::new();
+    let mut out = VARIANT::default();
+    unsafe {
+        let value = &mut *out.Anonymous.Anonymous;
+        value.vt = VARENUM(VT_BSTR.0 | VT_BYREF.0);
+        value.Anonymous.pbstrVal = &mut xml;
+    }
+    // Every notebook; unindexed pages left out, nothing shown, the 2013 schema.
+    let mut args = [VARIANT::from(BSTR::new()), VARIANT::from(BSTR::from(text)), out, VARIANT::from(false), VARIANT::from(false), VARIANT::from(2)];
+    call(&app, "FindPages", DISPATCH_METHOD, &mut args)?;
+    Ok(String::from_utf16_lossy(&xml))
+}
+
+pub fn pages(text: &str) -> Vec<onenote::Page> {
+    with_com(|| {
+        find_pages(text).map(|xml| onenote::pages(&xml)).unwrap_or_else(|e| {
+            log_err("search OneNote", Err::<(), _>(e));
+            vec![]
+        })
+    })
+}
+
+/// Shows a page and brings OneNote to the front.
+pub fn open_page(id: &str) -> Result<()> {
+    with_com(|| call(&one_note()?, "NavigateTo", DISPATCH_METHOD, &mut [VARIANT::from(BSTR::from(id))]).map(|_| ()))?;
+    let window = win::visible_windows().into_iter().find(|&w| crate::sys::process_path(w).to_ascii_lowercase().ends_with(r"\onenote.exe"));
+    if let Some(w) = window {
+        win::activate(w);
+    }
+    Ok(())
 }
 
 /// A string the callee allocated.

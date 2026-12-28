@@ -883,5 +883,6 @@
   "Project folder in" : "プロジェクト フォルダーの場所:",
   "SSH remote machine" : "SSH リモート マシン",
   "VS Code Workspaces" : "VS Code ワークスペース",
-  "Workspace in" : "ワークスペースの場所:"
+  "Workspace in" : "ワークスペースの場所:",
+  "Search your OneNote notebooks (needs the desktop app)" : "OneNote のノートブックを検索する (デスクトップ アプリが必要)"
 }
