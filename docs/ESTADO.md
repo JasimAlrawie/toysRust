@@ -20,6 +20,7 @@ Referencia: PowerToys, commit `bc4e1883` (26-12-2026).
 | Quick Accent | Sin transparencias ni animaciones. |
 | Light Switch, Text Extractor | – |
 | Crop And Lock | – |
+| Mouse Without Borders | Sin el servicio: no controla la pantalla de bloqueo, los avisos de UAC ni ventanas de administrador, y no lee la clave que PowerToys cifra en modo servicio. Faltan dibujar el cursor en equipos sin ratón, la validación inversa de IP, la captura de pantalla remota y el botón del cortafuegos. La red está probada en un solo equipo (contra el código de PowerToys en `tests/mwb.rs`); falta probarlo con dos. |
 | Advanced Paste | Faltan la IA, las acciones propias, la conversión de audio y vídeo y el historial del portapapeles. El Markdown sale de un conversor propio y puede variar. |
 | Hosts | Sin ping. Se reordena con botones, no arrastrando. |
 | Variables de entorno | Se vuelve a leer al activar la ventana. Las variables existentes se copian a un perfil de una en una. |
@@ -30,7 +31,9 @@ Referencia: PowerToys, commit `bc4e1883` (26-12-2026).
 | Peek | Sin vista web: el HTML sale como código y los SVG no dibujan su texto. El texto no se puede seleccionar. Faltan SQLite, las carpetas especiales y el gráfico de uso de las unidades. Los PDF no se liberan hasta cerrar la ventana. |
 | PowerToys Run | Quince complementos: Programas, Calculadora, Carpetas, Comandos, Ventanas, Web, URI, Sistema, Configuración de Windows, Fecha y hora, Unidades, Generador, Registro, Servicios e Historial. Faltan OneNote, VS Code, el indizador de Windows, Windows Terminal y el de PowerToys, y las direcciones IP/MAC de Sistema. Sin espera al teclear, pinyin, miniaturas ni sustituir Win+R o Win+S. La Configuración de Windows solo está en inglés, el conversor admite menos unidades que UnitsNet, Fecha y hora no tiene formatos propios y no se leen las directivas de cada complemento. Sin probar en el escritorio real. |
 | Power Display | Panel de PowerToys (brillo, contraste, volumen, temperatura de color, fuente de entrada, energía, rotación, frecuencia, brillo vinculado, perfiles, identificar, icono de bandeja con rueda), DDC/CI y WMI, recuperación tras un cuelgue, página de ajustes completa y perfiles de Light Switch. Falta la línea de comandos y su canal IPC, y migrar los identificadores de monitor antiguos; los perfiles se ordenan con Subir/Bajar, sin arrastrar. |
+| Command Palette | Paleta y ajustes propios, con los archivos de Command Palette (`settings.json`, `state.json`, `bookmarks.json`): aplicaciones, comandos, calculadora, archivos (solo por ruta), marcadores, ventanas, web, portapapeles, Terminal de Windows, Configuración de Windows, Registro, servicios, fecha y hora, sistema, Escritorio remoto y PowerToys; alias, atajos por comando, fijados, recientes y menú de comandos. Faltan las extensiones de terceros, el dock, el indizador de Windows, WinGet, el monitor de rendimiento, las paletas de Windows, las acciones de Windows, la galería, la apariencia (temas y fondos), el menú de la bandeja propio, los filtros, rejillas, formularios adaptables, mover o redimensionar la ventana, los marcadores con parámetros y casi todos los ajustes de cada extensión. Sin probar en el escritorio real. |
 | Screen Ruler | – |
+| Vistas previas y miniaturas del Explorador | Van en `toysrust_explorer.dll`, junto al `.exe`, con CLSID propios; un tipo de archivo que ya tenga otro manejador del usuario (PowerToys incluido) no se toca. Sin WebView: el SVG no dibuja texto ni hojas de estilo, el código usa el coloreado de Peek (sin selección, minimapa ni desplazamiento fijo) y el Markdown no interpreta HTML. No se registra el tipo "imagen" de todo el equipo (KindMap), que exige administrador. Mensajes solo en inglés y español. |
 | Shortcut Guide | Sin transparencias ni animaciones. Toma las listas de atajos de un PowerToys instalado o de `Assets\ShortcutGuide\Manifests` junto al `.exe`; sin ellas sale vacía. |
 | PowerRename, Image Resizer, File Locksmith, New+ | En Windows 11 sus menús salen en "Mostrar más opciones". Faltan "Cambiar tamaño aquí" al arrastrar, el editor de tamaños y el escalado con IA. New+ muestra 15 plantillas como mucho. |
 | Anfitrión | Ventana de ajustes como la de PowerToys (inicio, buscador, navegación por grupos; sin el asistente de bienvenida), panel de la bandeja, página de consumo, inicio con Windows, copia de seguridad, modo administrador y directivas de grupo de los módulos y del inicio. "Ejecutar siempre como administrador" pide permiso en cada arranque. Faltan las actualizaciones y las demás directivas. |
@@ -49,9 +52,8 @@ Comparación con los 36 interruptores de módulos de PowerToys (`EnabledModules.
 | Lo que falta | Líneas | Estado |
 |---|---:|---|
 | Advanced Paste: IA, acciones propias y conversión de audio y vídeo | – | Sin empezar |
-| Vistas previas y miniaturas del Explorador | 8.700 | Mediano; exige una DLL COM |
-| Mouse Without Borders | 32.100 | Grande; hacen falta dos equipos para probarlo |
-| Command Palette | 208.600 | El mayor; con extensiones de terceros |
+| Mouse Without Borders: servicio para la pantalla de bloqueo y UAC | – | Sin empezar |
+| Command Palette: extensiones de terceros (servidores COM de `extensionsdk`), dock y apariencia | – | Sin empezar |
 | Anfitrión: actualizaciones e instalador | – | Sin empezar |
 
 ## Mejoras que pide la comunidad

@@ -43,6 +43,7 @@ const ENTRIES: &[Entry] = &[
     entry!("Workspaces", || res("Shell_Workspaces.Content"), || res("Workspaces.ModuleDescription"), "Workspaces", "Workspaces", "Workspaces", Some(|| res("LearnMore_Workspaces.Text"))),
     entry!("GrabAndMove", || res("Shell_GrabAndMove.Content"), || res("GrabAndMove.ModuleDescription"), "GrabAndMove", "GrabAndMove", "GrabAndMove", Some(|| res("LearnMore_GrabAndMove.Text"))),
     mouse!("MouseJump", || res("MouseUtils_Enable_MouseJump.Header"), || res("MouseUtils_MouseJump.Description"), "MouseJump"),
+    entry!("MouseWithoutBorders", || res("Shell_MouseWithoutBorders.Content"), || res("MouseWithoutBorders.ModuleDescription"), "MouseWithoutBorders", "MouseWithoutBorders", "MouseWithoutBorders", Some(|| res("LearnMore_MouseWithoutBorders.Text"))),
     entry!("LightSwitch", || res("Shell_LightSwitch.Content"), || res("LightSwitch.ModuleDescription"), "LightSwitch", "LightSwitch", "LightSwitch", Some(|| res("LearnMore_LightSwitch.Text"))),
     entry!("TextExtractor", || res("Shell_TextExtractor.Content"), || res("TextExtractor.ModuleDescription"), "TextExtractor", "TextExtractor", "TextExtractor", Some(|| res("LearnMore_TextExtractor.Text"))),
     entry!("ZoomIt", || res("Shell_ZoomIt.Content"), || res("ZoomIt.ModuleDescription"), "ZoomIt", "ZoomIt", "ZoomIt", Some(|| res("LearnMore_ZoomIt.Text"))),
@@ -52,11 +53,13 @@ const ENTRIES: &[Entry] = &[
     entry!("QuickAccent", || res("Shell_QuickAccent.Content"), || res("QuickAccent.ModuleDescription"), "QuickAccent", "QuickAccent", "QuickAccent", Some(|| res("LearnMore_QuickAccent.Text"))),
     entry!("Measure Tool", || res("Shell_MeasureTool.Content"), || res("MeasureTool.ModuleDescription"), "ScreenRuler", "ScreenRuler", "ScreenRuler", Some(|| res("LearnMore_MeasureTool.Text"))),
     entry!("Shortcut Guide", || res("Shell_ShortcutGuide.Content"), || res("ShortcutGuide.ModuleDescription"), "ShortcutGuide", "ShortcutGuide", "ShortcutGuide", Some(|| res("LearnMore_ShortcutGuide.Text"))),
+    entry!("CmdPal", || res("Shell_CmdPal.Content"), || res("CmdPal_Description.Text"), "CmdPal", "CmdPal", "CmdPal", Some(|| res("LearnMore_CmdPal.Text"))),
     entry!("PowerToys Run", || res("Shell_PowerLauncher.Content"), || res("PowerLauncher.ModuleDescription"), "PowerToysRun", "PowerToysRun", "PowerToysRun", Some(|| res("LearnMore_Run.Text"))),
     entry!("Peek", || res("Shell_Peek.Content"), || res("Peek.ModuleDescription"), "Peek", "Peek", "Peek", Some(|| res("LearnMore_Peek.Text"))),
     entry!("PowerDisplay", || res("Shell_PowerDisplay.Content"), || res("PowerDisplay.ModuleDescription"), "PowerDisplay", "PowerDisplay", "PowerDisplay", Some(|| res("LearnMore_PowerDisplay.Text"))),
     entry!("PowerRename", || res("Shell_PowerRename.Content"), || res("PowerRename.ModuleDescription"), "PowerRename", "PowerRename", "PowerRename", Some(|| res("LearnMore_PowerRename.Text"))),
     entry!("Image Resizer", || res("Shell_ImageResizer.Content"), || res("ImageResizer.ModuleDescription"), "ImageResizer", "ImageResizer", "ImageResizer", Some(|| res("LearnMore_ImageResizer.Text"))),
+    entry!("File Explorer", || res("FileExplorerPreview.ModuleTitle"), || res("FileExplorerPreview.ModuleDescription"), "FileExplorerPreview", "FileExplorerPreview", "FileExplorerAddOns", Some(|| res("LearnMore_PowerPreview.Text"))),
     entry!("File Locksmith", || res("Shell_FileLocksmith.Content"), || res("FileLocksmith.ModuleDescription"), "FileLocksmith", "FileLocksmith", "FileLocksmith", Some(|| res("LearnMore_FileLocksmith.Text"))),
     entry!("NewPlus", || res("NewPlus_Product_Name.Content"), || res("NewPlus.ModuleDescription"), "NewPlus", "NewPlus", "NewPlus", Some(|| res("NewPlus_Learn_More.Text"))),
     entry!("Hosts", || res("Shell_Hosts.Content"), || res("Hosts.ModuleDescription"), "Hosts", "HostsFileEditor", "HostsFileEditor", Some(|| res("LearnMore_Hosts.Text"))),
@@ -88,6 +91,7 @@ pub fn learn(i: usize) -> Option<(String, String)> {
 const ROBERT: &str = "Robert Mikhayelyan";
 const KEVIN: &str = "Kevin Guo";
 const WOX: &str = "Wox";
+const MM: &str = "Mouse without Borders";
 
 /// (text, address) of the credits PowerToys gives at the end of a page.
 pub fn attribution(key: &str) -> Vec<(&'static str, &'static str)> {
@@ -104,12 +108,20 @@ pub fn attribution(key: &str) -> Vec<(&'static str, &'static str)> {
         "TextExtractor" => vec![(res("Attribution_TextExtractor.Text"), "https://github.com/TheJoeFin/Text-Grab")],
         "CropAndLock" => vec![(ROBERT, "https://github.com/robmikh"), (KEVIN, "https://github.com/kevinguo305")],
         "AltWindowCycle" => vec![(res("Attribution_AltWindowCycle.Text"), "https://github.com/wzhudev")],
+        "MouseWithoutBorders" => vec![
+            (MM, "http://aka.ms/mm"),
+            (res("Attribution_MouseWithoutBorders_OriginalContributors.Text"), "https://github.com/microsoft/PowerToys/blob/main/COMMUNITY.md#mouse-without-borders-original-contributors"),
+        ],
         "MouseUtils" => vec![
             (res("Attribution_MouseUtils_FindMyMouse.Text"), "https://devblogs.microsoft.com/oldnewthing/author/oldnewthing"),
             (res("Attribution_MouseUtils_MouseJump.Text"), "https://michael-clayton.com/projects/fancymouse.htm"),
         ],
         "QuickAccent" => vec![(res("Attribution_PowerAccent.Text"), "https://github.com/damienleroy/PowerAccent")],
         "Image Resizer" => vec![(res("Attribution_ImageResizer.Text"), "https://github.com/bricelam/ImageResizer/")],
+        "File Explorer" => vec![
+            (res("Attribution_PowerPreview_DeveloperFilePreview.Text"), "https://noraajunker.ch"),
+            (res("Attribution_PowerPreview_FileFormats.Text"), "https://www.pedrolamas.com"),
+        ],
         "NewPlus" => vec![(res("Attribution_NewPlus.Text"), "https://www.onegreatworld.com/products/productivity-plus-pack/")],
         "PowerRename" => vec![(res("Attribution_PowerRename.Text"), "https://github.com/chrdavis/SmartRename")],
         _ => Vec::new(),
@@ -143,10 +155,10 @@ pub enum Item {
 pub const GROUPS: [(Res, &str, &[Item]); 5] = {
     use Item::{Module as M, Mouse};
     [
-        (|| res("Shell_TopLevelSystemTools.Content"), "SystemTools", &[M("AdvancedPaste"), M("Awake"), M("ColorPicker"), M("LightSwitch"), M("PowerToys Run"), M("Measure Tool"), M("Shortcut Guide"), M("TextExtractor"), M("ZoomIt")]),
+        (|| res("Shell_TopLevelSystemTools.Content"), "SystemTools", &[M("AdvancedPaste"), M("Awake"), M("CmdPal"), M("ColorPicker"), M("LightSwitch"), M("PowerToys Run"), M("Measure Tool"), M("Shortcut Guide"), M("TextExtractor"), M("ZoomIt")]),
         (|| res("Shell_TopLevelWindowsAndLayouts.Content"), "WindowingAndLayouts", &[M("AlwaysOnTop"), M("CropAndLock"), M("FancyZones"), M("GrabAndMove"), M("AltWindowCycle"), M("Workspaces")]),
-        (|| res("Shell_TopLevelInputOutput.Content"), "InputOutput", &[M("Keyboard Manager"), Mouse, M("PowerDisplay"), M("QuickAccent")]),
-        (|| res("Shell_TopLevelFileManagement.Content"), "FileManagement", &[M("File Locksmith"), M("Image Resizer"), M("NewPlus"), M("Peek"), M("PowerRename")]),
+        (|| res("Shell_TopLevelInputOutput.Content"), "InputOutput", &[M("Keyboard Manager"), Mouse, M("MouseWithoutBorders"), M("PowerDisplay"), M("QuickAccent")]),
+        (|| res("Shell_TopLevelFileManagement.Content"), "FileManagement", &[M("File Explorer"), M("File Locksmith"), M("Image Resizer"), M("NewPlus"), M("Peek"), M("PowerRename")]),
         (|| res("Shell_TopLevelAdvanced.Content"), "Advanced", &[M("CmdNotFound"), M("EnvironmentVariables"), M("Hosts"), M("RegistryPreview")]),
     ]
 };

@@ -16,15 +16,15 @@ macro_rules! files {
 const ICONS: &[(&str, &[u8])] = files!(
     "icons", ".png", "PowerToys", "SystemTools", "WindowingAndLayouts", "InputOutput", "FileManagement", "Advanced", "AdvancedPaste", "Awake",
     "ColorPicker", "LightSwitch", "ScreenRuler", "ShortcutGuide", "TextExtractor", "AlwaysOnTop", "CropAndLock", "FancyZones", "GrabAndMove",
-    "WindowHopper", "KeyboardManager", "MouseUtils", "QuickAccent", "FindMyMouse", "MouseHighlighter", "MouseCrosshairs", "CursorWrap",
+    "WindowHopper", "KeyboardManager", "MouseUtils", "MouseWithoutBorders", "QuickAccent", "FindMyMouse", "MouseHighlighter", "MouseCrosshairs", "CursorWrap",
     "MouseJump", "MouseButtonLock", "CursorHide", "FileLocksmith", "ImageResizer", "NewPlus", "Peek", "PowerRename", "CommandNotFound",
-    "EnvironmentVariables", "Hosts", "RegistryPreview", "PowerDisplay", "ZoomIt", "Workspaces", "PowerToysRun",
+    "EnvironmentVariables", "Hosts", "RegistryPreview", "PowerDisplay", "ZoomIt", "Workspaces", "PowerToysRun", "FileExplorerPreview", "CmdPal",
 );
 
 const PICTURES: &[(&str, &[u8])] = files!(
     "modules", ".jpg", "AdvancedPaste", "AlwaysOnTop", "Awake", "CmdNotFound", "ColorPicker", "CropAndLock", "EnvironmentVariables",
-    "FancyZones", "FileLocksmith", "GrabAndMove", "HostsFileEditor", "ImageResizer", "KBM", "LightSwitch", "MouseUtils", "NewPlus", "Peek",
-    "PowerRename", "QuickAccent", "RegistryPreview", "ScreenRuler", "ShortcutGuide", "TextExtractor", "WindowHopper", "PowerDisplay", "ZoomIt", "Workspaces", "PowerToysRun"
+    "FancyZones", "FileLocksmith", "GrabAndMove", "HostsFileEditor", "ImageResizer", "KBM", "LightSwitch", "MouseUtils", "MouseWithoutBorders", "NewPlus", "Peek",
+    "PowerRename", "QuickAccent", "RegistryPreview", "ScreenRuler", "ShortcutGuide", "TextExtractor", "WindowHopper", "PowerDisplay", "ZoomIt", "Workspaces", "PowerToysRun", "FileExplorerPreview", "CmdPal"
 );
 
 // By name and radius: icons and pictures share names.

@@ -1,8 +1,12 @@
 //! ToysRust: PowerToys-compatible utilities hosted in one process.
 pub mod backup;
+pub mod cmdpal;
 pub mod color;
 #[cfg(windows)]
 pub mod editors;
+pub mod explorer_ids;
+#[cfg(windows)]
+pub mod file_explorer;
 #[cfg(windows)]
 pub mod file_windows;
 pub mod input;
@@ -20,6 +24,8 @@ pub mod power_display;
 pub mod schedule;
 pub mod selection;
 pub mod measure;
+#[cfg(windows)]
+pub mod mwb;
 pub mod settings;
 #[cfg(windows)]
 pub mod shell_menu;

@@ -440,6 +440,17 @@ fn web(search: &str, keyed: bool, not_global_if_uri: bool, browser: &Browser) ->
 }
 
 fn system(search: &str, confirm: bool, separate_bin: bool, uefi: bool) -> Vec<Item> {
+    system_commands(confirm, separate_bin, uefi)
+        .into_iter()
+        .filter_map(|mut i| {
+            i.score = matcher::score(search, &i.title);
+            (i.score > 0).then_some(i)
+        })
+        .collect()
+}
+
+/// Every system command, whatever is typed.
+pub fn system_commands(confirm: bool, separate_bin: bool, uefi: bool) -> Vec<Item> {
     let power = |title: &'static str, sub: &'static str, icon: &'static str, p: Power| {
         let act = Action::Power(p);
         let act = if confirm { Action::Confirm(format!("{title}?"), Box::new(act)) } else { act };
@@ -464,12 +475,7 @@ fn system(search: &str, confirm: bool, separate_bin: bool, uefi: bool) -> Vec<It
     if uefi {
         all.push(power(tr("UEFI firmware settings", "Configuración del firmware UEFI"), tr("Restarts into the firmware settings (needs administrator)", "Reinicia en la configuración del firmware (requiere administrador)"), "firmwareSettings", Power::Firmware));
     }
-    all.into_iter()
-        .filter_map(|mut i| {
-            i.score = matcher::score(search, &i.title);
-            (i.score > 0).then_some(i)
-        })
-        .collect()
+    all
 }
 
 /// Title, areas, type, command, other names, shown first.

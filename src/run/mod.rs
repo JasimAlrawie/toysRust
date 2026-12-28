@@ -11,7 +11,7 @@ pub mod os;
 #[cfg(windows)]
 pub mod window;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use crate::app::tr;
 use serde_json::{Value, json};

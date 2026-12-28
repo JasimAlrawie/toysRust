@@ -6,6 +6,7 @@ mod always_on_top;
 mod awake;
 pub mod awake_cli;
 mod button_lock;
+mod cmdpal;
 mod color_picker;
 mod color_picker_editor;
 mod crop_and_lock;
@@ -13,12 +14,14 @@ mod crosshairs;
 mod cursor_wrap;
 mod editors;
 pub mod fancy_zones;
+mod file_explorer;
 mod file_menus;
 mod find_my_mouse;
 mod grab_and_move;
 mod hide_cursor;
 mod highlighter;
 mod mouse_jump;
+pub mod mouse_without_borders;
 mod peek;
 mod power_display;
 /// For the settings' "Open Power Display" button.
@@ -138,6 +141,16 @@ pub const ALL: &[Info] = &[
     Info { key: "GrabAndMove", title: "Grab And Move", default_on: false, create: |cx| Box::new(grab_and_move::GrabAndMove::new(cx)), signals: &[] },
     Info { key: "MouseJump", title: "Mouse Jump", default_on: false, create: |cx| Box::new(mouse_jump::MouseJump::new(cx)), signals: &["MouseJumpEvent-aa0be051-3396-4976-b7ba-1a9cc7d236a5"] },
     Info {
+        key: mouse_without_borders::KEY,
+        title: "Mouse Without Borders",
+        default_on: false,
+        create: |cx| Box::new(mouse_without_borders::MouseWithoutBorders::new(cx)),
+        signals: &[
+            "PowerToysMWB-ToggleEasyMouseEvent-a9c8d7b6-e5f4-3c2a-1b0d-9e8f7a6b5c4d",
+            "PowerToysMWB-ReconnectEvent-b8d7c6a5-f4e3-2b1c-0a9d-8e7f6a5b4c3d",
+        ],
+    },
+    Info {
         key: "LightSwitch",
         title: "Light Switch",
         default_on: false,
@@ -193,6 +206,7 @@ pub const ALL: &[Info] = &[
         signals: &["ShortcutGuide-TriggerEvent-d4275ad3-2531-4d19-9252-c0becbd9b496", "ShortcutGuide-WinKeyHoldEvent-b5eb7614-d1c4-49d7-9813-ab277aabdd80"],
     },
     Info { key: "Peek", title: "Peek", default_on: true, create: |cx| Box::new(peek::Peek::new(cx)), signals: &["ShowPeekEvent"] },
+    Info { key: "File Explorer", title: "File Explorer add-ons", default_on: true, create: |cx| Box::new(file_explorer::FileExplorer::new(cx)), signals: &[] },
     Info { key: "PowerRename", title: "PowerRename", default_on: true, create: |cx| Box::new(file_menus::FileMenu::new(cx, Menu::Rename)), signals: &[] },
     Info { key: "Image Resizer", title: "Image Resizer", default_on: true, create: |cx| Box::new(file_menus::FileMenu::new(cx, Menu::Resize)), signals: &[] },
     Info { key: "File Locksmith", title: "File Locksmith", default_on: true, create: |cx| Box::new(file_menus::FileMenu::new(cx, Menu::Locksmith)), signals: &[] },
@@ -239,6 +253,13 @@ pub const ALL: &[Info] = &[
         default_on: false,
         create: |cx| Box::new(power_display::PowerDisplay::new(cx)),
         signals: power_display::SIGNALS,
+    },
+    Info {
+        key: crate::cmdpal::KEY,
+        title: "Command Palette",
+        default_on: true,
+        create: |cx| Box::new(cmdpal::CmdPal::new(cx)),
+        signals: &[crate::cmdpal::SHOW_EVENT, crate::cmdpal::EXIT_EVENT],
     },
     Info { key: zoomit::KEY, title: "ZoomIt", default_on: false, create: |cx| Box::new(zoomit::ZoomIt::new(cx)), signals: zoomit::SIGNALS },
 ];

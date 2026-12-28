@@ -2,12 +2,14 @@
 //! while closed. It only edits PowerToys' files; the resident process picks the changes up.
 pub(crate) mod assets;
 pub(crate) mod autostart;
-mod cards;
+pub(crate) mod cards;
 mod catalog;
+mod cmdpal;
 mod home;
 mod host;
 mod model;
 mod module;
+mod mwb;
 mod pages;
 mod panel;
 mod perf;
@@ -235,19 +237,25 @@ pub struct Settings {
     fonting: Option<std::sync::mpsc::Receiver<Vec<u8>>>,
     /// Text typed in a box and not saved yet: (module, field, text).
     pending: Option<(usize, &'static Field, String)>,
+    mwb: mwb::Form,
 }
 
 impl Settings {
     pub fn new(data: Data, host: HWND) -> Self {
         let mode = host::mode_of(&data.general);
-        Self { data, host, monitor: Default::default(), startup: None, host_page: Default::default(), page: Page::Home, groups: Default::default(), search: Default::default(), target: None, mode, opened: Default::default(), dialog: None, picking: None, fonting: None, pending: None }
+        Self { data, host, monitor: Default::default(), startup: None, host_page: Default::default(), page: Page::Home, groups: Default::default(), search: Default::default(), target: None, mode, opened: Default::default(), dialog: None, picking: None, fonting: None, pending: None, mwb: Default::default() }
     }
     fn flush(&mut self) {
         if let Some((i, f, text)) = self.pending.take()
             && let Some(page) = pages::of(ALL[i].key)
         {
-            let text = if matches!(f.kind, Kind::Apps) { text.replace('\n', "\r") } else { text };
-            self.data.save(page, f.key, json!(text));
+            // Line breaks as PowerToys' text boxes write them.
+            let v = match f.kind {
+                Kind::List => json!(text.split(['\r', '\n']).map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>()),
+                Kind::Apps => json!(text.replace('\n', "\r")),
+                _ => json!(text),
+            };
+            self.data.save(page, f.key, v);
         }
     }
     fn go(&mut self, ui: &mut Ui, page: Page) {

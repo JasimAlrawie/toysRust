@@ -1,5 +1,5 @@
 //! The host: one thread, one message loop, one tray icon, one keyboard hook.
-use crate::{editors::{self, Editor}, file_windows::{self, Tool}, gpo, modules::{self, ALL, Cx, Module}, settings::{Props, Store, is_enabled}, settings_ui::{self, Window}, shell_menu::{self, Menu}, sys::{self, Bind, Event}};
+use crate::{editors::{self, Editor}, file_explorer, file_windows::{self, Tool}, gpo, modules::{self, ALL, Cx, Module}, settings::{Props, Store, is_enabled}, settings_ui::{self, Window}, shell_menu::{self, Menu}, sys::{self, Bind, Event}};
 use serde_json::Value;
 use std::{fmt::Display, io::Write, path::PathBuf, rc::Rc, sync::OnceLock};
 use windows::{
@@ -247,6 +247,10 @@ fn start(root: PathBuf, private: bool) -> Result<()> {
     // Menus left by a run that did not end well; the enabled ones come back.
     if !private {
         Menu::ALL.into_iter().for_each(|m| log_err("context menu", shell_menu::remove(m)));
+        // Its handlers stay registered between starts only while it is on: see to what was left.
+        if !is_enabled(&Store::read(&app.store.general_path()).unwrap_or_default(), "File Explorer", true) {
+            log_err("File Explorer add-ons", file_explorer::uninstall());
+        }
     }
     if !private && let Some(on) = gpo::run_at_startup() && on != settings_ui::autostart::enabled() {
         log_err("start with Windows", settings_ui::autostart::set(on));
@@ -324,6 +328,8 @@ pub fn run() {
     let mut launcher = false;
     // Power Display's process: whether to show it at once.
     let mut display = None;
+    // Command Palette: true for its settings window.
+    let mut palette: Option<bool> = None;
     let (mut tool, mut paths, mut peeked) = (None, vec![], None);
     let (mut replaced, mut restarted) = (None, false);
     let mut awake: Option<Vec<String>> = None;
@@ -348,6 +354,8 @@ pub fn run() {
             Some(crate::run::FLAG) => launcher = true,
             Some(crate::power_display::process::FLAG) => display = Some(false),
             Some(crate::power_display::process::SHOW) if display.is_some() => display = Some(true),
+            Some(crate::cmdpal::FLAG) => palette = Some(false),
+            Some(crate::cmdpal::SETTINGS_FLAG) => palette = Some(true),
             Some("--awake") => awake = Some(args.by_ref().map(|a| a.to_string_lossy().into_owned()).collect()),
             Some("--replace") if let Some(h) = args.next().and_then(|a| a.to_str()?.parse::<usize>().ok()) => replaced = Some(HWND(h as *mut _)),
             Some(flag) if let Some(t) = Tool::from_flag(flag) => tool = Some(t),
@@ -362,7 +370,7 @@ pub fn run() {
     let _ = std::fs::create_dir_all(&log_dir);
     let log = log_dir.join("toysrust.log");
     // A window adds to the log of the resident process.
-    if window.is_none() && tool.is_none() && awake.is_none() && peeked.is_none() && launched.is_none() && !launcher && display.is_none() {
+    if window.is_none() && tool.is_none() && awake.is_none() && peeked.is_none() && launched.is_none() && !launcher && display.is_none() && palette.is_none() {
         let _ = std::fs::remove_file(&log);
     }
     let _ = LOG.set(log);
@@ -370,7 +378,10 @@ pub fn run() {
     let is_private = private.is_some();
     let root = private.unwrap_or_else(|| local.join("Microsoft").join("PowerToys"));
     crate::lang::load(&root);
-    let result = if launcher {
+    let result = if let Some(settings) = palette {
+        let open = if settings { crate::cmdpal::settings_window::run } else { crate::cmdpal::window::run };
+        prepare().and_then(|_| open(root, is_private, load_icon(icon_size())?))
+    } else if launcher {
         prepare().and_then(|_| crate::run::window::run(root, is_private, load_icon(icon_size())?))
     } else if let Some(show) = display {
         prepare().and_then(|_| crate::power_display::process::run(root, is_private, load_icon(icon_size())?, show))

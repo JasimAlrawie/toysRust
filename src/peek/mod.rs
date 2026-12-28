@@ -7,6 +7,7 @@ mod host;
 pub mod kind;
 mod load;
 pub mod markdown;
+mod raster;
 mod shell;
 #[cfg(test)]
 mod tests;
