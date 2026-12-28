@@ -236,6 +236,12 @@ pub const LANGUAGES: &[(&str, Text)] = &[
     ("SV", res("QuickAccent_SelectedLanguage_Swedish")), ("TK", res("QuickAccent_SelectedLanguage_Turkish")), ("VI", res("QuickAccent_SelectedLanguage_Vietnamese")), ("CY", res("QuickAccent_SelectedLanguage_Welsh")),
 ];
 
+/// What Hot Corners can do, in the order of `hot_corners::ACTIONS`.
+const CORNER_ACTIONS: &[Text] = &[
+    ("Nothing", "Nada"), ("Task View", "Vista de tareas"), ("Show the desktop", "Mostrar el escritorio"), ("Start menu", "Menú Inicio"), ("Notifications", "Notificaciones"),
+    ("Quick settings", "Configuración rápida"), ("Lock the computer", "Bloquear el equipo"), ("Turn off the screen", "Apagar la pantalla"), ("Command Palette", "Command Palette"),
+];
+
 pub const PAGES: &[Page] = &[
     // The key and the layout, above these, are drawn by `mwb.rs`.
     Page {
@@ -1021,6 +1027,21 @@ pub const PAGES: &[Page] = &[
             card("SnipOcrToggleKey", res("ZoomIt_SnipOcr_Shortcut.Header"), res("ZoomIt_SnipOcr_Shortcut.Description"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: false, alt: true, key: b'6' })),
             card("SnipPanoramaToggleKey", res("ZoomIt_Panorama_Shortcut.Header"), res("ZoomIt_Panorama_Shortcut.Description"), Kind::Keys(ctrl(b'8'))),
             field("SnipPanoramaSaveToggleKey", res("ZoomIt_PanoramaSave_Shortcut.Header"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: true, alt: false, key: b'8' })),
+        ],
+    },
+    Page {
+        key: "HotCorners",
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[
+            group(("Corners", "Esquinas")),
+            field("top_left", ("Top left", "Arriba a la izquierda"), Kind::Choice { default: 0, options: CORNER_ACTIONS }),
+            field("top_right", ("Top right", "Arriba a la derecha"), Kind::Choice { default: 0, options: CORNER_ACTIONS }),
+            field("bottom_left", ("Bottom left", "Abajo a la izquierda"), Kind::Choice { default: 0, options: CORNER_ACTIONS }),
+            field("bottom_right", ("Bottom right", "Abajo a la derecha"), Kind::Choice { default: 0, options: CORNER_ACTIONS }),
+            group(("Behavior", "Comportamiento")),
+            card("delay_ms", ("Delay (ms)", "Espera (ms)"), ("How long the pointer rests in the corner before anything happens", "Cuánto tiempo está el puntero en la esquina antes de que ocurra algo"), Kind::Number { default: 300, min: 0, max: 5000 }),
+            card("skip_full_screen", ("Do nothing while an app fills the screen", "No hacer nada mientras una aplicación ocupa toda la pantalla"), ("Games, films and presentations", "Juegos, películas y presentaciones"), Kind::Switch(true)),
         ],
     },
     // Its plugins are listed below by `run_plugins.rs`. PowerToys' options that would do nothing

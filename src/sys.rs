@@ -84,7 +84,7 @@ thread_local! {
     static BINDS: RefCell<Vec<Bind>> = const { RefCell::new(Vec::new()) };
     static WATCH_KEYS: Cell<bool> = const { Cell::new(false) };
     /// Modules (one bit each) that see every key for a while, besides those that always do.
-    static KEY_WATCHERS: Cell<u32> = const { Cell::new(0) };
+    static KEY_WATCHERS: Cell<u64> = const { Cell::new(0) };
     /// Module that currently owns clicks and Esc/Enter/Space (the color picker), if any.
     static CAPTURE: Cell<bool> = const { Cell::new(false) };
     /// A window is being dragged: Shift and Ctrl are reported, and Shift is kept from the window.
@@ -681,6 +681,11 @@ pub fn is_excluded(hwnd: HWND, apps: &[String]) -> bool {
 
 pub fn game_mode() -> bool {
     unsafe { SHQueryUserNotificationState() }.is_ok_and(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN)
+}
+
+/// A game, a film or a presentation has the screen.
+pub fn full_screen() -> bool {
+    unsafe { SHQueryUserNotificationState() }.is_ok_and(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN || s == QUNS_PRESENTATION_MODE || s == QUNS_BUSY)
 }
 
 /// Virtual screen, one pixel smaller on each side: a full-size overlay makes the taskbar opaque.

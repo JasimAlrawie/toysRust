@@ -437,6 +437,15 @@ const SCENES: &[(&str, Scene)] = &[
         p.dot(138., 76., 12., GREEN);
         p.glyph('\u{E768}', 11., 138., 76., WHITE);
     }),
+    ("HotCorners", |p| {
+        p.screen(20., 10., 120., 74., Argb::rgb(0x1D3766));
+        for (r, a) in [(40., 0.25), (27., 0.45), (14., 0.9)] {
+            p.fill(22.5, 12.5, r, r, r * 0.45, AMBER.alpha(a));
+        }
+        p.window(70., 32., 54., 36.);
+        p.text(76., 48., &[40., 30.], p.ink.alpha(0.4));
+        p.cursor(25., 15., 20.);
+    }),
     ("ZoomIt", |p| {
         p.window(16., 14., 112., 72.);
         p.text(26., 36., &[86., 66., 90., 52., 74., 40.], p.ink.alpha(0.25));

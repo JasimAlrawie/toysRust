@@ -20,6 +20,7 @@ mod find_my_mouse;
 mod grab_and_move;
 mod hide_cursor;
 mod highlighter;
+mod hot_corners;
 pub mod mouse_jump;
 pub mod mouse_without_borders;
 mod peek;
@@ -268,6 +269,7 @@ pub const ALL: &[Info] = &[
         create: |cx| Box::new(cmdpal::CmdPal::new(cx)),
         signals: &[crate::cmdpal::SHOW_EVENT, crate::cmdpal::EXIT_EVENT],
     },
+    Info { key: "HotCorners", title: "Hot Corners", default_on: false, create: |cx| Box::new(hot_corners::HotCorners::new(cx)), signals: &[] },
     Info { key: zoomit::KEY, title: "ZoomIt", default_on: false, create: |cx| Box::new(zoomit::ZoomIt::new(cx)), signals: zoomit::SIGNALS },
 ];
 
