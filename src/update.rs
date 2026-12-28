@@ -165,7 +165,8 @@ fn judge(answer: Option<&str>, current: &str) -> (State, Option<Asset>) {
         state.status = Status::NetworkError;
         return (state, None);
     };
-    if !newer(current, &found.version) {
+    // Without a program for this processor there is nothing to offer.
+    if !newer(current, &found.version) || found.asset.is_none() {
         return (state, None);
     }
     (state.status, state.version, state.page) = (Status::Available, found.version, found.page);
@@ -256,6 +257,21 @@ mod tests {
         let exe = format!("toysrust-0.2.0-{ARCH}.exe");
         both["assets"].as_array_mut().unwrap().push(json!({ "name": exe, "browser_download_url": format!("{DOWNLOADS}v0.2.0/{exe}"), "digest": format!("sha256:{}", "cd".repeat(32)) }));
         assert_eq!(release(&both.to_string()).unwrap().asset.unwrap().name, exe);
+    }
+
+    #[test]
+    fn takes_the_program_of_this_processor() {
+        let other = if ARCH == "x64" { "arm64" } else { "x64" };
+        let asset = |arch: &str| {
+            let name = format!("toysrust-0.2.0-{arch}.exe");
+            json!({ "name": name, "browser_download_url": format!("{DOWNLOADS}v0.2.0/{name}"), "digest": format!("sha256:{}", "ab".repeat(32)) })
+        };
+        let of = |assets: Vec<Value>| judge(Some(&json!({ "tag_name": "v0.2.0", "assets": assets }).to_string()), "0.1.0");
+        for assets in [vec![asset(other), asset(ARCH)], vec![asset(ARCH), asset(other)]] {
+            assert_eq!(of(assets).1.unwrap().name, format!("toysrust-0.2.0-{ARCH}.exe"));
+        }
+        let (state, found) = of(vec![asset(other)]);
+        assert_eq!((state.status, found), (Status::UpToDate, None));
     }
 
     #[test]

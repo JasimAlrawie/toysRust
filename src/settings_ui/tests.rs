@@ -809,7 +809,8 @@ fn light_switch_asks_for_a_location_and_draws_the_day() {
     let saved = saved(&root, "LightSwitch");
     assert_eq!((&saved["latitude"], &saved["longitude"]), (&json!({"value": "40"}), &json!({"value": "-3.5"})));
     let light = saved["lightTime"]["value"].as_i64().unwrap();
-    assert!((240..600).contains(&light), "{light}");
+    // In the local time of this computer, whatever it is.
+    assert_eq!(light, crate::modules::light_switch::today_sun((40., -3.5)).0 as i64);
     // The offset that would have left the day is brought back.
     assert_eq!(saved["sunrise_offset"]["value"].as_i64().unwrap(), -light);
     ui.pass(&mut view);
