@@ -847,5 +847,6 @@
   "Unsupported DemoType file size (1048576 byte limit)" : "不支持的 DemoType 文件大小(上限 1048576 字节)",
   "Break Timer" : "休息计时器",
   "Draw" : "绘图",
-  "Zoom" : "缩放"
+  "Zoom" : "缩放",
+  "DemoMirror needs a second monitor" : "DemoMirror 需要第二台显示器"
 }

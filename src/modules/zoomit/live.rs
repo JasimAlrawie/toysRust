@@ -65,14 +65,14 @@ pub fn view(level: f32, cursor: (f32, f32), size: (f32, f32), before: (f32, f32,
 }
 
 /// The hidden windows of the lens.
-struct Lens {
+pub struct Lens {
     mag: Mag,
-    host: HWND,
+    pub host: HWND,
     lens: HWND,
 }
 
 impl Lens {
-    fn new(area: RECT) -> Result<Self> {
+    pub fn new(area: RECT) -> Result<Self> {
         let mag = Mag::load()?;
         unsafe { (mag.init)() }.ok()?;
         let windows = || -> Result<(HWND, HWND)> {
@@ -101,7 +101,7 @@ impl Lens {
     }
 
     /// Shows the desktop from `(x, y)` enlarged `level` times.
-    fn set(&self, level: f32, (x, y): (f32, f32)) -> Result<()> {
+    pub fn set(&self, level: f32, (x, y): (f32, f32)) -> Result<()> {
         let matrix = Transform([[level, 0., -x * level], [0., level, -y * level], [0., 0., 1.]]);
         unsafe {
             (self.mag.transform)(self.lens, &matrix).ok()?;

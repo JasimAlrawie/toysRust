@@ -182,6 +182,7 @@ pub struct Run {
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
     done: HANDLE,
+    finished: Arc<AtomicBool>,
     /// The key filter's place, apart from the one live zoom uses.
     slot: usize,
 }
@@ -195,6 +196,7 @@ impl Run {
         sys::watch_handle(done, timer);
         let stop = Arc::new(AtomicBool::new(false));
         let finished = Arc::new(AtomicBool::new(false));
+        let ran = finished.clone();
         let (sender, keys) = mpsc::channel();
         let (stopping, over, mut pressed) = (stop.clone(), finished.clone(), std::collections::HashSet::new());
         let front = window.0 as isize;
@@ -240,7 +242,7 @@ impl Run {
             finished.store(true, Ordering::Relaxed);
             let _ = unsafe { SetEvent(HANDLE(signal as _)) };
         });
-        Ok(Self { stop, thread: Some(thread), done, slot })
+        Ok(Self { stop, thread: Some(thread), done, finished: ran, slot })
     }
 }
 
@@ -248,11 +250,12 @@ impl Drop for Run {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
         sys::filter_keys(self.slot, None);
-        if let Some(t) = self.thread.take() {
-            let _ = t.join();
-        }
         sys::unwatch_handle(self.done);
-        let _ = unsafe { CloseHandle(self.done) };
+        // Turned off in the middle of a run, the thread is left to end by itself: giving the clipboard back sends a
+        // message to this thread, so waiting for it here would never return. Its event is then never closed.
+        if self.finished.load(Ordering::Relaxed) && self.thread.take().is_some_and(|t| t.join().is_ok()) {
+            let _ = unsafe { CloseHandle(self.done) };
+        }
     }
 }
 

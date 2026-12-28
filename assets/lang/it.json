@@ -847,5 +847,6 @@
   "Unsupported DemoType file size (1048576 byte limit)" : "Dimensioni del file DemoType non supportate (limite di 1048576 byte)",
   "Break Timer" : "Timer di pausa",
   "Draw" : "Disegna",
-  "Zoom" : "Zoom"
+  "Zoom" : "Zoom",
+  "DemoMirror needs a second monitor" : "DemoMirror richiede un secondo monitor"
 }

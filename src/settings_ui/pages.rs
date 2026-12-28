@@ -978,6 +978,8 @@ pub const PAGES: &[Page] = &[
             sub(field("CaptureAudio", res("ZoomIt_Record_CaptureAudio.Content"), Kind::Check(false))),
             sub(only(field("MicMonoMix", res("ZoomIt_Record_MicMonoMix.Content"), Kind::Check(false)), "CaptureAudio", 0, 1)),
             sub(only(field("MicrophoneDeviceId", res("ZoomIt_Record_Microphone.Header"), Kind::Microphone), "CaptureAudio", 0, 1)),
+            group(res("ZoomIt_MirrorGroup.Header")),
+            card("MirrorToggleKey", res("ZoomIt_Mirror_Shortcut.Header"), res("ZoomIt_MirrorGroup.Description"), Kind::Keys(ctrl(b'9'))),
             group(res("ZoomIt_SnipGroup.Header")),
             field("SnipToggleKey", res("ZoomIt_Snip_Shortcut.Header"), Kind::Keys(ctrl(b'6'))),
             field("SnipSaveToggleKey", res("ZoomIt_SnipSave_Shortcut.Header"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: true, alt: false, key: b'6' })),

@@ -847,5 +847,6 @@
   "Unsupported DemoType file size (1048576 byte limit)" : "サポートされていない DemoType ファイル サイズです (上限 1048576 バイト)",
   "Break Timer" : "休憩タイマー",
   "Draw" : "描画",
-  "Zoom" : "ズーム"
+  "Zoom" : "ズーム",
+  "DemoMirror needs a second monitor" : "DemoMirror には 2 台目のモニターが必要です"
 }

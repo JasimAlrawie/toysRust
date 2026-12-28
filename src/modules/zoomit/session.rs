@@ -28,6 +28,8 @@ pub enum Purpose {
     Record,
     /// Take a scrolling screenshot of it, to save it or to copy it.
     Panorama { save: bool },
+    /// Show it on the second monitor.
+    Mirror,
 }
 
 /// Left, top, width and height, in pixels of the screen as it is shown.

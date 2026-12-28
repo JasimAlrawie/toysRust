@@ -26,6 +26,7 @@ mod demotype;
 mod draw;
 mod export;
 mod live;
+mod mirror;
 mod paint;
 mod panorama;
 mod record;
@@ -53,6 +54,9 @@ const DEMO_TYPE: u8 = 11;
 const DEMO_BACK: u8 = 12;
 const PANORAMA: u8 = 13;
 const PANORAMA_SAVE: u8 = 14;
+const MIRROR: u8 = 15;
+const MIRROR_REGION: u8 = 16;
+const MIRROR_WINDOW: u8 = 17;
 
 pub const SIGNALS: &[&str] = &[
     "PowerToysZoomIt-ZoomEvent-1e4190d7-94bc-4ad5-adc0-9a8fd07cb393",
@@ -72,6 +76,7 @@ const LENS: usize = 3;
 const RECORDED: usize = 4;
 const TYPED: usize = 5;
 const SCROLL: usize = 6;
+const MIRRORED: usize = 7;
 /// How often a scrolling screenshot looks at its region, in ms.
 const SCROLL_EVERY: u32 = 60;
 
@@ -119,6 +124,7 @@ pub struct ZoomIt {
     /// A region chosen to record or to scroll, once the screen it was chosen on has gone: in pixels of the desktop.
     chosen: Option<(Purpose, RECT)>,
     scrolling: Option<Scrolling>,
+    mirror: Option<mirror::Mirror>,
     demo: demorun::State,
     typing: Option<demorun::Run>,
     icon: Option<tray::Icon>,
@@ -130,7 +136,7 @@ impl ZoomIt {
         let key = config::key_path(cx.private, &cx.store.root);
         let refresh = Refresh::new(cx.private, cx.timer(REFRESH));
         log_err("zoomit", refresh.as_ref().map(|_| ()).map_err(Clone::clone));
-        Self { config: Config::load(&key), key, screen: None, pause: None, live: None, recording: None, saving: Default::default(), chosen: None, scrolling: None, demo: Default::default(), typing: None, icon: None, _refresh: refresh.ok(), cx }
+        Self { config: Config::load(&key), key, screen: None, pause: None, live: None, recording: None, saving: Default::default(), chosen: None, scrolling: None, mirror: None, demo: Default::default(), typing: None, icon: None, _refresh: refresh.ok(), cx }
     }
 
     fn show_icon(&mut self) {
@@ -320,6 +326,45 @@ impl ZoomIt {
         }
     }
 
+    fn mirror(&mut self, source: mirror::Source) {
+        let at = match source {
+            mirror::Source::Rect(r) => POINT { x: r.left, y: r.top },
+            mirror::Source::Window(_) => sys::cursor(),
+        };
+        let Some(target) = mirror::target(at) else {
+            sys::notify(sys::host(), "ZoomIt", tr("DemoMirror needs a second monitor", "DemoMirror necesita un segundo monitor"));
+            return;
+        };
+        match mirror::Mirror::new(source, target, self.cx.timer(MIRRORED)) {
+            Ok(m) => self.mirror = Some(m),
+            Err(e) => log_err("zoomit mirror", Err(e)),
+        }
+    }
+
+    /// The hotkeys of DemoMirror: they start it and, while mirroring, stop it.
+    fn mirror_key(&mut self, id: u8) {
+        if self.mirror.take().is_some() {
+            return;
+        }
+        match id {
+            MIRROR_REGION => match &mut self.screen {
+                Some(s) => {
+                    s.session.select(Purpose::Mirror);
+                    s.later();
+                    self.act();
+                }
+                None => self.open(Start::Snip(Purpose::Mirror), false),
+            },
+            MIRROR_WINDOW => {
+                let window = window_under_pointer();
+                if !window.is_invalid() {
+                    self.mirror(mirror::Source::Window(window.0 as isize));
+                }
+            }
+            _ => self.mirror(mirror::Source::Rect(sys::monitor_rect(sys::cursor()))),
+        }
+    }
+
     /// Records a monitor, a window or a part of the screen.
     fn record(&mut self, source: record::Source, region: Option<RECT>) {
         let around = |r: RECT, by: i32| RECT { left: r.left - by, top: r.top - by, right: r.right + by, bottom: r.bottom + by };
@@ -366,8 +411,7 @@ impl ZoomIt {
                 None => self.open(Start::Snip(Purpose::Record), false),
             },
             RECORD_WINDOW => {
-                use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, WindowFromPoint};
-                let window = unsafe { GetAncestor(WindowFromPoint(sys::cursor()), GA_ROOT) };
+                let window = window_under_pointer();
                 if window.is_invalid() {
                     self.record(Self::monitor_of(sys::cursor()), None);
                 } else {
@@ -393,6 +437,10 @@ impl ZoomIt {
                         Err(e) => log_err("zoomit scrolling screenshot", Err(e)),
                     }
                 }
+                Purpose::Mirror => {
+                    self.close_screen();
+                    self.mirror(mirror::Source::Rect(r));
+                }
                 _ => self.record(Self::monitor_of(POINT { x: r.left, y: r.top }), Some(r)),
             }
         }
@@ -410,7 +458,7 @@ impl ZoomIt {
                     self.config.set_dword("FontScale", screen.session.options.font_scale as u32);
                     log_err("zoomit settings", self.config.save(&self.key));
                 }
-                Action::Take(purpose @ (Purpose::Record | Purpose::Panorama { .. }), region) => {
+                Action::Take(purpose @ (Purpose::Record | Purpose::Panorama { .. } | Purpose::Mirror), region) => {
                     let area = screen.area;
                     self.chosen = region.map(|(x, y, w, h)| {
                         let (left, top) = (area.left + x as i32, area.top + y as i32);
@@ -439,6 +487,9 @@ impl ZoomIt {
                 }
                 (false, None) => self.open(Start::Snip(Purpose::Panorama { save: id == PANORAMA_SAVE }), false),
             };
+        }
+        if matches!(id, MIRROR | MIRROR_REGION | MIRROR_WINDOW) {
+            return self.mirror_key(id);
         }
         if id == DEMO_TYPE {
             return self.demo_type();
@@ -502,7 +553,7 @@ fn take(screen: &Screen, config: &Config, key: &str, purpose: Purpose, region: O
         let zoomed = picture(false)?;
         match purpose {
             // Recording is not a picture.
-            Purpose::Record | Purpose::Panorama { .. } => {}
+            Purpose::Record | Purpose::Panorama { .. } | Purpose::Mirror => {}
             Purpose::Copy => copy(&zoomed),
             Purpose::Text => export::copy_text(zoomed),
             Purpose::Save => {
@@ -533,6 +584,12 @@ fn demo_error(e: &'static str) -> &'static str {
         "Unrecognized DemoType file content" => tr("Unrecognized DemoType file content", "Contenido del archivo de DemoType no reconocido"),
         _ => tr("Unsupported DemoType file size (1048576 byte limit)", "Tamaño del archivo de DemoType no admitido (máximo 1048576 bytes)"),
     }
+}
+
+/// The top level window under the pointer.
+fn window_under_pointer() -> HWND {
+    use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, WindowFromPoint};
+    unsafe { GetAncestor(WindowFromPoint(sys::cursor()), GA_ROOT) }
 }
 
 /// A scrolling screenshot being taken. Escape drops it.
@@ -614,6 +671,10 @@ impl Module for ZoomIt {
         keys.push((DEMO_BACK, Hotkey { shift: !demo.shift, ..demo }, false));
         keys.push((PANORAMA, key("SnipPanoramaToggleKey"), false));
         keys.push((PANORAMA_SAVE, key("SnipPanoramaSaveToggleKey"), false));
+        let mirror = key("MirrorToggleKey");
+        let shifted = [(MIRROR_REGION, Hotkey { shift: !mirror.shift, ..mirror }), (MIRROR_WINDOW, Hotkey { alt: !mirror.alt, ..mirror })];
+        keys.push((MIRROR, mirror, false));
+        keys.extend(shifted.into_iter().filter(|(_, h)| held(h)).map(|(id, h)| (id, h, false)));
         keys.extend(others.into_iter().filter(|(_, h)| held(h)).map(|(id, h)| (id, h, false)));
         keys
     }
@@ -666,6 +727,15 @@ impl Module for ZoomIt {
                 }
             }
             Event::Timer(id) if id == self.cx.timer(TYPED) => self.typing = None,
+            Event::Timer(id) if id == self.cx.timer(MIRRORED) => {
+                let on = self.mirror.as_mut().map(mirror::Mirror::frame);
+                if !matches!(on, Some(Ok(true))) {
+                    self.mirror = None;
+                }
+                if let Some(Err(e)) = on {
+                    log_err("zoomit mirror", Err(e));
+                }
+            }
             Event::Timer(id) if id == self.cx.timer(SCROLL) => {
                 if self.scrolling.as_mut().is_some_and(Scrolling::look) {
                     self.end_scrolling(true);
@@ -707,6 +777,7 @@ impl Module for ZoomIt {
                 self.close_live();
                 self.screen = None;
                 self.scrolling = None;
+                self.mirror = None;
                 // The break goes on behind the lock screen.
                 if matches!(ev, Event::DisplayChange) {
                     self.pause = None;
