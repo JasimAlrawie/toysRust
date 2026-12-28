@@ -465,6 +465,16 @@ const SCENES: &[(&str, Scene)] = &[
         p.text(50., 45., &[60., 46., 54.], p.ink.alpha(0.4));
         p.stroke(40., 24., 82., 54., 6., BLUE, 3.);
     }),
+    ("KeysOnScreen", |p| {
+        p.screen(20., 8., 120., 76., Argb::rgb(0x1D3766));
+        p.window(30., 16., 72., 36.);
+        p.text(36., 32., &[56., 40.], p.ink.alpha(0.4));
+        p.fill(40., 55., 80., 24., 6., BLACK.alpha(0.9));
+        p.stroke(40., 55., 80., 24., 6., WHITE.alpha(0.35), 0.8);
+        p.key(46., 58., 28., "Ctrl");
+        p.word("+", 10., 80., 67., WHITE);
+        p.key(86., 58., 28., "C");
+    }),
     ("ZoomIt", |p| {
         p.window(16., 14., 112., 72.);
         p.text(26., 36., &[86., 66., 90., 52., 74., 40.], p.ink.alpha(0.25));

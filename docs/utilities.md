@@ -180,6 +180,14 @@ Remaps keys and shortcuts.
 - Shortcut: `Win+Shift+Q` opens the editor.
 - Options: key and shortcut remappings, for all programs or one.
 
+## Keys On Screen
+
+Writes the shortcuts you press in large letters, for a presentation, a class or a recording.
+
+- Shortcut: `Win+Shift+K` starts and stops it. Until then no key is looked at.
+- Options: the size of the text, its position, how long it stays, and starting with it on.
+- What you type is not shown, only shortcuts and keys such as Enter or F5. There is an option to show the letters too: then passwords are seen as well.
+
 ## Quick Accent
 
 Types accented characters: hold a letter and press `Space` or an arrow.

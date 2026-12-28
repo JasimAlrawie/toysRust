@@ -1241,5 +1241,15 @@
   "Turn on or off" : "Ativar ou desativar",
   "Until ToysRust starts again" : "Até o ToysRust ser iniciado novamente",
   "Use the accent color of Windows" : "Usar a cor de destaque do Windows",
-  "Windows of these apps get no border and darken nothing" : "As janelas destes aplicativos não têm borda nem escurecem nada"
+  "Windows of these apps get no border and darken nothing" : "As janelas destes aplicativos não têm borda nem escurecem nada",
+  "Everything you type is seen, passwords included" : "Tudo o que você digita fica visível, inclusive senhas",
+  "Keys On Screen" : "Teclas na tela",
+  "Keys on screen: off" : "Teclas na tela: desativado",
+  "Keys on screen: on" : "Teclas na tela: ativado",
+  "Letters too, not only shortcuts" : "Também as letras, não só os atalhos",
+  "Seconds on the screen" : "Segundos na tela",
+  "Shows the shortcuts you press, large, for a presentation, a class or a recording." : "Mostra em tamanho grande os atalhos que você pressiona, para uma apresentação, uma aula ou uma gravação.",
+  "Start or stop showing the keys" : "Começar ou parar de mostrar as teclas",
+  "They are only shown after you turn it on" : "Só aparecem depois de ativado",
+  "What is shown" : "O que é mostrado"
 }

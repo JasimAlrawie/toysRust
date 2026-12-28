@@ -40,6 +40,7 @@ pub mod quick_accent;
 mod ruler;
 mod run;
 mod shortcut_guide;
+mod show_keys;
 
 /// What a module gets at creation. Timer ids and hook bits are derived from `index`.
 #[derive(Clone)]
@@ -275,6 +276,7 @@ pub const ALL: &[Info] = &[
     Info { key: "HotCorners", title: "Hot Corners", default_on: false, create: |cx| Box::new(hot_corners::HotCorners::new(cx)), signals: &[] },
     Info { key: "MicMute", title: "Mute Microphone", default_on: false, create: |cx| Box::new(mic_mute::MicMute::new(cx)), signals: &["ToysRust-MicMuteEvent-3f0b8c55-2c0e-4a53-9d0c-7a1f5e6b2d48"] },
     Info { key: "ActiveWindow", title: "Active Window", default_on: false, create: |cx| Box::new(active_window::ActiveWindow::new(cx)), signals: &[] },
+    Info { key: "KeysOnScreen", title: "Keys On Screen", default_on: false, create: |cx| Box::new(show_keys::ShowKeys::new(cx)), signals: &["ToysRust-KeysOnScreenEvent-b0d6f5a1-7a55-4c38-8d57-2f1c9b6e4a90"] },
     Info { key: zoomit::KEY, title: "ZoomIt", default_on: false, create: |cx| Box::new(zoomit::ZoomIt::new(cx)), signals: zoomit::SIGNALS },
 ];
 

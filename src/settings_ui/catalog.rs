@@ -60,6 +60,7 @@ const ENTRIES: &[Entry] = &[
     entry!("HotCorners", || tr("Hot Corners", "Esquinas activas"), || tr("Rest the pointer in a corner of the screen to show the desktop, lock the computer and more.", "Deja el puntero en una esquina de la pantalla para mostrar el escritorio, bloquear el equipo y más."), "HotCorners", "HotCorners", "hot-corners", None),
     entry!("MicMute", || tr("Mute Microphone", "Silenciar micrófono"), || tr("Turn off every microphone of the computer with a shortcut, in any call, and see that it is off.", "Apaga todos los micrófonos del equipo con un atajo, en cualquier llamada, y ve que está apagado."), "MicMute", "MicMute", "mute-microphone", None),
     entry!("ActiveWindow", || tr("Active Window", "Ventana activa"), || tr("Put a border around the window you are using, and darken the rest if you like.", "Pon un borde a la ventana que estás usando y, si quieres, oscurece el resto."), "ActiveWindow", "ActiveWindow", "active-window", None),
+    entry!("KeysOnScreen", || tr("Keys On Screen", "Teclas en pantalla"), || tr("Shows the shortcuts you press, large, for a presentation, a class or a recording.", "Muestra en grande los atajos que pulsas, para una presentación, una clase o una grabación."), "KeysOnScreen", "KeysOnScreen", "keys-on-screen", None),
     entry!("PowerRename", || res("Shell_PowerRename.Content"), || res("PowerRename.ModuleDescription"), "PowerRename", "PowerRename", "powerrename", Some(|| res("LearnMore_PowerRename.Text"))),
     entry!("Image Resizer", || res("Shell_ImageResizer.Content"), || res("ImageResizer.ModuleDescription"), "ImageResizer", "ImageResizer", "image-resizer", Some(|| res("LearnMore_ImageResizer.Text"))),
     entry!("File Explorer", || res("FileExplorerPreview.ModuleTitle"), || res("FileExplorerPreview.ModuleDescription"), "FileExplorerPreview", "FileExplorerPreview", "file-explorer-add-ons", Some(|| res("LearnMore_PowerPreview.Text"))),
@@ -169,7 +170,7 @@ pub const GROUPS: [(Res, &str, &[Item]); 5] = {
     [
         (|| res("Shell_TopLevelSystemTools.Content"), "SystemTools", &[M("AdvancedPaste"), M("Awake"), M("CmdPal"), M("ColorPicker"), M("LightSwitch"), M("PowerToys Run"), M("Measure Tool"), M("Shortcut Guide"), M("TextExtractor"), M("ZoomIt")]),
         (|| res("Shell_TopLevelWindowsAndLayouts.Content"), "WindowingAndLayouts", &[M("ActiveWindow"), M("AlwaysOnTop"), M("CropAndLock"), M("FancyZones"), M("GrabAndMove"), M("AltWindowCycle"), M("Workspaces")]),
-        (|| res("Shell_TopLevelInputOutput.Content"), "InputOutput", &[M("HotCorners"), M("Keyboard Manager"), Mouse, M("MouseWithoutBorders"), M("MicMute"), M("PowerDisplay"), M("QuickAccent")]),
+        (|| res("Shell_TopLevelInputOutput.Content"), "InputOutput", &[M("HotCorners"), M("Keyboard Manager"), M("KeysOnScreen"), Mouse, M("MouseWithoutBorders"), M("MicMute"), M("PowerDisplay"), M("QuickAccent")]),
         (|| res("Shell_TopLevelFileManagement.Content"), "FileManagement", &[M("File Explorer"), M("File Locksmith"), M("Image Resizer"), M("NewPlus"), M("Peek"), M("PowerRename")]),
         (|| res("Shell_TopLevelAdvanced.Content"), "Advanced", &[M("CmdNotFound"), M("EnvironmentVariables"), M("Hosts"), M("RegistryPreview")]),
     ]

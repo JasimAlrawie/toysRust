@@ -1241,5 +1241,15 @@
   "Turn on or off" : "オン/オフの切り替え",
   "Until ToysRust starts again" : "ToysRust を次に起動するまで",
   "Use the accent color of Windows" : "Windows のアクセント カラーを使う",
-  "Windows of these apps get no border and darken nothing" : "これらのアプリのウィンドウには枠線を付けず、ほかも暗くしません"
+  "Windows of these apps get no border and darken nothing" : "これらのアプリのウィンドウには枠線を付けず、ほかも暗くしません",
+  "Everything you type is seen, passwords included" : "パスワードを含め、入力した内容がすべて表示されます",
+  "Keys On Screen" : "キーの画面表示",
+  "Keys on screen: off" : "キーの画面表示: オフ",
+  "Keys on screen: on" : "キーの画面表示: オン",
+  "Letters too, not only shortcuts" : "ショートカットだけでなく文字も表示する",
+  "Seconds on the screen" : "表示する秒数",
+  "Shows the shortcuts you press, large, for a presentation, a class or a recording." : "プレゼンテーション、授業、録画のために、押したショートカットを大きく表示します。",
+  "Start or stop showing the keys" : "キーの表示を開始または停止する",
+  "They are only shown after you turn it on" : "オンにするまで表示されません",
+  "What is shown" : "表示する内容"
 }

@@ -43,6 +43,17 @@ fn key_cap(vk: u8) -> Cap {
     Cap::Text(if name.is_empty() { format!("{vk:#04X}") } else { name })
 }
 
+/// The key in one or two words.
+pub fn key_name(vk: u8) -> String {
+    match (key_cap(vk), VIRTUAL_KEY(vk as u16)) {
+        (Cap::Text(t), _) => t,
+        (_, VK_UP) => "↑".into(),
+        (_, VK_DOWN) => "↓".into(),
+        (_, VK_LEFT) => "←".into(),
+        _ => "→".into(),
+    }
+}
+
 fn caps_of(h: Hotkey) -> Vec<Cap> {
     let mut v = vec![];
     if h.win {

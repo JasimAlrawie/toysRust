@@ -82,4 +82,29 @@ mod tests {
         assert_eq!([at(0), at(1), at(2)], [(-980, 120), (-600, 120), (-220, 120)]);
         assert_eq!([at(3), at(4), at(5)], [(-980, 830), (-600, 830), (-220, 830)]);
     }
+
+    /// Saves what some plates look like in the target folder, drawn off screen.
+    #[test]
+    #[ignore = "needs a desktop: opens windows off screen"]
+    fn capture_plates() {
+        use crate::settings_ui::tests::capture::{picture, target};
+        use windows::Win32::{Graphics::Dwm::DwmFlush, System::Com::*};
+        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        sys::create_host().unwrap();
+        for (name, icon, text, size) in [("keys", None, "Ctrl + Shift + P  ×2", 28.), ("mic", Some(('\u{F781}', Argb::rgb(0xFF6B70))), "Micrófono silenciado", 14.), ("mic-icon", Some(('\u{F781}', Argb::rgb(0xFF6B70))), "", 14.), ("arrow", None, "Win + ←", 28.)] {
+            let p = Plate::new().unwrap();
+            p.show(icon, text, size, 100_000).unwrap_or_else(|e| panic!("{e}"));
+            unsafe {
+                let _ = SetWindowPos(p.overlay.hwnd, None, -20_000, 0, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
+                for _ in 0..30 {
+                    let mut m = MSG::default();
+                    while PeekMessageW(&mut m, None, 0, 0, PM_REMOVE).as_bool() {
+                        DispatchMessageW(&m);
+                    }
+                    let _ = DwmFlush();
+                }
+                std::fs::write(target().join(format!("capture-plate-{name}.bmp")), picture(p.overlay.hwnd)).unwrap();
+            }
+        }
+    }
 }

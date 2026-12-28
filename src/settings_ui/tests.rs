@@ -288,7 +288,7 @@ pub(crate) mod capture {
         });
     }
 
-    fn target() -> PathBuf {
+    pub fn target() -> PathBuf {
         std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/target")), PathBuf::from)
     }
 
@@ -340,7 +340,7 @@ pub(crate) mod capture {
     }
 
     /// What the window shows, as a BMP file.
-    unsafe fn picture(w: HWND) -> Vec<u8> {
+    pub unsafe fn picture(w: HWND) -> Vec<u8> {
         unsafe {
             let mut r = RECT::default();
             GetClientRect(w, &mut r).unwrap();
