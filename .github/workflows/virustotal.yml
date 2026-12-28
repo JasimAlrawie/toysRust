@@ -1,0 +1,51 @@
+# Sends a release's .exe to VirusTotal and lists the reports at the end of its notes.
+# The release workflow calls it after publishing; by hand it scans any release again.
+name: VirusTotal
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, such as v0.3.2
+        required: true
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      VT_API_KEY:
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - run: gh release download "$TAG" --pattern '*.exe' --dir dist
+
+      - uses: crazy-max/ghaction-virustotal@v4
+        id: vt
+        with:
+          vt_api_key: ${{ secrets.VT_API_KEY }}
+          files: dist/*.exe
+
+      # The output is `file=url,file=url`; a scan again replaces the old list.
+      - name: Reports in the notes
+        env:
+          ANALYSIS: ${{ steps.vt.outputs.analysis }}
+        run: |
+          gh release view "$TAG" --json body --jq .body | awk '/<!-- virustotal -->/{exit} {print}' > notes.md
+          printf '\n<!-- virustotal -->\n\n**VirusTotal scans**\n\n' >> notes.md
+          IFS=',' read -ra pairs <<< "$ANALYSIS"
+          for pair in "${pairs[@]}"; do
+            printf -- '- [`%s`](%s)\n' "$(basename "${pair%%=*}")" "${pair#*=}" >> notes.md
+          done
+          cat notes.md
+          gh release edit "$TAG" --notes-file notes.md

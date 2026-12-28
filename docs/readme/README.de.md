@@ -31,6 +31,7 @@
   <a href="https://github.com/iagoesteevezz/toysRust/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/iagoesteevezz/toysRust/total?labelColor=232326&color=3d3d44"></a>
   <img alt="Windows 11 x64" src="https://img.shields.io/badge/Windows_11-x64-3d3d44?labelColor=232326">
   <img alt="Written in Rust" src="https://img.shields.io/badge/written_in-Rust-3d3d44?labelColor=232326&logo=rust">
+  <a href="https://github.com/iagoesteevezz/toysRust/releases/latest"><img alt="Every release is scanned on VirusTotal: the reports are at the end of its notes" src="https://img.shields.io/badge/VirusTotal-every_release_scanned-3d3d44?labelColor=232326"></a>
   <a href="../../LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-3d3d44?labelColor=232326"></a>
 </p>
 
@@ -56,7 +57,7 @@
 > **Windows warnt möglicherweise beim Öffnen.** Das Programm ist noch nicht signiert, daher kann SmartScreen „Der Computer wurde durch Windows geschützt“ anzeigen. Wählen Sie **Weitere Informationen › Trotzdem ausführen**, wenn Sie es von dieser Seite haben.
 
 > [!IMPORTANT]
-> **Laden Sie ToysRust nur aus den [Releases](https://github.com/iagoesteevezz/toysRust/releases) dieses Repositorys.** GitHub zeigt neben jeder Datei ihren SHA-256. Auch die installierte Kopie aktualisiert sich von dort.
+> **Laden Sie ToysRust nur aus den [Releases](https://github.com/iagoesteevezz/toysRust/releases) dieses Repositorys.** GitHub zeigt neben jeder Datei ihren SHA-256. Jedes Release wird auf VirusTotal geprüft: Die Berichte stehen am Ende seiner Notizen. Auch die installierte Kopie aktualisiert sich von dort.
 
 <table>
   <tr>
