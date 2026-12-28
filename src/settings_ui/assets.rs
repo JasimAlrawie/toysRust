@@ -18,13 +18,13 @@ const ICONS: &[(&str, &[u8])] = files!(
     "ColorPicker", "LightSwitch", "ScreenRuler", "ShortcutGuide", "TextExtractor", "AlwaysOnTop", "CropAndLock", "FancyZones", "GrabAndMove",
     "WindowHopper", "KeyboardManager", "MouseUtils", "MouseWithoutBorders", "QuickAccent", "FindMyMouse", "MouseHighlighter", "MouseCrosshairs", "CursorWrap",
     "MouseJump", "MouseButtonLock", "CursorHide", "FileLocksmith", "ImageResizer", "NewPlus", "Peek", "PowerRename", "CommandNotFound",
-    "EnvironmentVariables", "Hosts", "RegistryPreview", "ZoomIt", "Workspaces", "PowerToysRun",
+    "EnvironmentVariables", "Hosts", "RegistryPreview", "ZoomIt", "Workspaces", "PowerToysRun", "FileExplorerPreview",
 );
 
 const PICTURES: &[(&str, &[u8])] = files!(
     "modules", ".jpg", "AdvancedPaste", "AlwaysOnTop", "Awake", "CmdNotFound", "ColorPicker", "CropAndLock", "EnvironmentVariables",
     "FancyZones", "FileLocksmith", "GrabAndMove", "HostsFileEditor", "ImageResizer", "KBM", "LightSwitch", "MouseUtils", "MouseWithoutBorders", "NewPlus", "Peek",
-    "PowerRename", "QuickAccent", "RegistryPreview", "ScreenRuler", "ShortcutGuide", "TextExtractor", "WindowHopper", "ZoomIt", "Workspaces", "PowerToysRun"
+    "PowerRename", "QuickAccent", "RegistryPreview", "ScreenRuler", "ShortcutGuide", "TextExtractor", "WindowHopper", "ZoomIt", "Workspaces", "PowerToysRun", "FileExplorerPreview"
 );
 
 // By name and radius: icons and pictures share names.

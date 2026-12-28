@@ -5,6 +5,11 @@ edition = "2024"
 license = "MIT"
 description = "PowerToys-compatible Windows utilities in a single small Rust process"
 
+# The DLL that Explorer loads; plain `cargo build` and `cargo test` cover it too.
+[workspace]
+members = ["explorer"]
+default-members = [".", "explorer"]
+
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }
 miniz_oxide = "0.9" # deflate, for the zip files of PowerToys' settings backups

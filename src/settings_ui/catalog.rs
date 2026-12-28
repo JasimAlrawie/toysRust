@@ -57,6 +57,7 @@ const ENTRIES: &[Entry] = &[
     entry!("Peek", || res("Shell_Peek.Content"), || res("Peek.ModuleDescription"), "Peek", "Peek", "Peek", Some(|| res("LearnMore_Peek.Text"))),
     entry!("PowerRename", || res("Shell_PowerRename.Content"), || res("PowerRename.ModuleDescription"), "PowerRename", "PowerRename", "PowerRename", Some(|| res("LearnMore_PowerRename.Text"))),
     entry!("Image Resizer", || res("Shell_ImageResizer.Content"), || res("ImageResizer.ModuleDescription"), "ImageResizer", "ImageResizer", "ImageResizer", Some(|| res("LearnMore_ImageResizer.Text"))),
+    entry!("File Explorer", || res("FileExplorerPreview.ModuleTitle"), || res("FileExplorerPreview.ModuleDescription"), "FileExplorerPreview", "FileExplorerPreview", "FileExplorerAddOns", Some(|| res("LearnMore_PowerPreview.Text"))),
     entry!("File Locksmith", || res("Shell_FileLocksmith.Content"), || res("FileLocksmith.ModuleDescription"), "FileLocksmith", "FileLocksmith", "FileLocksmith", Some(|| res("LearnMore_FileLocksmith.Text"))),
     entry!("NewPlus", || res("NewPlus_Product_Name.Content"), || res("NewPlus.ModuleDescription"), "NewPlus", "NewPlus", "NewPlus", Some(|| res("NewPlus_Learn_More.Text"))),
     entry!("Hosts", || res("Shell_Hosts.Content"), || res("Hosts.ModuleDescription"), "Hosts", "HostsFileEditor", "HostsFileEditor", Some(|| res("LearnMore_Hosts.Text"))),
@@ -115,6 +116,10 @@ pub fn attribution(key: &str) -> Vec<(&'static str, &'static str)> {
         ],
         "QuickAccent" => vec![(res("Attribution_PowerAccent.Text"), "https://github.com/damienleroy/PowerAccent")],
         "Image Resizer" => vec![(res("Attribution_ImageResizer.Text"), "https://github.com/bricelam/ImageResizer/")],
+        "File Explorer" => vec![
+            (res("Attribution_PowerPreview_DeveloperFilePreview.Text"), "https://noraajunker.ch"),
+            (res("Attribution_PowerPreview_FileFormats.Text"), "https://www.pedrolamas.com"),
+        ],
         "NewPlus" => vec![(res("Attribution_NewPlus.Text"), "https://www.onegreatworld.com/products/productivity-plus-pack/")],
         "PowerRename" => vec![(res("Attribution_PowerRename.Text"), "https://github.com/chrdavis/SmartRename")],
         _ => Vec::new(),
@@ -151,7 +156,7 @@ pub const GROUPS: [(Res, &str, &[Item]); 5] = {
         (|| res("Shell_TopLevelSystemTools.Content"), "SystemTools", &[M("AdvancedPaste"), M("Awake"), M("ColorPicker"), M("LightSwitch"), M("PowerToys Run"), M("Measure Tool"), M("Shortcut Guide"), M("TextExtractor"), M("ZoomIt")]),
         (|| res("Shell_TopLevelWindowsAndLayouts.Content"), "WindowingAndLayouts", &[M("AlwaysOnTop"), M("CropAndLock"), M("FancyZones"), M("GrabAndMove"), M("AltWindowCycle"), M("Workspaces")]),
         (|| res("Shell_TopLevelInputOutput.Content"), "InputOutput", &[M("Keyboard Manager"), Mouse, M("MouseWithoutBorders"), M("QuickAccent")]),
-        (|| res("Shell_TopLevelFileManagement.Content"), "FileManagement", &[M("File Locksmith"), M("Image Resizer"), M("NewPlus"), M("Peek"), M("PowerRename")]),
+        (|| res("Shell_TopLevelFileManagement.Content"), "FileManagement", &[M("File Explorer"), M("File Locksmith"), M("Image Resizer"), M("NewPlus"), M("Peek"), M("PowerRename")]),
         (|| res("Shell_TopLevelAdvanced.Content"), "Advanced", &[M("CmdNotFound"), M("EnvironmentVariables"), M("Hosts"), M("RegistryPreview")]),
     ]
 };

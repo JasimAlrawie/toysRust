@@ -34,7 +34,7 @@ No hace falta Visual Studio ni ser administrador. Con [rustup](https://rustup.rs
 winget install MartinStorsjo.LLVM-MinGW.UCRT
 rustup toolchain install stable-x86_64-pc-windows-gnullvm
 . ./env.sh                 # en Git Bash, una vez por terminal
-cargo build --release      # target/release/toysrust.exe
+cargo build --release      # target/release/toysrust.exe and toysrust_explorer.dll (keep it next to the .exe)
 ```
 
 ## Usar

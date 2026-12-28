@@ -31,6 +31,7 @@ Referencia: PowerToys, commit `bc4e1883` (26-12-2026).
 | Peek | Sin vista web: el HTML sale como código y los SVG no dibujan su texto. El texto no se puede seleccionar. Faltan SQLite, las carpetas especiales y el gráfico de uso de las unidades. Los PDF no se liberan hasta cerrar la ventana. |
 | PowerToys Run | Quince complementos: Programas, Calculadora, Carpetas, Comandos, Ventanas, Web, URI, Sistema, Configuración de Windows, Fecha y hora, Unidades, Generador, Registro, Servicios e Historial. Faltan OneNote, VS Code, el indizador de Windows, Windows Terminal y el de PowerToys, y las direcciones IP/MAC de Sistema. Sin espera al teclear, pinyin, miniaturas ni sustituir Win+R o Win+S. La Configuración de Windows solo está en inglés, el conversor admite menos unidades que UnitsNet, Fecha y hora no tiene formatos propios y no se leen las directivas de cada complemento. Sin probar en el escritorio real. |
 | Screen Ruler | – |
+| Vistas previas y miniaturas del Explorador | Van en `toysrust_explorer.dll`, junto al `.exe`, con CLSID propios; un tipo de archivo que ya tenga otro manejador del usuario (PowerToys incluido) no se toca. Sin WebView: el SVG no dibuja texto ni hojas de estilo, el código usa el coloreado de Peek (sin selección, minimapa ni desplazamiento fijo) y el Markdown no interpreta HTML. No se registra el tipo "imagen" de todo el equipo (KindMap), que exige administrador. Mensajes solo en inglés y español. |
 | Shortcut Guide | Sin transparencias ni animaciones. Toma las listas de atajos de un PowerToys instalado o de `Assets\ShortcutGuide\Manifests` junto al `.exe`; sin ellas sale vacía. |
 | PowerRename, Image Resizer, File Locksmith, New+ | En Windows 11 sus menús salen en "Mostrar más opciones". Faltan "Cambiar tamaño aquí" al arrastrar, el editor de tamaños y el escalado con IA. New+ muestra 15 plantillas como mucho. |
 | Anfitrión | Ventana de ajustes como la de PowerToys (inicio, buscador, navegación por grupos; sin el asistente de bienvenida), panel de la bandeja, página de consumo, inicio con Windows, copia de seguridad, modo administrador y directivas de grupo de los módulos y del inicio. "Ejecutar siempre como administrador" pide permiso en cada arranque. Faltan las actualizaciones y las demás directivas. |
@@ -49,7 +50,6 @@ Comparación con los 36 interruptores de módulos de PowerToys (`EnabledModules.
 | Lo que falta | Líneas | Estado |
 |---|---:|---|
 | Advanced Paste: IA, acciones propias y conversión de audio y vídeo | – | Sin empezar |
-| Vistas previas y miniaturas del Explorador | 8.700 | Mediano; exige una DLL COM |
 | Power Display | 24.900 | Mediano; depende del monitor |
 | Mouse Without Borders: servicio para la pantalla de bloqueo y UAC | – | Sin empezar |
 | Command Palette | 208.600 | El mayor; con extensiones de terceros |

@@ -37,6 +37,11 @@ pub fn modules() -> Vec<Option<bool>> {
     ALL.iter().map(|m| utility(&registry, m.key)).collect()
 }
 
+/// The policy of one of the File Explorer add-ons.
+pub fn file_explorer(handler: &str) -> Option<bool> {
+    configured(&registry, &format!("ConfigureEnabledUtilityFileExplorer{handler}"))
+}
+
 /// Whether ToysRust must, or must not, start with Windows.
 pub fn run_at_startup() -> Option<bool> {
     configured(&registry, "ConfigureRunAtStartup")

@@ -161,12 +161,7 @@ pub fn date_text(t: std::time::SystemTime) -> String {
     }
 }
 
-/// Premultiplied BGRA rows, top down.
-pub struct Pixels {
-    pub width: u32,
-    pub height: u32,
-    pub data: Vec<u8>,
-}
+pub use super::raster::Pixels;
 
 /// The picture Explorer shows for it: its thumbnail, or the icon of its type.
 pub fn thumbnail(item: &IShellItem, size: i32) -> Option<Pixels> {
