@@ -386,7 +386,7 @@ impl View for Settings {
                     self.go(ui, page);
                 }
             }
-            Notice::Moved => {}
+            Notice::Moved | Notice::FullScreen(_) => {}
         }
     }
 }

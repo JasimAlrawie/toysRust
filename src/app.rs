@@ -223,6 +223,10 @@ impl App {
             i if (MENU_AWAKE..MENU_AWAKE + awake_items.len()).contains(&i) => {
                 let (mode, minutes, _) = awake_items[i - MENU_AWAKE];
                 log_err("save settings", modules::awake_set_mode(&self.store, mode, minutes));
+                // Made again by `reload`: the same time chosen twice counts from now, though its file did not change.
+                if let Some(i) = ALL.iter().position(|m| m.key == "Awake") {
+                    self.modules[i] = None;
+                }
             }
             _ => return true,
         }
@@ -255,6 +259,9 @@ impl App {
 
     /// Returns false when it is time to exit.
     fn handle(&mut self, ev: Event) -> bool {
+        if matches!(ev, Event::PowerResume | Event::SessionLock(false)) {
+            sys::renew_hooks();
+        }
         match ev {
             Event::Quit => return false,
             // As PowerToys: one click shows the flyout once it cannot be a double one, which opens the settings.
@@ -395,7 +402,7 @@ fn start(root: PathBuf, private: bool, open: bool) -> Result<()> {
         std::env::current_exe().ok().and_then(|e| e.parent().map(install::clean_old));
         sys::set_timer(T_UPDATE, 60 * 1000);
     }
-    let hook = sys::install_keyboard_hook()?;
+    sys::install_keyboard_hook()?;
     app.tray(NIM_ADD);
     // A private instance is one under test: nothing pops up by itself.
     if !private && let Some(which) = settings_ui::first_window(&app.store.root).or(open.then_some(Window::Settings)) {
@@ -404,16 +411,23 @@ fn start(root: PathBuf, private: bool, open: bool) -> Result<()> {
 
     let mut msg = MSG::default();
     'run: loop {
+        let began = std::time::Instant::now();
         unsafe {
             while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
         }
-        if let Some(ev) = sys::pop() {
-            if !app.handle(ev) {
-                break 'run;
-            }
+        let event = sys::pop();
+        let (more, stay) = (event.is_some(), event.is_none_or(|ev| app.handle(ev)));
+        if !stay {
+            break 'run;
+        }
+        // Windows waits 300 ms for a hook before giving up on it.
+        if began.elapsed().as_millis() > 250 {
+            sys::renew_hooks();
+        }
+        if more {
             continue;
         }
         let watched = sys::watched();
@@ -436,7 +450,7 @@ fn start(root: PathBuf, private: bool, open: bool) -> Result<()> {
     }
     app.modules.clear();
     app.tray(NIM_DELETE);
-    let _ = unsafe { UnhookWindowsHookEx(hook) };
+    sys::remove_keyboard_hook();
     Ok(())
 }
 

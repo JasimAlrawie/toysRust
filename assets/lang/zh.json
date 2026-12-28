@@ -1189,5 +1189,11 @@
   "Open OneNote" : "打开 OneNote",
   "Open OneDrive" : "打开 OneDrive",
   "Open Yammer" : "打开 Yammer",
-  "Open LinkedIn" : "打开 LinkedIn"
+  "Open LinkedIn" : "打开 LinkedIn",
+  "Windows of programs run as administrator cannot be pinned unless ToysRust also runs as administrator." : "除非 ToysRust 也以管理员身份运行，否则无法固定以管理员身份运行的程序的窗口。",
+  "Allow this shortcut to run the following command as administrator until Keyboard Manager restarts?" : "是否允许此快捷键在 Keyboard Manager 重新启动之前以管理员身份运行以下命令?",
+  "Click to split a zone, with Shift the other way. Drag across zones to merge them, drag the edges to resize. Keyboard: S splits, arrows move an edge, Delete removes it." : "单击可拆分区域，按住 Shift 则沿另一方向拆分。跨区域拖动可合并，拖动边缘可调整大小。键盘: S 拆分，箭头键移动边缘，Delete 删除边缘。",
+  "Drag zones and their edges. Arrows move the focused zone, with Shift they resize it, with Ctrl in small steps. Delete removes it." : "拖动区域及其边缘。箭头键移动当前区域，按住 Shift 调整大小，按住 Ctrl 以小步移动。Delete 删除区域。",
+  "The shortcut target could not be identified as a program. Its already-running action could not be applied." : "无法将快捷方式的目标识别为程序，因此无法应用“已在运行”时的操作。",
+  "Windows of programs run as administrator cannot be snapped unless ToysRust also runs as administrator." : "除非 ToysRust 也以管理员身份运行，否则无法对齐以管理员身份运行的程序的窗口。"
 }

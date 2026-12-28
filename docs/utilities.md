@@ -77,7 +77,7 @@ Shows a small picture of all screens: click to move the pointer there. Shortcut:
 Switches between the windows of the same application (Alt Window Cycle).
 
 - Shortcut: ``Alt+` `` (with `Shift`, backwards).
-- Options: the two shortcuts and excluded apps.
+- Options: the two shortcuts.
 
 ## Workspaces
 

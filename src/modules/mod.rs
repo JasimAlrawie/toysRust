@@ -1,4 +1,4 @@
-use crate::{editors::Editor, settings::{Hotkey, Props, Store}, shell_menu::Menu, sys::Event};
+use crate::{editors::Editor, settings::{Hotkey, Props, Store}, shell_menu::Menu, sys::{self, Event}};
 use std::rc::Rc;
 
 pub mod advanced_paste;
@@ -49,6 +49,13 @@ pub struct Cx {
 impl Cx {
     pub fn timer(&self, n: usize) -> usize {
         self.index << 8 | n
+    }
+    /// A notice about programs run as administrator, unless the general settings turn these off.
+    fn warn_elevated(&self, title: &str, text: &str) {
+        let general = Store::read(&self.store.general_path()).unwrap_or_default();
+        if general["enable_warnings_elevated_apps"].as_bool().unwrap_or(true) {
+            sys::notify(sys::host(), title, text);
+        }
     }
 }
 

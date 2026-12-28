@@ -12,7 +12,7 @@ use crate::{
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use windows::{
-    Win32::{Foundation::*, System::Threading::*, UI::WindowsAndMessaging::*},
+    Win32::{Foundation::*, System::Threading::*, UI::{Input::KeyboardAndMouse::VK_ESCAPE, WindowsAndMessaging::*}},
     core::PCWSTR,
 };
 
@@ -430,6 +430,13 @@ impl View for Editor {
             y + 24.
         });
         ui.caption_buttons();
+        if ui.shortcut(VK_ESCAPE, false) {
+            if self.managing {
+                (self.managing, self.form, self.error) = (false, None, None);
+            } else {
+                ui.close = true;
+            }
+        }
     }
 
     fn notice(&mut self, ui: &mut Ui, n: Notice) {

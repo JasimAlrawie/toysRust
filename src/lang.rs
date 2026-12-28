@@ -257,6 +257,10 @@ pub fn pairs_in(source: &str) -> Vec<(String, String)> {
             }
             ch if ch.is_whitespace() => i += 1,
             ch @ (',' | ')') => {
+                // The comma that ends a list of arguments in several lines says nothing.
+                if ch == ')' && toks.last() == Some(&Tok::P(',')) {
+                    toks.pop();
+                }
                 toks.push(Tok::P(ch));
                 i += 1;
             }
@@ -324,7 +328,7 @@ mod tests {
 
     #[test]
     fn finds_the_pairs() {
-        let src = "let a = tr(\"Hi \\\"you\\\"\", \"Hola\"); // tr(\"no\", \"no\")\nconst X: Text = (\"A\\u{2192}\", \"B\"); f('\"', r\"x\", \"y\"); g(\"k\", 1, \"Up\", \"Arriba\")";
+        let src = "let a = tr(\"Hi \\\"you\\\"\", \"Hola\"); // tr(\"no\", \"no\")\nconst X: Text = (\"A\\u{2192}\", \"B\"); f('\"', r\"x\", \"y\"); g(\"k\", 1, \"Up\", \"Arriba\",\n)";
         assert_eq!(pairs_in(src), [("Hi \"you\"".into(), "Hola".into()), ("A\u{2192}".into(), "B".into()), ("Up".into(), "Arriba".into())]);
     }
 

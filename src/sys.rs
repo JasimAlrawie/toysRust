@@ -95,6 +95,7 @@ thread_local! {
     static TAKE_KEY: Cell<Option<VIRTUAL_KEY>> = const { Cell::new(None) };
     static HELD: Cell<u32> = const { Cell::new(0) };
     static HOST: Cell<HWND> = const { Cell::new(HWND(std::ptr::null_mut())) };
+    static KEYBOARD: Cell<Option<HHOOK>> = const { Cell::new(None) };
     static MOUSE: RefCell<(u64, Option<HHOOK>)> = const { RefCell::new((0, None)) };
     static FILTERS: RefCell<Vec<(usize, MouseFilter)>> = const { RefCell::new(Vec::new()) };
     static KEY_FILTERS: RefCell<Vec<(usize, KeyFilter)>> = const { RefCell::new(Vec::new()) };
@@ -320,8 +321,27 @@ pub fn filter_keys(module: usize, filter: Option<KeyFilter>) {
     });
 }
 
-pub fn install_keyboard_hook() -> Result<HHOOK> {
-    unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), Some(instance()), 0) }
+pub fn install_keyboard_hook() -> Result<()> {
+    KEYBOARD.set(Some(unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), Some(instance()), 0) }?));
+    Ok(())
+}
+pub fn remove_keyboard_hook() {
+    if let Some(h) = KEYBOARD.take() {
+        let _ = unsafe { UnhookWindowsHookEx(h) };
+    }
+}
+/// Windows drops a hook that answers late and says nothing: after a stall, or a sleep, they are installed again.
+pub fn renew_hooks() {
+    if KEYBOARD.get().is_some() {
+        remove_keyboard_hook();
+        crate::app::log_err("install the keyboard hook again", install_keyboard_hook());
+    }
+    MOUSE.with_borrow_mut(|(_, hook)| {
+        if let Some(h) = hook.take() {
+            let _ = unsafe { UnhookWindowsHookEx(h) };
+            *hook = unsafe { SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_proc), Some(instance()), 0) }.ok();
+        }
+    });
 }
 
 // ---- mouse ---------------------------------------------------------------
@@ -432,6 +452,54 @@ unsafe extern "system" fn win_event_proc(_: HWINEVENTHOOK, event: u32, hwnd: HWN
 
 // ---- windows -------------------------------------------------------------
 
+/// Whether a WM_SETTINGCHANGE is about `what`.
+pub fn names(lp: LPARAM, what: &str) -> bool {
+    lp.0 != 0 && unsafe { PCWSTR(lp.0 as _).to_string() }.is_ok_and(|s| s == what)
+}
+
+/// Takes the environment variables as they are now, so that what is started from here gets them, as from Explorer.
+// shortcut: a deleted variable stays until ToysRust starts again, since one of the environment we were started
+// with looks the same; remember which came from the registry if someone misses it.
+pub fn renew_environment() {
+    use windows::Win32::System::{Environment::{CreateEnvironmentBlock, DestroyEnvironmentBlock}, Threading::{GetCurrentProcess, OpenProcessToken}};
+    let (mut token, mut block) = (HANDLE::default(), std::ptr::null_mut());
+    unsafe {
+        if OpenProcessToken(GetCurrentProcess(), windows::Win32::Security::TOKEN_QUERY | windows::Win32::Security::TOKEN_DUPLICATE, &mut token).is_err() {
+            return;
+        }
+        if CreateEnvironmentBlock(&mut block, Some(token), false).is_ok() {
+            for (name, value) in variables(block as *const u16) {
+                std::env::set_var(name, value);
+            }
+            let _ = DestroyEnvironmentBlock(block);
+        }
+        let _ = CloseHandle(token);
+    }
+}
+
+/// The `name=value` texts of an environment block, each ended by a zero and the last by two.
+unsafe fn variables(mut at: *const u16) -> Vec<(String, String)> {
+    let mut out = vec![];
+    unsafe {
+        while *at != 0 {
+            let text = PCWSTR(at);
+            at = at.add(text.len() + 1);
+            // `=C:` and its like are the current folders of the drives.
+            if let Some((name, value)) = String::from_utf16_lossy(text.as_wide()).split_once('=').filter(|v| !v.0.is_empty()) {
+                out.push((name.to_string(), value.to_string()));
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn an_environment_block_is_read() {
+    let block: Vec<u16> = "=C:=C:\\x\0PATH=a;b\0Empty=\0E=mc=2\0\0".encode_utf16().collect();
+    let read: Vec<String> = unsafe { variables(block.as_ptr()) }.into_iter().map(|(name, value)| format!("{name} is {value}")).collect();
+    assert_eq!(read, ["PATH is a;b", "Empty is ", "E is mc=2"]);
+}
+
 unsafe extern "system" fn host_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
         WM_TIMER => push(Event::Timer(wp.0)),
@@ -453,7 +521,8 @@ unsafe extern "system" fn host_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
         }
         WM_DISPLAYCHANGE => push(Event::DisplayChange),
         WM_SETTINGCHANGE if wp.0 == SPI_SETWORKAREA.0 as usize => push(Event::DisplayChange),
-        WM_SETTINGCHANGE if lp.0 != 0 && unsafe { PCWSTR(lp.0 as _).to_string() }.is_ok_and(|s| s == "ImmersiveColorSet") => push(Event::ThemeChange),
+        WM_SETTINGCHANGE if names(lp, "ImmersiveColorSet") => push(Event::ThemeChange),
+        WM_SETTINGCHANGE if names(lp, "Environment") => renew_environment(),
         WM_TIMECHANGE => push(Event::ClockChange),
         WM_QUERYENDSESSION => return LRESULT(1),
         WM_ENDSESSION if wp.0 != 0 => push(Event::Quit),

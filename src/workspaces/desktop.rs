@@ -120,11 +120,12 @@ pub fn installed() -> Vec<Installed> {
     let found: Result<()> = (|| unsafe {
         let folder: IShellItem = SHGetKnownFolderItem(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, None)?;
         let items: IEnumShellItems = folder.BindToHandler(None, &BHID_EnumItems)?;
-        let [id, package, package_path, target, host] = [
+        let [id, package, package_path, target, args, host] = [
             w!("System.AppUserModel.ID"),
             w!("System.AppUserModel.PackageFullName"),
             w!("System.AppUserModel.PackageInstallPath"),
             w!("System.Link.TargetParsingPath"),
+            w!("System.Link.Arguments"),
             w!("System.AppUserModel.HostEnvironment"),
         ]
         .map(key);
@@ -141,6 +142,7 @@ pub fn installed() -> Vec<Installed> {
                 name,
                 aumid: text(&id),
                 package_full_name: text(&package),
+                args: text(&args),
                 // PowerToys: not offered to run as administrator unless the list says so.
                 can_elevate: item.GetInt32(&host).is_ok_and(|v| v != 1),
                 ..Default::default()

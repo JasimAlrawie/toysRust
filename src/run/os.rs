@@ -82,7 +82,7 @@ fn shell_path(root: &Path) -> PathBuf {
 
 /// The installed applications; slow, so it is run on a thread of its own.
 pub fn installed() -> Vec<App> {
-    desktop::installed().into_iter().map(|a| App { packaged: !a.package_full_name.is_empty(), name: a.name, path: a.path, aumid: a.aumid }).collect()
+    desktop::installed().into_iter().map(|a| App { packaged: !a.package_full_name.is_empty(), name: a.name, path: a.path, args: a.args, aumid: a.aumid }).collect()
 }
 
 /// The VS Code of each `bin` folder of the path, and what it remembers.
