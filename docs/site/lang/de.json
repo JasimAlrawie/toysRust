@@ -5,6 +5,7 @@
  "nav_install": "Installieren",
  "h1": "37 Werkzeuge. Ein&nbsp;winziger Prozess.",
  "pitch": "ToysRust ist PowerToys, neu in Rust geschrieben. Einstellungen und Kürzel bleiben, der Speicherbedarf liegt bei 3,6&nbsp;MB.",
+ "star": "Auf GitHub markieren",
  "download": "Für Windows herunterladen",
  "free": "Kostenlos und quelloffen. Windows&nbsp;11, 64&nbsp;Bit.",
  "tour_h": "<span>PowerToys schließen.</span> <span>ToysRust öffnen.</span> <span>Fertig.</span>",

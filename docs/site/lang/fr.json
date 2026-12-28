@@ -5,6 +5,7 @@
  "nav_install": "Installer",
  "h1": "37 utilitaires. Un&nbsp;seul petit processus.",
  "pitch": "ToysRust, c’est PowerToys réécrit en Rust. Il garde vos paramètres et vos raccourcis, et utilise 3,6&nbsp;Mo de mémoire.",
+ "star": "Étoile sur GitHub",
  "download": "Télécharger pour Windows",
  "free": "Gratuit et open source. Windows&nbsp;11 64&nbsp;bits.",
  "tour_h": "<span>Fermez PowerToys.</span> <span>Ouvrez ToysRust.</span> <span>C’est tout.</span>",
