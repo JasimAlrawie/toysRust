@@ -173,7 +173,7 @@ La langue, l’anglais au départ, se change dans Settings › General, comme le
 
 ## État
 
-Les 37 utilitaires sont là, avec près de 400 tests automatiques, certains par rapport à des réponses enregistrées de PowerToys lui-même. Mais ToysRust est jeune et bien des situations n’ont pas été essayées au quotidien. Ce qui manque à chaque utilitaire est dans [le guide](../utilities.md).
+Les 37 utilitaires sont là, avec près de 400 tests automatiques, certains par rapport à des réponses enregistrées de PowerToys lui-même. Le fonctionnement de chacun, en détail, est dans [le guide](../utilities.md).
 
 Un problème, une idée ? [Dites-le-nous](https://github.com/iagoesteevezz/toysRust/issues/new). Pour le compiler, voyez le [README en anglais](../../README.md#build-from-source).
 
