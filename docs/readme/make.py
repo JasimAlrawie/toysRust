@@ -169,6 +169,7 @@ if __name__ == "__main__":
     still("colors.webp", (1280, 800), ("color-formats", 0.75, (560, 110)), ("colors", 0.75, (60, 50)))
     still("files.webp", (1280, 800), ("rename", 0.68, (40, 40)), ("peek-readme.md", 0.66, (590, 280)))
     still("displays.webp", (1280, 800), ("workspaces-edit", 0.62, (40, 110)), ("power-display", 0.82, (870, 40)))
+    still("keys.webp", (1280, 800), ("accent-guide", 0.75, (700, 60)), ("keyboard-list", 0.68, (50, 180)))
     cover()
     chart("compare-memory.webp", "Memory at rest", "Private memory of each program with nothing open", [
         ("ToysRust, all in one", 3.6, True), ("PowerToys Awake", 14.1, False), ("PowerToys Always On Top", 18.4, False), ("PowerToys main program", 92.4, False), ("PowerToys Color Picker", 130.2, False),

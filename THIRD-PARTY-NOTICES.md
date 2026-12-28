@@ -37,7 +37,7 @@ Settings plugin, under the same license.
 
 ## PowerToys' pictures
 
-The icons in `assets/icons` are those of the settings window of Microsoft PowerToys, and the ones in
+The icons in `assets/icons` (and their copies in `docs/site/icons`) are those of the settings window of Microsoft PowerToys, and the ones in
 `assets/modules` are its pictures of the utilities, made smaller. Copyright (c) Microsoft
 Corporation, used under the MIT License above.
 
@@ -45,3 +45,8 @@ Corporation, used under the MIT License above.
 
 `assets/cmdpal/Microsoft.CommandPalette.Extensions.winmd` comes from Microsoft PowerToys, and
 `src/cmdpal/sdk.rs` is generated from it; both are under the PowerToys license above.
+
+## Gabarito
+
+The font of the website, `docs/site/gabarito.woff2`. Copyright 2023 The Gabarito Project Authors, SIL Open Font License 1.1:
+see `docs/site/OFL.txt`.
