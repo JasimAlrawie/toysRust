@@ -264,7 +264,7 @@ impl Ctx<'_> {
     }
 
     fn system(&self, search: &str) -> Vec<Item> {
-        let all = plugins::system_commands(false, false, self.sys.uefi())
+        let all = plugins::system_commands(false, false, self.sys.uefi(), true, false)
             .into_iter()
             .map(|r| {
                 let mut item = from_run("com.microsoft.cmdpal.builtin.system", r);

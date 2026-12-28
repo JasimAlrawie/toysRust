@@ -33,28 +33,41 @@ pub fn class(private: bool) -> PCWSTR {
 }
 
 macro_rules! pictures {
-    ($($name:literal),*) => {
+    ($($name:literal),* $(,)?) => {
         &[$(($name, include_bytes!(concat!("../../assets/run/", $name, ".dark.png")) as &[u8], include_bytes!(concat!("../../assets/run/", $name, ".light.png")) as &[u8])),*]
+    };
+}
+macro_rules! utilities {
+    ($($name:literal),*) => {
+        &[$(($name, include_bytes!(concat!("../../assets/icons/", $name, ".png")) as &[u8])),*]
     };
 }
 /// PowerToys' plugin icons (MIT).
 const PICTURES: &[(&str, &[u8], &[u8])] = pictures!(
     "app", "calculator", "folder", "file", "shell", "uri", "info", "WebSearch", "timeDate", "time", "calendar", "unitconverter", "ValueGenerator",
-    "WindowsSettings", "reg", "service", "history", "shutdown", "restart", "logoff", "lock", "sleep", "recyclebin", "firmwareSettings"
+    "WindowsSettings", "reg", "service", "history", "shutdown", "restart", "logoff", "lock", "sleep", "recyclebin", "firmwareSettings",
+    "PowerToys", "WindowsTerminal", "indexer", "Warning", "code", "oneNote", "networkAdapter",
 );
+/// Icons of PowerToys' utilities, the same in both themes.
+const UTILITIES: &[(&str, &[u8])] = utilities!("ColorPicker", "FancyZones", "Hosts", "ScreenRuler", "TextExtractor", "ShortcutGuide", "RegistryPreview", "CropAndLock", "EnvironmentVariables", "Workspaces");
 
 /// One of the pictures above, decoded once.
 pub(crate) fn picture(name: &str, dark: bool) -> Option<Image> {
     thread_local!(static DONE: std::cell::RefCell<HashMap<(String, bool), Option<Image>>> = Default::default());
     DONE.with_borrow_mut(|done| {
         done.entry((name.to_string(), dark))
-            .or_insert_with(|| PICTURES.iter().find(|p| p.0 == name).and_then(|p| decode(if dark { p.1 } else { p.2 }, 0.).ok()))
+            .or_insert_with(|| {
+                let themed = PICTURES.iter().find(|p| p.0 == name).map(|p| if dark { p.1 } else { p.2 });
+                themed.or_else(|| UTILITIES.iter().find(|p| p.0 == name).map(|p| p.1)).and_then(|bytes| decode(bytes, 0.).ok())
+            })
             .clone()
     })
 }
 
 pub struct Launcher {
     pub root: PathBuf,
+    /// Uses private event names.
+    pub private: bool,
     pub host: Rc<dyn Host>,
     pub cfg: Config,
     pub query: String,
@@ -80,7 +93,7 @@ pub struct Launcher {
 
 impl Launcher {
     pub fn new(root: PathBuf, host: Rc<dyn Host>) -> Self {
-        let mut me = Self { root, host, cfg: Config::read(&serde_json::Value::Null), query: String::new(), items: vec![], selected: 0, button: None, first: 0, used: Default::default(), icons: HashMap::new(), done: None, put: None, quit: false, loading: None, reload: None };
+        let mut me = Self { root, private: false, host, cfg: Config::read(&serde_json::Value::Null), query: String::new(), items: vec![], selected: 0, button: None, first: 0, used: Default::default(), icons: HashMap::new(), done: None, put: None, quit: false, loading: None, reload: None };
         me.read();
         me
     }
@@ -107,6 +120,9 @@ impl Launcher {
             self.query.clear();
         }
         self.put = None;
+        if let Some((_, system)) = &self.loading {
+            system.later.forget();
+        }
         self.refresh();
         if let Some(reload) = &self.reload {
             reload();
@@ -166,13 +182,16 @@ impl Launcher {
             self.used = doc.clone();
         });
         log_err("save the history", saved);
-        if self.cfg.clear_on_launch {
+        let stays = matches!(action, Action::KeepOpen(_));
+        if self.cfg.clear_on_launch && !stays {
             self.set_query(String::new());
         }
         self.done = Some(action.clone());
-        self.hide(ui);
-        let root = self.root.clone();
-        ui.after.push(Box::new(move || os::perform(&action, &root)));
+        if !stays {
+            self.hide(ui);
+        }
+        let (root, private) = (self.root.clone(), self.private);
+        ui.after.push(Box::new(move || os::perform(&action, &root, private)));
     }
 
     /// Moves the selection and shows its text in the box, without searching again.
@@ -475,10 +494,16 @@ impl View for Launcher {
                 self.hide(ui);
             }
             Notice::Signal => {
-                if let Some((receive, system)) = &self.loading
-                    && let Some(apps) = receive.try_iter().last()
-                {
+                let Some((receive, system)) = &self.loading else { return };
+                let apps = receive.try_iter().last();
+                // A slow plugin has answered, or the applications are listed.
+                let answered = system.later.poll();
+                if let Some(apps) = apps {
                     *system.apps.borrow_mut() = Rc::new(apps);
+                } else if !answered {
+                    return;
+                }
+                {
                     // Without disturbing what the user chose.
                     let chosen = self.items.get(self.selected).map(Item::record_key);
                     self.refresh();
@@ -588,8 +613,9 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
             log_err("write the settings", Store::write(&path, &doc));
         }
     }
-    let system = Rc::new(os::System { root: root.clone(), apps: Default::default() });
+    let system = Rc::new(os::System { root: root.clone(), apps: Default::default(), later: Default::default() });
     let mut view = Launcher::new(root, system.clone());
+    view.private = private;
     let loaded = unsafe { CreateEventW(None, false, false, None) }?;
     let (sender, receiver) = mpsc::channel();
     let wake = loaded.0 as isize;
@@ -605,6 +631,9 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
     };
     reload();
     view.reload = Some(Box::new(reload));
+    system.later.wake_with(|event| {
+        let _ = unsafe { SetEvent(HANDLE(event as *mut _)) };
+    }, wake);
     view.loading = Some((receiver, system));
     let theme = Theme::load(match view.cfg.theme {
         1 => Mode::Light,

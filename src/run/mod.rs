@@ -1,11 +1,24 @@
 //! PowerToys Run: the launcher. The files are PowerToys' own (`PowerToys Run\settings.json` and its
 //! `Settings` folder), so both programs share options and history. The window is a process of its own.
 pub mod calc;
+#[cfg(windows)]
+mod com;
+#[cfg(windows)]
+mod adapters;
+#[cfg(windows)]
+mod sqlite;
+pub mod later;
 pub mod matcher;
+pub mod network;
+pub mod onenote;
 pub mod plugins;
+pub mod powertoys;
+pub mod search;
+pub mod terminal;
 pub mod timedate;
 pub mod units;
 pub mod values;
+pub mod vscode;
 #[cfg(windows)]
 pub mod os;
 #[cfg(windows)]
@@ -49,7 +62,8 @@ pub enum Power {
     Sleep,
     Hibernate,
     Firmware,
-    EmptyBin,
+    /// Says so when done if true.
+    EmptyBin(bool),
 }
 
 /// What a result does, as data: only `os::perform` touches the system.
@@ -63,11 +77,23 @@ pub enum Action {
     Switch(isize),
     CloseWindow(isize),
     Kill(u32),
+    /// The process and the ones it started.
+    KillTree(u32),
+    /// Does it and leaves the launcher open.
+    KeepOpen(Box<Action>),
     Power(Power),
     /// Asks before doing it.
     Confirm(String, Box<Action>),
     /// Opens the key in Registry Editor.
     Regedit(String),
+    /// Sets one of PowerToys' named events, after some milliseconds.
+    Signal(&'static str, u64),
+    /// Shows the settings on the page of a utility.
+    Settings(&'static str),
+    /// Shows a page of OneNote.
+    OneNote(String),
+    /// Starts a packaged application with arguments.
+    Activate { aumid: String, args: String },
     /// A command of the Shell plugin, counted in its history.
     Command(String, Box<Action>),
 }
@@ -125,11 +151,15 @@ pub enum OptKind {
     Switch(bool),
     /// (value saved, text)
     Choice(i64, &'static [(i64, Text)]),
+    /// Several lines of text, empty by default.
+    Lines,
 }
 
 pub struct Opt {
     pub key: &'static str,
     pub label: Text,
+    /// Line under the label; empty if none.
+    pub desc: Text,
     pub kind: OptKind,
 }
 
@@ -150,6 +180,11 @@ pub enum PluginId {
     Registry,
     Service,
     History,
+    PowerToys,
+    Terminal,
+    Indexer,
+    VsCode,
+    OneNote,
 }
 
 pub struct Spec {
@@ -161,48 +196,78 @@ pub struct Spec {
     pub name: Text,
     pub about: Text,
     pub keyword: &'static str,
+    /// Whether it is on unless the file says otherwise.
+    pub on: bool,
     pub global: bool,
     pub icon: &'static str,
     pub options: &'static [Opt],
 }
 
 const fn switch(key: &'static str, default: bool, en: &'static str, es: &'static str) -> Opt {
-    Opt { key, label: (en, es), kind: OptKind::Switch(default) }
+    Opt { key, label: (en, es), desc: ("", ""), kind: OptKind::Switch(default) }
 }
 
 pub const PLUGINS: &[Spec] = &[
-    Spec { id: PluginId::Calculator, guid: "CEA0FDFC6D3B4085823D60DC76F28855", file_name: "Calculator", name: ("Calculator", "Calculadora"), about: ("Perform mathematical calculations", "Hacer cálculos matemáticos"), keyword: "=", global: true, icon: "calculator", options: &[
+    Spec { id: PluginId::Calculator, guid: "CEA0FDFC6D3B4085823D60DC76F28855", file_name: "Calculator", name: ("Calculator", "Calculadora"), about: ("Perform mathematical calculations", "Hacer cálculos matemáticos"), keyword: "=", on: true, global: true, icon: "calculator", options: &[
         switch("InputUseEnglishFormat", false, "Use English (United States) number format for input", "Entrada con formato numérico inglés (EE. UU.)"),
         switch("OutputUseEnglishFormat", false, "Use English (United States) number format for output", "Salida con formato numérico inglés (EE. UU.)"),
         switch("ReplaceInput", true, "Replace query with result on equals sign", "Sustituir la consulta por el resultado al escribir ="),
-        Opt { key: "TrigMode", label: ("Trigonometry unit", "Unidad trigonométrica"), kind: OptKind::Choice(0, &[(0, ("Radians", "Radianes")), (1, ("Degrees", "Grados")), (2, ("Gradians", "Gradianes"))]) },
+        Opt { key: "TrigMode", label: ("Trigonometry unit", "Unidad trigonométrica"), desc: ("", ""), kind: OptKind::Choice(0, &[(0, ("Radians", "Radianes")), (1, ("Degrees", "Grados")), (2, ("Gradians", "Gradianes"))]) },
     ] },
-    Spec { id: PluginId::Folder, guid: "B4D3B69656E14D44865C8D818EAE47C4", file_name: "Folder", name: ("Folder", "Carpeta"), about: ("Navigate and open folders and files", "Recorrer y abrir carpetas y archivos"), keyword: "", global: true, icon: "folder", options: &[] },
-    Spec { id: PluginId::Program, guid: "791FC278BA414111B8D1886DFE447410", file_name: "Program", name: ("Program", "Programa"), about: ("Search for installed applications", "Buscar aplicaciones instaladas"), keyword: ".", global: true, icon: "app", options: &[] },
-    Spec { id: PluginId::Shell, guid: "D409510CD0D2481F853690A07E6DC426", file_name: "Shell", name: ("Shell", "Comandos"), about: ("Execute command line commands", "Ejecutar comandos"), keyword: ">", global: false, icon: "shell", options: &[
-        Opt { key: "ShellCommandExecution", label: ("Command execution", "Ejecución de comandos"), kind: OptKind::Choice(2, &[(2, ("Find executable and run it", "Buscar el ejecutable y ejecutarlo")), (0, ("Command Prompt", "Símbolo del sistema")), (1, ("PowerShell", "PowerShell")), (6, ("PowerShell 7", "PowerShell 7")), (5, ("Windows Terminal (cmd)", "Terminal de Windows (cmd)")), (3, ("Windows Terminal (PowerShell)", "Terminal de Windows (PowerShell)")), (4, ("Windows Terminal (PowerShell 7)", "Terminal de Windows (PowerShell 7)"))]) },
+    Spec { id: PluginId::Folder, guid: "B4D3B69656E14D44865C8D818EAE47C4", file_name: "Folder", name: ("Folder", "Carpeta"), about: ("Navigate and open folders and files", "Recorrer y abrir carpetas y archivos"), keyword: "", on: true, global: true, icon: "folder", options: &[] },
+    Spec { id: PluginId::Program, guid: "791FC278BA414111B8D1886DFE447410", file_name: "Program", name: ("Program", "Programa"), about: ("Search for installed applications", "Buscar aplicaciones instaladas"), keyword: ".", on: true, global: true, icon: "app", options: &[] },
+    Spec { id: PluginId::Shell, guid: "D409510CD0D2481F853690A07E6DC426", file_name: "Shell", name: ("Shell", "Comandos"), about: ("Execute command line commands", "Ejecutar comandos"), keyword: ">", on: true, global: false, icon: "shell", options: &[
+        Opt { key: "ShellCommandExecution", label: ("Command execution", "Ejecución de comandos"), desc: ("", ""), kind: OptKind::Choice(2, &[(2, ("Find executable and run it", "Buscar el ejecutable y ejecutarlo")), (0, ("Command Prompt", "Símbolo del sistema")), (1, ("PowerShell", "PowerShell")), (6, ("PowerShell 7", "PowerShell 7")), (5, ("Windows Terminal (cmd)", "Terminal de Windows (cmd)")), (3, ("Windows Terminal (PowerShell)", "Terminal de Windows (PowerShell)")), (4, ("Windows Terminal (PowerShell 7)", "Terminal de Windows (PowerShell 7)"))]) },
         switch("LeaveShellOpen", false, "Keep the shell open", "Dejar la consola abierta"),
     ] },
-    Spec { id: PluginId::WindowWalker, guid: "F737A9223560B3C6833B5FFB8CDF78E5", file_name: "Window Walker", name: ("Window Walker", "Ventanas abiertas"), about: ("Switch between open windows", "Cambiar entre ventanas abiertas"), keyword: "<", global: true, icon: "info", options: &[] },
-    Spec { id: PluginId::WebSearch, guid: "9F1B49201C3F4BF781CAAD5CD88EA4DC", file_name: "Web Search", name: ("Web Search", "Búsqueda web"), about: ("Search the web with your default browser", "Buscar en la web con el navegador predeterminado"), keyword: "??", global: true, icon: "WebSearch", options: &[
+    Spec { id: PluginId::WindowWalker, guid: "F737A9223560B3C6833B5FFB8CDF78E5", file_name: "Window Walker", name: ("Window Walker", "Ventanas abiertas"), about: ("Switch between open windows", "Cambiar entre ventanas abiertas"), keyword: "<", on: true, global: true, icon: "info", options: &[
+        switch("ResultsFromVisibleDesktopOnly", false, "Show only results from visible desktop", "Mostrar solo resultados del escritorio visible"),
+        switch("SubtitleShowPid", false, "Show process id in the subtitle", "Mostrar el id. de proceso en el subtítulo"),
+        Opt { desc: ("Only shown with at least two desktops.", "Solo se muestra si hay al menos dos escritorios."), ..switch("SubtitleShowDesktopName", true, "Show desktop name in the subtitle", "Mostrar el nombre del escritorio en el subtítulo") },
+        switch("ConfirmKillProcess", true, "Request confirmation when killing a process", "Pedir confirmación al finalizar un proceso"),
+        Opt { desc: ("Be careful: ending a whole process tree can make applications crash.", "Cuidado: finalizar todo un árbol de procesos puede hacer fallar aplicaciones."), ..switch("KillProcessTree", false, "Kill process and its child processes", "Finalizar el proceso y sus procesos secundarios") },
+        Opt { desc: ("Does not work while the confirmation above is on.", "No funciona mientras la confirmación anterior esté activada."), ..switch("OpenAfterKillAndClose", false, "Stay open after closing windows and killing processes", "Seguir abierto tras cerrar ventanas y finalizar procesos") },
+        switch("HideKillProcessOnElevatedProcesses", false, "Hide \"kill process\" button if additional permissions required", "Ocultar el botón para finalizar si hacen falta más permisos"),
+        Opt { desc: ("This message is only shown when searching with a direct activation command.", "Este mensaje solo aparece al buscar con una palabra clave."), ..switch("HideExplorerSettingInfo", false, "Hide Explorer process information", "Ocultar la información del proceso del Explorador") },
+    ] },
+    Spec { id: PluginId::WebSearch, guid: "9F1B49201C3F4BF781CAAD5CD88EA4DC", file_name: "Web Search", name: ("Web Search", "Búsqueda web"), about: ("Search the web with your default browser", "Buscar en la web con el navegador predeterminado"), keyword: "??", on: true, global: true, icon: "WebSearch", options: &[
         switch("NotGlobalIfUri", false, "Hide in global results if the query is a web address", "Ocultar en los resultados globales si es una dirección web"),
     ] },
-    Spec { id: PluginId::Uri, guid: "03276A39D4E9417C8FFD200B0EE5E871", file_name: "Windows Uri Handler", name: ("URI handler", "Direcciones (URI)"), about: ("Open web addresses and URIs", "Abrir direcciones web y URI"), keyword: "//", global: true, icon: "uri", options: &[] },
-    Spec { id: PluginId::System, guid: "CEA08895D2544B019B2E9C5009600DF4", file_name: "System Commands", name: ("System commands", "Comandos del sistema"), about: ("Lock, sleep, restart, shut down and more", "Bloquear, suspender, reiniciar, apagar y más"), keyword: "", global: true, icon: "lock", options: &[
+    Spec { id: PluginId::Uri, guid: "03276A39D4E9417C8FFD200B0EE5E871", file_name: "Windows Uri Handler", name: ("URI handler", "Direcciones (URI)"), about: ("Open web addresses and URIs", "Abrir direcciones web y URI"), keyword: "//", on: true, global: true, icon: "uri", options: &[] },
+    Spec { id: PluginId::System, guid: "CEA08895D2544B019B2E9C5009600DF4", file_name: "System Commands", name: ("System commands", "Comandos del sistema"), about: ("Lock, sleep, restart, shut down and more", "Bloquear, suspender, reiniciar, apagar y más"), keyword: "", on: true, global: true, icon: "lock", options: &[
         switch("ConfirmSystemCommands", false, "Ask before running system commands", "Preguntar antes de ejecutar comandos del sistema"),
+        switch("ShowSuccessOnEmptyRB", false, "Show a success message after emptying the Recycle Bin", "Mostrar un mensaje al vaciar la papelera"),
+        switch("LocalizeSystemCommands", true, "Use localized system commands instead of English ones", "Usar los comandos del sistema traducidos en vez de en inglés"),
         switch("SeparateResultEmptyRB", false, "Show \"Empty Recycle Bin\" as its own result", "Mostrar \"Vaciar la papelera\" como resultado propio"),
+        Opt { desc: ("You then have to type more characters to find them.", "Entonces hay que escribir más caracteres para encontrarlos."), ..switch("ReduceNetworkResultScore", true, "Reduce the priority of IP and MAC results in global searches", "Reducir la prioridad de las direcciones IP y MAC en las búsquedas globales") },
     ] },
-    Spec { id: PluginId::WindowsSettings, guid: "5043CECEE6A748679CBE02D27D83747A", file_name: "Windows Settings", name: ("Windows Settings", "Configuración de Windows"), about: ("Search Windows settings pages", "Buscar páginas de configuración de Windows"), keyword: "$", global: false, icon: "WindowsSettings", options: &[] },
-    Spec { id: PluginId::TimeDate, guid: "5D69806A5A474115821C3E4C56B9C793", file_name: "Time and date", name: ("Time and date", "Fecha y hora"), about: ("Time, date and time stamps in many formats", "Hora, fecha y marcas de tiempo en muchos formatos"), keyword: ")", global: true, icon: "timeDate", options: &[
+    Spec { id: PluginId::WindowsSettings, guid: "5043CECEE6A748679CBE02D27D83747A", file_name: "Windows Settings", name: ("Windows Settings", "Configuración de Windows"), about: ("Search Windows settings pages", "Buscar páginas de configuración de Windows"), keyword: "$", on: true, global: false, icon: "WindowsSettings", options: &[] },
+    Spec { id: PluginId::TimeDate, guid: "5D69806A5A474115821C3E4C56B9C793", file_name: "Time and date", name: ("Time and date", "Fecha y hora"), about: ("Time, date and time stamps in many formats", "Hora, fecha y marcas de tiempo en muchos formatos"), keyword: ")", on: true, global: true, icon: "timeDate", options: &[
         switch("OnlyDateTimeNowGlobal", true, "Only \"now\" results in global searches", "Solo resultados de \"ahora\" en las búsquedas globales"),
         switch("TimeWithSeconds", false, "Show time with seconds", "Mostrar la hora con segundos"),
         switch("DateWithWeekday", false, "Show date with weekday", "Mostrar la fecha con el día de la semana"),
+        switch("HideNumberMessageOnGlobalQuery", false, "Hide 'Invalid number input' error message on global queries", "Ocultar el error de número no válido en las búsquedas globales"),
+        Opt { key: "CalendarFirstWeekRule", label: ("First week of the year", "Primera semana del año"), desc: ("Calendar rule for the first week of the year.", "Regla del calendario para la primera semana del año."), kind: OptKind::Choice(-1, &[(-1, ("Use system setting", "Usar la del sistema")), (0, ("First day of year", "La del primer día del año")), (1, ("First full week", "La primera semana completa")), (2, ("First four day week", "La primera semana de cuatro días"))]) },
+        Opt { key: "FirstDayOfWeek", label: ("First day of the week", "Primer día de la semana"), desc: ("", ""), kind: OptKind::Choice(-1, &[(-1, ("Use system setting", "Usar la del sistema")), (0, ("Sunday", "Domingo")), (1, ("Monday", "Lunes")), (2, ("Tuesday", "Martes")), (3, ("Wednesday", "Miércoles")), (4, ("Thursday", "Jueves")), (5, ("Friday", "Viernes")), (6, ("Saturday", "Sábado"))]) },
+        Opt { key: "CustomFormats", label: ("Custom formats", "Formatos personalizados"), desc: ("One name=format per line, with date format strings and DOW, DIM, WOM, WOY, EAB, WFT, UXT, UMS, OAD, EXC, EXF. Start with UTC: for universal time.", "Un nombre=formato por línea, con cadenas de formato de fecha y DOW, DIM, WOM, WOY, EAB, WFT, UXT, UMS, OAD, EXC, EXF. Empiece por UTC: para la hora universal."), kind: OptKind::Lines },
     ] },
-    Spec { id: PluginId::UnitConverter, guid: "aa0ee9daff654fb7be452c2d77c471b9", file_name: "Unit Converter", name: ("Unit Converter", "Conversor de unidades"), about: ("Convert units, such as \"10 ft in m\"", "Convertir unidades, como \"10 ft in m\""), keyword: "%%", global: false, icon: "unitconverter", options: &[] },
-    Spec { id: PluginId::ValueGenerator, guid: "a26b1bb4dbd911edafa10242ac120002", file_name: "ValueGenerator", name: ("Value Generator", "Generador de valores"), about: ("Calculate hashes and generate values", "Calcular hashes y generar valores"), keyword: "#", global: false, icon: "ValueGenerator", options: &[] },
-    Spec { id: PluginId::Registry, guid: "303417D927BF4C97BCFFC78A123BE0C8", file_name: "Registry", name: ("Registry", "Registro"), about: ("Browse the Windows registry", "Recorrer el registro de Windows"), keyword: ":", global: false, icon: "reg", options: &[] },
-    Spec { id: PluginId::Service, guid: "11A6C36E4E91439CA69F702CBD364EF7", file_name: "Service", name: ("Service", "Servicios"), about: ("Start, stop and restart Windows services", "Iniciar, detener y reiniciar servicios de Windows"), keyword: "!", global: false, icon: "service", options: &[] },
-    Spec { id: PluginId::History, guid: "C88512156BB74580AADF7252E130BA8D", file_name: "History", name: ("History", "Historial"), about: ("Show previously used results", "Mostrar resultados usados antes"), keyword: "!!", global: false, icon: "history", options: &[] },
+    Spec { id: PluginId::UnitConverter, guid: "aa0ee9daff654fb7be452c2d77c471b9", file_name: "Unit Converter", name: ("Unit Converter", "Conversor de unidades"), about: ("Convert units, such as \"10 ft in m\"", "Convertir unidades, como \"10 ft in m\""), keyword: "%%", on: true, global: false, icon: "unitconverter", options: &[] },
+    Spec { id: PluginId::ValueGenerator, guid: "a26b1bb4dbd911edafa10242ac120002", file_name: "ValueGenerator", name: ("Value Generator", "Generador de valores"), about: ("Calculate hashes and generate values", "Calcular hashes y generar valores"), keyword: "#", on: true, global: false, icon: "ValueGenerator", options: &[] },
+    Spec { id: PluginId::Registry, guid: "303417D927BF4C97BCFFC78A123BE0C8", file_name: "Registry", name: ("Registry", "Registro"), about: ("Browse the Windows registry", "Recorrer el registro de Windows"), keyword: ":", on: true, global: false, icon: "reg", options: &[] },
+    Spec { id: PluginId::Service, guid: "11A6C36E4E91439CA69F702CBD364EF7", file_name: "Service", name: ("Service", "Servicios"), about: ("Start, stop and restart Windows services", "Iniciar, detener y reiniciar servicios de Windows"), keyword: "!", on: true, global: false, icon: "service", options: &[] },
+    Spec { id: PluginId::History, guid: "C88512156BB74580AADF7252E130BA8D", file_name: "History", name: ("History", "Historial"), about: ("Show previously used results", "Mostrar resultados usados antes"), keyword: "!!", on: true, global: false, icon: "history", options: &[] },
+    Spec { id: PluginId::PowerToys, guid: "29DD65DB28C84A37BDEF1D2B43DA368B", file_name: "PowerToys", name: ("PowerToys", "PowerToys"), about: ("Open PowerToys utilities and their settings", "Abrir las utilidades de PowerToys y su configuración"), keyword: "@", on: true, global: true, icon: "PowerToys", options: &[] },
+    Spec { id: PluginId::Terminal, guid: "F59BA85006B14389A72A0EA756695F1D", file_name: "Windows Terminal", name: ("Windows Terminal", "Terminal de Windows"), about: ("Open Windows Terminal profiles", "Abrir perfiles de Terminal de Windows"), keyword: "_", on: false, global: true, icon: "WindowsTerminal", options: &[
+        switch("OpenNewTab", false, "Open profiles in a new tab", "Abrir los perfiles en una pestaña nueva"),
+        Opt { desc: ("Open profiles in the Windows Terminal quake window", "Abrir los perfiles en la ventana desplegable (quake) de Terminal"), ..switch("OpenQuake", false, "Open profiles in the quake window", "Abrir los perfiles en la ventana desplegable") },
+        switch("ShowHiddenProfiles", false, "Show hidden profiles", "Mostrar perfiles ocultos"),
+    ] },
+    Spec { id: PluginId::Indexer, guid: "2140FC9819AD43A3A616E2735815C27C", file_name: "Windows Indexer", name: ("Windows Search", "Búsqueda de Windows"), about: ("Search files and folders", "Buscar archivos y carpetas"), keyword: "?", on: true, global: true, icon: "indexer", options: &[
+        switch("DisableDriveDetectionWarning", false, "Disable non-indexed files warning", "Desactivar el aviso de archivos sin indexar"),
+        Opt { key: "ExcludedPatterns", label: ("Excluded patterns", "Patrones excluidos"), desc: ("Files and folders matching a pattern are not shown. Add one pattern per line.", "No se muestran los archivos y carpetas que coincidan con un patrón. Un patrón por línea."), kind: OptKind::Lines },
+    ] },
+    Spec { id: PluginId::VsCode, guid: "525995402BEF4A8CA860D92F6D108092", file_name: "VS Code Workspaces", name: ("VS Code Workspaces", "Áreas de trabajo de VS Code"), about: ("Open folders, workspaces and remote machines used in VS Code", "Abrir carpetas, áreas de trabajo y equipos remotos usados en VS Code"), keyword: "{", on: false, global: false, icon: "code", options: &[] },
+    Spec { id: PluginId::OneNote, guid: "0778F0C264114FEC8A3DF59447CF0A74", file_name: "OneNote", name: ("OneNote", "OneNote"), about: ("Search your OneNote notebooks (needs the desktop app)", "Buscar en los blocs de notas de OneNote (requiere la aplicación de escritorio)"), keyword: "o:", on: false, global: true, icon: "oneNote", options: &[] },
 ];
 
 pub fn text(t: Text) -> &'static str {
@@ -224,6 +289,10 @@ impl PluginCfg {
     pub fn flag(&self, spec: &Spec, key: &str) -> bool {
         let default = spec.options.iter().any(|o| o.key == key && matches!(o.kind, OptKind::Switch(true)));
         self.option(key)["Value"].as_bool().unwrap_or(default)
+    }
+    /// The lines of a text option, empty ones left out.
+    pub fn lines(&self, key: &str) -> Vec<String> {
+        self.option(key)["TextValue"].as_str().unwrap_or("").split(['\r', '\n']).map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect()
     }
     pub fn choice(&self, spec: &Spec, key: &str) -> i64 {
         let default = spec.options.iter().find_map(|o| match o.kind {
@@ -275,7 +344,7 @@ impl Config {
                 .map(|spec| {
                     let e = entry(doc, spec).unwrap_or(&Value::Null);
                     PluginCfg {
-                        on: !e["Disabled"].as_bool().unwrap_or(false),
+                        on: !e["Disabled"].as_bool().unwrap_or(!spec.on),
                         keyword: e["ActionKeyword"].as_str().unwrap_or(spec.keyword).to_string(),
                         global: e["IsGlobal"].as_bool().unwrap_or(spec.global),
                         boost: e["WeightBoost"].as_i64().unwrap_or(0).clamp(-1_000_000, 1_000_000) as i32,
@@ -292,6 +361,10 @@ pub fn default_option(o: &Opt) -> Value {
     let mut v = json!({"Key": o.key, "DisplayLabel": o.label.0, "PluginOptionType": 0, "Value": false, "ComboBoxValue": 0, "NumberValue": 0.0});
     match o.kind {
         OptKind::Switch(d) => v["Value"] = json!(d),
+        OptKind::Lines => {
+            v["PluginOptionType"] = json!(4);
+            v["TextValue"] = json!("");
+        }
         OptKind::Choice(d, items) => {
             v["PluginOptionType"] = json!(1);
             v["ComboBoxValue"] = json!(d);
@@ -316,7 +389,7 @@ pub fn complete(doc: &mut Value) {
     for spec in PLUGINS {
         if entry(doc, spec).is_none() {
             let options: Vec<Value> = spec.options.iter().map(default_option).collect();
-            let new = json!({"Id": spec.guid, "Name": spec.file_name, "Description": spec.about.0, "Disabled": false, "IsGlobal": spec.global, "ActionKeyword": spec.keyword, "WeightBoost": 0, "AdditionalOptions": options});
+            let new = json!({"Id": spec.guid, "Name": spec.file_name, "Description": spec.about.0, "Disabled": !spec.on, "IsGlobal": spec.global, "ActionKeyword": spec.keyword, "WeightBoost": 0, "AdditionalOptions": options});
             doc["plugins"].as_array_mut().unwrap().push(new);
         }
     }

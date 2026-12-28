@@ -1,5 +1,5 @@
 //! The plugins: what each one answers. The system is asked through `Host`, so tests can fake it.
-use super::{Action, Extra, Icon, PluginId, Item, PluginCfg, Power, Query, Spec, Verb, calc, matcher, timedate, timedate::Moment, units, values};
+use super::{Action, Extra, Icon, PluginId, Item, PluginCfg, Power, Query, Spec, Verb, calc, matcher, network, onenote, powertoys, search, terminal, timedate, timedate::Moment, units, values, vscode};
 use crate::app::tr;
 use std::rc::Rc;
 
@@ -12,12 +12,40 @@ pub struct App {
     pub packaged: bool,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct Win {
     pub hwnd: isize,
     pub title: String,
     pub path: String,
     pub pid: u32,
+    /// Belongs to the process of the desktop and the taskbar.
+    pub shell: bool,
+    /// Runs with more rights than us.
+    pub elevated: bool,
+    pub hung: bool,
+    /// On a virtual desktop that is not showing.
+    pub elsewhere: bool,
+    /// Name of its virtual desktop, if there are several.
+    pub desktop: Option<String>,
+}
+
+/// Options of the Window Walker.
+#[derive(Clone, Copy)]
+pub struct Walker {
+    pub visible_only: bool,
+    pub pid: bool,
+    pub desktop: bool,
+    pub confirm: bool,
+    pub tree: bool,
+    pub stay: bool,
+    pub hide_kill: bool,
+    pub hide_info: bool,
+}
+
+impl Default for Walker {
+    fn default() -> Self {
+        Self { visible_only: false, pid: false, desktop: true, confirm: true, tree: false, stay: false, hide_kill: false, hide_info: false }
+    }
 }
 
 #[derive(Clone)]
@@ -55,8 +83,37 @@ pub trait Host {
     fn day_name(&self, weekday: u32) -> String;
     fn month_name(&self, month: u32) -> String;
     fn first_day_of_week(&self) -> u32;
+    /// 0 the week of January 1, 1 the first full one, 2 the first with four days.
+    fn week_rule(&self) -> i64 {
+        0
+    }
     fn browser(&self) -> Browser;
     fn uefi(&self) -> bool;
+    /// PowerToys' general `settings.json`.
+    fn general(&self) -> serde_json::Value {
+        Default::default()
+    }
+    fn terminals(&self) -> Vec<terminal::Terminal> {
+        vec![]
+    }
+    /// (path, name) from Windows' index; empty while it is being searched.
+    fn files(&self, _text: &str, _excluded: &[String]) -> Vec<(String, String)> {
+        vec![]
+    }
+    fn adapters(&self) -> Vec<network::Adapter> {
+        vec![]
+    }
+    fn vscode(&self) -> Vec<vscode::Source> {
+        vec![]
+    }
+    /// Empty while OneNote is searching.
+    fn onenote(&self, _text: &str) -> Vec<onenote::Page> {
+        vec![]
+    }
+    /// Whether some of the computer is left out of the index.
+    fn partly_indexed(&self) -> bool {
+        false
+    }
 }
 
 #[derive(Clone, Default)]
@@ -74,18 +131,37 @@ pub fn query(spec: &Spec, cfg: &PluginCfg, q: &Query, host: &dyn Host) -> Vec<It
         PluginId::Calculator => calculator(search, flag("InputUseEnglishFormat"), flag("OutputUseEnglishFormat"), cfg.choice(spec, "TrigMode"), host.decimal()),
         PluginId::Folder => folder(search, host),
         PluginId::Shell => shell(search, cfg.choice(spec, "ShellCommandExecution"), flag("LeaveShellOpen"), host),
-        PluginId::WindowWalker => windows(search, keyed, &host.windows()),
+        PluginId::WindowWalker => {
+            let o = Walker { visible_only: flag("ResultsFromVisibleDesktopOnly"), pid: flag("SubtitleShowPid"), desktop: flag("SubtitleShowDesktopName"), confirm: flag("ConfirmKillProcess"), tree: flag("KillProcessTree"), stay: flag("OpenAfterKillAndClose"), hide_kill: flag("HideKillProcessOnElevatedProcesses"), hide_info: flag("HideExplorerSettingInfo") };
+            windows(search, keyed, &host.windows(), o)
+        }
         PluginId::WebSearch => web(search, keyed, flag("NotGlobalIfUri"), &host.browser()),
         PluginId::Uri => uri(search, keyed, host),
-        PluginId::System => system(search, flag("ConfirmSystemCommands"), flag("SeparateResultEmptyRB"), host.uefi()),
+        PluginId::System => {
+            let commands = system_commands(flag("ConfirmSystemCommands"), flag("SeparateResultEmptyRB"), host.uefi(), flag("LocalizeSystemCommands"), flag("ShowSuccessOnEmptyRB"));
+            let mut out = system(search, commands);
+            if keyed || network::wanted(search) {
+                out.extend(network::items(search, &host.adapters(), flag("ReduceNetworkResultScore")));
+            }
+            out
+        }
         PluginId::WindowsSettings => win_settings(search),
-        PluginId::TimeDate => timedate::query(keyed, search, host, flag("OnlyDateTimeNowGlobal"), flag("TimeWithSeconds"), flag("DateWithWeekday")),
+        PluginId::TimeDate => {
+            let o = timedate::Options { only_now_global: flag("OnlyDateTimeNowGlobal"), seconds: flag("TimeWithSeconds"), weekday: flag("DateWithWeekday"), hide_error: flag("HideNumberMessageOnGlobalQuery"), week_rule: cfg.choice(spec, "CalendarFirstWeekRule"), first_day: cfg.choice(spec, "FirstDayOfWeek"), custom: cfg.lines("CustomFormats") };
+            timedate::query(keyed, search, host, &o)
+        }
         PluginId::UnitConverter => converter(search, host.decimal()),
         PluginId::ValueGenerator => generator(search, q, host),
         PluginId::Registry => registry(search, host),
         PluginId::Service => services(search, &host.services()),
         // Needs the other plugins: see `history` in the parent.
         PluginId::History => vec![],
+        PluginId::OneNote if search.is_empty() => vec![],
+        PluginId::OneNote => onenote::items(host.onenote(search)),
+        PluginId::VsCode => vscode::query(search, &host.vscode(), &|p| host.kind(p).is_some()),
+        PluginId::Indexer => indexer(search, &cfg.lines("ExcludedPatterns"), !flag("DisableDriveDetectionWarning"), host),
+        PluginId::PowerToys => powertoys::query(search, &host.general()),
+        PluginId::Terminal => terminal::query(search, &host.terminals(), flag("OpenNewTab"), flag("OpenQuake"), flag("ShowHiddenProfiles")),
     }
 }
 
@@ -107,20 +183,20 @@ fn parent(path: &str) -> String {
     }
 }
 
-fn extra(glyph: char, title: &'static str, key: (u16, bool, bool), action: Action) -> Extra {
+pub(super) fn extra(glyph: char, title: &'static str, key: (u16, bool, bool), action: Action) -> Extra {
     Extra { glyph, title, key, action }
 }
 
-fn open_folder(path: &str) -> Extra {
+pub(super) fn open_folder(path: &str) -> Extra {
     extra('\u{E838}', tr("Open containing folder (Ctrl+Shift+E)", "Abrir la carpeta que lo contiene (Ctrl+Mayús+E)"), (b'E' as u16, true, true), Action::run("explorer.exe", format!("/select,\"{path}\""), Verb::Open))
 }
 
-fn console(dir: &str) -> Extra {
+pub(super) fn console(dir: &str) -> Extra {
     let open = Action::Open { file: "cmd.exe".into(), args: String::new(), dir: dir.into(), verb: Verb::Open, hidden: false };
     extra('\u{E756}', tr("Open in console (Ctrl+Shift+C)", "Abrir en la consola (Ctrl+Mayús+C)"), (b'C' as u16, true, true), open)
 }
 
-fn run_as(open: &dyn Fn(Verb) -> Action) -> [Extra; 2] {
+pub(super) fn run_as(open: &dyn Fn(Verb) -> Action) -> [Extra; 2] {
     [
         extra('\u{E7EF}', tr("Run as administrator (Ctrl+Shift+Enter)", "Ejecutar como administrador (Ctrl+Mayús+Intro)"), (13, true, true), open(Verb::Admin)),
         extra('\u{E7EE}', tr("Run as different user (Ctrl+Shift+U)", "Ejecutar como otro usuario (Ctrl+Mayús+U)"), (b'U' as u16, true, true), open(Verb::OtherUser)),
@@ -177,6 +253,15 @@ pub fn calculator(search: &str, english_in: bool, english_out: bool, trig: i64, 
         }
         _ => vec![],
     }
+}
+
+fn indexer(text: &str, excluded: &[String], warn: bool, host: &dyn Host) -> Vec<Item> {
+    if search::reserved(text) {
+        return vec![];
+    }
+    let mut out: Vec<Item> = (warn && host.partly_indexed()).then(search::warning).into_iter().collect();
+    out.extend(search::items(&host.files(text, excluded), |p| host.kind(p) == Some(true)));
+    out
 }
 
 fn converter(search: &str, decimal: char) -> Vec<Item> {
@@ -351,26 +436,49 @@ pub fn shell(search: &str, shell: i64, leave: bool, host: &dyn Host) -> Vec<Item
     out
 }
 
-pub fn windows(search: &str, keyed: bool, all: &[Win]) -> Vec<Item> {
-    all.iter()
+pub fn windows(search: &str, keyed: bool, all: &[Win], o: Walker) -> Vec<Item> {
+    let mut explorer = false;
+    let mut out: Vec<Item> = all
+        .iter()
+        .filter(|w| !(o.visible_only && w.elsewhere))
         .filter_map(|w| {
             let process = file_name(&w.path);
             let score = matcher::score(search, &w.title).max(matcher::score(search, process));
             if score == 0 && !(keyed && search.is_empty()) {
                 return None;
             }
-            let sub = format!("{process} ({}) - {}", w.pid, tr("Window", "Ventana"));
+            explorer |= w.shell && process.eq_ignore_ascii_case("explorer.exe");
+            let mut sub = format!("{}: {process}", tr("Running", "En ejecución"));
+            if o.pid {
+                sub += &format!(" ({})", w.pid);
+            }
+            if w.hung {
+                sub += &format!(" [{}]", tr("Not responding", "No responde"));
+            }
+            if let Some(desktop) = w.desktop.as_ref().filter(|_| o.desktop) {
+                sub += &format!(" - {}: {desktop}", tr("Desktop", "Escritorio"));
+            }
             let mut item = Item::new(w.title.clone(), sub, "info", score, Action::Switch(w.hwnd));
             if !w.path.is_empty() {
                 item.icon = Icon::Shell(w.path.clone());
             }
-            item.menu = vec![
-                extra('\u{E8BB}', tr("Close window (Ctrl+F4)", "Cerrar la ventana (Ctrl+F4)"), (0x73, true, false), Action::CloseWindow(w.hwnd)),
-                extra('\u{E74D}', tr("Kill process (Ctrl+Delete)", "Finalizar el proceso (Ctrl+Supr)"), (0x2E, true, false), Action::Confirm(format!("{} {process} ({})?", tr("Kill", "¿Finalizar"), w.pid), Box::new(Action::Kill(w.pid)))),
-            ];
+            let stay = |a: Action| if o.stay { Action::KeepOpen(Box::new(a)) } else { a };
+            item.menu = vec![extra('\u{E8BB}', tr("Close window (Ctrl+F4)", "Cerrar la ventana (Ctrl+F4)"), (0x73, true, false), stay(Action::CloseWindow(w.hwnd)))];
+            // The shell cannot be ended, and the frame of Store applications holds all of them.
+            if !(w.shell || process.eq_ignore_ascii_case("ApplicationFrameHost.exe") || (w.elevated && o.hide_kill)) {
+                let kill = if o.tree { Action::KillTree(w.pid) } else { Action::Kill(w.pid) };
+                let kill = if o.confirm { Action::Confirm(format!("{} {process} ({})?", tr("Kill", "¿Finalizar"), w.pid), Box::new(kill)) } else { kill };
+                item.menu.push(extra('\u{E74D}', tr("Kill process (Ctrl+Delete)", "Finalizar el proceso (Ctrl+Supr)"), (0x2E, true, false), stay(kill)));
+            }
             Some(item)
         })
-        .collect()
+        .collect();
+    if explorer && keyed && !o.hide_info {
+        let title = tr("Info: Killing the Explorer process isn't possible.", "Información: no se puede finalizar el proceso del Explorador.");
+        let sub = tr("Folder windows do not run in separate processes. (Click to open Explorer properties.)", "Las ventanas de carpetas no se ejecutan en procesos separados. (Haga clic para abrir las propiedades del Explorador.)");
+        out.push(Item::new(title, sub, "info", 100_000, Action::run("rundll32.exe", "shell32.dll,Options_RunDLL 7", Verb::Open)));
+    }
+    out
 }
 
 /// The address the text stands for, as PowerToys' `ExtendedUriParser`: (address, is a web page).
@@ -439,8 +547,8 @@ fn web(search: &str, keyed: bool, not_global_if_uri: bool, browser: &Browser) ->
     vec![item]
 }
 
-fn system(search: &str, confirm: bool, separate_bin: bool, uefi: bool) -> Vec<Item> {
-    system_commands(confirm, separate_bin, uefi)
+fn system(search: &str, commands: Vec<Item>) -> Vec<Item> {
+    commands
         .into_iter()
         .filter_map(|mut i| {
             i.score = matcher::score(search, &i.title);
@@ -450,30 +558,31 @@ fn system(search: &str, confirm: bool, separate_bin: bool, uefi: bool) -> Vec<It
 }
 
 /// Every system command, whatever is typed.
-pub fn system_commands(confirm: bool, separate_bin: bool, uefi: bool) -> Vec<Item> {
+pub fn system_commands(confirm: bool, separate_bin: bool, uefi: bool, localize: bool, tell: bool) -> Vec<Item> {
+    let t = |en: &'static str, es: &'static str| if localize { tr(en, es) } else { en };
     let power = |title: &'static str, sub: &'static str, icon: &'static str, p: Power| {
         let act = Action::Power(p);
         let act = if confirm { Action::Confirm(format!("{title}?"), Box::new(act)) } else { act };
         Item::new(title, sub, icon, 0, act)
     };
     let mut all = vec![
-        power(tr("Shut down", "Apagar"), tr("Shuts down the computer", "Apaga el equipo"), "shutdown", Power::Shutdown),
-        power(tr("Restart", "Reiniciar"), tr("Restarts the computer", "Reinicia el equipo"), "restart", Power::Restart),
-        power(tr("Sign out", "Cerrar sesión"), tr("Signs out of the current account", "Cierra la sesión actual"), "logoff", Power::SignOut),
-        power(tr("Lock", "Bloquear"), tr("Locks the computer", "Bloquea el equipo"), "lock", Power::Lock),
-        power(tr("Sleep", "Suspender"), tr("Puts the computer to sleep", "Suspende el equipo"), "sleep", Power::Sleep),
-        power(tr("Hibernate", "Hibernar"), tr("Hibernates the computer", "Hiberna el equipo"), "sleep", Power::Hibernate),
+        power(t("Shut down", "Apagar"), t("Shuts down the computer", "Apaga el equipo"), "shutdown", Power::Shutdown),
+        power(t("Restart", "Reiniciar"), t("Restarts the computer", "Reinicia el equipo"), "restart", Power::Restart),
+        power(t("Sign out", "Cerrar sesión"), t("Signs out of the current account", "Cierra la sesión actual"), "logoff", Power::SignOut),
+        power(t("Lock", "Bloquear"), t("Locks the computer", "Bloquea el equipo"), "lock", Power::Lock),
+        power(t("Sleep", "Suspender"), t("Puts the computer to sleep", "Suspende el equipo"), "sleep", Power::Sleep),
+        power(t("Hibernate", "Hibernar"), t("Hibernates the computer", "Hiberna el equipo"), "sleep", Power::Hibernate),
     ];
-    let empty = Action::Confirm(tr("Empty the Recycle Bin?", "¿Vaciar la papelera de reciclaje?").into(), Box::new(Action::Power(Power::EmptyBin)));
-    let mut bin = Item::new(tr("Recycle Bin", "Papelera de reciclaje"), tr("Opens the Recycle Bin", "Abre la papelera de reciclaje"), "recyclebin", 0, Action::run("explorer.exe", "shell:RecycleBinFolder", Verb::Open));
+    let empty = Action::Confirm(t("Empty the Recycle Bin?", "¿Vaciar la papelera de reciclaje?").into(), Box::new(Action::Power(Power::EmptyBin(tell))));
+    let mut bin = Item::new(t("Recycle Bin", "Papelera de reciclaje"), t("Opens the Recycle Bin", "Abre la papelera de reciclaje"), "recyclebin", 0, Action::run("explorer.exe", "shell:RecycleBinFolder", Verb::Open));
     if separate_bin {
-        all.push(Item::new(tr("Empty Recycle Bin", "Vaciar la papelera"), tr("Deletes everything in the Recycle Bin", "Borra todo lo de la papelera"), "recyclebin", 0, empty));
+        all.push(Item::new(t("Empty Recycle Bin", "Vaciar la papelera"), t("Deletes everything in the Recycle Bin", "Borra todo lo de la papelera"), "recyclebin", 0, empty));
     } else {
-        bin.menu = vec![extra('\u{E74D}', tr("Empty Recycle Bin (Ctrl+Delete)", "Vaciar la papelera (Ctrl+Supr)"), (0x2E, true, false), empty)];
+        bin.menu = vec![extra('\u{E74D}', t("Empty Recycle Bin (Ctrl+Delete)", "Vaciar la papelera (Ctrl+Supr)"), (0x2E, true, false), empty)];
     }
     all.push(bin);
     if uefi {
-        all.push(power(tr("UEFI firmware settings", "Configuración del firmware UEFI"), tr("Restarts into the firmware settings (needs administrator)", "Reinicia en la configuración del firmware (requiere administrador)"), "firmwareSettings", Power::Firmware));
+        all.push(power(t("UEFI firmware settings", "Configuración del firmware UEFI"), t("Restarts into the firmware settings (needs administrator)", "Reinicia en la configuración del firmware (requiere administrador)"), "firmwareSettings", Power::Firmware));
     }
     all
 }

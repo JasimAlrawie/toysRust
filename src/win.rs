@@ -70,12 +70,18 @@ pub fn visible_windows() -> Vec<HWND> {
 
 /// True if it cannot be told.
 pub fn on_current_desktop(w: HWND) -> bool {
+    with_desktops(|m| unsafe { m.IsWindowOnCurrentVirtualDesktop(w) }.map_or(true, |b| b.as_bool())).unwrap_or(true)
+}
+
+/// The id of the virtual desktop a window is on.
+pub fn desktop_id(w: HWND) -> Option<u128> {
+    with_desktops(|m| unsafe { m.GetWindowDesktopId(w) }.ok().map(|id| id.to_u128())).flatten()
+}
+
+fn with_desktops<T>(ask: impl FnOnce(&IVirtualDesktopManager) -> T) -> Option<T> {
     // Never released, like the queue in comp.rs.
     thread_local!(static MANAGER: std::mem::ManuallyDrop<OnceCell<Option<IVirtualDesktopManager>>> = const { std::mem::ManuallyDrop::new(OnceCell::new()) });
-    MANAGER.with(|m| {
-        let m = m.get_or_init(|| unsafe { CoCreateInstance(&VirtualDesktopManager, None, CLSCTX_INPROC_SERVER) }.ok());
-        m.as_ref().is_none_or(|m| unsafe { m.IsWindowOnCurrentVirtualDesktop(w) }.map_or(true, |b| b.as_bool()))
-    })
+    MANAGER.with(|m| m.get_or_init(|| unsafe { CoCreateInstance(&VirtualDesktopManager, None, CLSCTX_INPROC_SERVER) }.ok()).as_ref().map(ask))
 }
 
 fn elevated_process(process: HANDLE) -> Option<bool> {

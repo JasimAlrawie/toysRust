@@ -11,7 +11,7 @@ impl Host for Fake {
         Rc::new(vec![app("Notepad", r"C:\Windows\notepad.exe", false), app("Calculator", r"C:\Program Files\WindowsApps\calc", true), app("Visual Studio Code", r"C:\Apps\Code.exe", false)])
     }
     fn windows(&self) -> Vec<Win> {
-        vec![Win { hwnd: 7, title: "notes.txt - Notepad".into(), path: r"C:\Windows\notepad.exe".into(), pid: 40 }]
+        vec![Win { hwnd: 7, title: "notes.txt - Notepad".into(), path: r"C:\Windows\notepad.exe".into(), pid: 40, ..Default::default() }]
     }
     fn services(&self) -> Vec<Service> {
         vec![Service { name: "Spooler".into(), display: "Print Spooler".into(), running: true, start: 2 }]
@@ -181,6 +181,7 @@ fn system_things_are_only_described() {
     let asks = Config::read(&json!({"plugins": [{"Id": PLUGINS[index(PluginId::System)].guid, "AdditionalOptions": [{"Key": "ConfirmSystemCommands", "Value": true}]}]}));
     assert!(matches!(&run_query("shut down", &asks, &Fake, &json!({}))[0].action, Action::Confirm(_, a) if **a == Action::Power(Power::Shutdown)));
     let walker = &ask("< notes")[0];
+    assert_eq!((walker.sub.as_str(), walker.menu.len()), ("Running: notepad.exe", 2));
     assert_eq!((&walker.action, walker.menu[0].action.clone()), (&Action::Switch(7), Action::CloseWindow(7)));
     let spooler = &ask("! spool")[0];
     assert_eq!(spooler.menu.len(), 3);
@@ -200,11 +201,16 @@ fn reads_this_computer() {
     use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
     let apps = os::installed();
-    let system = os::System { root: std::env::temp_dir(), apps: std::cell::RefCell::new(std::rc::Rc::new(apps)) };
+    let system = os::System { root: std::env::temp_dir(), apps: std::cell::RefCell::new(std::rc::Rc::new(apps)), later: Default::default() };
     use plugins::Host;
     assert!(system.apps().iter().any(|a| !a.aumid.is_empty()));
     assert!(!system.windows().is_empty() && system.services().len() > 20);
     assert!(system.registry("HKEY_CURRENT_USER", "Software").is_some_and(|k| !k.0.is_empty()));
     assert!(system.list("C:\\").is_some_and(|l| !l.is_empty()) && system.kind("C:\\Windows") == Some(true));
+    let adapters = system.adapters();
+    println!("adapters: {} {} up", adapters.len(), adapters.iter().filter(|a| a.up && !a.ipv4.is_empty()).count());
+    println!("vscode: {:?}", system.vscode().iter().map(|s| super::vscode::query("", std::slice::from_ref(s), &|p| system.kind(p).is_some()).len()).collect::<Vec<_>>());
+    println!("index: {} files, partly {}", system.files("notepad", &[]).len(), system.partly_indexed());
+    println!("terminals: {:?}", system.terminals().iter().map(|t| super::terminal::profiles(&t.settings).len()).collect::<Vec<_>>());
     println!("{} apps, {} windows, {} services, browser {:?}", system.apps().len(), system.windows().len(), system.services().len(), system.browser().name);
 }
