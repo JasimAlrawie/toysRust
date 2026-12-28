@@ -60,6 +60,10 @@ impl Naming {
     fn letter(&mut self, time: u32) {
         self.0 = Some(time);
     }
+    /// Something else was done: the name is no longer being typed.
+    fn end(&mut self) {
+        self.0 = None;
+    }
     /// Whether the space pressed at `time` is one more letter.
     fn takes_space(&mut self, time: u32) -> bool {
         let typing = self.0.is_some_and(|last| time.wrapping_sub(last) < 1000);
@@ -124,6 +128,8 @@ impl Module for Peek {
                 let writes = || unsafe { MapVirtualKeyW(k.vkCode, MAPVK_VK_TO_CHAR) } & 0xFFFF >= 0x20;
                 if down && keys == SPACE && writes() && !sys::win_down() && !sys::is_down(VK_CONTROL) && !sys::is_down(VK_MENU) {
                     naming.letter(k.time);
+                } else if down && [VK_LEFT, VK_UP, VK_RIGHT, VK_DOWN, VK_HOME, VK_END, VK_PRIOR, VK_NEXT, VK_RETURN, VK_ESCAPE, VK_TAB].iter().any(|v| v.0 as u32 == k.vkCode) {
+                    naming.end();
                 }
                 return false;
             }
@@ -186,6 +192,9 @@ mod tests {
         n.letter(5000);
         assert!(n.takes_space(5400) && n.takes_space(6300));
         assert!(!n.takes_space(7400) && !n.takes_space(7500));
+        n.letter(8000);
+        n.end();
+        assert!(!n.takes_space(8100));
         // The clock starts again after 49 days.
         n.letter(u32::MAX - 100);
         assert!(n.takes_space(200));

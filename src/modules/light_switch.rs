@@ -108,15 +108,15 @@ fn announce() {
     static LAST: AtomicU32 = AtomicU32::new(0);
     let mine = LAST.fetch_add(1, Ordering::SeqCst) + 1;
     std::thread::spawn(move || {
-        let (mut accent, mut opaque) = (0, BOOL(0));
-        let _ = unsafe { DwmGetColorizationColor(&mut accent, &mut opaque) };
-        let messages = [
-            (WM_SETTINGCHANGE, WPARAM(0), LPARAM(w!("ImmersiveColorSet").0 as isize)),
-            (WM_THEMECHANGED, WPARAM(0), LPARAM(0)),
-            (WM_DWMCOLORIZATIONCOLORCHANGED, WPARAM(accent as usize), LPARAM(opaque.0 as isize)),
-        ];
         for wait in [0, 500] {
             std::thread::sleep(std::time::Duration::from_millis(wait));
+            let (mut accent, mut opaque) = (0, BOOL(0));
+            let _ = unsafe { DwmGetColorizationColor(&mut accent, &mut opaque) };
+            let messages = [
+                (WM_SETTINGCHANGE, WPARAM(0), LPARAM(w!("ImmersiveColorSet").0 as isize)),
+                (WM_THEMECHANGED, WPARAM(0), LPARAM(0)),
+                (WM_DWMCOLORIZATIONCOLORCHANGED, WPARAM(accent as usize), LPARAM(opaque.0 as isize)),
+            ];
             for (msg, wp, lp) in messages {
                 // Changed again meanwhile: that announcement is the one that counts.
                 if LAST.load(Ordering::SeqCst) != mine {

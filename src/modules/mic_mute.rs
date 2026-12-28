@@ -82,6 +82,9 @@ impl IMMNotificationClient_Impl for Listener_Impl {
 
 /// While they are muted by us. Dropping it stops listening, and leaves them as they are.
 struct Muted {
+    /// False when it only waits for some of ours that are unplugged, to turn them on: Windows
+    /// remembers that they were muted.
+    on: bool,
     devices: IMMDeviceEnumerator,
     ours: Vec<Mic>,
     event: HANDLE,
@@ -110,15 +113,37 @@ impl Muted {
         let event = unsafe { CreateEventW(None, false, false, None) }?;
         let volume: IAudioEndpointVolumeCallback = Listener(event.0 as usize).into();
         let client: IMMNotificationClient = Listener(event.0 as usize).into();
-        let me = Self { devices, ours: vec![], event, volume, client };
+        let me = Self { on: true, devices, ours: vec![], event, volume, client };
         unsafe { me.devices.RegisterEndpointNotificationCallback(&me.client) }?;
         sys::watch_handle(event, cx.timer(T_CHANGED));
         Ok(me)
     }
     fn add(&mut self, mic: Mic) {
         mic.mute(true);
+        self.watch(mic);
+    }
+    /// One plugged in again needs it anew: what was opened before no longer works.
+    fn watch(&mut self, mic: Mic) {
         log_err("watch the microphone", unsafe { mic.volume.RegisterControlChangeNotify(&self.volume) });
+        self.forget(&mic.id);
         self.ours.push(mic);
+    }
+    /// Whether it was one of ours.
+    fn forget(&mut self, id: &str) -> bool {
+        let Some(i) = self.ours.iter().position(|m| m.id == id) else { return false };
+        let _ = unsafe { self.ours.swap_remove(i).volume.UnregisterControlChangeNotify(&self.volume) };
+        true
+    }
+    /// Turns on those of ours that are plugged in. Whether there are others to wait for.
+    fn release(&mut self) -> bool {
+        self.on = false;
+        let all = microphones(&self.devices).map_err(|e| log_err("look at the microphones", Err::<(), _>(e))).unwrap_or_default();
+        for m in all {
+            if self.forget(&m.id) {
+                m.mute(false);
+            }
+        }
+        !self.ours.is_empty()
     }
     /// False when they are not muted any more.
     fn check(&mut self) -> Result<bool> {
@@ -127,6 +152,9 @@ impl Muted {
         match next(&state) {
             Next::End => return Ok(false),
             Next::Mute(new) => new.into_iter().filter_map(|i| all[i].take()).for_each(|m| self.add(m)),
+        }
+        for m in all.into_iter().flatten().zip(state).filter(|(_, s)| s.0).map(|(m, _)| m) {
+            self.watch(m);
         }
         Ok(true)
     }
@@ -159,10 +187,16 @@ impl MicMute {
     pub fn new(cx: Cx) -> Self {
         Self { cx, hotkey: Hotkey::default(), sign: 0, place: 1, muted: None, plate: None }
     }
+    fn on(&self) -> bool {
+        self.muted.as_ref().is_some_and(|m| m.on)
+    }
+    fn release(&mut self) {
+        self.muted = self.muted.take().and_then(|mut m| m.release().then_some(m));
+        self.say(ON, GREEN, tr("Microphone on", "Micrófono activado"));
+    }
     fn toggle(&mut self) -> Result<()> {
-        if let Some(m) = self.muted.take() {
-            m.ours.iter().for_each(|m| m.mute(false));
-            self.say(ON, GREEN, tr("Microphone on", "Micrófono activado"));
+        if self.on() {
+            self.release();
             return Ok(());
         }
         let devices: IMMDeviceEnumerator = unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }?;
@@ -177,7 +211,11 @@ impl MicMute {
             self.say(ON, GREEN, tr("Microphone on", "Micrófono activado"));
             return Ok(());
         }
-        let mut muted = Muted::new(devices, &self.cx)?;
+        let mut muted = match self.muted.take() {
+            Some(m) => m,
+            None => Muted::new(devices, &self.cx)?,
+        };
+        muted.on = true;
         // One that was muted before stays so afterwards.
         all.into_iter().filter(|m| !m.muted()).for_each(|m| muted.add(m));
         self.muted = Some(muted);
@@ -203,7 +241,7 @@ impl MicMute {
     /// The words have been read: only the icon stays, and only while muted.
     fn settle(&mut self) {
         sys::kill_timer(self.cx.timer(T_SIGN));
-        if self.sign == 0 && self.muted.is_some() {
+        if self.sign == 0 && self.on() {
             return self.show(OFF, RED, "");
         }
         if let Some(p) = &self.plate {
@@ -213,14 +251,16 @@ impl MicMute {
     }
     fn changed(&mut self) {
         let Some(m) = &mut self.muted else { return };
+        if !m.on {
+            if !m.release() {
+                self.muted = None;
+            }
+            return;
+        }
         match m.check() {
             Ok(true) => {}
-            Ok(false) => {
-                // The rest of ours go on too: the sign would say nothing about them.
-                m.ours.iter().for_each(|m| m.mute(false));
-                self.muted = None;
-                self.say(ON, GREEN, tr("Microphone on", "Micrófono activado"));
-            }
+            // The rest of ours go on too: the sign would say nothing about them.
+            Ok(false) => self.release(),
             Err(e) => log_err("look at the microphones", Err::<(), _>(e)),
         }
     }
@@ -230,7 +270,7 @@ impl Module for MicMute {
     fn configure(&mut self, p: &Props) {
         self.hotkey = p.hotkey("activation_shortcut", keys(true, false, true, false, b'A'));
         (self.sign, self.place) = (p.int("sign", 0, 0..=2), p.int("position", 1, 0..=5));
-        if self.muted.is_some() {
+        if self.on() {
             self.plate = None;
             if self.sign == 0 {
                 self.show(OFF, RED, "");
@@ -249,7 +289,7 @@ impl Module for MicMute {
                 sys::kill_timer(t);
                 self.plate = None;
             }
-            Event::DisplayChange if self.muted.is_some() && self.sign == 0 => self.show(OFF, RED, ""),
+            Event::DisplayChange if self.on() && self.sign == 0 => self.show(OFF, RED, ""),
             _ => {}
         }
     }
@@ -258,8 +298,9 @@ impl Module for MicMute {
 impl Drop for MicMute {
     /// Nobody stays muted without a sign and a shortcut to undo it.
     fn drop(&mut self) {
-        if let Some(m) = self.muted.take() {
-            m.ours.iter().for_each(|m| m.mute(false));
+        // shortcut: one unplugged now stays muted when it comes back, write its id down if it happens to someone.
+        if let Some(m) = &mut self.muted {
+            m.release();
         }
         sys::kill_timer(self.cx.timer(T_SIGN));
         sys::kill_timer(self.cx.timer(T_FADED));

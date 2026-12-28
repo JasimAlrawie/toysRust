@@ -1195,9 +1195,11 @@ pub(super) fn list_apps(sender: mpsc::Sender<Vec<run::plugins::App>>, done: HAND
     let done = done.0 as usize;
     std::thread::spawn(move || unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        if sender.send(run::os::installed()).is_ok() {
-            let _ = SetEvent(HANDLE(done as *mut _));
-        }
+        run::os::installed(|apps| {
+            if sender.send(apps).is_ok() {
+                let _ = SetEvent(HANDLE(done as *mut _));
+            }
+        });
         CoUninitialize();
     });
 }

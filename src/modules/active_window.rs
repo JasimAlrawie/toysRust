@@ -46,6 +46,8 @@ pub struct ActiveWindow {
     dim: f32,
     excluded: Vec<String>,
     foreground: Option<WinEventHook>,
+    /// Turned off with the shortcut, until ToysRust starts again.
+    off: bool,
     /// The window in use, and the hooks of its thread.
     window: Option<(HWND, Vec<WinEventHook>)>,
     frame: Option<Border>,
@@ -54,7 +56,7 @@ pub struct ActiveWindow {
 
 impl ActiveWindow {
     pub fn new(cx: Cx) -> Self {
-        Self { cx, hotkey: Hotkey::default(), border: true, thickness: 3, color: None, round: true, dim: 0., excluded: vec![], foreground: None, window: None, frame: None, shade: None }
+        Self { cx, hotkey: Hotkey::default(), border: true, thickness: 3, color: None, round: true, dim: 0., excluded: vec![], foreground: None, off: false, window: None, frame: None, shade: None }
     }
     fn start(&mut self) {
         self.foreground = WinEventHook::new(EVENT_SYSTEM_FOREGROUND, 0);
@@ -72,8 +74,7 @@ impl ActiveWindow {
             Front::Desktop => None,
             Front::Passing => self.window.as_ref().map(|w| w.0),
         };
-        // One that fills the screen has nothing around it.
-        let wanted = wanted.filter(|w| shown(*w) && !fills_screen(*w) && !sys::is_excluded(*w, &self.excluded));
+        let wanted = wanted.filter(|w| shown(*w) && !sys::is_excluded(*w, &self.excluded));
         if wanted != self.window.as_ref().map(|w| w.0) {
             self.window = wanted.map(|w| {
                 let thread = win::thread_and_process(w).0;
@@ -89,6 +90,11 @@ impl ActiveWindow {
             (self.frame, self.shade) = (None, None);
             return Ok(());
         };
+        // One that fills the screen has nothing around it; it may leave it later.
+        if fills_screen(w) {
+            (self.frame, self.shade) = (None, None);
+            return Ok(());
+        }
         // The border of a maximized window would be off the screen.
         if self.border && !unsafe { IsZoomed(w) }.as_bool() {
             let mut frame = match self.frame.take() {
@@ -113,7 +119,14 @@ impl ActiveWindow {
             // Right behind the window and its border, so over all the others.
             let above = self.frame.as_ref().map_or(w, |f| f.hwnd());
             let (shade, r) = (self.shade.as_ref().unwrap().hwnd, sys::overlay_rect());
-            unsafe { SetWindowPos(shade, Some(above), r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE | SWP_SHOWWINDOW) }?;
+            let put = |above| unsafe { SetWindowPos(shade, Some(above), r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE | SWP_SHOWWINDOW) };
+            if win::ex_style(w).contains(WS_EX_TOPMOST) {
+                // Behind it would still be over the taskbar and the rest that stay on top.
+                put(HWND_NOTOPMOST)?;
+                put(HWND_TOP)?;
+            } else {
+                put(above)?;
+            }
         }
         Ok(())
     }
@@ -134,15 +147,19 @@ impl Module for ActiveWindow {
         self.dim = if p.bool("dim", false) { p.int("dim_level", 40, 5..=95) as f32 / 100. } else { 0. };
         self.excluded = p.excluded_apps();
         self.stop();
-        self.start();
+        if !self.off {
+            self.start();
+        }
     }
     fn hotkeys(&self) -> Vec<(u8, Hotkey, bool)> {
         vec![(0, self.hotkey, false)]
     }
     fn event(&mut self, ev: &Event) {
         match *ev {
-            Event::Hotkey { .. } if self.foreground.is_some() => self.stop(),
-            Event::Hotkey { .. } => self.start(),
+            Event::Hotkey { .. } => {
+                self.off = !self.off;
+                if self.off { self.stop() } else { self.start() }
+            }
             _ if self.foreground.is_none() => {}
             Event::Win { event: EVENT_SYSTEM_FOREGROUND, .. } => {
                 self.follow();
@@ -150,7 +167,7 @@ impl Module for ActiveWindow {
                 sys::set_timer(self.cx.timer(T_AGAIN), 150);
             }
             Event::Win { event, hwnd, object, .. } if object == OBJID_WINDOW.0 && self.window.as_ref().is_some_and(|w| w.0 == hwnd) => match event {
-                EVENT_OBJECT_LOCATIONCHANGE if shown(hwnd) && !fills_screen(hwnd) => log_err("point out the active window", self.draw(false)),
+                EVENT_OBJECT_LOCATIONCHANGE if shown(hwnd) => log_err("point out the active window", self.draw(self.shade.is_none())),
                 EVENT_OBJECT_LOCATIONCHANGE | EVENT_OBJECT_DESTROY | EVENT_OBJECT_HIDE | EVENT_SYSTEM_MINIMIZESTART => {
                     self.window = None;
                     self.follow();

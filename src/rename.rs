@@ -4,7 +4,7 @@
 //! (cancelling the previous one) and `apply` at the end. All of them need COM in their thread.
 pub mod history;
 pub mod metadata;
-mod names;
+pub(crate) mod names;
 pub mod regex;
 
 use metadata::{Patterns, Source};
