@@ -643,7 +643,7 @@ pub const PAGES: &[Page] = &[
         version: "1",
         fields: &[
             field("snipping-tool", res("TextExtractor_UseSnippingToolWarning.Title"), Kind::Info(Tone::Info, None)),
-            field("ocr-languages", res("TextExtractor_SupportedLanguages.Title"), Kind::Info(Tone::Info, Some((res("TextExtractor_SupportedLanguages_Link.Content"), "https://aka.ms/PowerToysOverview_TextExtractor#supported-languages")))),
+            field("ocr-languages", res("TextExtractor_SupportedLanguages.Title"), Kind::Info(Tone::Info, Some((res("TextExtractor_SupportedLanguages_Link.Content"), super::catalog::docs!("supported-languages"))))),
             group(res("Shortcut.Header")),
             card("ActivationShortcut", res("Activation_Shortcut.Header"), res("Activation_Shortcut.Description"), Kind::Keys(win(false, true, false, b'T'))),
             field("PreferredLanguage", res("TextExtractor_Languages.Header"), Kind::OcrLanguage),
@@ -889,7 +889,7 @@ pub const PAGES: &[Page] = &[
         fields: &[
             group(res("NewPlus_Templates.Header")),
             field("TemplateLocation", res("NewPlus_Templates_Location.Header"), Kind::Folder(res("NewPlus_Templates_Location_Change.Content"))),
-            field("template-help", res("NewPlus_Templates_Location_Learn_More.Content"), Kind::Link("https://aka.ms/PowerToysOverview_NewPlus_TemplatesLocation")),
+            field("template-help", res("NewPlus_Templates_Location_Learn_More.Content"), Kind::Link(super::catalog::docs!("templates-location"))),
             card("backup-warning", res("NewPlus_TemplatesNotBackupAndRestoreWarning.Title"), NONE, Kind::Info(Tone::Info, None)),
             group(res("NewPlus_Display_Options.Header")),
             field("HideFileExtension", res("NewPlus_Hide_File_Extension_Toggle.Header"), Kind::Switch(true)),
@@ -897,7 +897,7 @@ pub const PAGES: &[Page] = &[
             group(res("NewPlus_behavior.Header")),
             field("ReplaceVariables", res("NewPlus_Behaviour_Replace_Variables_Toggle.Header"), Kind::Switch(false)),
             field("variables", NONE, Kind::Legend(&[("$YYYY", res("NewPlus_Year_YYYY_Variable_Description.Text")), ("$MM", res("NewPlus_Month_MM_Variable_Description.Text")), ("$DD", res("NewPlus_Day_DD_Variable_Description.Text")), ("$hh", res("NewPlus_Hour_hh_Variable_Description.Text")), ("$mm", res("NewPlus_Minute_mm_Variable_Description.Text")), ("$ss", res("NewPlus_Second_ss_Variable_Description.Text"))])),
-            field("variables-help", res("NewPlus_Behaviour_Replace_Variables_Learn_More.Content"), Kind::Link("https://aka.ms/PowerToysOverview_NewPlus")),
+            field("variables-help", res("NewPlus_Behaviour_Replace_Variables_Learn_More.Content"), Kind::Link(super::catalog::docs!("variables"))),
         ],
     },
     Page {

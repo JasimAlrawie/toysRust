@@ -461,7 +461,7 @@ impl Settings {
                     let mut y = at.y + ui.info(at.x, at.y, at.w, Tone::Warn, bar) + 12.;
                     ui.scroll_area(ui.id("body"), rect(at.x, y, at.w, (at.bottom() - y - 28.).max(40.)), |ui, top| top + ui.paragraph(&body, BODY, at.x, top, at.w, ui.th.ink));
                     y = at.bottom() - 10.;
-                    cards::web_link(ui, at.x, y, res("PowerDisplay_Warning_LearnMore"), "https://aka.ms/powerToysOverview_PowerDisplay_Note");
+                    cards::web_link(ui, at.x, y, res("PowerDisplay_Warning_LearnMore"), super::catalog::docs!("monitor-safety-note"));
                 });
                 if hit == Some(0) {
                     match kind {

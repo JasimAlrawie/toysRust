@@ -131,7 +131,7 @@ impl Settings {
     }
 
     pub(super) fn mouse(&mut self, ui: &mut Ui, c: &mut Col, top: f32) {
-        let link = (res("LearnMore_MouseUtils.Text").to_string(), "https://aka.ms/PowerToysOverview_MouseUtilities".to_string());
+        let link = (res("LearnMore_MouseUtils.Text").to_string(), super::catalog::docs!("mouse-utilities").to_string());
         cards::intro(ui, c, Some("MouseUtils"), res("MouseUtils.ModuleDescription"), &[link]);
         self.error(ui, c);
         for (key, title) in MOUSE {
