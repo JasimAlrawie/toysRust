@@ -481,6 +481,17 @@ fn the_plugins_of_powertoys_run_are_written_as_powertoys_writes_them() {
     let first = all.iter().find(|p| p["Id"] == spec.guid).unwrap();
     assert_eq!((&first["IsGlobal"], &first["AdditionalOptions"][0]["Value"]), (&json!(!spec.global), &json!(true)));
     assert!(ui.cut.is_empty(), "{:?}", ui.cut);
+    // Every plugin unfolded, with all its options, fits.
+    for spec in crate::run::PLUGINS {
+        view.opened.insert((usize::MAX, spec.guid), true);
+    }
+    for width in [1000., 600.] {
+        let ui = start(&mut view, (width, 20000.));
+        assert!(ui.cut.is_empty(), "{width}: {:?}", ui.cut);
+        for o in crate::run::PLUGINS.iter().flat_map(|p| p.options) {
+            assert!(ui.nodes.iter().any(|n| n.name == crate::run::text(o.label)), "{}", o.key);
+        }
+    }
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -503,7 +514,10 @@ fn capture_run_page() {
     capture::shot("run-page", (1200., 1500.), true, move || {
         let mut view = Settings::new(Data::new(data, true), HWND::default());
         view.page = of_module("PowerToys Run");
-        view.opened.insert((usize::MAX, crate::run::PLUGINS[0].guid), true);
+        // `TOYSRUST_PLUGIN=Indexer` unfolds that one.
+        let wanted = std::env::var("TOYSRUST_PLUGIN").unwrap_or_default();
+        let spec = crate::run::PLUGINS.iter().find(|p| format!("{:?}", p.id) == wanted).unwrap_or(&crate::run::PLUGINS[0]);
+        view.opened.insert((usize::MAX, spec.guid), true);
         Box::new(Scrolled(view))
     });
     fs::remove_dir_all(root).unwrap();
