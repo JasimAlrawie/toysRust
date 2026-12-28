@@ -6,7 +6,10 @@ use crate::lang::res;
 pub const PANE: f32 = 320.;
 /// Below this width the pane only shows when asked for.
 pub const NARROW: f32 = 1007.;
-const ITEM: f32 = 40.;
+/// From one item of the navigation to the next.
+fn item_height() -> f32 {
+    if crate::prefs::compact() { 34. } else { 40. }
+}
 
 const ISSUES: &str = "https://github.com/microsoft/PowerToys/issues";
 
@@ -52,17 +55,18 @@ pub(super) fn nav_item(ui: &mut Ui, id: Id, r: Rect, item: &NavItem) -> bool {
 impl Settings {
     /// The pane, in `area`. Returns true when a page was chosen.
     pub(super) fn navigation(&mut self, ui: &mut Ui, area: Rect) -> bool {
-        let footer = 4. * ITEM + 9.;
+        let step = item_height();
+        let footer = 4. * step + 9.;
         let mut chosen = None;
         let (x, w) = (area.x + 4., area.w - 8.);
         ui.scroll_area(id_of(1, "side"), rect(area.x, area.y, area.w, area.h - footer), |ui, top| {
             let mut y = top + 2.;
             for (page, glyph, label) in [(Page::Home, '\u{E80F}', res("Shell_Dashboard.Content")), (Page::General, '\u{E713}', res("Shell_General.Content"))] {
                 let item = NavItem { art: Art::Glyph(glyph), label, current: self.page == page, child: false, group: None };
-                if nav_item(ui, id_of(1, label), rect(x, y, w, 36.), &item) {
+                if nav_item(ui, id_of(1, label), rect(x, y, w, step - 4.), &item) {
                     chosen = Some(page);
                 }
-                y += ITEM;
+                y += step;
             }
             ui.fill(rect(area.x + 16., y + 2., area.w - 32., 1.), 0., ui.th.line);
             y += 9.;
@@ -79,19 +83,19 @@ impl Settings {
                     .collect();
                 let open = self.groups[g].unwrap_or_else(|| pages.iter().any(|p| p.0 == self.page));
                 let item = NavItem { art: Art::Icon(icon), label: title(), current: false, child: false, group: Some(open) };
-                if nav_item(ui, id_of(1, title()), rect(x, y, w, 36.), &item) {
+                if nav_item(ui, id_of(1, title()), rect(x, y, w, step - 4.), &item) {
                     self.groups[g] = Some(!open);
                 }
-                y += ITEM;
+                y += step;
                 if !open {
                     continue;
                 }
                 for (page, art, label) in pages {
                     let item = NavItem { art, label, current: self.page == page, child: true, group: None };
-                    if nav_item(ui, id_of(1, ("page", label)), rect(x, y, w, 36.), &item) {
+                    if nav_item(ui, id_of(1, ("page", label)), rect(x, y, w, step - 4.), &item) {
                         chosen = Some(page);
                     }
-                    y += ITEM;
+                    y += step;
                 }
             }
             y + 2.
@@ -101,7 +105,7 @@ impl Settings {
         y += 7.;
         let performance = tr("Performance", "Rendimiento");
         let item = NavItem { art: Art::Glyph('\u{E9D9}'), label: performance, current: self.page == Page::Performance, child: false, group: None };
-        if nav_item(ui, id_of(1, "performance"), rect(x, y, w, 36.), &item) {
+        if nav_item(ui, id_of(1, "performance"), rect(x, y, w, step - 4.), &item) {
             chosen = Some(Page::Performance);
         }
         let links = [
@@ -110,9 +114,9 @@ impl Settings {
             ('\u{ED15}', res("Feedback_NavViewItem.Content"), None),
         ];
         for (glyph, label, which) in links {
-            y += ITEM;
+            y += step;
             let item = NavItem { art: Art::Glyph(glyph), label, current: false, child: false, group: None };
-            if nav_item(ui, id_of(1, label), rect(x, y, w, 36.), &item) {
+            if nav_item(ui, id_of(1, label), rect(x, y, w, step - 4.), &item) {
                 match which {
                     Some(which) => open_window(which, &self.data.store.root, self.data.private, self.host),
                     None => cards::open_url(ISSUES),

@@ -52,11 +52,11 @@ pub fn ui_color(which: UIColorType) -> Option<Argb> {
 pub fn dark() -> bool {
     ui_color(UIColorType::Background).is_some_and(|c| c.r < 128)
 }
-/// Whether the user wants animations in Windows.
+/// Whether the user wants animations, in Windows and in ToysRust.
 pub fn animations() -> bool {
     let mut on = BOOL(1);
     let _ = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some(&mut on as *mut _ as *mut _), Default::default()) };
-    on.as_bool()
+    on.as_bool() && !crate::prefs::still()
 }
 pub fn v2(x: f32, y: f32) -> Vector2 {
     Vector2 { x, y }

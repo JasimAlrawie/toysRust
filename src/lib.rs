@@ -17,6 +17,7 @@ pub mod locksmith;
 pub mod logic;
 pub mod ocr;
 pub mod ocr_text;
+pub mod prefs;
 #[cfg(windows)]
 pub mod peek;
 #[cfg(windows)]

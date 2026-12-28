@@ -960,5 +960,22 @@
   "Tuesday" : "Terça-feira",
   "Use system setting" : "Usar a configuração do sistema",
   "Valid prefixes: 'u' for Unix time, 'ums' for Unix time in milliseconds, 'ft' for Windows file time" : "Prefixos válidos: “u” para hora Unix, “ums” para hora Unix em milissegundos, “ft” para hora de arquivo do Windows",
-  "Wednesday" : "Quarta-feira"
+  "Wednesday" : "Quarta-feira",
+  "Accent color" : "Cor de destaque",
+  "Animations" : "Animações",
+  "Compact view" : "Modo compacto",
+  "Default settings" : "Configurações padrão",
+  "Notifications" : "Notificações",
+  "Of ToysRust's windows. High contrast always wins." : "Das janelas do ToysRust. O alto contraste sempre prevalece.",
+  "Off stops them in ToysRust. On, Windows' own setting still counts." : "Desativadas, o ToysRust não anima nada. Ativadas, a configuração do Windows continua valendo.",
+  "Open on the last page" : "Abrir na última página",
+  "Puts the options of this page back as they came. It stays on or off." : "Volta as opções desta página ao original. Continua ativado ou desativado.",
+  "Recent page" : "Página recente",
+  "Restore defaults" : "Restaurar",
+  "Restored. You can still undo it while this page is open." : "Restauradas. Você ainda pode desfazer enquanto estiver nesta página.",
+  "Shorter rows in this window." : "Linhas mais baixas nesta janela.",
+  "This window starts where you left it instead of on Home." : "Esta janela abre onde você parou em vez do Início.",
+  "Undo" : "Desfazer",
+  "Warnings that the utilities show next to the tray icon." : "Avisos que os utilitários mostram junto ao ícone da bandeja.",
+  "Windows color" : "Cor do Windows"
 }

@@ -609,3 +609,65 @@ fn light_switch_asks_for_a_location_and_draws_the_day() {
     assert!(!ui.nodes.iter().any(|n| n.name.starts_with(warning)));
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn restoring_the_defaults_of_a_page_can_be_undone() {
+    let root = temp("reset");
+    fs::write(root.join("settings.json"), r#"{"enabled":{"AlwaysOnTop":true}}"#).unwrap();
+    fs::create_dir_all(root.join("AlwaysOnTop")).unwrap();
+    let module = root.join("AlwaysOnTop").join("settings.json");
+    let before = json!({"name": "AlwaysOnTop", "version": "9", "properties": {"frame-enabled": {"value": false}, "sound-enabled": {"value": false}, "other": 1}});
+    Store::write(&module, &before).unwrap();
+    let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
+    view.page = of_module("AlwaysOnTop");
+    let mut ui = start(&mut view, (1000., 4000.));
+    click(&mut ui, &mut view, "Default settings – Always On Top: Restore defaults");
+    // Only what the page shows goes; the rest of the file and the module's switch stay.
+    assert_eq!(Store::read(&module).unwrap(), json!({"name": "AlwaysOnTop", "version": "9", "properties": {"other": 1}}));
+    assert_eq!(Store::read(&root.join("settings.json")).unwrap(), json!({"enabled": {"AlwaysOnTop": true}}));
+    ui.pass(&mut view);
+    click(&mut ui, &mut view, "Default settings – Always On Top: Undo");
+    assert_eq!(Store::read(&module).unwrap(), before);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn zoomit_goes_back_to_its_defaults_in_the_registry_of_a_test_key() {
+    use crate::modules::zoomit::config;
+    let root = temp("zoomit-reset");
+    let key = config::key_path(true, &root);
+    let mut changed = config::Config::default();
+    changed.set_dword("AnimnateZoom", 0);
+    changed.set_dword("OptionsShown", 1);
+    changed.save(&key).unwrap();
+    let mut data = Data::new(root.clone(), true);
+    let undo = data.reset(ALL.iter().position(|m| m.key == "ZoomIt").unwrap()).unwrap();
+    let now = config::Config::load(&key);
+    data.undo(undo);
+    let back = config::Config::load(&key);
+    config::delete(&key);
+    // What the page does not show is left as it was.
+    assert!(now.bool("AnimnateZoom") && now.bool("OptionsShown"));
+    assert!(!back.bool("AnimnateZoom"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn toysrust_options_go_to_their_own_file_and_recent_pages_are_offered() {
+    let root = temp("own");
+    let general = r#"{"theme":"dark"}"#;
+    fs::write(root.join("settings.json"), general).unwrap();
+    let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
+    view.page = Page::General;
+    let mut ui = start(&mut view, (1000., 4000.));
+    flip(&mut ui, &mut view, "Open on the last page");
+    let own = || Store::read(&crate::prefs::path(&root)).unwrap();
+    assert_eq!(own(), json!({"reopen_last_page": true}));
+    assert_eq!(fs::read_to_string(root.join("settings.json")).unwrap(), general);
+    view.go(&mut ui, of_module("AlwaysOnTop"));
+    view.go(&mut ui, Page::General);
+    assert_eq!(own()["last_page"], "General");
+    assert_eq!(own()["recent_pages"], json!(["General", "AlwaysOnTop"]));
+    assert_eq!(view.recent(), [of_module("AlwaysOnTop")]);
+    fs::remove_dir_all(root).unwrap();
+}

@@ -123,6 +123,8 @@ impl Settings {
         self.language(ui, c);
         self.appearance(ui, c);
 
+        self.own_settings(ui, c);
+
         cards::group(ui, c, res("General_SettingsBackupAndRestoreTitle.Header"));
         self.backup(ui, c);
         let folder = self.data.store.root.to_string_lossy().into_owned();

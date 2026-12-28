@@ -960,5 +960,22 @@
   "Tuesday" : "星期二",
   "Use system setting" : "使用系统设置",
   "Valid prefixes: 'u' for Unix time, 'ums' for Unix time in milliseconds, 'ft' for Windows file time" : "有效前缀：“u”表示 Unix 时间，“ums”表示以毫秒计的 Unix 时间，“ft”表示 Windows 文件时间",
-  "Wednesday" : "星期三"
+  "Wednesday" : "星期三",
+  "Accent color" : "主题色",
+  "Animations" : "动画",
+  "Compact view" : "紧凑视图",
+  "Default settings" : "默认设置",
+  "Notifications" : "通知",
+  "Of ToysRust's windows. High contrast always wins." : "ToysRust 窗口的颜色。高对比度始终优先。",
+  "Off stops them in ToysRust. On, Windows' own setting still counts." : "关闭后 ToysRust 不再播放动画。开启时仍遵循 Windows 的设置。",
+  "Open on the last page" : "打开上次的页面",
+  "Puts the options of this page back as they came. It stays on or off." : "将本页选项恢复为初始状态。启用状态保持不变。",
+  "Recent page" : "最近访问的页面",
+  "Restore defaults" : "恢复默认",
+  "Restored. You can still undo it while this page is open." : "已恢复。停留在本页时仍可撤销。",
+  "Shorter rows in this window." : "缩小本窗口中的行高。",
+  "This window starts where you left it instead of on Home." : "本窗口从上次离开的页面打开，而不是主页。",
+  "Undo" : "撤销",
+  "Warnings that the utilities show next to the tray icon." : "各实用工具在托盘图标旁显示的警告。",
+  "Windows color" : "Windows 颜色"
 }

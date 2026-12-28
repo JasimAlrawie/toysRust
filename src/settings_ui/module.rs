@@ -126,6 +126,7 @@ impl Settings {
             self.power_display(ui, c, i);
             self.power_dialogs(ui, i);
         }
+        self.reset_card(ui, c, i);
         cards::attribution(ui, c, &catalog::attribution(ALL[i].key));
     }
 
@@ -141,6 +142,7 @@ impl Settings {
             c.y += ui.paragraph(catalog::about(i), CAPTION, c.x + 1., c.y - 4., c.w, ui.th.ink2) + 4.;
             self.enable_card(ui, c, i);
             self.fields(ui, c, top, i, true);
+            self.reset_card(ui, c, i);
         }
         cards::attribution(ui, c, &catalog::attribution("MouseUtils"));
     }
