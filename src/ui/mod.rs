@@ -728,7 +728,7 @@ impl Ui {
             }
             _ => {}
         }
-        let wide = self.anim(id_of(bar, "wide"), (st.hover || st.press) as u8 as f32, 120.);
+        let wide = self.anim(id_of(bar, "wide"), (st.hover || st.press || crate::prefs::wide_scrollbars()) as u8 as f32, 120.);
         let w = 3. + 3. * wide;
         let c = self.th.strong_line.alpha(0.55 + 0.3 * wide);
         self.fill(rect(view.right() - 3. - w, y, w, len), w / 2., c);

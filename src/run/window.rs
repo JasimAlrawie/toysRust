@@ -71,7 +71,7 @@ fn has_thumbnail(path: &str) -> bool {
 }
 
 /// Explorer's thumbnail of a file, or its icon if it has none.
-// shortcut: made on the launcher's thread as the row is first drawn; move to a thread if a handler is slow.
+// shortcut: a file of this computer is read on the launcher's thread as its row is first drawn; move to a thread if a handler is slow.
 fn thumbnail(path: &str, size: i32) -> Option<Image> {
     use windows::Win32::UI::Shell::*;
     if !has_thumbnail(path) {
@@ -96,6 +96,25 @@ fn thumbnail(path: &str, size: i32) -> Option<Image> {
         }
         (lines == h && h > 0).then(|| Image { size: (w as u32, h as u32), pixels: Rc::new(pixels) })
     }
+}
+
+/// The picture of a result, kept in `icons` once it is there.
+pub(crate) fn image(icons: &mut HashMap<(Icon, bool), Option<Image>>, system: Option<&os::System>, icon: &Icon, dark: bool, size: i32, thumbnails: bool) -> Option<Image> {
+    let key = (icon.clone(), dark);
+    if let Some(known) = icons.get(&key) {
+        return known.clone();
+    }
+    let made = match icon {
+        Icon::Picture(name) => picture(name, dark),
+        Icon::Shell(path) => {
+            let make = move |path: &str| thumbnails.then(|| thumbnail(path, size)).flatten().or_else(|| desktop::icon(path, "", size));
+            // Until another computer answers there is a plain one.
+            let Some(found) = system.map_or_else(|| Some(make(path)), |s| s.picture(path, make)) else { return picture("file", dark) };
+            found.or_else(|| picture("app", dark))
+        }
+    };
+    icons.insert(key, made.clone());
+    made
 }
 
 pub struct Launcher {
@@ -198,6 +217,7 @@ impl Launcher {
         self.put = None;
         if let Some((_, system)) = &self.loading {
             system.later.forget();
+            system.far.forget();
         }
         self.refresh();
         if let Some(reload) = &self.reload {
@@ -355,16 +375,7 @@ impl Launcher {
     }
 
     fn image(&mut self, icon: &Icon, dark: bool, size: i32) -> Option<Image> {
-        let thumbnails = self.cfg.thumbnails;
-        self.icons
-            .entry((icon.clone(), dark))
-            .or_insert_with(|| {
-                match icon {
-                    Icon::Picture(name) => picture(name, dark),
-                    Icon::Shell(path) => thumbnails.then(|| thumbnail(path, size)).flatten().or_else(|| desktop::icon(path, "", size)).or_else(|| picture("app", dark)),
-                }
-            })
-            .clone()
+        image(&mut self.icons, self.loading.as_ref().map(|l| &*l.1), icon, dark, size, self.cfg.thumbnails)
     }
 
     fn draw_icon(&mut self, ui: &mut Ui, icon: &Icon, cx: f32, cy: f32) {
@@ -585,7 +596,7 @@ impl View for Launcher {
                 let Some((receive, system)) = &self.loading else { return };
                 let apps = receive.try_iter().last();
                 // A slow plugin has answered, or the applications are listed.
-                let answered = system.later.poll();
+                let answered = system.later.poll() | system.far.poll();
                 if let Some(apps) = apps {
                     *system.apps.borrow_mut() = Rc::new(apps);
                 } else if !answered {
@@ -696,7 +707,7 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
             log_err("write the settings", Store::write(&path, &doc));
         }
     }
-    let system = Rc::new(os::System { root: root.clone(), apps: Default::default(), later: Default::default() });
+    let system = Rc::new(os::System::new(root.clone()));
     let mut view = Launcher::new(root, system.clone());
     view.private = private;
     let loaded = unsafe { CreateEventW(None, false, false, None) }?;
@@ -714,9 +725,11 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
     };
     reload();
     view.reload = Some(Box::new(reload));
-    system.later.wake_with(|event| {
-        let _ = unsafe { SetEvent(HANDLE(event as *mut _)) };
-    }, wake);
+    for slow in [&system.later, &system.far] {
+        slow.wake_with(|event| {
+            let _ = unsafe { SetEvent(HANDLE(event as *mut _)) };
+        }, wake);
+    }
     view.loading = Some((receiver, system));
     let theme = Theme::load(match view.cfg.theme {
         1 => Mode::Light,

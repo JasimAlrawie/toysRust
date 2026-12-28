@@ -238,6 +238,10 @@ fn makes_thumbnails_and_previews() {
     ];
     std::fs::write(dir.join("picture.png"), png(&square(64))).unwrap();
     for (what, name, data, thumbnail) in samples {
+        // Without a graphics card, as on GitHub, Windows' own PDF reader fails when the process ends.
+        if what == What::Pdf && std::env::var_os("CI").is_some() {
+            continue;
+        }
         std::fs::write(dir.join(name), &data).unwrap();
         if thumbnail {
             let picture = thumbnail_of(what, &data, 256).unwrap_or_else(|e| panic!("{name}: {e}"));

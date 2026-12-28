@@ -25,6 +25,11 @@ impl Default for Later {
 }
 
 impl Later {
+    /// Whether questions go to threads.
+    pub fn threaded(&self) -> bool {
+        self.wake.get().is_some()
+    }
+
     /// From now on questions go to threads that call `wake(target)` when done.
     pub fn wake_with(&self, wake: fn(isize), target: isize) {
         self.wake.set(Some(wake));

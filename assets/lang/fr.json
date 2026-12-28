@@ -1061,5 +1061,12 @@
   "Tour" : "Visite",
   "ToysRust adds a box of small tools to Windows. Shall I show you around? It takes a minute." : "ToysRust ajoute à Windows une boîte de petits outils. Je vous fais visiter ? C'est l'affaire d'une minute.",
   "{0} is off, so it uses nothing at all. Try its switch to turn it on." : "{0} est désactivé et ne consomme donc rien. Essayez son interrupteur pour l'activer.",
-  "{0} is on. Try its switch: what is off uses nothing at all." : "{0} est activé. Essayez son interrupteur : ce qui est désactivé ne consomme rien du tout."
+  "{0} is on. Try its switch: what is off uses nothing at all." : "{0} est activé. Essayez son interrupteur : ce qui est désactivé ne consomme rien du tout.",
+  "Text size" : "Taille du texte",
+  "Of ToysRust's windows. Icons keep their size." : "Des fenêtres de ToysRust. Les icônes gardent leur taille.",
+  "Same as Windows" : "Comme Windows",
+  "Wide scrollbars" : "Barres de défilement larges",
+  "Always at full width, as when the pointer is on them." : "Toujours en pleine largeur, comme au survol du pointeur.",
+  "Notification sound" : "Son des notifications",
+  "Off shows them in silence." : "Désactivé, elles apparaissent en silence."
 }

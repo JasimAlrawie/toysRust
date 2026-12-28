@@ -130,7 +130,7 @@ struct DockView {
 
 impl DockView {
     fn new(root: PathBuf, private: bool) -> Self {
-        let system = Rc::new(run::os::System { root: root.clone(), apps: Default::default(), later: Default::default() });
+        let system = Rc::new(run::os::System::new(root.clone()));
         let host = Rc::new(os::Windows::new(system));
         let dir = settings::folder(&root, private);
         let cfg = Config::load(&dir);

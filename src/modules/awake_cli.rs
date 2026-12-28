@@ -7,7 +7,7 @@ use windows::{
     Win32::{
         Foundation::*,
         Storage::FileSystem::*,
-        System::{Console::*, Diagnostics::ToolHelp::*, RemoteDesktop::*, Threading::*, Time::TzSpecificLocalTimeToSystemTime},
+        System::{Diagnostics::ToolHelp::*, RemoteDesktop::*, Threading::*, Time::TzSpecificLocalTimeToSystemTime},
         UI::{Shell::*, WindowsAndMessaging::*},
     },
     core::*,
@@ -109,22 +109,9 @@ fn parent_of(pid: u32) -> Option<u32> {
     }
 }
 
-/// We have no console of our own: the text goes to the one we were started from, or to a box.
-fn say(text: &str) {
-    if unsafe { AttachConsole(ATTACH_PARENT_PROCESS) }.is_ok() {
-        let out = unsafe { GetStdHandle(STD_OUTPUT_HANDLE) };
-        let line: Vec<u16> = format!("\r\n{text}\r\n").encode_utf16().collect();
-        if out.is_ok_and(|h| unsafe { WriteConsoleW(h, &line, None, None) }.is_ok()) {
-            return;
-        }
-    }
-    let text = sys::wide(text);
-    unsafe { MessageBoxW(None, PCWSTR(text.as_ptr()), w!("ToysRust Awake"), MB_ICONINFORMATION) };
-}
-
 pub fn run(args: &[String], root: PathBuf, private: bool) -> Result<()> {
     if args.iter().any(|a| matches!(a.as_str(), "--help" | "-h" | "-?")) {
-        say(USAGE);
+        crate::app::say(USAGE);
         return Ok(());
     }
     let index = index_of("Awake");
@@ -140,12 +127,12 @@ pub fn run(args: &[String], root: PathBuf, private: bool) -> Result<()> {
     let (args, (mode, span), process) = match asked {
         Ok(x) => x,
         Err(e) => {
-            say(&format!("{e}\r\n{USAGE}"));
+            crate::app::say(&format!("{e}\r\n{USAGE}"));
             return Ok(());
         }
     };
     if crate::gpo::modules()[index] == Some(false) {
-        say(tr("Awake is disabled by a policy of your organization.", "Awake está desactivado por una directiva de tu organización."));
+        crate::app::say(tr("Awake is disabled by a policy of your organization.", "Awake está desactivado por una directiva de tu organización."));
         return Ok(());
     }
     let suffix = if private { "-private" } else { "" };
@@ -153,7 +140,7 @@ pub fn run(args: &[String], root: PathBuf, private: bool) -> Result<()> {
     let name = sys::wide(&format!("Awake{suffix}"));
     let _mutex = unsafe { CreateMutexW(None, true, PCWSTR(name.as_ptr())) }?;
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
-        say(tr("Awake is already running.", "Awake ya se está ejecutando."));
+        crate::app::say(tr("Awake is already running.", "Awake ya se está ejecutando."));
         return Ok(());
     }
     let name = sys::wide(&format!("{EXIT_EVENT}{suffix}"));
