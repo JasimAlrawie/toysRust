@@ -315,6 +315,11 @@ pub struct Config {
     pub overview: i64,
     pub font: f32,
     pub click_weight: i32,
+    /// "Input smoothing": milliseconds of rest in typing before the quick plugins answer, and then
+    /// before the ones that work on a thread. None searches at once.
+    pub delay: Option<(u32, u32)>,
+    pub pinyin: bool,
+    pub thumbnails: bool,
     /// In the order of `PLUGINS`.
     pub plugins: Vec<PluginCfg>,
 }
@@ -339,6 +344,9 @@ impl Config {
             overview: int("show_plugins_overview", 0, 0..=2) as i64,
             font: int("title_fontsize", 16, 10..=28) as f32,
             click_weight: if p.bool("search_query_tuning_enabled", false) { int("search_clicked_item_weight", 5, 0..=1000) } else { 5 },
+            delay: p.bool("search_query_results_with_delay", true).then(|| (int("search_input_delay_fast", 50, 0..=500) as u32, int("search_input_delay", 150, 0..=1000) as u32)),
+            pinyin: p.bool("use_pinyin", false),
+            thumbnails: p.bool("generate_thumbnails_from_files", true),
             plugins: PLUGINS
                 .iter()
                 .map(|spec| {
@@ -457,6 +465,7 @@ pub fn record(used: &mut Value, item: &Item, search: &str, now: &str) {
 
 /// Everything the query gives. `host` is where the system is asked.
 pub fn run_query(text: &str, cfg: &Config, host: &dyn plugins::Host, used: &Value) -> Vec<Item> {
+    matcher::set_pinyin(cfg.pinyin);
     let mut all = vec![];
     for (i, q) in route(text, cfg) {
         if q.keyword.is_empty() && q.search.is_empty() {

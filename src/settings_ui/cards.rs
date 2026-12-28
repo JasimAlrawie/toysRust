@@ -2,8 +2,10 @@
 use super::{assets, *};
 use crate::lang::res;
 
-pub const CARD: f32 = 68.;
-const ITEM: f32 = 52.;
+/// The least height of a card and of a row of an expander, and the margin around their texts.
+fn heights() -> (f32, f32, f32) {
+    if crate::prefs::compact() { (52., 40., 14.) } else { (68., 52., 28.) }
+}
 const PAD: f32 = 16.;
 /// Where the text starts in a card with an icon, and in the rows of an expander.
 const INDENT: f32 = 58.;
@@ -55,7 +57,8 @@ fn measure(ui: &mut Ui, c: &Col, card: &Card, right: f32) -> Place {
     let below = card.control > 56. && beside < 180.;
     let text_w = if below { right_edge - text_x } else { beside };
     let text = ui.paragraph_height(card.title, BODY, text_w) + ui.paragraph_height(card.desc, CAPTION, text_w);
-    let h = (text + 28. + if below { ROW + 8. } else { 0. }).max(if c.inside { ITEM } else { CARD });
+    let (card_height, row_height, margin) = heights();
+    let h = (text + margin + if below { ROW + 8. } else { 0. }).max(if c.inside { row_height } else { card_height });
     let r = rect(c.x, c.y, c.w, h);
     let control = if below {
         rect(text_x, r.bottom() - ROW - 12., card.control.min(right_edge - text_x), ROW)

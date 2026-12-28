@@ -217,6 +217,10 @@ impl Config {
     pub fn set_dword(&mut self, name: &'static str, v: u32) {
         self.values.insert(name, Val::Dword(v));
     }
+    /// Back to its default: one of the names `apply` takes.
+    pub fn reset(&mut self, name: &str) {
+        self.values.remove(if name == "RecordFormat" { "RecordingFormat" } else { name });
+    }
     pub fn set_text(&mut self, name: &'static str, v: String) {
         self.values.insert(name, Val::Text(v));
     }

@@ -87,7 +87,7 @@ impl Theme {
             Mode::System => system_dark(),
             m => m == Mode::Dark,
         };
-        Self::plain(dark, accent(dark))
+        Self::plain(dark, crate::prefs::accent(dark).map_or_else(|| accent(dark), Argb::rgb))
     }
 
     pub fn plain(dark: bool, accent: Argb) -> Self {
@@ -198,7 +198,8 @@ mod tests {
 
     #[test]
     fn texts_and_states_are_readable() {
-        for (dark, accent) in [(true, 0x4CC2FF), (false, 0x005FB8), (true, 0xFFB3B3), (false, 0x7A4B00)] {
+        let chosen = crate::prefs::ACCENTS.iter().flat_map(|a| [(false, a.1), (true, a.2)]);
+        for (dark, accent) in [(true, 0x4CC2FF), (false, 0x005FB8), (true, 0xFFB3B3), (false, 0x7A4B00)].into_iter().chain(chosen) {
             let t = Theme::plain(dark, Argb::rgb(accent));
             assert!(ratio(t.ink, t.back) > 12., "text");
             assert!(ratio(t.ink2, t.back) > 4.5, "secondary text");

@@ -89,6 +89,8 @@ pub trait Host {
     }
     fn browser(&self) -> Browser;
     fn uefi(&self) -> bool;
+    /// While set, the slow sources are not asked: see `Later::hold`.
+    fn hold(&self, _on: bool) {}
     /// PowerToys' general `settings.json`.
     fn general(&self) -> serde_json::Value {
         Default::default()

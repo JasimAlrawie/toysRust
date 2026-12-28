@@ -21,6 +21,7 @@ that only loads what is turned on.
 - **Welcome to ToysRust:** a guide to every utility, shown the first time ToysRust starts and from the navigation of the settings.
 - **What's new:** these notes, shown after an update unless you turn them off in General.
 - **Quick Access:** a click on the tray icon opens the flyout with your shortcuts to the utilities and all their switches.
+- **ToysRust options** in General: accent color, animations, compact view, notifications and opening on the last page. The search box offers the pages visited last, and each utility can go back to its default settings, with undo.
 - **Eight languages** and support for screen readers, the keyboard, high contrast and larger text.
 
 ### Differences with PowerToys
