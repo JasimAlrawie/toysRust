@@ -960,5 +960,15 @@
   "Tuesday" : "Dienstag",
   "Use system setting" : "Systemeinstellung verwenden",
   "Valid prefixes: 'u' for Unix time, 'ums' for Unix time in milliseconds, 'ft' for Windows file time" : "Gültige Präfixe: „u“ für Unix-Zeit, „ums“ für Unix-Zeit in Millisekunden, „ft“ für Windows-Dateizeit",
-  "Wednesday" : "Mittwoch"
+  "Wednesday" : "Mittwoch",
+  "File system" : "Dateisystem",
+  "Local disk" : "Lokaler Datenträger",
+  "Network drive" : "Netzlaufwerk",
+  "Open this link in your browser?" : "Diesen Link im Browser öffnen?",
+  "Optical drive" : "Optisches Laufwerk",
+  "RAM disk" : "RAM-Datenträger",
+  "Removable drive" : "Wechseldatenträger",
+  "Tables" : "Tabellen",
+  "Unknown" : "Unbekannt",
+  "Used" : "Belegt"
 }

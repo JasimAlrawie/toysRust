@@ -960,5 +960,15 @@
   "Tuesday" : "火曜日",
   "Use system setting" : "システム設定を使用する",
   "Valid prefixes: 'u' for Unix time, 'ums' for Unix time in milliseconds, 'ft' for Windows file time" : "有効な接頭辞: Unix 時刻は「u」、ミリ秒単位の Unix 時刻は「ums」、Windows ファイル時刻は「ft」",
-  "Wednesday" : "水曜日"
+  "Wednesday" : "水曜日",
+  "File system" : "ファイル システム",
+  "Local disk" : "ローカル ディスク",
+  "Network drive" : "ネットワーク ドライブ",
+  "Open this link in your browser?" : "このリンクをブラウザーで開きますか?",
+  "Optical drive" : "光学ドライブ",
+  "RAM disk" : "RAM ディスク",
+  "Removable drive" : "リムーバブル ドライブ",
+  "Tables" : "テーブル",
+  "Unknown" : "不明",
+  "Used" : "使用済み"
 }

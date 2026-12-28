@@ -1,14 +1,17 @@
 //! Peek's window: previews the file selected in Explorer. It runs in a process of its own
 //! (`toysrust --peek @WINDOW` or `--peek FILES`), which ends when the window is closed.
 mod content;
+mod database;
 mod draw;
 pub mod highlight;
 mod host;
 pub mod kind;
 mod load;
 pub mod markdown;
+mod page;
 mod raster;
 mod shell;
+mod web;
 #[cfg(test)]
 mod tests;
 
@@ -63,7 +66,7 @@ impl Settings {
             tooltip: p.bool("ShowFilePreviewTooltip", true),
             wrap: v.bool("SourceCodeWrapText", false),
             font: v.int("SourceCodeFontSize", 14, 6..=72) as f32,
-            limits: load::Limits { text_bytes: v.int("SourceCodeMaxFileSize", 10240, 1..=102400) as u64 * 1024, format_json: v.bool("SourceCodeTryFormat", false) },
+            limits: load::Limits { text_bytes: v.int("SourceCodeMaxFileSize", 10240, 1..=102400) as u64 * 1024, format_json: v.bool("SourceCodeTryFormat", false), web: false, wrap: v.bool("SourceCodeWrapText", false), font: v.int("SourceCodeFontSize", 14, 6..=72) as f32 },
         }
     }
 }
@@ -205,7 +208,8 @@ impl Peek {
         });
         let Some(current) = &self.current else { return };
         let (job, path, label, limits) = (self.job(), current.path.clone(), current.name.clone(), self.settings.limits);
-        std::thread::spawn(move || load::load(job, path, label, limits));
+        let parsing = path.is_none().then(|| shell::parsing_name(&current.item)).flatten();
+        std::thread::spawn(move || load::load(job, path, parsing, label, limits));
     }
 
     fn drop_media(&self, ui: &mut Ui) {
@@ -236,7 +240,8 @@ impl Peek {
                 load::Found::Content(c) => {
                     let name = self.current.as_ref().map_or(String::new(), |c| c.name.clone());
                     self.shown = match c {
-                        load::Content::Card { icon, note } => Shown::Card { icon: icon.map(Picture::new), note },
+                        load::Content::Card { icon, note, used } => Shown::Card { icon: icon.map(Picture::new), note, used },
+                        load::Content::Web { url, folder } => Shown::Web { url, folder },
                         load::Content::Image { frames, size } => Shown::Image { frames: frames.into_iter().map(|(p, d)| (Picture::new(p), d)).collect(), size, at: 0, next: 0. },
                         load::Content::Svg { data, size } => Shown::Svg { data: Rc::new(data), size },
                         load::Content::Text(lines) => Shown::Code(Code::new(lines, &name)),
@@ -267,7 +272,7 @@ impl Peek {
             Shown::Svg { size, .. } => kind::fit(*size, room),
             Shown::Pdf { sizes, .. } => sizes.first().map_or(SMALLEST, |s| kind::fit((s.0 * 1.5 + 32., room.1), room)),
             Shown::Video => (room.0 * 0.75, room.1 * 0.75),
-            Shown::Code(_) | Shown::Markdown(_) | Shown::Handler(_) => (room.0.min(1000.), room.1),
+            Shown::Code(_) | Shown::Markdown(_) | Shown::Handler(_) | Shown::Web { .. } => (room.0.min(1000.), room.1),
             _ => SMALLEST,
         };
         let w = (size.0.max(SMALLEST.0) * scale) as i32;
@@ -300,6 +305,8 @@ impl Peek {
 
     fn start(&mut self, ui: &mut Ui) {
         self.started = true;
+        // Its window is not made off screen, so tests keep our own views.
+        self.settings.limits.web = self.frames && web::runtime().is_some();
         if self.frames {
             let saved = Store::read(&self.state_file()).ok().and_then(|v| {
                 let n = |i: usize| v["rect"][i].as_i64().map(|n| n as i32);
@@ -502,7 +509,7 @@ impl Peek {
 
     /// Puts the video, preview handler or audio player where and when it is needed.
     fn play(&mut self, ui: &mut Ui, area: Rect) {
-        if !self.frames || !matches!(self.shown, Shown::Video | Shown::Audio { .. } | Shown::Handler(_)) {
+        if !self.frames || !matches!(self.shown, Shown::Video | Shown::Audio { .. } | Shown::Handler(_) | Shown::Web { .. }) {
             return;
         }
         let Some(path) = self.current.as_ref().and_then(|c| c.path.clone()) else { return };
@@ -522,6 +529,10 @@ impl Peek {
             Shown::Handler(clsid) => Some(Some(*clsid)),
             _ => None,
         };
+        let page = match &self.shown {
+            Shown::Web { url, folder } => Some((url.clone(), folder.clone())),
+            _ => None,
+        };
         let (media, wanted) = (self.media.clone(), self.wanted.clone());
         ui.after.push(Box::new(move || {
             {
@@ -537,6 +548,10 @@ impl Peek {
             // Outside the borrow: creating these runs other programs' code, which lets us paint.
             let (mut host, mut audio) = (None, None);
             let made = match kind {
+                None if page.is_some() => {
+                    let (url, folder) = page.unwrap_or_default();
+                    Host::web(owner, url, folder, screen).map(|h| host = Some(h))
+                }
                 None => Player::new(&path, None).map(|p| audio = Some(p)),
                 Some(None) => Host::video(owner, &path).map(|mut h| {
                     h.place(screen);
@@ -614,9 +629,13 @@ impl View for Peek {
             ui.say(&message, BODY, 16., window::CAPTION + 16., w - 32., ui.th.danger);
             area = rect(0., area.y + 32., w, area.h - 32.);
         }
-        let failed = self.media.try_borrow().is_ok_and(|m| m.failed && m.of == self.id());
-        if failed && matches!(self.shown, Shown::Video | Shown::Audio { .. } | Shown::Handler(_)) {
-            self.shown = Shown::Card { icon: None, note: tr("This file cannot be previewed.", "No se puede obtener la vista previa de este archivo.").into() };
+        let failed = self.media.try_borrow().is_ok_and(|m| (m.failed || m.host.as_ref().is_some_and(Host::failed)) && m.of == self.id());
+        if failed && matches!(self.shown, Shown::Web { .. }) {
+            // A web view that does not start leaves our own views.
+            self.settings.limits.web = false;
+            self.open_current(ui);
+        } else if failed && matches!(self.shown, Shown::Video | Shown::Audio { .. } | Shown::Handler(_)) {
+            self.shown = Shown::Card { icon: None, note: tr("This file cannot be previewed.", "No se puede obtener la vista previa de este archivo.").into(), used: None };
         }
         let handle = id_of(7, self.id());
         let name = self.current.as_ref().map_or(String::new(), |c| c.name.clone());
@@ -652,6 +671,7 @@ impl View for Peek {
                 }
                 let old = self.media.try_borrow_mut().map(|mut m| (m.host.take(), m.audio.take()));
                 drop(old);
+                let _ = std::fs::remove_dir_all(web::temp());
             }
             _ => {}
         }

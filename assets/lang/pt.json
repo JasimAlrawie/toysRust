@@ -960,5 +960,15 @@
   "Tuesday" : "Terça-feira",
   "Use system setting" : "Usar a configuração do sistema",
   "Valid prefixes: 'u' for Unix time, 'ums' for Unix time in milliseconds, 'ft' for Windows file time" : "Prefixos válidos: “u” para hora Unix, “ums” para hora Unix em milissegundos, “ft” para hora de arquivo do Windows",
-  "Wednesday" : "Quarta-feira"
+  "Wednesday" : "Quarta-feira",
+  "File system" : "Sistema de arquivos",
+  "Local disk" : "Disco local",
+  "Network drive" : "Unidade de rede",
+  "Open this link in your browser?" : "Abrir este link no navegador?",
+  "Optical drive" : "Unidade óptica",
+  "RAM disk" : "Disco RAM",
+  "Removable drive" : "Unidade removível",
+  "Tables" : "Tabelas",
+  "Unknown" : "Desconhecido",
+  "Used" : "Usado"
 }

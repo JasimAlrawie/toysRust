@@ -14,7 +14,9 @@ use windows::Data::Pdf::PdfDocument;
 
 pub enum Shown {
     Loading,
-    Card { icon: Option<Rc<Picture>>, note: String },
+    Card { icon: Option<Rc<Picture>>, note: String, used: Option<f32> },
+    /// Drawn by the web view over this area.
+    Web { url: String, folder: String },
     Image { frames: Vec<(Rc<Picture>, u32)>, size: (u32, u32), at: usize, next: f64 },
     Svg { data: Rc<Vec<u8>>, size: (f32, f32) },
     Code(Code),
@@ -280,10 +282,17 @@ pub fn show(ui: &mut Ui, shown: &mut Shown, env: &mut Env, handle: Id, card: &[S
     let (ink, ink2) = (ui.th.ink, ui.th.ink2);
     match shown {
         Shown::Loading => centred_column(ui, area, None, &[(tr("Loading…", "Cargando…").into(), BODY, ink2)]),
-        Shown::Card { icon, note } => {
+        Shown::Card { icon, note, used } => {
             let mut lines: Vec<_> = card.iter().enumerate().map(|(i, l)| (l.clone(), if i == 0 { HEADING } else { BODY }, if i == 0 { ink } else { ink2 })).collect();
             lines.extend(note.lines().map(|l| (l.to_string(), BODY, ink2)));
             centred_column(ui, area, icon.as_ref(), &lines);
+            // How full a drive is; the figures are written above.
+            if let Some(used) = *used {
+                let w = (area.w - 48.).min(420.);
+                let bar = rect(area.x + (area.w - w) / 2., area.y + area.h - 40., w, 16.);
+                ui.fill(bar, 8., ui.th.control_line);
+                ui.fill(rect(bar.x, bar.y, (w * used).max(16.), 16.), 8., ui.th.accent);
+            }
         }
         Shown::Image { frames, size, at, next } => {
             if frames.len() > 1 {
@@ -476,6 +485,7 @@ pub fn show(ui: &mut Ui, shown: &mut Shown, env: &mut Env, handle: Id, card: &[S
         }
         // The handler's window covers the area.
         Shown::Handler(_) => ui.fill(area, 0., Argb::rgb(0xFFFFFF)),
+        Shown::Web { .. } => {}
     }
 }
 
