@@ -1,6 +1,6 @@
 //! The settings window. It runs in a process of its own (`toysrust --settings`), so it costs nothing
 //! while closed. It only edits PowerToys' files; the resident process picks the changes up.
-mod assets;
+pub(crate) mod assets;
 pub(crate) mod autostart;
 mod cards;
 mod catalog;
@@ -11,6 +11,7 @@ mod module;
 mod pages;
 mod panel;
 mod perf;
+mod run_plugins;
 mod search;
 mod shell;
 mod special;

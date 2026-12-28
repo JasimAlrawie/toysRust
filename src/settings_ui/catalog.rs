@@ -52,6 +52,7 @@ const ENTRIES: &[Entry] = &[
     entry!("QuickAccent", || res("Shell_QuickAccent.Content"), || res("QuickAccent.ModuleDescription"), "QuickAccent", "QuickAccent", "QuickAccent", Some(|| res("LearnMore_QuickAccent.Text"))),
     entry!("Measure Tool", || res("Shell_MeasureTool.Content"), || res("MeasureTool.ModuleDescription"), "ScreenRuler", "ScreenRuler", "ScreenRuler", Some(|| res("LearnMore_MeasureTool.Text"))),
     entry!("Shortcut Guide", || res("Shell_ShortcutGuide.Content"), || res("ShortcutGuide.ModuleDescription"), "ShortcutGuide", "ShortcutGuide", "ShortcutGuide", Some(|| res("LearnMore_ShortcutGuide.Text"))),
+    entry!("PowerToys Run", || res("Shell_PowerLauncher.Content"), || res("PowerLauncher.ModuleDescription"), "PowerToysRun", "PowerToysRun", "PowerToysRun", Some(|| res("LearnMore_Run.Text"))),
     entry!("Peek", || res("Shell_Peek.Content"), || res("Peek.ModuleDescription"), "Peek", "Peek", "Peek", Some(|| res("LearnMore_Peek.Text"))),
     entry!("PowerRename", || res("Shell_PowerRename.Content"), || res("PowerRename.ModuleDescription"), "PowerRename", "PowerRename", "PowerRename", Some(|| res("LearnMore_PowerRename.Text"))),
     entry!("Image Resizer", || res("Shell_ImageResizer.Content"), || res("ImageResizer.ModuleDescription"), "ImageResizer", "ImageResizer", "ImageResizer", Some(|| res("LearnMore_ImageResizer.Text"))),
@@ -85,10 +86,12 @@ pub fn learn(i: usize) -> Option<(String, String)> {
 
 const ROBERT: &str = "Robert Mikhayelyan";
 const KEVIN: &str = "Kevin Guo";
+const WOX: &str = "Wox";
 
 /// (text, address) of the credits PowerToys gives at the end of a page.
 pub fn attribution(key: &str) -> Vec<(&'static str, &'static str)> {
     match key {
+        "PowerToys Run" => vec![(WOX, "https://github.com/Wox-launcher/Wox/"), (res("Attribution_PowerLauncher_WindowWalker.Text"), "https://github.com/betsegaw/windowwalker/")],
         "ZoomIt" => vec![(res("Attribution_ZoomIt.Text"), "https://learn.microsoft.com/sysinternals/downloads/zoomit")],
         "Awake" => vec![(res("SecondaryLink_Awake.Text"), "https://awake.den.dev")],
         "ColorPicker" => vec![
@@ -139,7 +142,7 @@ pub enum Item {
 pub const GROUPS: [(Res, &str, &[Item]); 5] = {
     use Item::{Module as M, Mouse};
     [
-        (|| res("Shell_TopLevelSystemTools.Content"), "SystemTools", &[M("AdvancedPaste"), M("Awake"), M("ColorPicker"), M("LightSwitch"), M("Measure Tool"), M("Shortcut Guide"), M("TextExtractor"), M("ZoomIt")]),
+        (|| res("Shell_TopLevelSystemTools.Content"), "SystemTools", &[M("AdvancedPaste"), M("Awake"), M("ColorPicker"), M("LightSwitch"), M("PowerToys Run"), M("Measure Tool"), M("Shortcut Guide"), M("TextExtractor"), M("ZoomIt")]),
         (|| res("Shell_TopLevelWindowsAndLayouts.Content"), "WindowingAndLayouts", &[M("AlwaysOnTop"), M("CropAndLock"), M("FancyZones"), M("GrabAndMove"), M("AltWindowCycle"), M("Workspaces")]),
         (|| res("Shell_TopLevelInputOutput.Content"), "InputOutput", &[M("Keyboard Manager"), Mouse, M("QuickAccent")]),
         (|| res("Shell_TopLevelFileManagement.Content"), "FileManagement", &[M("File Locksmith"), M("Image Resizer"), M("NewPlus"), M("Peek"), M("PowerRename")]),

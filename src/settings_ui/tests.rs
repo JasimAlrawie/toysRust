@@ -421,6 +421,50 @@ fn the_navigation_search_and_dashboard_lead_to_the_pages() {
     fs::remove_dir_all(root).unwrap();
 }
 
+#[test]
+fn the_plugins_of_powertoys_run_are_written_as_powertoys_writes_them() {
+    let root = temp("run-plugins");
+    let mut view = Settings::new(Data::new(root.clone(), true), HWND::default());
+    view.page = of_module("PowerToys Run");
+    let mut ui = start(&mut view, (1000., 4000.));
+    let spec = &crate::run::PLUGINS[0];
+    click(&mut ui, &mut view, crate::run::text(spec.name));
+    flip(&mut ui, &mut view, res("PowerLauncher_IncludeInGlobalResultTitle.Text"));
+    flip(&mut ui, &mut view, crate::run::text(spec.options[0].label));
+    let doc = Store::read(&root.join("PowerToys Run").join("settings.json")).unwrap();
+    let all = doc["plugins"].as_array().unwrap();
+    assert_eq!(all.len(), crate::run::PLUGINS.len());
+    let first = all.iter().find(|p| p["Id"] == spec.guid).unwrap();
+    assert_eq!((&first["IsGlobal"], &first["AdditionalOptions"][0]["Value"]), (&json!(!spec.global), &json!(true)));
+    assert!(ui.cut.is_empty(), "{:?}", ui.cut);
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// `cargo test capture_run_page -- --ignored`
+#[test]
+#[ignore = "needs a desktop: opens a window off screen"]
+fn capture_run_page() {
+    struct Scrolled(Settings);
+    impl View for Scrolled {
+        fn view(&mut self, ui: &mut Ui) {
+            // `TOYSRUST_SCROLL=900` looks further down.
+            let down = std::env::var("TOYSRUST_SCROLL").ok().and_then(|s| s.parse().ok()).unwrap_or(0.);
+            ui.scroll_to(id_of(1, "page"), down);
+            self.0.view(ui);
+        }
+        fn notice(&mut self, _: &mut Ui, _: Notice) {}
+    }
+    let root = temp("run-page");
+    let data = root.clone();
+    capture::shot("run-page", (1200., 1500.), true, move || {
+        let mut view = Settings::new(Data::new(data, true), HWND::default());
+        view.page = of_module("PowerToys Run");
+        view.opened.insert((usize::MAX, crate::run::PLUGINS[0].guid), true);
+        Box::new(Scrolled(view))
+    });
+    fs::remove_dir_all(root).unwrap();
+}
+
 fn saved(root: &std::path::Path, module: &str) -> Value {
     Store::read(&root.join(module).join("settings.json")).unwrap()["properties"].clone()
 }

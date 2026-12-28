@@ -1,0 +1,311 @@
+//! The real computer: what the plugins ask about it, and what a chosen result does to it.
+use super::{Action, KEY, Power, Verb, plugins::*, timedate::{Moment, moment}};
+use crate::{app::{log_err, tr}, settings::Store, sys, win, workspaces::desktop};
+use serde_json::{Value, json};
+use std::{cell::RefCell, path::{Path, PathBuf}, rc::Rc};
+use windows::{
+    Win32::{
+        Foundation::*,
+        Globalization::*,
+        Graphics::Dwm::DWMWA_CLOAKED,
+        System::{Power::SetSuspendState, Registry::*, Services::*, Shutdown::LockWorkStation, SystemInformation::*, Threading::*, Time::*},
+        UI::{Shell::*, WindowsAndMessaging::*},
+    },
+    core::*,
+};
+
+pub struct System {
+    /// The settings folder.
+    pub root: PathBuf,
+    pub apps: RefCell<Rc<Vec<App>>>,
+}
+
+/// PowerToys' history of chosen results.
+pub fn used_path(root: &Path) -> PathBuf {
+    root.join(KEY).join("Settings").join("UserSelectedRecord.json")
+}
+
+fn shell_path(root: &Path) -> PathBuf {
+    root.join(KEY).join(r"Settings\Plugins\Microsoft.Plugin.Shell\ShellPluginSettings.json")
+}
+
+/// The installed applications; slow, so it is run on a thread of its own.
+pub fn installed() -> Vec<App> {
+    desktop::installed().into_iter().map(|a| App { packaged: !a.package_full_name.is_empty(), name: a.name, path: a.path, aumid: a.aumid }).collect()
+}
+
+fn read_string(hive: HKEY, key: &str, name: &str) -> Option<String> {
+    let (key, name) = (sys::wide(key), sys::wide(name));
+    let mut buf = [0u16; 2048];
+    let mut size = (buf.len() * 2) as u32;
+    unsafe { RegGetValueW(hive, PCWSTR(key.as_ptr()), PCWSTR(name.as_ptr()), RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr() as *mut _), Some(&mut size)) }.is_ok().then(|| String::from_utf16_lossy(&buf[..(size as usize / 2).saturating_sub(1)]))
+}
+
+fn hive(root: &str) -> HKEY {
+    match root {
+        "HKLM" => HKEY_LOCAL_MACHINE,
+        "HKCR" => HKEY_CLASSES_ROOT,
+        "HKU" => HKEY_USERS,
+        "HKCC" => HKEY_CURRENT_CONFIG,
+        _ => HKEY_CURRENT_USER,
+    }
+}
+
+/// A value as Registry Editor shows it.
+fn value_text(kind: u32, data: &[u8]) -> String {
+    let wide = || String::from_utf16_lossy(&data.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect::<Vec<_>>());
+    match REG_VALUE_TYPE(kind) {
+        REG_SZ | REG_EXPAND_SZ => wide().trim_end_matches('\0').to_string(),
+        REG_MULTI_SZ => wide().trim_end_matches('\0').replace('\0', " "),
+        REG_DWORD if data.len() >= 4 => u32::from_le_bytes(data[..4].try_into().unwrap()).to_string(),
+        REG_QWORD if data.len() >= 8 => u64::from_le_bytes(data[..8].try_into().unwrap()).to_string(),
+        _ => data.iter().take(64).map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" "),
+    }
+}
+
+fn locale(kind: u32) -> String {
+    let mut buf = [0u16; 128];
+    let n = unsafe { GetLocaleInfoEx(PCWSTR::null(), kind, Some(&mut buf)) };
+    String::from_utf16_lossy(&buf[..(n as usize).saturating_sub(1)])
+}
+
+fn system_time(m: &Moment) -> SYSTEMTIME {
+    SYSTEMTIME { wYear: m.year as u16, wMonth: m.month as u16, wDay: m.day as u16, wHour: m.hour as u16, wMinute: m.minute as u16, wSecond: m.second as u16, wMilliseconds: m.ms as u16, wDayOfWeek: 0 }
+}
+
+/// An application window, as Alt+Tab would list it.
+fn listed(w: HWND) -> bool {
+    let ex = win::ex_style(w);
+    let owned = unsafe { GetWindow(w, GW_OWNER) }.is_ok_and(|o| !o.is_invalid());
+    !ex.contains(WS_EX_TOOLWINDOW) && (!owned || ex.contains(WS_EX_APPWINDOW)) && win::dwm::<u32>(w, DWMWA_CLOAKED).unwrap_or(0) == 0 && win::class(w) != "Windows.UI.Core.CoreWindow"
+}
+
+impl Host for System {
+    fn apps(&self) -> Rc<Vec<App>> {
+        self.apps.borrow().clone()
+    }
+    fn windows(&self) -> Vec<Win> {
+        let own = std::process::id();
+        win::visible_windows()
+            .into_iter()
+            .filter(|&w| listed(w))
+            .filter_map(|w| {
+                let title = sys::window_text(w);
+                let (_, pid) = win::thread_and_process(w);
+                (!title.is_empty() && pid != own).then(|| Win { hwnd: w.0 as isize, title, path: sys::process_path(w), pid })
+            })
+            .collect()
+    }
+    fn services(&self) -> Vec<Service> {
+        let mut out = vec![];
+        unsafe {
+            let Ok(manager) = OpenSCManagerW(None, None, SC_MANAGER_ENUMERATE_SERVICE) else { return out };
+            // u64 so that the entries are aligned.
+            let mut buf = vec![0u64; 32 * 1024];
+            let mut resume = 0;
+            loop {
+                let (mut needed, mut count) = (0, 0);
+                let bytes = std::slice::from_raw_parts_mut(buf.as_mut_ptr() as *mut u8, buf.len() * 8);
+                let done = EnumServicesStatusExW(manager, SC_ENUM_PROCESS_INFO, SERVICE_WIN32, SERVICE_STATE_ALL, Some(bytes), &mut needed, &mut count, Some(&mut resume), None);
+                let all = std::slice::from_raw_parts(buf.as_ptr() as *const ENUM_SERVICE_STATUS_PROCESSW, count as usize);
+                for s in all {
+                    let name = s.lpServiceName.to_string().unwrap_or_default();
+                    let mut start = 3u32;
+                    let mut size = 4;
+                    let key = sys::wide(&format!(r"SYSTEM\CurrentControlSet\Services\{name}"));
+                    let _ = RegGetValueW(HKEY_LOCAL_MACHINE, PCWSTR(key.as_ptr()), w!("Start"), RRF_RT_REG_DWORD, None, Some(&mut start as *mut _ as *mut _), Some(&mut size));
+                    out.push(Service { display: s.lpDisplayName.to_string().unwrap_or_default(), running: s.ServiceStatusProcess.dwCurrentState == SERVICE_RUNNING, start, name });
+                }
+                // Done, or a failure other than "there is more".
+                if done.is_ok() || count == 0 {
+                    break;
+                }
+            }
+            let _ = CloseServiceHandle(manager);
+        }
+        out
+    }
+    fn registry(&self, root: &str, path: &str) -> Option<(Vec<String>, Vec<(String, String)>)> {
+        let path = sys::wide(path);
+        let mut key = HKEY::default();
+        unsafe { RegOpenKeyExW(hive(root), PCWSTR(path.as_ptr()), None, KEY_READ, &mut key) }.ok().ok()?;
+        let (mut keys, mut values) = (vec![], vec![]);
+        let mut name = vec![0u16; 16_384];
+        for i in 0..4000 {
+            let mut len = name.len() as u32;
+            if unsafe { RegEnumKeyExW(key, i, Some(PWSTR(name.as_mut_ptr())), &mut len, None, None, None, None) }.is_err() {
+                break;
+            }
+            keys.push(String::from_utf16_lossy(&name[..len as usize]));
+        }
+        let mut data = vec![0u8; 4096];
+        for i in 0..500 {
+            let (mut len, mut kind, mut size) = (name.len() as u32, 0, data.len() as u32);
+            let r = unsafe { RegEnumValueW(key, i, Some(PWSTR(name.as_mut_ptr())), &mut len, None, Some(&mut kind), Some(data.as_mut_ptr()), Some(&mut size)) };
+            if r == ERROR_NO_MORE_ITEMS {
+                break;
+            }
+            // Too big to show: the name alone.
+            let text = if r.is_ok() { value_text(kind, &data[..size as usize]) } else { "…".into() };
+            values.push((String::from_utf16_lossy(&name[..len as usize]), text));
+        }
+        let _ = unsafe { RegCloseKey(key) };
+        keys.sort_by_key(|k| k.to_lowercase());
+        Some((keys, values))
+    }
+    // shortcut: listing a slow network folder freezes the launcher; move to a thread if it bites.
+    fn list(&self, dir: &str) -> Option<Vec<(String, bool)>> {
+        use std::os::windows::fs::MetadataExt;
+        let entries = std::fs::read_dir(dir).ok()?;
+        Some(entries.flatten().take(5000).filter_map(|e| {
+            let meta = e.metadata().ok()?;
+            // Hidden and system files.
+            (meta.file_attributes() & 0x6 == 0).then(|| (e.file_name().to_string_lossy().into_owned(), meta.is_dir()))
+        }).collect())
+    }
+    fn kind(&self, path: &str) -> Option<bool> {
+        std::fs::metadata(path).ok().map(|m| m.is_dir())
+    }
+    fn env(&self) -> Vec<(String, String)> {
+        std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned())).filter(|v| !v.0.is_empty()).collect()
+    }
+    fn shell_history(&self) -> Vec<(String, i64)> {
+        let doc = Store::read(&shell_path(&self.root)).unwrap_or_default();
+        doc["Count"].as_object().map(|m| m.iter().map(|(k, v)| (k.clone(), v.as_i64().unwrap_or(0))).collect()).unwrap_or_default()
+    }
+    fn decimal(&self) -> char {
+        locale(LOCALE_SDECIMAL).chars().next().unwrap_or('.')
+    }
+    fn now(&self) -> Moment {
+        let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+        moment(ms, self.offset_at(ms))
+    }
+    fn offset_at(&self, unix_ms: i64) -> i32 {
+        let utc = system_time(&moment(unix_ms, 0));
+        let mut local = SYSTEMTIME::default();
+        if unsafe { SystemTimeToTzSpecificLocalTime(None, &utc, &mut local) }.is_err() {
+            return 0;
+        }
+        let minutes = |t: &SYSTEMTIME| super::timedate::days(t.wYear as i64, t.wMonth as u32, t.wDay as u32) * 1440 + (t.wHour as i64) * 60 + t.wMinute as i64;
+        (minutes(&local) - minutes(&utc)) as i32
+    }
+    fn time_text(&self, m: &Moment, seconds: bool) -> String {
+        let mut buf = [0u16; 128];
+        let flags = if seconds { TIME_FORMAT_FLAGS(0) } else { TIME_NOSECONDS };
+        let n = unsafe { GetTimeFormatEx(PCWSTR::null(), flags, Some(&system_time(m)), PCWSTR::null(), Some(&mut buf)) };
+        String::from_utf16_lossy(&buf[..(n as usize).saturating_sub(1)])
+    }
+    fn date_text(&self, m: &Moment, weekday: bool) -> String {
+        let mut buf = [0u16; 128];
+        let flags = if weekday { DATE_LONGDATE } else { DATE_SHORTDATE };
+        let n = unsafe { GetDateFormatEx(PCWSTR::null(), flags, Some(&system_time(m)), PCWSTR::null(), Some(&mut buf), PCWSTR::null()) };
+        String::from_utf16_lossy(&buf[..(n as usize).saturating_sub(1)])
+    }
+    fn day_name(&self, weekday: u32) -> String {
+        // The first of Windows' names is Monday.
+        locale(LOCALE_SDAYNAME1 + (weekday + 6) % 7)
+    }
+    fn month_name(&self, month: u32) -> String {
+        locale(LOCALE_SMONTHNAME1 + month - 1)
+    }
+    fn first_day_of_week(&self) -> u32 {
+        (locale(LOCALE_IFIRSTDAYOFWEEK).parse::<u32>().unwrap_or(6) + 1) % 7
+    }
+    fn browser(&self) -> Browser {
+        let choice = r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice";
+        let command = read_string(HKEY_CURRENT_USER, choice, "ProgId").and_then(|id| read_string(HKEY_CLASSES_ROOT, &format!(r"{id}\shell\open\command"), "")).unwrap_or_default();
+        let path = command.strip_prefix('"').and_then(|c| c.split_once('"')).map_or_else(|| command.split(' ').next().unwrap_or(""), |c| c.0).to_string();
+        let stem = file_name(&path).to_ascii_lowercase();
+        let name = match stem.trim_end_matches(".exe") {
+            "msedge" => "Microsoft Edge".to_string(),
+            "chrome" => "Google Chrome".into(),
+            "firefox" => "Firefox".into(),
+            "brave" => "Brave".into(),
+            "opera" | "launcher" => "Opera".into(),
+            "vivaldi" => "Vivaldi".into(),
+            other => other.to_string(),
+        };
+        Browser { name, path }
+    }
+    fn uefi(&self) -> bool {
+        let mut kind = FIRMWARE_TYPE::default();
+        unsafe { GetFirmwareType(&mut kind) }.is_ok() && kind == FirmwareTypeUefi
+    }
+}
+
+fn execute(file: &str, args: &str, dir: &str, verb: Verb, hidden: bool) {
+    let [f, a, d] = [file, args, dir].map(sys::wide);
+    let verb = match verb {
+        Verb::Open => PCWSTR::null(),
+        Verb::Admin => w!("runas"),
+        Verb::OtherUser => w!("runasuser"),
+    };
+    let opt = |s: &str, w: &[u16]| if s.is_empty() { PCWSTR::null() } else { PCWSTR(w.as_ptr()) };
+    let started = unsafe { ShellExecuteW(None, verb, PCWSTR(f.as_ptr()), opt(args, &a), opt(dir, &d), if hidden { SW_HIDE } else { SW_SHOWNORMAL }) };
+    // Up to 32 it is an error; a refused elevation is one the user knows about.
+    if started.0 as usize <= 32 {
+        log_err("open", Err::<(), _>(format!("{file} {args}: {}", started.0 as usize)));
+    }
+}
+
+fn confirmed(question: &str) -> bool {
+    let text = sys::wide(question);
+    let title = sys::wide(tr("PowerToys Run", "PowerToys Run"));
+    unsafe { MessageBoxW(None, PCWSTR(text.as_ptr()), PCWSTR(title.as_ptr()), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND) == IDYES }
+}
+
+/// Does what a result says. `Action::Query` is the window's business.
+pub fn perform(action: &Action, root: &Path) {
+    match action {
+        Action::None | Action::Query(_) => {}
+        Action::Open { file, args, dir, verb, hidden } => execute(file, args, dir, *verb, *hidden),
+        Action::Copy(text) => {
+            sys::set_clipboard(text);
+        }
+        Action::Switch(w) => win::activate(HWND(*w as *mut _)),
+        Action::CloseWindow(w) => log_err("close the window", unsafe { PostMessageW(Some(HWND(*w as *mut _)), WM_CLOSE, WPARAM(0), LPARAM(0)) }),
+        Action::Kill(pid) => log_err("kill the process", unsafe {
+            OpenProcess(PROCESS_TERMINATE, false, *pid).and_then(|p| {
+                let done = TerminateProcess(p, 1);
+                let _ = CloseHandle(p);
+                done
+            })
+        }),
+        Action::Power(p) => match p {
+            Power::Shutdown => execute("shutdown.exe", "/s /hybrid /t 0", "", Verb::Open, true),
+            Power::Restart => execute("shutdown.exe", "/g /t 0", "", Verb::Open, true),
+            Power::SignOut => execute("shutdown.exe", "/l", "", Verb::Open, true),
+            Power::Firmware => execute("shutdown.exe", "/r /fw /t 0", "", Verb::Admin, true),
+            Power::Lock => log_err("lock", unsafe { LockWorkStation() }),
+            Power::Sleep => {
+                let _ = unsafe { SetSuspendState(0, 0, 0) };
+            }
+            Power::Hibernate => {
+                let _ = unsafe { SetSuspendState(1, 0, 0) };
+            }
+            Power::EmptyBin => log_err("empty the Recycle Bin", unsafe { SHEmptyRecycleBinW(None, PCWSTR::null(), SHERB_NOCONFIRMATION) }),
+        },
+        Action::Confirm(question, then) => {
+            if confirmed(question) {
+                perform(then, root);
+            }
+        }
+        Action::Regedit(key) => {
+            let last = sys::wide(&format!("Computer\\{key}"));
+            let done = unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, w!(r"Software\Microsoft\Windows\CurrentVersion\Applets\Regedit"), w!("LastKey"), REG_SZ.0, Some(last.as_ptr() as *const _), (last.len() * 2) as u32) };
+            log_err("point Registry Editor at the key", done.ok());
+            execute("regedit.exe", "/m", "", Verb::Open, false);
+        }
+        Action::Command(command, then) => {
+            let count = Store::update(&shell_path(root), |doc| {
+                if !doc["Count"].is_object() {
+                    doc["Count"] = json!({});
+                }
+                let n: &mut Value = &mut doc["Count"][command];
+                *n = json!(n.as_i64().unwrap_or(0) + 1);
+            });
+            log_err("count the command", count);
+            perform(then, root);
+        }
+    }
+}

@@ -28,6 +28,7 @@ mod text_extractor;
 mod keyboard_manager;
 mod quick_accent;
 mod ruler;
+mod run;
 mod shortcut_guide;
 
 /// What a module gets at creation. Timer ids and hook bits are derived from `index`.
@@ -221,6 +222,13 @@ pub const ALL: &[Info] = &[
         default_on: false,
         create: |cx| Box::new(workspaces::Workspaces::new(cx)),
         signals: &[crate::workspaces::EDITOR_EVENT, crate::workspaces::HOTKEY_EVENT],
+    },
+    Info {
+        key: crate::run::KEY,
+        title: "PowerToys Run",
+        default_on: true,
+        create: |cx| Box::new(run::Run::new(cx)),
+        signals: &[crate::run::EVENT, crate::run::HOOK_EVENT],
     },
     Info { key: zoomit::KEY, title: "ZoomIt", default_on: false, create: |cx| Box::new(zoomit::ZoomIt::new(cx)), signals: zoomit::SIGNALS },
 ];

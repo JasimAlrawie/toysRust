@@ -102,6 +102,9 @@ impl Settings {
             self.enable_card(ui, c, i);
         }
         self.fields(ui, c, top, i, false);
+        if ALL[i].key == crate::run::KEY {
+            self.run_plugins(ui, c, i);
+        }
         cards::attribution(ui, c, &catalog::attribution(ALL[i].key));
     }
 
@@ -219,6 +222,10 @@ impl Settings {
             }
             Kind::Flag { options, .. } => {
                 names = options.iter().map(|o| t(*o)).collect();
+                ui.dropdown_width(&names).max(WIDE)
+            }
+            Kind::Numbers { options, .. } => {
+                names = options.iter().map(|o| t(o.1)).collect();
                 ui.dropdown_width(&names).max(WIDE)
             }
             Kind::Words { options, .. } => {
@@ -349,6 +356,10 @@ impl Settings {
             Kind::Flag { default, first, .. } => {
                 let v = p.bool(f.key, *default);
                 ui.dropdown(id, at, &names, Some((v != *first) as usize), enabled).map(|n| json!((n == 0) == *first))
+            }
+            Kind::Numbers { default, options } => {
+                let v = p.int(f.key, *default, 0..=i32::MAX);
+                ui.dropdown(id, at, &names, options.iter().position(|o| o.0 == v), enabled).map(|n| json!(options[n].0))
             }
             Kind::Words { default, options } => {
                 let v = p.str(f.key).unwrap_or(default);

@@ -39,6 +39,8 @@ pub enum Kind {
     Choice { default: i32, options: &'static [Text] },
     /// Saved as the word of the chosen option, shown with its text.
     Words { default: &'static str, options: &'static [(&'static str, Text)] },
+    /// Saved as the number of the chosen option.
+    Numbers { default: i32, options: &'static [(i32, Text)] },
     /// `{"width": x, "height": y}`
     Size { width: i32, height: i32 },
     Color { default: &'static str, alpha: bool },
@@ -875,6 +877,29 @@ pub const PAGES: &[Page] = &[
             field("SnipSaveToggleKey", res("ZoomIt_SnipSave_Shortcut.Header"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: true, alt: false, key: b'6' })),
             card("SnipCopyToClipboard", res("ZoomIt_SnipCopyToClipboard.Header"), res("ZoomIt_SnipCopyToClipboard.Description"), Kind::Switch(false)),
             card("SnipOcrToggleKey", res("ZoomIt_SnipOcr_Shortcut.Header"), res("ZoomIt_SnipOcr_Shortcut.Description"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: false, alt: true, key: b'6' })),
+        ],
+    },
+    // Its plugins are listed below by `run_plugins.rs`. PowerToys' options that would do nothing
+    // here (keyboard hook, input smoothing, pinyin, thumbnails) are left out.
+    Page {
+        key: "PowerToys Run",
+        shape: Shape::Bare,
+        version: "1.0",
+        fields: &[
+            group(res("Shortcut.Header")),
+            open(card("open_powerlauncher", res("Activation_Shortcut.Header"), res("Activation_Shortcut.Description"), Kind::Keys(Hotkey { win: false, ctrl: false, shift: false, alt: true, key: 0x20 }))),
+            sub(field("ignore_hotkeys_in_fullscreen", res("PowerLauncher_IgnoreHotkeysInFullScreen.Content"), Kind::Check(false))),
+            group(res("PowerLauncher_SearchResults.Header")),
+            open(field("maximum_number_of_results", res("PowerLauncher_MaximumNumberOfResults.Header"), Kind::Number { default: 4, min: 1, max: 20 })),
+            sub(field("clear_input_on_launch", res("PowerLauncher_ClearInputOnLaunch.Content"), Kind::Check(false))),
+            open(card("search_query_tuning_enabled", res("PowerLauncher_SearchQueryTuningEnabled.Header"), res("PowerLauncher_SearchQueryTuningEnabled.Description"), Kind::Switch(false))),
+            sub(with(card("search_clicked_item_weight", res("PowerLauncher_SearchClickedItemWeight.Header"), res("PowerLauncher_SearchClickedItemWeight.Description"), Kind::Number { default: 5, min: 0, max: 1000 }), "search_query_tuning_enabled", false)),
+            card("tab_selects_context_buttons", res("PowerLauncher_TabSelectsContextButtons.Header"), res("PowerLauncher_TabSelectsContextButtons.Description"), Kind::Switch(true)),
+            group(res("Run_PositionAppearance_GroupSettings.Header")),
+            card("startupPosition", res("Run_PositionHeader.Header"), res("Run_PositionHeader.Description"), Kind::Choice { default: 0, options: &[res("Run_Radio_Position_Cursor.Content"), res("Run_Radio_Position_Primary_Monitor.Content"), res("Run_Radio_Position_Focus.Content")] }),
+            field("theme", res("ColorModeHeader.Header"), Kind::Numbers { default: 0, options: &[(2, res("Radio_Theme_Dark.Content")), (1, res("Radio_Theme_Light.Content")), (0, res("Radio_Theme_Default.Content"))] }),
+            card("show_plugins_overview", res("PowerLauncher_ShowPluginKeywords.Header"), res("PowerLauncher_ShowPluginKeywords.Description"), Kind::Choice { default: 0, options: &[res("ShowPluginsOverview_All.Content"), res("ShowPluginsOverview_NonGlobal.Content"), res("ShowPluginsOverview_None.Content")] }),
+            card("title_fontsize", res("PowerLauncher_TitleFontSize.Header"), res("PowerLauncher_TitleFontSize.Description"), Kind::Slider { default: 16., min: 12., max: 24., step: 1. }),
         ],
     },
 ];

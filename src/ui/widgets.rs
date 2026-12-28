@@ -48,11 +48,15 @@ pub struct BoxOpts<'a> {
     pub enabled: bool,
     /// Space kept free at the right.
     pub right: f32,
+    /// No face of its own, as in a search box that fills its window.
+    pub bare: bool,
+    /// Text size, if not the usual one.
+    pub size: Option<f32>,
 }
 
 impl Default for BoxOpts<'_> {
     fn default() -> Self {
-        Self { placeholder: "", lines: false, mono: false, icon: None, enabled: true, right: 0. }
+        Self { placeholder: "", lines: false, mono: false, icon: None, enabled: true, right: 0., bare: false, size: None }
     }
 }
 
@@ -378,6 +382,15 @@ impl Ui {
             self.editing = None;
         }
     }
+    /// Puts `text` in the box `id`, with the caret at its end.
+    pub fn set_text(&mut self, id: Id, text: &str) {
+        self.editing = Some(Editing { id, edit: Edit::new(text), scroll: (0., 0.), selecting: false, since: self.now });
+        self.focus = id;
+    }
+    /// Of the box being edited: whether the caret is at the end, and whether something is selected.
+    pub fn caret_state(&self) -> Option<(bool, bool)> {
+        self.editing.as_ref().map(|e| (e.edit.caret == e.edit.text.len(), !e.edit.selection().is_empty()))
+    }
 
     pub fn text_box(&mut self, id: Id, r: Rect, value: &str, o: BoxOpts) -> Typed {
         let mut out = match &self.blurred {
@@ -391,8 +404,10 @@ impl Ui {
         let st = self.node(id, r, Role::Edit(text_now), if self.label.0.is_empty() { o.placeholder } else { "" }, o.enabled, 0);
         let th = self.th.clone();
         let dim = self.dim(o.enabled);
-        self.face(id, r, 5., State { press: false, hover: st.hover && !st.focus, ..st }, Kind::Standard, o.enabled);
-        if st.focus {
+        if !o.bare {
+            self.face(id, r, 5., State { press: false, hover: st.hover && !st.focus, ..st }, Kind::Standard, o.enabled);
+        }
+        if st.focus && !o.bare {
             // Accent line at the bottom that follows the rounded corners.
             self.clipped(rect(r.x, r.bottom() - 2., r.w, 2.), |ui| ui.stroke(r, 5., th.accent, 2.));
         }
@@ -401,7 +416,8 @@ impl Ui {
             self.icon(i, 14., r.x + 18., r.cy(), th.ink2.alpha(dim));
             left = 34.;
         }
-        let style = if o.mono { MONO } else { BODY }.wrap(if o.lines { Wrap::Anywhere } else { Wrap::No });
+        let mut style = if o.mono { MONO } else { BODY }.wrap(if o.lines { Wrap::Anywhere } else { Wrap::No });
+        style.size = o.size.unwrap_or(style.size);
         let line = style.line();
         let inner = if o.lines { rect(r.x + left, r.y + 7., r.w - left - 14., r.h - 14.) } else { rect(r.x + left, r.cy() - line / 2., r.w - left - 8. - o.right, line) };
         let width = if o.lines { inner.w } else { 1e5 };

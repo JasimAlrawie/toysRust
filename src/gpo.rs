@@ -19,6 +19,7 @@ fn utility(read: &impl Fn(bool, &str) -> Option<u32>, key: &str) -> Option<bool>
     let name = match key {
         "Measure Tool" => "ScreenRuler".to_string(),
         "Hosts" => "HostsFileEditor".to_string(),
+        "PowerToys Run" => "PowerLauncher".into(),
         _ => key.replace(' ', ""),
     };
     configured(read, &format!("ConfigureEnabledUtility{name}")).or_else(|| configured(read, "ConfigureGlobalUtilityEnabledState"))

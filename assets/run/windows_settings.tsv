@@ -1,0 +1,294 @@
+Settings (Application homepage)		System settings	ms-settings:	Settings app;System settings	1
+Control Panel (Application homepage)		Control Panel	control.exe		1
+Access work or school	Accounts	System settings	ms-settings:workplace	Workplace	0
+Email and app accounts	Accounts	System settings	ms-settings:emailandaccounts		0
+Family and other people	Accounts	System settings	ms-settings:otherusers	Other users	0
+Set up a kiosk	Accounts	System settings	ms-settings:assignedaccess	Assigned access	0
+Sign-in options	Accounts	System settings	ms-settings:signinoptions		0
+Sign-in options - Dynamic lock	Accounts	System settings	ms-settings:signinoptions-dynamiclock		0
+Sync your settings	Accounts	System settings	ms-settings:sync		0
+Windows Hello setup - Face	Accounts	System settings	ms-settings:signinoptions-launchfaceenrollment		0
+Windows Hello setup - Fingerprint	Accounts	System settings	ms-settings:signinoptions-launchfingerprintenrollment		0
+Your info	Accounts	System settings	ms-settings:yourinfo		0
+Apps & Features	Apps	System settings	ms-settings:appsfeatures	Uninstall programs;Remove programs;Change programs;Repair programs	0
+App features	Apps	System settings	ms-settings:appsfeatures-app		0
+Apps for websites	Apps	System settings	ms-settings:appsforwebsites		0
+Default apps	Apps	System settings	ms-settings:defaultapps		0
+Manage optional features	Apps	System settings	ms-settings:optionalfeatures		0
+Offline Maps	Apps	System settings	ms-settings:maps		0
+Offline Maps - Download maps	Apps	System settings	ms-settings:maps-downloadmaps		0
+Startup apps	Apps	System settings	ms-settings:startupapps		0
+Video playback	Apps	System settings	ms-settings:videoplayback		0
+Notifications	Cortana	System settings	ms-settings:cortana-notifications		0
+More details	Cortana	System settings	ms-settings:cortana-moredetails		0
+Permissions and history	Cortana	System settings	ms-settings:cortana-permissions		0
+Windows search	Cortana	System settings	ms-settings:cortana-windowssearch	Windows search settings	0
+Cortana - Language	Cortana	System settings	ms-settings:cortana-language	Talk	0
+Cortana	Cortana	System settings	ms-settings:cortana		0
+Talk to Cortana	Cortana	System settings	ms-settings:cortana-talktocortana		0
+AutoPlay	Devices	System settings	ms-settings:autoplay		0
+Devices	Bluetooth & devices	System settings	ms-settings:bluetooth	Manage devices;Add devices;Bluetooth devices	0
+Bluetooth & devices		System settings	ms-settings:devices	Devices;Bluetooth devices;Printers and scanners;Phone Link;Camera;Mouse;Touchpad;Pen and Windows Ink;AutoPlay;USB	0
+Connected Devices	Devices	System settings	ms-settings:connecteddevices		0
+Mouse and touchpad	Devices	System settings	ms-settings:mousetouchpad		0
+Pen and Windows Ink	Devices	System settings	ms-settings:pen		0
+Printers and scanners	Devices	System settings	ms-settings:printers		0
+Touchpad	Devices	System settings	ms-settings:devices-touchpad		0
+Typing	Devices	System settings	ms-settings:typing		0
+USB	Devices	System settings	ms-settings:usb		0
+Wheel	Devices	System settings	ms-settings:wheel		0
+Phone	Phone	System settings	ms-settings:mobile-devices	Mobile devices	0
+Audio	Ease of access	System settings	ms-settings:easeofaccess-audio	Mono;Volume;Audio alerts	0
+Closed captions	Ease of access	System settings	ms-settings:easeofaccess-closedcaptioning		0
+Color filters	Ease of access	System settings	ms-settings:easeofaccess-colorfilter	Inverted colors;Grayscale;Red-green;Blue-yellow;Green week;Red week;deuteranopia;protanopia;tritanopia	0
+Mouse pointer	Ease of access	System settings	ms-settings:easeofaccess-mousepointer	Touch feedback	0
+Display	Ease of access	System settings	ms-settings:easeofaccess-display	Transparency;Animations;Scroll bars;Size	0
+Eye control	Ease of access	System settings	ms-settings:easeofaccess-eyecontrol		0
+High contrast	Ease of access	System settings	ms-settings:easeofaccess-highcontrast		0
+Keyboard	Ease of access	System settings	ms-settings:easeofaccess-keyboard	Print screen;Shortcuts;On-Screen;Keys;Scroll Lock;Caps Lock;Num Lock	0
+Magnifier	Ease of access	System settings	ms-settings:easeofaccess-magnifier	Zoom	0
+Mouse	Ease of access	System settings	ms-settings:easeofaccess-mouse	Keypad;Touch	0
+Narrator	Ease of access	System settings	ms-settings:easeofaccess-narrator		0
+Speech	Ease of access	System settings	ms-settings:easeofaccess-speechrecognition	Recognition;Talk	0
+Extras	Extras	System settings	ms-settings:extras		0
+Broadcasting	Gaming	System settings	ms-settings:gaming-broadcasting		0
+Game bar	Gaming	System settings	ms-settings:gaming-gamebar		0
+Game DVR	Gaming	System settings	ms-settings:gaming-gamedvr		0
+Game Mode	Gaming	System settings	ms-settings:gaming-gamemode		0
+Playing a game full screen	Gaming	System settings	ms-settings:quietmomentsgame	Quiet moments game	0
+Xbox Networking	Gaming	System settings	ms-settings:gaming-xboxnetworking		0
+Audio and speech	Mixed reality	System settings	ms-settings:holographic-audio	Holographic audio	0
+Environment	Mixed reality	System settings	ms-settings:privacy-holographic-environment	Holographic Environment	0
+Headset display	Mixed reality	System settings	ms-settings:holographic-headset	Holographic Headset	0
+Uninstall	Mixed reality	System settings	ms-settings:holographic-management	Holographic Management	0
+Airplane mode	Network and Internet	System settings	ms-settings:network-airplanemode		0
+Proximity	Network and Internet	System settings	ms-settings:proximity		0
+Cellular and SIM	Network and Internet	System settings	ms-settings:network-cellular		0
+Data usage	Network and Internet	System settings	ms-settings:datausage		0
+Dial-up	Network and Internet	System settings	ms-settings:network-dialup		0
+Direct access	Network and Internet	System settings	ms-settings:network-directaccess		0
+Ethernet	Network and Internet	System settings	ms-settings:network-ethernet	DNS;SDNS;SecureDNS;Gateway;DHCP;IP	0
+Manage known networks	Network and Internet	System settings	ms-settings:network-wifisettings	Wi-Fi settings;wifi	0
+Mobile hotspot	Network and Internet	System settings	ms-settings:network-mobilehotspot		0
+NFC	Network and Internet	System settings	ms-settings:nfctransactions	NFC Transactions	0
+Proxy	Network and Internet	System settings	ms-settings:network-proxy		0
+Network status	Network and Internet	System settings	ms-settings:network-status		0
+Network	Network and Internet	System settings	ms-settings:network	DNS;SDNS;SecureDNS;Gateway;DHCP;IP	0
+VPN	Network and Internet	System settings	ms-settings:network-vpn		0
+Wi-Fi	Network and Internet	System settings	ms-settings:network-wifi	Wireless;Metered connection;wifi	0
+Wi-Fi Calling	Network and Internet	System settings	ms-settings:network-wificalling	wifi	0
+Background	Personalization	System settings	ms-settings:personalization-background	Wallpaper;Picture;Image	0
+Choose which folders appear on Start	Personalization	System settings	ms-settings:personalization-start-places	Start places	0
+Colors	Personalization	System settings	ms-settings:colors	Dark mode;Light mode;Dark color;Light color;App color;Taskbar color;Window border	0
+Lock screen	Personalization	System settings	ms-settings:lockscreen	Image;Picture;Screen saver	0
+Personalization (category)		System settings	ms-settings:personalization		0
+Start	Personalization	System settings	ms-settings:personalization-start		0
+Taskbar	Personalization	System settings	ms-settings:taskbar		0
+Themes	Personalization	System settings	ms-settings:themes		0
+Add your phone	Phone	System settings	ms-settings:mobile-devices-addphone		0
+Direct open your phone	Phone	System settings	ms-settings:mobile-devices-addphone-direct		0
+Account info	Privacy	System settings	ms-settings:privacy-accountinfo		0
+Activity history	Privacy	System settings	ms-settings:privacy-activityhistory		0
+App diagnostics	Privacy	System settings	ms-settings:privacy-appdiagnostics		0
+Automatic file downloads	Privacy	System settings	ms-settings:privacy-automaticfiledownloads		0
+Background Apps	Privacy	System settings	ms-settings:privacy-backgroundapps		0
+Calendar	Privacy	System settings	ms-settings:privacy-calendar		0
+Call history	Privacy	System settings	ms-settings:privacy-callhistory		0
+Camera	Privacy	System settings	ms-settings:privacy-webcam		0
+Contacts	Privacy	System settings	ms-settings:privacy-contacts		0
+Documents	Privacy	System settings	ms-settings:privacy-documents		0
+Email	Privacy	System settings	ms-settings:privacy-email		0
+Eye tracker	Privacy	System settings	ms-settings:privacy-eyetracker		0
+Feedback and diagnostics	Privacy	System settings	ms-settings:privacy-feedback		0
+File system	Privacy	System settings	ms-settings:privacy-broadfilesystemaccess		0
+General	Privacy	System settings	ms-settings:privacy-general		0
+Inking and typing	Privacy	System settings	ms-settings:privacy-speechtyping	Speech typing	0
+Location	Privacy	System settings	ms-settings:privacy-location		0
+Messaging	Privacy	System settings	ms-settings:privacy-messaging		0
+Microphone	Privacy	System settings	ms-settings:privacy-microphone		0
+Motion	Privacy	System settings	ms-settings:privacy-motion		0
+Notifications	Privacy	System settings	ms-settings:privacy-notifications		0
+Other devices	Privacy	System settings	ms-settings:privacy-customdevices	Custom devices	0
+Phone calls	Privacy	System settings	ms-settings:privacy-phonecalls		0
+Pictures	Privacy	System settings	ms-settings:privacy-pictures		0
+Radios	Privacy	System settings	ms-settings:privacy-radios		0
+Speech	Privacy	System settings	ms-settings:privacy-speech		0
+Tasks	Privacy	System settings	ms-settings:privacy-tasks		0
+Videos	Privacy	System settings	ms-settings:privacy-videos		0
+Voice activation	Privacy	System settings	ms-settings:privacy-voiceactivation		0
+Accounts	SurfaceHub	System settings	ms-settings:surfacehub-accounts		0
+Session cleanup	SurfaceHub	System settings	ms-settings:surfacehub-sessioncleanup		0
+Team Conferencing	SurfaceHub	System settings	ms-settings:surfacehub-calling	calling	0
+Team device management	SurfaceHub	System settings	ms-settings:surfacehub-devicemanagenent		0
+Welcome screen	SurfaceHub	System settings	ms-settings:surfacehub-welcome		0
+About	System	System settings	ms-settings:about	RAM;Processor;OS;ID;Edition;Version	0
+Advanced display settings	System	System settings	ms-settings:display-advanced		0
+App volume and device preferences	System	System settings	ms-settings:apps-volume		0
+Battery Saver	System	System settings	ms-settings:batterysaver		0
+Battery Saver settings	System	System settings	ms-settings:batterysaver-settings		0
+Battery use	System	System settings	ms-settings:batterysaver-usagedetails	Battery saver usage details	0
+Clipboard	System	System settings	ms-settings:clipboard		0
+Display	System	System settings	ms-settings:display	Night light;Blue light;Warmer color;Red eye	0
+Default Save Locations	System	System settings	ms-settings:savelocations		0
+Screen rotation	System	System settings	ms-settings:screenrotation		0
+Duplicating my display	System	System settings	ms-settings:quietmomentspresentation	Presentation	0
+During these hours	System	System settings	ms-settings:quietmomentsscheduled	Scheduled	0
+Encryption	System	System settings	ms-settings:deviceencryption		0
+Focus assist - Quiet hours	System	System settings	ms-settings:quiethours		0
+Focus assist - Quiet moments	System	System settings	ms-settings:quietmomentshome		0
+Graphics settings	System	System settings	ms-settings:display-advancedgraphics	Advanced graphics	0
+Messaging	System	System settings	ms-settings:messaging		0
+Multitasking	System	System settings	ms-settings:multitasking	Timeline;Tab;Alt+Tab;Virtual Desktops	0
+Night light settings	System	System settings	ms-settings:nightlight		0
+Phone - Default apps	System	System settings	ms-settings:phone-defaultapps		0
+Projecting to this PC	System	System settings	ms-settings:project		0
+Shared experience settings	System	System settings	ms-settings:crossdevice	Crossdevice;Nearby sharing settings;Share across devices	0
+Nearby sharing settings	System	System settings	ms-settings:crossdevice	Crossdevice;Share across devices;Shared experience settings	0
+Share across devices	System	System settings	ms-settings:crossdevice	Crossdevice;Nearby sharing settings;Shared experience settings	0
+Tablet mode	System	System settings	ms-settings:tabletmode		0
+Taskbar	System	System settings	ms-settings:taskbar		0
+Notifications and actions	System	System settings	ms-settings:notifications		0
+Remote Desktop	System	System settings	ms-settings:remotedesktop		0
+Power and sleep	System	System settings	ms-settings:powersleep		0
+Sound	System	System settings	ms-settings:sound		0
+Storage Sense	System	System settings	ms-settings:storagesense		0
+Storage policies	System	System settings	ms-settings:storagepolicies		0
+Date and time	Time and language	System settings	ms-settings:dateandtime		0
+Japan IME settings	Time and language	System settings	ms-settings:regionlanguage-jpnime	jpnime	0
+Region	Time and language	System settings	ms-settings:regionformatting	Region formatting	0
+Keyboard	Time and language	System settings	ms-settings:keyboard		0
+Regional language	Time and language	System settings	ms-settings:regionlanguage		0
+Bopomofo IME	Time and language	System settings	ms-settings:regionlanguage-bpmfime	bpmf	0
+Cangjie IME	Time and language	System settings	ms-settings:regionlanguage-cangjieime		0
+Pinyin IME settings - domain lexicon	Time and language	System settings	ms-settings:regionlanguage-chsime-pinyin-domainlexicon		0
+Pinyin IME settings - Key configuration	Time and language	System settings	ms-settings:regionlanguage-chsime-pinyin-keyconfig		0
+Pinyin IME settings - UDP	Time and language	System settings	ms-settings:regionlanguage-chsime-pinyin-udp		0
+Wubi IME settings - UDP	Time and language	System settings	ms-settings:regionlanguage-chsime-wubi-udp		0
+Quickime	Time and language	System settings	ms-settings:regionlanguage-quickime		0
+Pinyin IME settings	Time and language	System settings	ms-settings:regionlanguage-chsime-pinyin		0
+Speech	Time and language	System settings	ms-settings:speech		0
+Wubi IME settings	Time and language	System settings	ms-settings:regionlanguage-chsime-wubi		0
+Activation	Update and security	System settings	ms-settings:activation		0
+Backup	Update and security	System settings	ms-settings:backup		0
+Delivery Optimization	Update and security	System settings	ms-settings:delivery-optimization		0
+Find My Device	Update and security	System settings	ms-settings:findmydevice		0
+For developers	Update and security	System settings	ms-settings:developers		0
+Recovery	Update and security	System settings	ms-settings:recovery		0
+Troubleshoot	Update and security	System settings	ms-settings:troubleshoot		0
+Windows Security	Update and security	System settings	ms-settings:windowsdefender	Windows Defender;Firewall;Virus;Core Isolation;Security Processor;Isolated Browsing;Exploit Protection	0
+Windows Insider Program	Update and security	System settings	ms-settings:windowsinsider		0
+Windows Update	Update and security	System settings	ms-settings:windowsupdate		0
+Windows Update - Check for updates	Update and security	System settings	ms-settings:windowsupdate		0
+Windows Update - Advanced options	Update and security	System settings	ms-settings:windowsupdate-options		0
+Windows Update - Restart options	Update and security	System settings	ms-settings:windowsupdate-restartoptions		0
+Windows Update - View update history	Update and security	System settings	ms-settings:windowsupdate-history		0
+Windows Update - View optional updates	Update and security	System settings	ms-settings:windowsupdate-optionalupdates		0
+Workplace provisioning	User accounts	System settings	ms-settings:workplace-provisioning		0
+Provisioning	User accounts	System settings	ms-settings:provisioning		0
+Windows Anywhere	User accounts	System settings	ms-settings:windowsanywhere		0
+Accessibility Options	Ease of access	Control Panel	control access.cpl	access.cpl	0
+Action Center	System and Security	Control Panel	control /name Microsoft.ActionCenter	wscui.cpl	0
+Add Hardware	Hardware and Sound	Control Panel	control /name Microsoft.AddHardware		0
+Add or remove programs	Hardware and Sound	Control Panel	control appwiz.cpl	appwiz.cpl;Uninstall programs;Change programs;Repair programs	0
+Administrative Tools	System and Security	Control Panel	control /name Microsoft.AdministrativeTools		0
+AutoPlay	Programs	Control Panel	control /name Microsoft.AutoPlay		0
+Backup and Restore	System and Security	Control Panel	control /name Microsoft.BackupAndRestore		0
+Biometric Devices	Hardware and Sound	Control Panel	control /name Microsoft.BiometricDevices		0
+BitLocker Drive Encryption	System and Security	Control Panel	control /name Microsoft.BitLockerDriveEncryption		0
+Bluetooth devices	Hardware and Sound;bthprops.cpl	Control Panel	control /bthprops.cpl		0
+Color management	Appearance and Personalization	Control Panel	control /name Microsoft.ColorManagement		0
+Credential manager	User accounts	Control Panel	control /name Microsoft.CredentialManager	Password	0
+Client service for NetWare	Programs	Control Panel	control nwc.cpl	nwc.cpl	0
+Date and time	Clock and Region	Control Panel	control /name Microsoft.DateAndTime	timedate.cpl	0
+Default location	Clock and Region	Control Panel	control /name Microsoft.DefaultLocation		0
+Default programs	Programs	Control Panel	control /name Microsoft.DefaultPrograms		0
+Device manager	Hardware and Sound	Control Panel	control /name Microsoft.DeviceManager	hdwwiz.cpl	0
+Devices and printers	Hardware and Sound	Control Panel	explorer.exe shell:::{A8A91A66-3A7D-4424-8D24-04E180695C7A}		0
+Ease of access center	Ease of access	Control Panel	control /name Microsoft.EaseOfAccessCenter		0
+Folder options	Appearance and Personalization	Control Panel	control /name Microsoft.FolderOptions		0
+Fonts	Appearance and Personalization	Control Panel	control /name Microsoft.Fonts		0
+Game controllers	Hardware and Sound	Control Panel	control /name Microsoft.GameControllers		0
+Get programs	Programs	Control Panel	control /name Microsoft.GetPrograms		0
+Getting started		Control Panel	control /name Microsoft.GettingStarted		0
+Home group	Network and Internet	Control Panel	control /name Microsoft.HomeGroup		0
+Indexing options	System and Security	Control Panel	control /name Microsoft.IndexingOptions		0
+Infrared	Hardware and Sound	Control Panel	control /name Microsoft.Infrared	irprops.cpl	0
+Internet options	Network and Internet	Control Panel	control /name Microsoft.InternetOptions	inetcpl.cpl	0
+Mail - Microsoft Exchange or Windows Messaging	Network and Internet	Control Panel	control mlcfg32.cpl	mlcfg32.cpl	0
+Mouse	Hardware and Sound	Control Panel	control /name Microsoft.Mouse		0
+Network and sharing center	Network and Internet	Control Panel	control /name Microsoft.NetworkAndSharingCenter		0
+Network connection	Network and Internet	Control Panel	control netconnections	ncpa.cpl	0
+Network Setup Wizard	Network and Internet	Control Panel	control netsetup.cpl	netsetup.cpl	0
+ODBC Data Source Administrator (32-bit)	System and Security;Administrative Tools	Control Panel	%windir%/syswow64/odbcad32.exe	odbccp32.cpl	0
+ODBC Data Source Administrator (64-bit)	System and Security;Administrative Tools	Control Panel	%windir%/system32/odbcad32.exe		0
+Offline files	Network and Internet	Control Panel	control /name Microsoft.OfflineFiles		0
+Parental controls	User accounts	Control Panel	control /name Microsoft.ParentalControls		0
+Pen and input devices	Hardware and Sound	Control Panel	control /name Microsoft.PenAndInputDevices		0
+Pen and touch	Hardware and Sound	Control Panel	control /name Microsoft.PenAndTouch		0
+People Near Me	User accounts	Control Panel	control /name Microsoft.PeopleNearMe		0
+Performance information and tools	System and Security	Control Panel	control /name Microsoft.PerformanceInformationAndTools		0
+Phone and modem - Options	Network and Internet	Control Panel	control /name Microsoft.PhoneAndModemOptions	modem.cpl;telephon.cpl	0
+Phone and modem	Network and Internet	Control Panel	control /name Microsoft.PhoneAndModem	modem.cpl;telephon.cpl	0
+Power options	System and Security	Control Panel	control /name Microsoft.PowerOptions	powercfg.cpl	0
+Printers	Hardware and Sound	Control Panel	control /name Microsoft.Printers		0
+Problem reports and solutions	System and Security	Control Panel	control /name Microsoft.ProblemReportsAndSolutions		0
+Programs and features	Programs	Control Panel	control /name Microsoft.ProgramsAndFeatures		0
+Recovery	System and Security	Control Panel	control /name Microsoft.Recovery		0
+Region and language	Clock and Region	Control Panel	control /name Microsoft.RegionAndLanguage		0
+RemoteApp and desktop connections	Network and Internet	Control Panel	control /name Microsoft.RemoteAppAndDesktopConnections		0
+Scanners and cameras	Hardware and Sound	Control Panel	control /name Microsoft.ScannersAndCameras	sticpl.cpl	0
+Scheduled tasks	System and Security	Control Panel	control schedtasks	schedtasks	0
+Security Center	System and Security	Control Panel	control /name Microsoft.SecurityCenter		0
+Sound	Hardware and Sound	Control Panel	control /name Microsoft.Sound		0
+Speech recognition	Ease of access	Control Panel	control /name Microsoft.SpeechRecognition		0
+Sync center	System and Security	Control Panel	control /name Microsoft.SyncCenter		0
+System	System and Security	Control Panel	control sysdm.cpl	sysdm.cpl	0
+Tablet PC settings	System and Security	Control Panel	control /name Microsoft.TabletPCSettings	TabletPC.cpl	0
+Text to speech	Ease of access	Control Panel	control /name Microsoft.TextToSpeech		0
+User accounts	User accounts	Control Panel	control /name Microsoft.UserAccounts		0
+Welcome center	System and Security	Control Panel	control /name Microsoft.WelcomeCenter		0
+Windows Anytime Upgrade	System and Security	Control Panel	control /name Microsoft.WindowsAnytimeUpgrade		0
+Windows CardSpace	Hardware and Sound	Control Panel	control /name Microsoft.CardSpace		0
+Windows Defender	System and Security	Control Panel	control /name Microsoft.WindowsDefender		0
+Windows Firewall	System and Security;Firewall.cpl	Control Panel	control /name Microsoft.WindowsFirewall		0
+Windows Mobility Center	Network and Internet	Control Panel	control /name Microsoft.MobilityCenter		0
+Display properties	Hardware and Sound	Control Panel	control Desk.cpl	desk.cpl	0
+FindFast	System and Security	Control Panel	control FindFast.cpl	findfast.cpl	0
+Regional settings properties	Ease of access	Control Panel	control Intl.cpl	intl.cpl	0
+Joystick properties	Hardware and Sound	Control Panel	control Joy.cpl	joy.cpl	0
+Mouse, Fonts, Keyboard, and Printers properties	Hardware and Sound	Control Panel	control Main.cpl	main.cpl	0
+Multimedia properties	Hardware and Sound	Control Panel	control Mmsys.cpl	mmsys.cpl	0
+Network properties	Network and Internet	Control Panel	control Netcpl.cpl	netcpl.cpl	0
+Password properties	User accounts	Control Panel	control Password.cpl	password.cpl	0
+System properties and Add New Hardware wizard	Hardware and Sound	Control Panel	control Sysdm.cpl	sysdm.cpl	0
+Desktop themes	Appearance and Personalization	Control Panel	control Themes.cpl	themes.cpl	0
+Microsoft Mail Post Office	Programs	Control Panel	control Wgpocpl.cpl	wgpocpl.cpl	0
+Change User Account Control settings	System and Security;Security and Maintenance	Control Panel	UserAccountControlSettings.exe	UserAccountControlSettings.exe;User accounts;UAC	0
+Edit the system environment variables	System and Security;System Properties	Control Panel	SystemPropertiesAdvanced.exe	Edit environment variables;System variables;Env vars;System env vars;sysdm.cpl	0
+Edit environment variables for your account	System and Security;System Properties	Control Panel	rundll32.exe sysdm.cpl,EditEnvironmentVariables	User environment variables;User variables;Env vars;User env vars;sysdm.cpl	0
+Change screen saver		Control Panel	control desk.cpl,,@screensaver	Turn screen saver on or off;Timeout;desk.cpl	0
+Connect to a wireless display	System	System settings	ms-settings-connectabledevices:devicediscovery	Connect panel;Connectable devices;Connect to a wireless audio device;Device discovery	0
+Microsoft Management Console		Microsoft Management Console	mmc.exe	mmc.exe	1
+Authorization Manager		Microsoft Management Console	azman.msc	mmc.exe;azman.msc	0
+Certificates - Current User		Microsoft Management Console	certmgr.msc	mmc.exe;certmgr.msc	0
+Certificates - Local Computer		Microsoft Management Console	certlm.msc	mmc.exe;certlm.msc	0
+Component Services		Microsoft Management Console	comexp.msc	mmc.exe;comexp.msc;COM-Objects	0
+Computer Management		Microsoft Management Console	compmgmt.msc	mmc.exe;compmgmt.msc;System Tools;Task Scheduler;Event Viewer;Shared Folders;Network sessions;SMB;Local Users and Groups;Performance Monitor;Device manager;PNP Device;Storage;Disk Management;Create and format hard disk partitions;GPT;MBR;Services;WMI Control;Windows Management Instrumentation	0
+Device manager		Microsoft Management Console	devmgmt.msc	mmc.exe;devmgmt.msc;PNP Device	0
+Disk Management		Microsoft Management Console	diskmgmt.msc	mmc.exe;diskmgmt.msc;Storage;Create and format hard disk partitions;GPT;MBR	0
+Event Viewer		Microsoft Management Console	eventvwr.msc	mmc.exe;eventvwr.msc	0
+Local Computer Policy		Microsoft Management Console	gpedit.msc	mmc.exe;gpedit.msc;Group Policy	0
+IP Security Monitor		Microsoft Management Console	mmc.exe	mmc.exe	0
+IP Security Policies on Local Computer		Microsoft Management Console	mmc.exe	mmc.exe	0
+Local Users and Groups		Microsoft Management Console	lusrmgr.msc	mmc.exe;lusrmgr.msc	0
+Performance Monitor		Microsoft Management Console	perfmon.msc	mmc.exe;perfmon.msc	0
+Print Management		Microsoft Management Console	printmanagement.msc	mmc.exe;printmanagement.msc;Printer Spooler	0
+Resultant Set of Policy		Microsoft Management Console	rsop.msc	mmc.exe;rsop.msc	0
+Security Configuration and Analysis		Microsoft Management Console	secpol.msc	mmc.exe;secpol.msc	0
+Security Templates		Microsoft Management Console	mmc.exe	mmc.exe	0
+Services		Microsoft Management Console	services.msc	mmc.exe;services.msc	0
+Shared Folders		Microsoft Management Console	fsmgmt.msc	mmc.exe;fsmgmt.msc;Network sessions	0
+Task Scheduler		Microsoft Management Console	taskschd.msc	mmc.exe;taskschd.msc	0
+TPM Management		Microsoft Management Console	tpm.msc	mmc.exe;tpm.msc	0
+Windows Defender Firewall with Advanced Security		Microsoft Management Console	wf.msc	mmc.exe;WF.msc	0
+WMI Control		Microsoft Management Console	wmimgmt.msc	mmc.exe;WmiMgmt.msc;Windows Management Instrumentation	0
