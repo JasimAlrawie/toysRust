@@ -111,11 +111,6 @@ PC: AMD Ryzen 5 7600X, 32 GB of memory, Windows 11 Pro. December 2026.
 | Settings files | The same | The same |
 | Glass and acrylic windows | **Yes, adjustable** | No |
 | Telemetry | **None** | Optional |
-| AI in Advanced Paste | No, on purpose | **Yes** |
-| Third-party PowerToys Run plugins | No | **Yes** |
-| Signed by its publisher | Not yet | **Yes** |
-| Windows on ARM | No | **Yes** |
-| Track record | New: expect rough edges | **Years of use by millions** |
 
 ## What it does
 
