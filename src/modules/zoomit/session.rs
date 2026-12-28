@@ -26,6 +26,8 @@ pub enum Purpose {
     Text,
     /// Record it.
     Record,
+    /// Take a scrolling screenshot of it, to save it or to copy it.
+    Panorama { save: bool },
 }
 
 /// Left, top, width and height, in pixels of the screen as it is shown.

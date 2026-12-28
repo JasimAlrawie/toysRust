@@ -980,6 +980,8 @@ pub const PAGES: &[Page] = &[
             field("SnipSaveToggleKey", res("ZoomIt_SnipSave_Shortcut.Header"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: true, alt: false, key: b'6' })),
             card("SnipCopyToClipboard", res("ZoomIt_SnipCopyToClipboard.Header"), res("ZoomIt_SnipCopyToClipboard.Description"), Kind::Switch(false)),
             card("SnipOcrToggleKey", res("ZoomIt_SnipOcr_Shortcut.Header"), res("ZoomIt_SnipOcr_Shortcut.Description"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: false, alt: true, key: b'6' })),
+            card("SnipPanoramaToggleKey", res("ZoomIt_Panorama_Shortcut.Header"), res("ZoomIt_Panorama_Shortcut.Description"), Kind::Keys(ctrl(b'8'))),
+            field("SnipPanoramaSaveToggleKey", res("ZoomIt_PanoramaSave_Shortcut.Header"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: true, alt: false, key: b'8' })),
         ],
     },
     // Its plugins are listed below by `run_plugins.rs`. PowerToys' options that would do nothing

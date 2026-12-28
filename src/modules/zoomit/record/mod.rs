@@ -166,8 +166,8 @@ fn record(source: Source, area: Option<Area>, o: &Settings, path: &Path, stop: &
     }
 }
 
-/// An orange frame around what is being recorded, which is not recorded itself.
-fn frame_around(r: RECT) -> Result<Overlay> {
+/// An orange frame around what is being captured, which is not captured itself.
+pub fn frame_around(r: RECT) -> Result<Overlay> {
     let o = Overlay::new(r)?;
     let _ = unsafe { SetWindowDisplayAffinity(o.hwnd, WDA_EXCLUDEFROMCAPTURE) };
     let (w, h, t) = ((r.right - r.left) as f32, (r.bottom - r.top) as f32, BORDER as f32);

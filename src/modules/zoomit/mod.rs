@@ -23,6 +23,7 @@ mod draw;
 mod export;
 mod live;
 mod paint;
+mod panorama;
 mod record;
 mod screen;
 mod session;
@@ -45,6 +46,8 @@ const RECORD_WINDOW: u8 = 10;
 const DEMO_TYPE: u8 = 11;
 /// The DemoType shortcut with Shift the other way: back to the part before.
 const DEMO_BACK: u8 = 12;
+const PANORAMA: u8 = 13;
+const PANORAMA_SAVE: u8 = 14;
 
 pub const SIGNALS: &[&str] = &[
     "PowerToysZoomIt-ZoomEvent-1e4190d7-94bc-4ad5-adc0-9a8fd07cb393",
@@ -63,6 +66,9 @@ const SECOND: usize = 2;
 const LENS: usize = 3;
 const RECORDED: usize = 4;
 const TYPED: usize = 5;
+const SCROLL: usize = 6;
+/// How often a scrolling screenshot looks at its region, in ms.
+const SCROLL_EVERY: u32 = 60;
 
 /// The event PowerToys' settings, or ours, set after changing the registry.
 struct Refresh(HANDLE);
@@ -105,8 +111,9 @@ pub struct ZoomIt {
     recording: Option<Recording>,
     /// The save dialog of the last recording is up.
     saving: Arc<AtomicBool>,
-    /// A region chosen to record, once the screen it was chosen on has gone: in pixels of the desktop.
-    chosen: Option<RECT>,
+    /// A region chosen to record or to scroll, once the screen it was chosen on has gone: in pixels of the desktop.
+    chosen: Option<(Purpose, RECT)>,
+    scrolling: Option<Scrolling>,
     demo: demorun::State,
     typing: Option<demorun::Run>,
     _refresh: Option<Refresh>,
@@ -117,7 +124,7 @@ impl ZoomIt {
         let key = config::key_path(cx.private, &cx.store.root);
         let refresh = Refresh::new(cx.private, cx.timer(REFRESH));
         log_err("zoomit", refresh.as_ref().map(|_| ()).map_err(Clone::clone));
-        Self { config: Config::load(&key), key, screen: None, pause: None, live: None, recording: None, saving: Default::default(), chosen: None, demo: Default::default(), typing: None, _refresh: refresh.ok(), cx }
+        Self { config: Config::load(&key), key, screen: None, pause: None, live: None, recording: None, saving: Default::default(), chosen: None, scrolling: None, demo: Default::default(), typing: None, _refresh: refresh.ok(), cx }
     }
 
     fn options(&self, live: bool) -> Options {
@@ -259,6 +266,24 @@ impl ZoomIt {
         }
     }
 
+    /// Copies or saves the scrolling screenshot, or drops it.
+    fn end_scrolling(&mut self, keep: bool) {
+        let Some(mut scrolling) = self.scrolling.take() else { return };
+        if !keep {
+            return;
+        }
+        let Some(stitcher) = scrolling.stitcher.take() else { return };
+        let (mut pixels, height) = stitcher.finish();
+        pixels.iter_mut().for_each(|p| *p |= 0xFF00_0000);
+        let picture = export::Picture { pixels, size: (scrolling.width, height as u32) };
+        if (!scrolling.save || self.config.bool("SnipCopyToClipboard")) && !export::copy(sys::host(), &picture) {
+            log_err("zoomit", Err("the clipboard is in use by another program"));
+        }
+        if scrolling.save {
+            export::save(picture.clone(), picture, self.key.clone(), || {});
+        }
+    }
+
     /// Records a monitor, a window or a part of the screen.
     fn record(&mut self, source: record::Source, region: Option<RECT>) {
         let around = |r: RECT, by: i32| RECT { left: r.left - by, top: r.top - by, right: r.right + by, bottom: r.bottom + by };
@@ -322,8 +347,18 @@ impl ZoomIt {
         self.actions();
         // Not while the still picture it was chosen on covers the screen with its selection.
         let selecting = self.screen.as_ref().is_some_and(|s| matches!(s.session.mode, session::Mode::Select { .. }));
-        if !selecting && let Some(r) = self.chosen.take() {
-            self.record(Self::monitor_of(POINT { x: r.left, y: r.top }), Some(r));
+        if !selecting && let Some((purpose, r)) = self.chosen.take() {
+            match purpose {
+                Purpose::Panorama { save } => {
+                    // The picture it was chosen on would be in the way of the scrolling.
+                    self.close_screen();
+                    match Scrolling::new(r, save, self.cx.timer(SCROLL)) {
+                        Ok(s) => self.scrolling = Some(s),
+                        Err(e) => log_err("zoomit scrolling screenshot", Err(e)),
+                    }
+                }
+                _ => self.record(Self::monitor_of(POINT { x: r.left, y: r.top }), Some(r)),
+            }
         }
     }
 
@@ -339,11 +374,11 @@ impl ZoomIt {
                     self.config.set_dword("FontScale", screen.session.options.font_scale as u32);
                     log_err("zoomit settings", self.config.save(&self.key));
                 }
-                Action::Take(Purpose::Record, region) => {
+                Action::Take(purpose @ (Purpose::Record | Purpose::Panorama { .. }), region) => {
                     let area = screen.area;
                     self.chosen = region.map(|(x, y, w, h)| {
                         let (left, top) = (area.left + x as i32, area.top + y as i32);
-                        RECT { left, top, right: left + w as i32, bottom: top + h as i32 }
+                        (purpose, RECT { left, top, right: left + w as i32, bottom: top + h as i32 })
                     });
                 }
                 Action::Take(purpose, region) => take(screen, &self.config, &self.key, purpose, region),
@@ -356,6 +391,18 @@ impl ZoomIt {
     fn hotkey(&mut self, id: u8) {
         if matches!(id, RECORD | RECORD_REGION | RECORD_WINDOW) {
             return self.record_key(id);
+        }
+        if matches!(id, PANORAMA | PANORAMA_SAVE) {
+            // Either of them again ends it.
+            return match (self.scrolling.is_some(), &mut self.screen) {
+                (true, _) => self.end_scrolling(true),
+                (false, Some(s)) => {
+                    s.session.select(Purpose::Panorama { save: id == PANORAMA_SAVE });
+                    s.later();
+                    self.act();
+                }
+                (false, None) => self.open(Start::Snip(Purpose::Panorama { save: id == PANORAMA_SAVE }), false),
+            };
         }
         if id == DEMO_TYPE {
             return self.demo_type();
@@ -419,7 +466,7 @@ fn take(screen: &Screen, config: &Config, key: &str, purpose: Purpose, region: O
         let zoomed = picture(false)?;
         match purpose {
             // Recording is not a picture.
-            Purpose::Record => {}
+            Purpose::Record | Purpose::Panorama { .. } => {}
             Purpose::Copy => copy(&zoomed),
             Purpose::Text => export::copy_text(zoomed),
             Purpose::Save => {
@@ -449,6 +496,42 @@ fn demo_error(e: &'static str) -> &'static str {
         "Error loading DemoType file" => tr("Error loading DemoType file", "No se ha podido leer el archivo de DemoType"),
         "Unrecognized DemoType file content" => tr("Unrecognized DemoType file content", "Contenido del archivo de DemoType no reconocido"),
         _ => tr("Unsupported DemoType file size (1048576 byte limit)", "Tamaño del archivo de DemoType no admitido (máximo 1048576 bytes)"),
+    }
+}
+
+/// A scrolling screenshot being taken. Escape drops it.
+struct Scrolling {
+    area: RECT,
+    width: u32,
+    stitcher: Option<panorama::Stitcher>,
+    save: bool,
+    timer: usize,
+    _border: Option<crate::comp::Overlay>,
+}
+
+impl Scrolling {
+    fn new(area: RECT, save: bool, timer: usize) -> Result<Self> {
+        let width = (area.right - area.left) as u32;
+        let first = screen::grab(area)?;
+        // Around the region, so it is not in the pictures.
+        let around = RECT { left: area.left - 3, top: area.top - 3, right: area.right + 3, bottom: area.bottom + 3 };
+        let border = record::frame_around(around).inspect_err(|e| log_err("zoomit frame", Err(e.clone()))).ok();
+        sys::take_key(Some(VK_ESCAPE));
+        sys::set_timer(timer, SCROLL_EVERY);
+        Ok(Self { area, width, stitcher: Some(panorama::Stitcher::new(&first.pixels, width as usize)), save, timer, _border: border })
+    }
+
+    /// Takes another picture. True when there is no room for more.
+    fn look(&mut self) -> bool {
+        let Ok(frame) = screen::grab(self.area) else { return false };
+        self.stitcher.as_mut().is_some_and(|s| s.add(&frame.pixels))
+    }
+}
+
+impl Drop for Scrolling {
+    fn drop(&mut self) {
+        sys::kill_timer(self.timer);
+        sys::take_key(None);
     }
 }
 
@@ -492,6 +575,8 @@ impl Module for ZoomIt {
         let demo = key("DemoTypeToggleKey");
         keys.push((DEMO_TYPE, demo, false));
         keys.push((DEMO_BACK, Hotkey { shift: !demo.shift, ..demo }, false));
+        keys.push((PANORAMA, key("SnipPanoramaToggleKey"), false));
+        keys.push((PANORAMA_SAVE, key("SnipPanoramaSaveToggleKey"), false));
         keys.extend(others.into_iter().filter(|(_, h)| held(h)).map(|(id, h)| (id, h, false)));
         keys
     }
@@ -533,6 +618,12 @@ impl Module for ZoomIt {
                 }
             }
             Event::Timer(id) if id == self.cx.timer(TYPED) => self.typing = None,
+            Event::Timer(id) if id == self.cx.timer(SCROLL) => {
+                if self.scrolling.as_mut().is_some_and(Scrolling::look) {
+                    self.end_scrolling(true);
+                }
+            }
+            Event::Key { vk, down: true } if self.scrolling.is_some() && vk == VK_ESCAPE.0 as u32 => self.end_scrolling(false),
             Event::Timer(id) if id == self.cx.timer(LENS) => {
                 if let Some(lens) = &mut self.live {
                     let on = lens.frame(self.screen.is_none());
@@ -566,6 +657,7 @@ impl Module for ZoomIt {
             Event::DisplayChange | Event::SessionLock(true) => {
                 self.close_live();
                 self.screen = None;
+                self.scrolling = None;
                 // The break goes on behind the lock screen.
                 if matches!(ev, Event::DisplayChange) {
                     self.pause = None;
