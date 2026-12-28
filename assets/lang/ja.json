@@ -960,5 +960,22 @@
   "Tuesday" : "火曜日",
   "Use system setting" : "システム設定を使用する",
   "Valid prefixes: 'u' for Unix time, 'ums' for Unix time in milliseconds, 'ft' for Windows file time" : "有効な接頭辞: Unix 時刻は「u」、ミリ秒単位の Unix 時刻は「ums」、Windows ファイル時刻は「ft」",
-  "Wednesday" : "水曜日"
+  "Wednesday" : "水曜日",
+  "Accent color" : "アクセント カラー",
+  "Animations" : "アニメーション",
+  "Compact view" : "コンパクト表示",
+  "Default settings" : "既定の設定",
+  "Notifications" : "通知",
+  "Of ToysRust's windows. High contrast always wins." : "ToysRust のウィンドウの色です。ハイ コントラストが常に優先されます。",
+  "Off stops them in ToysRust. On, Windows' own setting still counts." : "オフにすると ToysRust ではアニメーションしません。オンでも Windows の設定が適用されます。",
+  "Open on the last page" : "最後のページを開く",
+  "Puts the options of this page back as they came. It stays on or off." : "このページのオプションを初期状態に戻します。オン/オフは変わりません。",
+  "Recent page" : "最近使ったページ",
+  "Restore defaults" : "既定に戻す",
+  "Restored. You can still undo it while this page is open." : "既定に戻しました。このページを開いている間は元に戻せます。",
+  "Shorter rows in this window." : "このウィンドウの行を低くします。",
+  "This window starts where you left it instead of on Home." : "このウィンドウはホームではなく、前回のページから始まります。",
+  "Undo" : "元に戻す",
+  "Warnings that the utilities show next to the tray icon." : "各ユーティリティがトレイ アイコンの横に表示する警告です。",
+  "Windows color" : "Windows の色"
 }

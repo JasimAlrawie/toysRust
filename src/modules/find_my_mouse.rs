@@ -86,9 +86,7 @@ impl FindMyMouse {
         self.update_raw_mouse();
     }
     fn fade_ms(&self) -> u32 {
-        let mut on = windows::core::BOOL(1);
-        let _ = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some(&mut on as *mut _ as *mut _), Default::default()) };
-        if on.as_bool() { self.fade } else { 1 }
+        if crate::comp::animations() { self.fade } else { 1 }
     }
     fn fade_to(&self, opacity: f32) -> Result<()> {
         let Some(v) = &self.view else { return Ok(()) };

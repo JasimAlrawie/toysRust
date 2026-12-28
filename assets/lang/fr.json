@@ -960,5 +960,22 @@
   "Tuesday" : "Mardi",
   "Use system setting" : "Utiliser le paramètre du système",
   "Valid prefixes: 'u' for Unix time, 'ums' for Unix time in milliseconds, 'ft' for Windows file time" : "Préfixes valides : « u » pour l’heure Unix, « ums » pour l’heure Unix en millisecondes, « ft » pour l’heure de fichier Windows",
-  "Wednesday" : "Mercredi"
+  "Wednesday" : "Mercredi",
+  "Accent color" : "Couleur d’accentuation",
+  "Animations" : "Animations",
+  "Compact view" : "Affichage compact",
+  "Default settings" : "Paramètres par défaut",
+  "Notifications" : "Notifications",
+  "Of ToysRust's windows. High contrast always wins." : "Des fenêtres de ToysRust. Le contraste élevé est toujours prioritaire.",
+  "Off stops them in ToysRust. On, Windows' own setting still counts." : "Désactivées, ToysRust n’anime rien. Activées, le réglage de Windows s’applique toujours.",
+  "Open on the last page" : "Ouvrir sur la dernière page",
+  "Puts the options of this page back as they came. It stays on or off." : "Rétablit les options de cette page d’origine. L’activation ne change pas.",
+  "Recent page" : "Page récente",
+  "Restore defaults" : "Rétablir",
+  "Restored. You can still undo it while this page is open." : "Rétablis. Vous pouvez annuler tant que vous restez sur cette page.",
+  "Shorter rows in this window." : "Des lignes moins hautes dans cette fenêtre.",
+  "This window starts where you left it instead of on Home." : "Cette fenêtre s’ouvre là où vous l’avez laissée et non sur l’accueil.",
+  "Undo" : "Annuler",
+  "Warnings that the utilities show next to the tray icon." : "Avertissements que les utilitaires affichent près de l’icône de notification.",
+  "Windows color" : "Couleur de Windows"
 }

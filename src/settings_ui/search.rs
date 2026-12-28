@@ -10,6 +10,8 @@ pub struct Search {
     pub query: String,
     /// The suggestions under the box.
     open: bool,
+    /// Whether the box had the focus last time.
+    focused: bool,
     highlight: usize,
 }
 
@@ -47,7 +49,7 @@ pub fn find(query: &str) -> (Vec<Hit>, Vec<Hit>) {
         }
     }
     let general = res("Shell_General.Content");
-    for title in [res("GeneralPage_RunAtStartUp.Header"), res("GeneralSettings_AlwaysRunAsAdminText.Header"), res("LanguageHeader.Header"), res("ColorModeHeader.Header"), res("General_SettingsBackupAndRestore.Header")] {
+    for title in [res("GeneralPage_RunAtStartUp.Header"), res("GeneralSettings_AlwaysRunAsAdminText.Header"), res("LanguageHeader.Header"), res("ColorModeHeader.Header"), res("General_SettingsBackupAndRestore.Header"), tr("Accent color", "Color de énfasis"), tr("Animations", "Animaciones"), tr("Compact view", "Vista compacta"), tr("Notifications", "Notificaciones"), tr("Open on the last page", "Abrir por la última página")] {
         if has(title) {
             settings.push(Hit { page: Page::General, target: None, title, place: general, desc: "", icon: "PowerToys" });
         }
@@ -76,18 +78,32 @@ impl Settings {
         if ui.shortcut(VK_F, true) {
             ui.set_focus(id, true);
         }
+        // Coming to the empty box shows the pages visited last.
+        let empty = self.search.query.trim().is_empty();
+        if ui.focus == id && !self.search.focused && empty {
+            (self.search.open, self.search.highlight) = (true, 0);
+        }
+        self.search.focused = ui.focus == id;
         let (modules, settings) = find(&self.search.query);
         let found = modules.len() + settings.len();
-        let hits: Vec<Hit> = modules.into_iter().chain(settings).take(SHOWN).collect();
+        let mut hits: Vec<Hit> = modules.into_iter().chain(settings).take(SHOWN).collect();
+        if empty {
+            let place = tr("Recent page", "Página reciente");
+            hits = self.recent().into_iter().map(|page| {
+                let (title, icon) = Self::page_entry(page);
+                Hit { page, target: None, title, place, desc: "", icon }
+            }).collect();
+        }
         // With a last row for all of them.
-        let rows = hits.len() + 1;
+        let rows = (hits.len() + usize::from(!empty)).max(1);
         let mut go = None;
         if let Some((key, _)) = ui.key_for(id) {
             match key {
                 VK_DOWN => (self.search.highlight, self.search.open) = ((self.search.highlight + 1) % rows, true),
                 VK_UP => self.search.highlight = (self.search.highlight + rows - 1) % rows,
                 VK_ESCAPE => (self.search.query, self.search.open) = (String::new(), false),
-                VK_RETURN if !self.search.query.trim().is_empty() => go = Some(if self.search.open && found > 0 { self.search.highlight } else { hits.len() }),
+                VK_RETURN if !empty => go = Some(if self.search.open && found > 0 { self.search.highlight } else { hits.len() }),
+                VK_RETURN if self.search.open && !hits.is_empty() => go = Some(self.search.highlight),
                 _ => {}
             }
             if matches!(key, VK_DOWN | VK_UP | VK_RETURN) {
@@ -106,15 +122,15 @@ impl Settings {
         ui.icon('\u{E721}', 14., at.right() - 18., at.cy(), ui.th.ink2);
 
         let inside = ui.focus == id || (0..rows).any(|n| ui.focus == id_of(id, n));
-        if self.search.open && inside && !self.search.query.trim().is_empty() {
-            let height = if found == 0 { 44. } else { hits.len() as f32 * 48. + 40. };
+        if self.search.open && inside && (!empty || !hits.is_empty()) {
+            let height = if empty { hits.len() as f32 * 48. } else if found == 0 { 44. } else { hits.len() as f32 * 48. + 40. };
             let list = rect(at.x, at.bottom() + 4., at.w, height + 8.);
             ui.overlay(|ui| {
                 ui.label = Default::default();
                 ui.node(id_of(id, "face"), list, Role::Handle, "", true, 0);
                 ui.fill(list, 8., ui.th.flyout);
                 ui.stroke(list, 8., ui.th.flyout_line, 1.);
-                if found == 0 {
+                if found == 0 && !empty {
                     let text = format!("{} '{}'", res("Shell_Search_NoResults"), self.search.query);
                     ui.say(&text, BODY, list.x + 16., list.cy(), list.w - 32., ui.th.ink2);
                     return;

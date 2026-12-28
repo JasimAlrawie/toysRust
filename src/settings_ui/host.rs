@@ -123,6 +123,8 @@ impl Settings {
         self.language(ui, c);
         self.appearance(ui, c);
 
+        self.own_settings(ui, c);
+
         cards::group(ui, c, res("General_SettingsBackupAndRestoreTitle.Header"));
         self.backup(ui, c);
         let folder = self.data.store.root.to_string_lossy().into_owned();
@@ -233,7 +235,8 @@ impl Settings {
         }
         ui.label = Default::default();
         let link = res("Windows_Color_Settings.Content");
-        cards::web_link(ui, c.x + 58., y + 44., link, "ms-settings:colors");
+        // On the second line, however tall the card is.
+        cards::web_link(ui, c.x + 58., y + (c.y - 2. - y) / 2. + 10., link, "ms-settings:colors");
     }
 
     fn backup(&mut self, ui: &mut Ui, c: &mut Col) {

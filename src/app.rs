@@ -76,6 +76,7 @@ impl App {
     /// Brings modules in line with the settings on disk.
     fn reload(&mut self) {
         crate::lang::load(&self.store.root);
+        crate::prefs::load(&self.store.root);
         match Store::read(&self.store.general_path()) {
             Ok(v) => self.general = v,
             // Being written right now: try again shortly.
@@ -438,6 +439,7 @@ pub fn run() {
     let is_private = private.is_some();
     let root = private.unwrap_or_else(|| local.join("Microsoft").join("PowerToys"));
     crate::lang::load(&root);
+    crate::prefs::load(&root);
     let result = if let Some(settings) = palette {
         let open = if settings { crate::cmdpal::settings_window::run } else { crate::cmdpal::window::run };
         prepare().and_then(|_| open(root, is_private, load_icon(icon_size())?))

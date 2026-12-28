@@ -14,6 +14,7 @@ mod model;
 mod module;
 mod mwb;
 mod oobe;
+mod own;
 mod pages;
 mod panel;
 mod perf;
@@ -66,6 +67,8 @@ fn t((en, es): pages::Text) -> &'static str {
 pub struct Data {
     pub store: Store,
     general: Value,
+    /// ToysRust's own options (see `prefs`).
+    pub own: Value,
     docs: Vec<Value>,
     /// What group policies force on or off, by module.
     pub policies: Vec<Option<bool>>,
@@ -76,7 +79,7 @@ pub struct Data {
 
 impl Data {
     pub fn new(root: PathBuf, private: bool) -> Self {
-        let mut d = Self { store: Store { root }, general: Value::Null, docs: vec![Value::Null; ALL.len()], policies: crate::gpo::modules(), error: None, private };
+        let mut d = Self { store: Store { root }, general: Value::Null, own: Value::Null, docs: vec![Value::Null; ALL.len()], policies: crate::gpo::modules(), error: None, private };
         d.reload();
         d
     }
@@ -84,6 +87,9 @@ impl Data {
     pub fn reload(&mut self) {
         if let Ok(v) = Store::read(&self.store.general_path()) {
             self.general = v;
+        }
+        if let Ok(v) = Store::read(&crate::prefs::path(&self.store.root)) {
+            self.own = v;
         }
         for (doc, info) in self.docs.iter_mut().zip(ALL) {
             if matches!(pages::of(info.key).map(|p| p.shape), Some(Shape::Registry)) {
@@ -233,6 +239,7 @@ impl Page {
         match name {
             "Home" => Some(Self::Home),
             "General" => Some(Self::General),
+            "Performance" => Some(Self::Performance),
             key if catalog::is_mouse(key) => Some(Self::Mouse),
             key => ALL.iter().position(|m| m.key == key).map(Self::Module),
         }
@@ -253,8 +260,10 @@ pub struct Settings {
     search: search::Search,
     /// Module and field to scroll to when its page is shown.
     target: Option<(usize, &'static str)>,
-    /// The appearance the theme in use was made for.
-    mode: Mode,
+    /// The appearance and accent the theme in use was made for.
+    mode: (Mode, usize),
+    /// What "restore defaults" replaced on the page in view.
+    undo: Option<(usize, own::Undo)>,
     /// Expanders opened or closed by hand.
     opened: std::collections::HashMap<(usize, &'static str), bool>,
     /// The dialog that is open.
@@ -269,8 +278,8 @@ pub struct Settings {
 
 impl Settings {
     pub fn new(data: Data, host: HWND) -> Self {
-        let mode = host::mode_of(&data.general);
-        Self { data, host, monitor: Default::default(), startup: None, host_page: Default::default(), page: Page::Home, groups: Default::default(), search: Default::default(), target: None, mode, opened: Default::default(), dialog: None, picking: None, fonting: None, pending: None, mwb: Default::default() }
+        let mode = (host::mode_of(&data.general), crate::prefs::accent_of(&data.own));
+        Self { data, host, monitor: Default::default(), startup: None, host_page: Default::default(), page: Page::Home, groups: Default::default(), search: Default::default(), target: None, mode, undo: None, opened: Default::default(), dialog: None, picking: None, fonting: None, pending: None, mwb: Default::default() }
     }
     fn flush(&mut self) {
         if let Some((i, f, text)) = self.pending.take()
@@ -287,7 +296,8 @@ impl Settings {
     }
     fn go(&mut self, ui: &mut Ui, page: Page) {
         self.flush();
-        (self.page, self.target) = (page, None);
+        (self.page, self.target, self.undo) = (page, None, None);
+        self.visited(page);
         ui.scroll_to(id_of(1, "page"), 0.);
     }
 
@@ -312,9 +322,10 @@ impl Settings {
 
 impl View for Settings {
     fn view(&mut self, ui: &mut Ui) {
-        let mode = host::mode_of(&self.data.general);
+        let mode = (host::mode_of(&self.data.general), crate::prefs::accent_of(&self.data.own));
         if mode != self.mode {
-            (self.mode, ui.th) = (mode, Theme::load(mode));
+            (self.mode, ui.th) = (mode, Theme::load(mode.0));
+            ui.motion = crate::comp::animations();
         }
         self.picked();
         let (w, h) = ui.size;
@@ -358,7 +369,7 @@ impl View for Settings {
                 self.host_page.picked();
                 self.picked();
             }
-            Notice::SystemColors => ui.th = Theme::load(self.mode),
+            Notice::SystemColors => ui.th = Theme::load(self.mode.0),
             Notice::Message(page) => {
                 if let Some(page) = Page::named(&page) {
                     self.go(ui, page);
@@ -528,7 +539,8 @@ pub fn run(which: Window, root: PathBuf, private: bool, icon: HICON, host: HWND,
         Window::Settings => {
             let mut view = Settings::new(data, host);
             view.startup = (!private).then(|| (autostart::enabled(), autostart::set as fn(bool) -> _));
-            view.page = page.and_then(|p| Page::named(&p)).unwrap_or(view.page);
+            let last = view.data.own["reopen_last_page"].as_bool().unwrap_or(false).then(|| view.data.own["last_page"].as_str()).flatten().map(str::to_string);
+            view.page = page.or(last).and_then(|p| Page::named(&p)).unwrap_or(view.page);
             (options, Box::new(view))
         }
         Window::Oobe => {
