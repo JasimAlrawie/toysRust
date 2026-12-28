@@ -5,6 +5,7 @@
  "nav_install": "インストール",
  "h1": "37 のツール。<br>小さな 1 プロセス。",
  "pitch": "ToysRust は Rust で書き直した PowerToys です。設定もショートカットもそのまま、メモリは 3.6&nbsp;MB。",
+ "star": "GitHub でスター",
  "download": "Windows 版をダウンロード",
  "free": "無料、オープンソース。64&nbsp;ビット版 Windows&nbsp;11。",
  "tour_h": "<span>PowerToys を閉じて、</span> <span>ToysRust を開く。</span> <span>それだけ。</span>",
