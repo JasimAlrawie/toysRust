@@ -844,5 +844,8 @@
   "No DemoType file specified" : "DemoType ファイルが指定されていません",
   "Error loading DemoType file" : "DemoType ファイルの読み込みエラー",
   "Unrecognized DemoType file content" : "DemoType ファイルの内容を認識できません",
-  "Unsupported DemoType file size (1048576 byte limit)" : "サポートされていない DemoType ファイル サイズです (上限 1048576 バイト)"
+  "Unsupported DemoType file size (1048576 byte limit)" : "サポートされていない DemoType ファイル サイズです (上限 1048576 バイト)",
+  "Break Timer" : "休憩タイマー",
+  "Draw" : "描画",
+  "Zoom" : "ズーム"
 }

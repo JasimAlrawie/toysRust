@@ -844,5 +844,8 @@
   "No DemoType file specified" : "未指定 DemoType 文件",
   "Error loading DemoType file" : "加载 DemoType 文件时出错",
   "Unrecognized DemoType file content" : "无法识别 DemoType 文件内容",
-  "Unsupported DemoType file size (1048576 byte limit)" : "不支持的 DemoType 文件大小(上限 1048576 字节)"
+  "Unsupported DemoType file size (1048576 byte limit)" : "不支持的 DemoType 文件大小(上限 1048576 字节)",
+  "Break Timer" : "休息计时器",
+  "Draw" : "绘图",
+  "Zoom" : "缩放"
 }

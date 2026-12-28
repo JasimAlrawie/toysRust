@@ -932,6 +932,8 @@ pub const PAGES: &[Page] = &[
         shape: Shape::Registry,
         version: "1.0",
         fields: &[
+            group(res("ZoomIt_BehaviorGroup.Header")),
+            field("ShowTrayIcon", res("ZoomIt_Toggle_ShowTrayIcon.Header"), Kind::Switch(true)),
             group(res("ZoomIt_ZoomGroup.Header")),
             open(field("ToggleKey", res("ZoomIt_Zoom_Shortcut.Header"), Kind::Keys(ctrl(b'1')))),
             sub(field("AnimnateZoom", res("ZoomIt_Toggle_AnimateZoom.Content"), Kind::Check(true))),
@@ -964,6 +966,7 @@ pub const PAGES: &[Page] = &[
             sub(field("background", res("ZoomIt_Break_ShowBackgroundBitmap.Header"), Kind::Background(&[res("ZoomIt_Break_BackgroundImage_None.Content"), res("ZoomIt_Break_ShowFadedDesktop.Content"), res("ZoomIt_Break_ShowImageFile.Content")]))),
             sub(only(field("BreakBackgroundFile", res("ZoomIt_Break_BackgroundFile.Header"), Kind::File(res("ZoomIt_Break_BackgroundFile_BrowseButton.Content"))), "BreakShowBackgroundFile", 0, 1)),
             sub(only(field("BreakBackgroundStretch", res("ZoomIt_Break_BackgroundStretch.Content"), Kind::Check(false)), "BreakShowBackgroundFile", 0, 1)),
+            sub(field("BreakLockWorkstation", res("ZoomIt_Break_LockWorkstation.Content"), Kind::Check(false))),
             sub(field("break-faq", res("ZoomIt_BreakFAQ.Text"), Kind::Faq(None))),
             group(res("ZoomIt_RecordGroup.Header")),
             open(field("RecordToggleKey", res("ZoomIt_Record_Shortcut.Header"), Kind::Keys(ctrl(b'5')))),

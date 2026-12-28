@@ -11,7 +11,11 @@ use record::Recording;
 use session::{Action, Options, Purpose, Session, Start};
 use std::{rc::Rc, sync::{Arc, atomic::{AtomicBool, Ordering}}};
 use windows::{
-    Win32::{Foundation::*, System::Threading::CreateEventW, UI::Input::KeyboardAndMouse::*},
+    Win32::{
+        Foundation::*,
+        System::{Shutdown::LockWorkStation, Threading::CreateEventW},
+        UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::{MONITORINFOF_PRIMARY, WM_CONTEXTMENU, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_RBUTTONUP}},
+    },
     core::*,
 };
 
@@ -27,6 +31,7 @@ mod panorama;
 mod record;
 mod screen;
 mod session;
+mod tray;
 mod zoom;
 
 pub const KEY: &str = "ZoomIt";
@@ -116,6 +121,7 @@ pub struct ZoomIt {
     scrolling: Option<Scrolling>,
     demo: demorun::State,
     typing: Option<demorun::Run>,
+    icon: Option<tray::Icon>,
     _refresh: Option<Refresh>,
 }
 
@@ -124,7 +130,30 @@ impl ZoomIt {
         let key = config::key_path(cx.private, &cx.store.root);
         let refresh = Refresh::new(cx.private, cx.timer(REFRESH));
         log_err("zoomit", refresh.as_ref().map(|_| ()).map_err(Clone::clone));
-        Self { config: Config::load(&key), key, screen: None, pause: None, live: None, recording: None, saving: Default::default(), chosen: None, scrolling: None, demo: Default::default(), typing: None, _refresh: refresh.ok(), cx }
+        Self { config: Config::load(&key), key, screen: None, pause: None, live: None, recording: None, saving: Default::default(), chosen: None, scrolling: None, demo: Default::default(), typing: None, icon: None, _refresh: refresh.ok(), cx }
+    }
+
+    fn show_icon(&mut self) {
+        match (self.config.bool("ShowTrayIcon"), &self.icon) {
+            (true, None) => self.icon = Some(tray::Icon::new()),
+            (false, Some(_)) => self.icon = None,
+            _ => {}
+        }
+    }
+
+    /// What the icon's menu chose.
+    fn choose(&mut self, choice: tray::Choice) {
+        match choice {
+            tray::Choice::Settings => crate::settings_ui::open(&self.cx.store.root, self.cx.private, sys::host()),
+            tray::Choice::Break => self.hotkey(BREAK),
+            tray::Choice::Draw => self.hotkey(DRAW),
+            tray::Choice::Zoom => self.hotkey(ZOOM),
+            tray::Choice::Record => self.hotkey(RECORD),
+            tray::Choice::Exit => {
+                log_err("save settings", self.cx.store.set_enabled(KEY, false));
+                app::reload_soon();
+            }
+        }
     }
 
     fn options(&self, live: bool) -> Options {
@@ -176,9 +205,16 @@ impl ZoomIt {
     fn take_a_break(&mut self) {
         // The old one goes first, so the new one does not take a picture of it.
         let area = self.pause.take().map(|p| p.area);
-        let area = area.unwrap_or_else(|| sys::monitor_rect(sys::cursor()));
+        let second = || sys::monitors().into_iter().find(|m| m.1.dwFlags & MONITORINFOF_PRIMARY == 0).map(|m| m.1.rcMonitor);
+        let area = area.or_else(|| self.config.bool("BreakOnSecondary").then(second).flatten()).unwrap_or_else(|| sys::monitor_rect(sys::cursor()));
         match BreakTimer::new(area, &self.config, self.cx.timer(SECOND)) {
-            Ok(timer) => self.pause = Some(timer),
+            Ok(timer) => {
+                self.pause = Some(timer);
+                // The timer goes on behind the lock screen and is there on return.
+                if self.config.bool("BreakLockWorkstation") {
+                    log_err("zoomit lock", unsafe { LockWorkStation() });
+                }
+            }
             Err(e) => log_err("zoomit break", Err(e)),
         }
     }
@@ -551,6 +587,7 @@ impl Drop for ZoomIt {
 impl Module for ZoomIt {
     fn configure(&mut self, _: &Props) {
         self.config = Config::load(&self.key);
+        self.show_icon();
     }
 
     fn hotkeys(&self) -> Vec<(u8, Hotkey, bool)> {
@@ -583,6 +620,17 @@ impl Module for ZoomIt {
 
     fn event(&mut self, ev: &Event) {
         match *ev {
+            Event::ZoomItTray(WM_LBUTTONDBLCLK) => self.choose(tray::Choice::Settings),
+            Event::ZoomItTray(WM_LBUTTONUP | WM_RBUTTONUP | WM_CONTEXTMENU) => {
+                if let Some(choice) = tray::menu(self.recording.is_some()) {
+                    self.choose(choice);
+                }
+            }
+            Event::TaskbarCreated => {
+                if let Some(icon) = &self.icon {
+                    icon.restore();
+                }
+            }
             Event::Hotkey { module, id } if module == self.cx.index => self.hotkey(id),
             Event::Panel { hwnd, msg, wp, .. } if self.pause.as_ref().is_some_and(|p| p.hwnd == hwnd) => {
                 let Some(timer) = &mut self.pause else { return };
@@ -652,6 +700,7 @@ impl Module for ZoomIt {
             }
             Event::Timer(id) if id == self.cx.timer(REFRESH) => {
                 self.config = Config::load(&self.key);
+                self.show_icon();
                 app::reload_soon();
             }
             Event::DisplayChange | Event::SessionLock(true) => {

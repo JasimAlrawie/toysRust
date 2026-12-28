@@ -844,5 +844,8 @@
   "No DemoType file specified" : "Nessun file DemoType specificato",
   "Error loading DemoType file" : "Errore durante il caricamento del file DemoType",
   "Unrecognized DemoType file content" : "Contenuto del file DemoType non riconosciuto",
-  "Unsupported DemoType file size (1048576 byte limit)" : "Dimensioni del file DemoType non supportate (limite di 1048576 byte)"
+  "Unsupported DemoType file size (1048576 byte limit)" : "Dimensioni del file DemoType non supportate (limite di 1048576 byte)",
+  "Break Timer" : "Timer di pausa",
+  "Draw" : "Disegna",
+  "Zoom" : "Zoom"
 }
