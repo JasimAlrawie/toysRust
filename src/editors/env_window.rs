@@ -543,7 +543,6 @@ impl View for EnvWindow {
 
     fn notice(&mut self, ui: &mut Ui, n: Notice) {
         match n {
-            Notice::SystemColors => ui.th = Theme::load(Mode::System),
             Notice::Active(true) if !ui.any_popup() => self.load(),
             _ => {}
         }

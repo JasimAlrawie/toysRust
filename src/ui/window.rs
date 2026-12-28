@@ -504,6 +504,7 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED | WM_DWMCOLORIZATIONCOLORCHANGED => {
             input(hwnd, |ui, v| {
                 ui.motion = crate::comp::animations();
+                ui.th = Theme::load(ui.mode);
                 v.notice(ui, Notice::SystemColors);
             });
             with(|w| w.themed = None);

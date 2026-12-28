@@ -353,9 +353,8 @@ impl View for HostsWindow {
         }
     }
 
-    fn notice(&mut self, ui: &mut Ui, n: Notice) {
+    fn notice(&mut self, _ui: &mut Ui, n: Notice) {
         match n {
-            Notice::SystemColors => ui.th = Theme::load(Mode::System),
             Notice::Active(true) => {
                 let s = settings_of(&self.root);
                 if s != self.settings {

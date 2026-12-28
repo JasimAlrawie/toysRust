@@ -769,16 +769,12 @@ impl View for Editor {
         }
     }
 
-    fn notice(&mut self, ui: &mut Ui, n: Notice) {
-        match n {
-            Notice::SystemColors => ui.th = Theme::load(Mode::System),
-            Notice::Signal => {
-                self.collect();
-                if matches!(self.page, Page::List) {
-                    self.reload();
-                }
+    fn notice(&mut self, _ui: &mut Ui, n: Notice) {
+        if let Notice::Signal = n {
+            self.collect();
+            if matches!(self.page, Page::List) {
+                self.reload();
             }
-            _ => {}
         }
     }
 }

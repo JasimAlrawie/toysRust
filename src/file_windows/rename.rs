@@ -312,13 +312,12 @@ impl View for Renamer {
         }
     }
 
-    fn notice(&mut self, ui: &mut Ui, n: Notice) {
+    fn notice(&mut self, _ui: &mut Ui, n: Notice) {
         match n {
             Notice::Closing if self.options.persist => {
                 log_err("rename flags", history::set_flags(&self.folder, self.flags));
                 log_err("rename texts", history::set_last_texts(&self.folder, &self.search, &self.replace));
             }
-            Notice::SystemColors => ui.th = Theme::load(Mode::System),
             _ => {}
         }
     }

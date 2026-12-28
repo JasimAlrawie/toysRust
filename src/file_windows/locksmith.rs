@@ -160,11 +160,6 @@ impl View for Locksmith {
         }
     }
 
-    fn notice(&mut self, ui: &mut Ui, n: Notice) {
-        if let Notice::SystemColors = n {
-            ui.th = Theme::load(Mode::System);
-        }
-    }
 }
 
 pub(super) fn run(paths: Vec<PathBuf>, root: PathBuf, private: bool, icon: HICON) -> Result<()> {

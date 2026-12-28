@@ -201,13 +201,9 @@ impl View for Progress {
     }
 
     fn notice(&mut self, ui: &mut Ui, n: Notice) {
-        match n {
-            Notice::SystemColors => ui.th = Theme::load(Mode::System),
-            Notice::Signal => {
-                self.collect();
-                ui.close |= self.done;
-            }
-            _ => {}
+        if let Notice::Signal = n {
+            self.collect();
+            ui.close |= self.done;
         }
     }
 }
