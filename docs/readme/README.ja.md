@@ -175,7 +175,7 @@ ToysRust は通知領域に常駐します。アイコンをクリックする�
 
 37 のユーティリティはすべて揃っており、400 近い自動テストがあります。一部は PowerToys 自体から記録した結果と照合しています。各ユーティリティの詳しい動作は[ガイド](../utilities.md)にあります。
 
-問題や要望があれば[お知らせください](https://github.com/iagoesteevezz/toysRust/issues/new)。自分でビルドする方法は[英語の README](../../README.md#build-from-source) を参照してください。
+問題や要望があれば[お知らせください](https://github.com/iagoesteevezz/toysRust/issues/new/choose)。自分でビルドする方法は[英語の README](../../README.md#build-from-source) を参照してください。
 
 ## 謝辞
 
