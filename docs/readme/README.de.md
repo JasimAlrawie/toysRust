@@ -167,7 +167,7 @@ Jedes Werkzeug hat einen Abschnitt in [der Anleitung](../utilities.md) (auf Engl
 
 ## Erste Schritte
 
-ToysRust sitzt im Infobereich. Ein Klick auf das Symbol öffnet den Schnellzugriff mit Ihren Werkzeugen und deren Schaltern; die Einstellungen sind einen Klick weiter. Die Willkommenstour erklärt jedes Werkzeug.
+ToysRust sitzt im Infobereich. Ein Klick auf das Symbol öffnet den Schnellzugriff mit Ihren Werkzeugen und deren Schaltern; die Einstellungen sind einen Klick weiter. Die Willkommenstour erklärt jedes Werkzeug. Beim ersten Mal führt Sie Bricky, der Stein aus dem Logo, herum.
 
 Die Sprache, zu Beginn Englisch, ändern Sie unter Settings › General, ebenso das Material der Fenster (Mica, Acryl oder Glas), die Akzentfarbe und die Animationen.
 

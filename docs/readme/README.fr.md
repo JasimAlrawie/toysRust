@@ -167,7 +167,7 @@ Chaque utilitaire a sa section dans [le guide](../utilities.md) (en anglais) : r
 
 ## Premiers pas
 
-ToysRust se trouve dans la zone de notification. Un clic sur son icône ouvre l’accès rapide, avec vos utilitaires et leurs interrupteurs ; les paramètres sont à un clic de plus. Le guide de bienvenue explique chaque utilitaire.
+ToysRust se trouve dans la zone de notification. Un clic sur son icône ouvre l’accès rapide, avec vos utilitaires et leurs interrupteurs ; les paramètres sont à un clic de plus. Le guide de bienvenue explique chaque utilitaire. La première fois, Bricky, la brique du logo, vous fait visiter.
 
 La langue, l’anglais au départ, se change dans Settings › General, comme le matériau des fenêtres (Mica, acrylique ou verre), la couleur d’accentuation et les animations.
 

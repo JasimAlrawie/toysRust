@@ -450,8 +450,12 @@ new IntersectionObserver(([e], seen) => {
   Promise.all([document.fonts.ready, ...icons.map(i => i.decode().catch(() => {}))]).then(() => { born = performance.now(); build() });
 }
 
-// The download buttons get the newest .exe straight away; without GitHub's answer they lead to its release page.
-fetch("https://api.github.com/repos/iagoesteevezz/toysRust/releases/latest").then(r => r.json()).then(r => {
-  const exe = r.assets.find(a => a.name.endsWith("-x64.exe"));
+// The download buttons get the newest .exe for this computer straight away; without GitHub's answer they lead to its release page.
+Promise.all([
+  fetch("https://api.github.com/repos/iagoesteevezz/toysRust/releases/latest").then(r => r.json()),
+  navigator.userAgentData?.getHighEntropyValues(["architecture"]).catch(() => {}),
+]).then(([r, cpu]) => {
+  const named = end => r.assets.find(a => a.name.endsWith(end));
+  const exe = (cpu?.architecture === "arm" && named("-arm64.exe")) || named("-x64.exe");
   if (exe) for (const a of document.querySelectorAll("a.get")) a.href = exe.browser_download_url;
 }).catch(() => {});

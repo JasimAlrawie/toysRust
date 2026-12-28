@@ -167,7 +167,7 @@ Ogni utilità ha la sua sezione nella [guida](../utilities.md) (in inglese): sco
 
 ## Primi passi
 
-ToysRust sta nell’area di notifica. Un clic sull’icona apre l’accesso rapido, con le tue utilità e i loro interruttori; le impostazioni sono a un altro clic. La guida di benvenuto spiega ogni utilità.
+ToysRust sta nell’area di notifica. Un clic sull’icona apre l’accesso rapido, con le tue utilità e i loro interruttori; le impostazioni sono a un altro clic. La guida di benvenuto spiega ogni utilità. La prima volta Bricky, il mattoncino del logo, ti fa da guida.
 
 La lingua, all’inizio inglese, si cambia in Settings › General, come il materiale delle finestre (Mica, acrilico o vetro), il colore principale e le animazioni.
 

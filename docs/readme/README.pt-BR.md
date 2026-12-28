@@ -167,7 +167,7 @@ Cada utilitário tem sua seção no [guia](../utilities.md) (em inglês): atalho
 
 ## Primeiros passos
 
-O ToysRust fica na área de notificação. Um clique no ícone abre o acesso rápido, com seus utilitários e os interruptores; as configurações ficam a mais um clique. O guia de boas-vindas explica cada utilitário.
+O ToysRust fica na área de notificação. Um clique no ícone abre o acesso rápido, com seus utilitários e os interruptores; as configurações ficam a mais um clique. O guia de boas-vindas explica cada utilitário. Na primeira vez, Bricky, o bloquinho do logo, mostra tudo a você.
 
 O idioma, inglês no início, é trocado em Settings › General, assim como o material das janelas (Mica, acrílico ou vidro), a cor de destaque e as animações.
 

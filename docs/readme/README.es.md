@@ -167,7 +167,7 @@ Cada utilidad tiene su apartado en [la guía](../utilities.md) (en inglés): ata
 
 ## Primeros pasos
 
-ToysRust vive en el área de notificación. Un clic en su icono abre el acceso rápido, con tus utilidades y sus interruptores; los ajustes están a un clic más. La guía de bienvenida explica cada utilidad.
+ToysRust vive en el área de notificación. Un clic en su icono abre el acceso rápido, con tus utilidades y sus interruptores; los ajustes están a un clic más. La guía de bienvenida explica cada utilidad. La primera vez, Bricky, el ladrillo del logo, te lo enseña todo.
 
 El idioma, al principio inglés, se cambia en Settings › General. Ahí están también el material de las ventanas (Mica, acrílico o cristal), el color de énfasis y las animaciones.
 

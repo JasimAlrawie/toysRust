@@ -167,7 +167,7 @@ Every utility has its section in [the guide](docs/utilities.md): shortcut, optio
 
 ## First steps
 
-ToysRust lives in the notification area. A click on its icon opens Quick Access, with your utilities and their switches; Settings is one click further. The welcome guide explains each utility.
+ToysRust lives in the notification area. A click on its icon opens Quick Access, with your utilities and their switches; Settings is one click further. The welcome guide explains each utility. The first time, Bricky, the brick of the logo, shows you around.
 
 The language, English at first, is changed in Settings › General. So are the material of the windows (Mica, acrylic or glass), the accent color and the animations.
 
