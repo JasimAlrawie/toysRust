@@ -14,6 +14,7 @@ use windows::{
 
 mod card;
 mod taskbar;
+mod texts;
 use card::{App, Card, Out};
 
 const T_HOLD: usize = 0;

@@ -47,6 +47,12 @@ impl App {
         Self { id, title, manifest, icon }
     }
 }
+impl App {
+    /// A text of its manifest as the user reads it.
+    fn said(&self, text: &str) -> String {
+        if self.id == SHELL { super::texts::windows(text).unwrap_or(text).into() } else { text.into() }
+    }
+}
 impl Drop for App {
     fn drop(&mut self) {
         if let Some(i) = self.icon {
@@ -231,6 +237,9 @@ impl Card {
             DrawTextW(self.gdi.dc, &mut text, &mut r, format | DT_NOPREFIX)
         }
     }
+    fn said(&self, text: &str) -> String {
+        self.apps.get(self.selected).map_or_else(|| text.into(), |a| a.said(text))
+    }
     fn wrapped_height(&self, text: &str, font: HFONT, width: i32) -> i32 {
         let mut r = rect(0, 0, width, 0);
         let mut text: Vec<u16> = text.encode_utf16().collect();
@@ -298,7 +307,7 @@ impl Card {
 
     fn layout(&mut self) {
         let pinned_now = self.apps.get(self.selected).map(|a| pinned(&self.pins, &a.id)).unwrap_or_default();
-        let found = self.apps.get(self.selected).map_or_else(Vec::new, |a| rows(&a.manifest, &pinned_now, &self.query, &self.key_name));
+        let found = self.apps.get(self.selected).map_or_else(Vec::new, |a| rows(&a.manifest, &pinned_now, &self.query, &|s| a.said(s), &self.key_name));
         let width = self.list().1 - self.px(PAD * 2);
         let mut top = 0;
         self.items = found.into_iter().map(|row| {
@@ -307,9 +316,9 @@ impl Card {
                 Row::NothingPinned => self.px(28),
                 Row::TaskbarNote => self.wrapped_height(&text_of(&row), self.gdi.body, width) + self.px(10),
                 Row::Shortcut(e) => {
-                    let mut name = self.wrapped_height(&e.name, self.gdi.body, self.name_width());
+                    let mut name = self.wrapped_height(&self.said(&e.name), self.gdi.body, self.name_width());
                     if let Some(d) = &e.description {
-                        name += self.wrapped_height(d, self.gdi.small, self.name_width());
+                        name += self.wrapped_height(&self.said(d), self.gdi.small, self.name_width());
                     }
                     name.max(self.caps(e).1) + self.px(16)
                 }
@@ -441,9 +450,9 @@ impl Card {
                         self.fill(rect(left + 1, y, width, item.height - 1), t.hover);
                     }
                     let name = rect(line.left, y + self.px(8), self.name_width(), item.height);
-                    let used = self.text(&e.name, self.gdi.body, t.ink, name, DT_WORDBREAK);
+                    let used = self.text(&self.said(&e.name), self.gdi.body, t.ink, name, DT_WORDBREAK);
                     if let Some(d) = &e.description {
-                        self.text(d, self.gdi.small, t.faint, rect(name.left, name.top + used, self.name_width(), item.height), DT_WORDBREAK);
+                        self.text(&self.said(d), self.gdi.small, t.faint, rect(name.left, name.top + used, self.name_width(), item.height), DT_WORDBREAK);
                     }
                     let (keys, tall) = self.caps(e);
                     let (kx, ky) = (line.right - self.px(KEYS), y + (item.height - tall) / 2);
@@ -454,7 +463,7 @@ impl Card {
                 }
                 Row::NothingPinned => drop(self.text(&text_of(&item.row), self.gdi.body, t.faint, line, DT_SINGLELINE)),
                 Row::TaskbarNote => drop(self.text(&text_of(&item.row), self.gdi.body, t.faint, line, DT_WORDBREAK)),
-                row => drop(self.text(&text_of(row), self.gdi.bold, t.ink, rect(line.left, y + self.px(20), line.right - line.left, self.px(22)), one | DT_END_ELLIPSIS)),
+                row => drop(self.text(&self.said(&text_of(row)), self.gdi.bold, t.ink, rect(line.left, y + self.px(20), line.right - line.left, self.px(22)), one | DT_END_ELLIPSIS)),
             }
         }
         if self.items.is_empty() && !self.query.trim().is_empty() {
@@ -478,7 +487,7 @@ impl Card {
         self.fill(rect(search.left + 2, search.bottom - 2, search.right - search.left - 4, 2), t.accent);
         let inner = rect(search.left + self.px(8), search.top, search.right - search.left - self.px(32), search.bottom - search.top);
         if self.query.is_empty() {
-            self.text(tr("Search shortcuts", "Buscar accesos directos"), self.gdi.body, t.faint, inner, one | DT_END_ELLIPSIS);
+            self.text(tr("Search shortcuts", "Buscar atajos"), self.gdi.body, t.faint, inner, one | DT_END_ELLIPSIS);
         } else {
             self.text(&self.query, self.gdi.body, t.ink, inner, one);
         }
@@ -702,10 +711,10 @@ impl Drop for Card {
 /// Text of the rows that are not shortcuts.
 fn text_of(row: &Row) -> String {
     match row {
-        Row::Pinned => tr("Pinned shortcuts", "Accesos directos anclados"),
-        Row::NothingPinned => tr("No pinned shortcuts", "No hay accesos directos anclados"),
-        Row::Recommended => tr("Recommended shortcuts", "Accesos directos recomendados"),
-        Row::Taskbar => tr("Taskbar shortcuts", "Accesos directos de la barra de tareas"),
+        Row::Pinned => tr("Pinned shortcuts", "Atajos anclados"),
+        Row::NothingPinned => tr("No pinned shortcuts", "No hay atajos anclados"),
+        Row::Recommended => tr("Recommended shortcuts", "Atajos recomendados"),
+        Row::Taskbar => tr("Taskbar shortcuts", "Atajos de la barra de tareas"),
         Row::TaskbarNote => tr("In combination with the number shown above the taskbar", "En combinación con el número que aparece sobre la barra de tareas"),
         Row::Section(name) => return name.clone(),
         Row::Shortcut(e) => return e.name.clone(),
@@ -767,6 +776,13 @@ mod tests {
         card.message(WM_MOUSEMOVE, 0, at(30, 60 + 75 + 20)).unwrap();
         assert!(card.hot == Hot::Tab(1));
         picture(&card, "guide");
+        crate::lang::set(crate::lang::Lang::Es);
+        card.search("portapapeles".into());
+        assert!(card.items.iter().any(|i| matches!(&i.row, Row::Shortcut(e) if e.name == "Open the clipboard history")));
+        card.search(String::new());
+        card.jump(600.);
+        card.paint();
+        picture(&card, "guide-es");
         // On a small screen the applications scroll too, and Tab brings the chosen one into sight.
         card.place(Rect { left: -20000, top: 0, right: -20000 + 732, bottom: 220 });
         card.select(3);
