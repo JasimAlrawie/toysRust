@@ -82,6 +82,8 @@ pub struct Flyout {
     /// How tall the content is, and the height of the list that is open.
     pub wanted: f32,
     list_height: f32,
+    /// Part of a percent that the wheel has turned over a slider.
+    turned: f32,
     /// How everything was when the last step was written down.
     last: Shape,
     undo: Vec<Step>,
@@ -92,7 +94,7 @@ pub struct Flyout {
 
 impl Flyout {
     pub fn new(root: PathBuf, private: bool, send: Box<dyn Fn(Cmd)>, receive: Option<mpsc::Receiver<Reply>>) -> Self {
-        let mut me = Self { root, private, settings: Settings::read(&Value::Null), monitors: vec![], silent: 0, profiles: vec![], scanning: true, linked_at: 50, individual: false, send, receive, theme: None, max_height: MAX_HEIGHT, wanted: 0., list_height: 0., last: Shape::default(), undo: vec![], redo: vec![], real: false };
+        let mut me = Self { root, private, settings: Settings::read(&Value::Null), monitors: vec![], silent: 0, profiles: vec![], scanning: true, linked_at: 50, individual: false, send, receive, theme: None, max_height: MAX_HEIGHT, wanted: 0., list_height: 0., turned: 0., last: Shape::default(), undo: vec![], redo: vec![], real: false };
         me.read();
         me
     }
@@ -385,7 +387,7 @@ impl Flyout {
         ui.tip(id, about);
     }
 
-    fn slider_row(&self, ui: &mut Ui, id: Id, r: Rect, glyph: char, name: &str, value: u32) -> Option<u32> {
+    fn slider_row(&mut self, ui: &mut Ui, id: Id, r: Rect, glyph: char, name: &str, value: u32) -> Option<u32> {
         let about = match glyph {
             BRIGHTNESS => tr("Brightness: how much light the screen gives off. Lower it in a dark room.", "Brillo: cuánta luz da la pantalla. Bájalo si la habitación está a oscuras."),
             CONTRAST => tr("Contrast: the difference between the lightest and the darkest parts of the picture. If it is too high, details in the whites are lost.", "Contraste: la diferencia entre lo más claro y lo más oscuro de la imagen. Si es demasiado alto, se pierden detalles en los blancos."),
@@ -394,10 +396,14 @@ impl Flyout {
         Self::sign(ui, id, r, glyph, 16., about);
         ui.label.1 = about.into();
         let track = rect(r.x + 28., r.y, r.w - 28., r.h);
-        let step = self.settings.wheel_step.max(1) as f64;
-        // The wheel over a slider moves it.
+        // The wheel over a slider moves it: a notch by the step chosen, a touchpad little by little.
         let over = !ui.any_popup() && track.has(ui.pointer());
-        let turned = if over && ui.spin != 0. { Some((value as f64 + ui.spin.signum() as f64 * step).clamp(0., 100.)) } else { None };
+        let mut turned = None;
+        if over && ui.notches != 0. {
+            self.turned += std::mem::take(&mut ui.notches) * self.settings.wheel_step.max(1) as f32;
+            turned = Some((value as f32 + self.turned.trunc()).clamp(0., 100.) as f64);
+            self.turned = self.turned.fract();
+        }
         let new = ui.slider(id, track, value as f64, Span { min: 0., max: 100., step: 1. }, true).or(turned);
         ui.tip(id, &format!("{name}: {value}%"));
         new.map(|v| v.round() as u32).filter(|v| *v != value)
@@ -739,7 +745,7 @@ impl View for Flyout {
             self.note();
         }
         self.bar(ui, area.bottom());
-        ui.spin = 0.;
+        (ui.spin, ui.notches) = (0., 0.);
         let content = content.max(100. - BAR);
         let open = if self.list_height > 0. { self.list_height + 64. } else { 0. };
         self.wanted = (content + BAR).max(open).min(self.max_height).ceil();
@@ -837,6 +843,25 @@ mod tests {
         view.theme_changed(true);
         assert_eq!(view.monitors[1].brightness, 10);
         assert!(ui.cut.is_empty(), "{:?}", ui.cut);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn the_wheel_moves_a_slider_little_by_little() {
+        let root = temp("wheel");
+        let (mut view, _) = all_on(&root, false);
+        let mut ui = start(&mut view);
+        let at = ui.nodes.iter().find(|n| matches!(n.role, Role::Slider { .. })).map(|n| (n.rect.cx(), n.rect.cy())).unwrap();
+        ui.mouse_move(&mut view, at);
+        let was = view.monitors[0].brightness;
+        ui.wheel(at, 3., 1.);
+        ui.pass(&mut view);
+        assert_eq!(view.monitors[0].brightness, was + 5, "a notch of a mouse");
+        for _ in 0..32 {
+            ui.wheel(at, -0.09375, -0.03125);
+            ui.pass(&mut view);
+        }
+        assert_eq!(view.monitors[0].brightness, was, "a touchpad, in all as much");
         let _ = std::fs::remove_dir_all(root);
     }
 

@@ -209,6 +209,8 @@ pub struct Ui {
     pub caret: Option<Rect>,
     /// Wheel lines turned where no scroll area took them, positive upwards, for the view to use.
     pub spin: f32,
+    /// The same in notches of a mouse wheel.
+    pub notches: f32,
     /// Work that moves or creates windows, done after painting because it sends messages.
     pub after: Vec<Box<dyn FnOnce()>>,
     /// Texts that did not fit, to find them in tests.
@@ -271,6 +273,7 @@ impl Ui {
             wake: None,
             caret: None,
             spin: 0.,
+            notches: 0.,
             after: vec![],
             cut: vec![],
         })
@@ -418,7 +421,7 @@ impl Ui {
         self.send(view, ev);
     }
     /// `lines` is positive upwards.
-    pub fn wheel(&mut self, pt: (f32, f32), lines: f32) {
+    pub fn wheel(&mut self, pt: (f32, f32), lines: f32, notches: f32) {
         let area = self.areas.iter().filter(|(id, r, _)| r.has(pt) && self.scrolls.get(id).is_some_and(|s| s.max > 0.)).max_by_key(|a| a.2);
         // What is below a popup does not scroll.
         if let Some(&(id, _, layer)) = area
@@ -427,6 +430,7 @@ impl Ui {
             self.scroll_by(id, -lines * 40.);
         } else {
             self.spin += lines;
+            self.notches += notches;
         }
     }
     fn scroll_by(&mut self, id: Id, dy: f32) {
@@ -954,7 +958,7 @@ mod tests {
         ui.mouse_down(&mut f, (80., 20.), false);
         ui.mouse_up(&mut f, (200., 20.));
         assert!(f.on);
-        ui.wheel((50., 50.), -50.);
+        ui.wheel((50., 50.), -50., -1.);
         ui.pass(&mut f);
         assert!(ui.nodes.iter().any(|n| n.id == id_of(1, 12u32) && n.rect.h == ROW), "the wheel reaches the end");
     }
