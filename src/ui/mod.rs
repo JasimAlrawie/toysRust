@@ -6,6 +6,7 @@ pub mod access;
 pub mod edit;
 pub mod gfx;
 pub mod hotkey;
+mod markdown;
 pub mod theme;
 pub mod widgets;
 pub mod window;
