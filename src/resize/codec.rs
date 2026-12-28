@@ -209,6 +209,17 @@ fn recycle(path: &Path) {
     unsafe { SHFileOperationW(&mut operation) };
 }
 
+/// `ReplaceFile` may fail halfway, with the original already under the name of the backup: it goes back
+/// first. If it cannot, both files stay.
+fn undo_replace(file: &Path, backup: &Path, output: &Path) {
+    if file.symlink_metadata().is_err() {
+        if std::fs::rename(backup, file).is_err() { return; }
+    } else {
+        _ = std::fs::remove_file(backup);
+    }
+    _ = std::fs::remove_file(output);
+}
+
 /// Resizes one image into `destination` or next to it, and answers where the result is.
 pub fn resize(file: &Path, destination: Option<&Path>, settings: &Settings) -> Result<PathBuf> {
     _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
@@ -223,8 +234,7 @@ pub fn resize(file: &Path, destination: Option<&Path>, settings: &Settings) -> R
         let reserved = create_new(file.parent().unwrap_or(folder), &format!("{stem}.bak"), &extension).map_err(io_failure)?;
         let replaced = unsafe { ReplaceFileW(&HSTRING::from(file), &HSTRING::from(path.as_path()), &HSTRING::from(reserved.as_path()), REPLACEFILE_IGNORE_MERGE_ERRORS, None, None) };
         if let Err(e) = replaced {
-            _ = std::fs::remove_file(&reserved);
-            _ = std::fs::remove_file(&path);
+            undo_replace(file, &reserved, &path);
             return Err(e);
         }
         path = file.to_path_buf();
@@ -274,6 +284,23 @@ mod tests {
 
     fn settings(width: f64, height: f64) -> Settings {
         Settings { custom: Size::new("s", Fit::Fit, width, height, Unit::Pixel), selected: 4, ..Settings::default() }
+    }
+
+    #[test]
+    fn a_failed_replace_keeps_the_original() {
+        let folder = folder("undo");
+        let [file, backup, output] = ["a.png", "a.bak.png", "a (1).png"].map(|n| folder.join(n));
+        let there = || [&file, &backup, &output].map(|f| std::fs::read_to_string(f).ok());
+        let only = [Some("original".to_string()), None, None];
+        for (file, backup) in [(Some("original"), ""), (None, "original")] {
+            if let Some(text) = file { std::fs::write(folder.join("a.png"), text).unwrap(); }
+            std::fs::write(folder.join("a.bak.png"), backup).unwrap();
+            std::fs::write(&output, "resized").unwrap();
+            undo_replace(&folder.join("a.png"), &folder.join("a.bak.png"), &output);
+            assert_eq!(there(), only);
+            std::fs::remove_file(folder.join("a.png")).unwrap();
+        }
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

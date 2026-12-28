@@ -13,6 +13,7 @@ use names::{Case, Part, Scope};
 use regex::{Dialect, Regex};
 use std::os::windows::{ffi::{OsStrExt, OsStringExt}, fs::MetadataExt};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, OnceLock};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use windows::Win32::Foundation::{FILETIME, HWND, SYSTEMTIME};
 use windows::Win32::Storage::FileSystem::{GetVolumeInformationW, GetVolumePathNameW};
@@ -20,7 +21,7 @@ use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree};
 use windows::Win32::System::SystemServices::{SFGAO_CANRENAME, SFGAO_FOLDER, SFGAO_STREAM};
 use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
 use windows::Win32::UI::Shell::*;
-use windows::core::{HSTRING, PCWSTR, Result};
+use windows::core::{HRESULT, HSTRING, PCWSTR, Ref, Result, implement};
 
 /// Stored as a number in the file of the last options, so these values are PowerToys' own.
 pub mod flags {
@@ -290,6 +291,38 @@ fn item_of(shell: &IShellItem, depth: u32) -> Result<Item> {
     }
 }
 
+/// The name an item got: with a collision the shell chooses another one, and on an error there is none.
+#[implement(IFileOperationProgressSink)]
+struct Given(Arc<OnceLock<std::ffi::OsString>>);
+#[rustfmt::skip]
+impl IFileOperationProgressSink_Impl for Given_Impl {
+    fn PostRenameItem(&self, _: u32, _: Ref<IShellItem>, _: &PCWSTR, done: HRESULT, new: Ref<IShellItem>) -> Result<()> {
+        if let (true, Some(new)) = (done.is_ok(), new.as_ref()) {
+            unsafe {
+                let name = new.GetDisplayName(SIGDN_FILESYSPATH)?;
+                if let Some(name) = Path::new(&std::ffi::OsString::from_wide(name.as_wide())).file_name() { _ = self.0.set(name.into()); }
+                CoTaskMemFree(Some(name.0 as _));
+            }
+        }
+        Ok(())
+    }
+    fn StartOperations(&self) -> Result<()> { Ok(()) }
+    fn FinishOperations(&self, _: HRESULT) -> Result<()> { Ok(()) }
+    fn PreRenameItem(&self, _: u32, _: Ref<IShellItem>, _: &PCWSTR) -> Result<()> { Ok(()) }
+    fn PreMoveItem(&self, _: u32, _: Ref<IShellItem>, _: Ref<IShellItem>, _: &PCWSTR) -> Result<()> { Ok(()) }
+    fn PostMoveItem(&self, _: u32, _: Ref<IShellItem>, _: Ref<IShellItem>, _: &PCWSTR, _: HRESULT, _: Ref<IShellItem>) -> Result<()> { Ok(()) }
+    fn PreCopyItem(&self, _: u32, _: Ref<IShellItem>, _: Ref<IShellItem>, _: &PCWSTR) -> Result<()> { Ok(()) }
+    fn PostCopyItem(&self, _: u32, _: Ref<IShellItem>, _: Ref<IShellItem>, _: &PCWSTR, _: HRESULT, _: Ref<IShellItem>) -> Result<()> { Ok(()) }
+    fn PreDeleteItem(&self, _: u32, _: Ref<IShellItem>) -> Result<()> { Ok(()) }
+    fn PostDeleteItem(&self, _: u32, _: Ref<IShellItem>, _: HRESULT, _: Ref<IShellItem>) -> Result<()> { Ok(()) }
+    fn PreNewItem(&self, _: u32, _: Ref<IShellItem>, _: &PCWSTR) -> Result<()> { Ok(()) }
+    fn PostNewItem(&self, _: u32, _: Ref<IShellItem>, _: &PCWSTR, _: &PCWSTR, _: u32, _: HRESULT, _: Ref<IShellItem>) -> Result<()> { Ok(()) }
+    fn UpdateProgress(&self, _: u32, _: u32) -> Result<()> { Ok(()) }
+    fn ResetTimer(&self) -> Result<()> { Ok(()) }
+    fn PauseTimer(&self) -> Result<()> { Ok(()) }
+    fn ResumeTimer(&self) -> Result<()> { Ok(()) }
+}
+
 /// Renames what the last preview says, contents before their folders, as one operation that
 /// Ctrl+Z in Explorer undoes. The shell shows its own progress, conflicts and elevation over
 /// `owner`; `silent` shows nothing and leaves no undo. Needs a single-threaded apartment.
@@ -298,6 +331,7 @@ pub fn apply(items: &mut [Item], rules: &Rules, owner: Option<HWND>, silent: boo
     if !rules.is_valid() { return Ok(0); }
     let mut order: Vec<usize> = (0..items.len()).filter(|&i| items[i].should_rename(rules.flags)).collect();
     order.sort_by_key(|&i| std::cmp::Reverse(items[i].depth));
+    let given: Vec<Arc<OnceLock<std::ffi::OsString>>> = items.iter().map(|_| Arc::default()).collect();
     unsafe {
         let operation: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_ALL)?;
         operation.SetOperationFlags(if silent { FOF_NO_UI | FOF_RENAMEONCOLLISION } else { FOF_ALLOWUNDO | FOF_RENAMEONCOLLISION | FOFX_ADDUNDORECORD | FOFX_SHOWELEVATIONPROMPT })?;
@@ -305,15 +339,17 @@ pub fn apply(items: &mut [Item], rules: &Rules, owner: Option<HWND>, silent: boo
         order.retain(|&i| {
             let item = &items[i];
             let shell = SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(item.path.as_path()), None);
-            shell.and_then(|s| operation.RenameItem(&s, &HSTRING::from_wide(item.new_name.as_deref().unwrap_or_default()), None)).is_ok()
+            let sink: IFileOperationProgressSink = Given(given[i].clone()).into();
+            shell.and_then(|s| operation.RenameItem(&s, &HSTRING::from_wide(item.new_name.as_deref().unwrap_or_default()), &sink)).is_ok()
         });
         if !order.is_empty() { _ = operation.PerformOperations(); } // the shell has told the user
     }
     // Folders first now, so that their contents are looked for where they are
     for &i in order.iter().rev() {
-        let new = std::ffi::OsString::from_wide(&items[i].new_name.take().unwrap_or_default());
-        let (old, path) = (items[i].path.clone(), items[i].path.with_file_name(&new));
-        if path.symlink_metadata().is_err() { continue; }
+        items[i].new_name = None;
+        // What was not renamed keeps its path: something else may have the name it asked for.
+        let Some(new) = given[i].get() else { continue };
+        let (old, path) = (items[i].path.clone(), items[i].path.with_file_name(new));
         let end = items[i + 1..].iter().position(|n| n.depth <= items[i].depth).map_or(items.len(), |n| i + 1 + n);
         for item in &mut items[i + 1..end] { if let Ok(rest) = item.path.strip_prefix(&old) { item.path = path.join(rest); } }
         items[i] = Item { selected: items[i].selected, can_rename: items[i].can_rename, ..Item::new(path, items[i].is_folder, items[i].depth) };
@@ -388,6 +424,25 @@ mod tests {
             assert_eq!(std::fs::read_to_string(root.join(file)).unwrap(), content);
         }
         assert!(items.iter().all(|i| i.path.exists()), "items follow their files");
+
+        // The name is taken by a file that was not asked for: ours gets another, and is still ours.
+        std::fs::write(root.join("mine.md"), "mine").unwrap();
+        let mut taken = collect(shell_items(&[root.join("mine.md")]), &cancel, |_| ()).unwrap();
+        let rules = Rules::new(0, "mine", "keep", Dialect::Std);
+        preview(&mut taken, &rules, &cancel, |_| ());
+        apply(&mut taken, &rules, None, true).unwrap();
+        assert_ne!(taken[0].path, root.join("keep.md"));
+        assert_eq!((std::fs::read_to_string(&taken[0].path).unwrap(), std::fs::read_to_string(root.join("keep.md")).unwrap()), ("mine".into(), "keep.md".into()));
+
+        // A file in use is not renamed, and the item does not move to the one that has the name.
+        let path = taken[0].path.clone();
+        let held = std::os::windows::fs::OpenOptionsExt::share_mode(std::fs::File::options().read(true), 1).open(&path).unwrap();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let rules = Rules::new(0, &name, "new.txt", Dialect::Std);
+        preview(&mut taken, &rules, &cancel, |_| ());
+        apply(&mut taken, &rules, None, true).unwrap();
+        assert_eq!(taken[0].path, path);
+        drop(held);
         cancel.store(true, Relaxed);
         assert!(collect(shell_items(std::slice::from_ref(&root)), &cancel, |_| ()).is_none() && !preview(&mut items, &rules, &cancel, |_| ()));
         std::fs::remove_dir_all(&root).unwrap();
