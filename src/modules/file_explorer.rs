@@ -27,7 +27,10 @@ impl Module for FileExplorer {
         if self.written == Some(wanted) {
             return;
         }
-        let Ok(dll) = std::env::current_exe().map(|exe| exe.with_file_name(file_explorer::DLL)) else { return };
+        let dll = match std::env::current_exe().and_then(|exe| file_explorer::dll_beside(&exe)) {
+            Ok(dll) => dll,
+            Err(e) => return log_err("File Explorer add-ons", Err::<(), _>(e)),
+        };
         if !dll.is_file() {
             return log_err("File Explorer add-ons", Err::<(), _>(format!("{} is not there", dll.display())));
         }

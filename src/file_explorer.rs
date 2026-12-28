@@ -2,13 +2,39 @@
 //! powerpreview does, with our CLSIDs. A file type that another program, PowerToys included, has
 //! taken for the user is left alone, and only what says it is ours is ever removed.
 use crate::explorer_ids::{HANDLERS, Handler, What};
-use std::{ffi::c_void, io, path::Path};
+use std::{ffi::c_void, fs, io, path::{Path, PathBuf}};
 use windows::{
     Win32::{Foundation::*, System::Registry::*, UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify}},
     core::{GUID, PCWSTR},
 };
 
 pub const DLL: &str = "toysrust_explorer.dll";
+/// The DLL, packed into a release build so that the release is one file.
+#[cfg(embedded_dll)]
+static EMBEDDED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/explorer.dll.z"));
+#[cfg(not(embedded_dll))]
+static EMBEDDED: &[u8] = &[];
+
+pub fn has_embedded() -> bool {
+    !EMBEDDED.is_empty()
+}
+
+/// The DLL beside `exe`. A program that carries it writes it there when it is missing or another one.
+pub fn dll_beside(exe: &Path) -> io::Result<PathBuf> {
+    let path = exe.with_file_name(DLL);
+    if has_embedded() {
+        let bytes = miniz_oxide::inflate::decompress_to_vec(EMBEDDED).map_err(|_| io::Error::other("damaged DLL in the program"))?;
+        if fs::read(&path).ok().as_deref() != Some(&bytes[..]) {
+            // Explorer may have the old one loaded: it can be moved aside, not overwritten.
+            let new = path.with_extension("dll.new");
+            fs::write(&new, &bytes)?;
+            let done = crate::install::replace_file(&new, &path);
+            let _ = fs::remove_file(&new);
+            done?;
+        }
+    }
+    Ok(path)
+}
 const PREVIEW: &str = "{8895b1c6-b41f-4c1c-a562-0d564250836f}";
 const THUMBNAIL: &str = "{e357fccd-a995-4576-b01f-234630154e96}";
 /// The 64-bit process Windows runs preview handlers in.
