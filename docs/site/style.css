@@ -35,12 +35,22 @@ img { max-width: 100%; height: auto }
 .hero nav { position: relative; display: flex; align-items: center; gap: 8px 28px; padding: 22px var(--pad); font-weight: 600; pointer-events: none }
 .hero nav > * { pointer-events: auto }
 .hero nav a { text-decoration: none }
-.hero nav a:not(.brand):hover, #lang:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .3em }
+.hero nav a:not(.brand):hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .3em }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 1.45rem; font-weight: 800; letter-spacing: -.02em; margin-right: auto }
 .brand img { transition: transform .5s var(--out); filter: drop-shadow(0 2px 3px #2a100766) }
 .brand:hover img { transform: translateY(-5px) rotate(-8deg) }
-#lang { font: inherit; color: inherit; background: none; border: 0; padding: 6px 0; cursor: pointer; field-sizing: content }
-#lang option { background: #fff; color: var(--ink) }
+#lang { position: relative; z-index: 2 }
+#lang button { font: inherit; color: inherit; background: none; border: 0; padding: 8px 0; cursor: pointer; display: flex; align-items: center; gap: 8px; white-space: nowrap }
+#lang svg { transition: transform .35s var(--out) }
+#lang.open svg { transform: rotate(180deg) }
+#langs {
+  position: absolute; right: -14px; top: 100%; min-width: 150px; padding: 7px; border-radius: 11px; background: var(--ink); color: #fff; box-shadow: 0 18px 32px -12px #2a1007cc;
+  visibility: hidden; clip-path: inset(0 0 100% 0 round 11px); transition: clip-path .35s var(--out), visibility 0s .35s
+}
+#lang.open #langs { visibility: visible; clip-path: inset(0 -40px -60px -40px round 11px); transition: clip-path .45s var(--out), visibility 0s }
+#langs button { width: 100%; padding: 8px 12px; border-radius: 6px; font-weight: 500 }
+#langs button[hidden] { display: none }
+#langs button:is(:hover, :focus-visible) { background: var(--orange); color: var(--ink) }
 .pitch { position: relative; margin: auto 0; padding: 0 var(--pad) 5vh; width: min(100%, 1010px); pointer-events: none }
 .pitch p { font-size: clamp(1.15rem, 1.6vw, 1.45rem); font-weight: 500; line-height: 1.4; max-width: 33ch; margin: 24px 0 32px }
 .go { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 22px }
@@ -122,10 +132,12 @@ footer p { flex-basis: 100%; max-width: none; padding-right: max(0px, calc(100% 
   .pitch { margin: 3vh 0 0; padding-bottom: 0 }
   .wide { display: none }
   .hero nav { gap: 20px }
+  #langs { right: 0 }
   .tour, .memory, .shelf, .install { grid-template-columns: minmax(0, 1fr) }
   .piles { --w: calc((100vw - 2 * var(--pad) - 60px) / 10) }
   #stage { position: relative; top: 0; order: -1 }
 }
+@media (max-width: 380px) { .hero nav > a:not(.brand) { display: none } }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto }
   *, ::before { animation: none !important; transition-duration: 0s !important; transition-delay: 0s !important }
