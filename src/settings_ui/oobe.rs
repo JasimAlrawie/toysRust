@@ -326,7 +326,7 @@ impl Welcome {
                 self.settings("Home");
             }
             if ui.link(id_of(8, "docs"), start + bw + 16., y + ROW / 2., docs) {
-                cards::open_url("https://aka.ms/PowerToysOverview");
+                cards::open_url(super::catalog::docs!("toysrust-utilities"));
             }
             y + ROW + 24.
         });

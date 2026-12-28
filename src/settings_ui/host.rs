@@ -94,8 +94,8 @@ pub fn mode_of(general: &Value) -> Mode {
 impl Settings {
     pub(super) fn general(&mut self, ui: &mut Ui, c: &mut Col) {
         let links = [
-            (res("GeneralPage_Documentation.Text").to_string(), "https://aka.ms/PowerToysOverview".to_string()),
-            (res("General_Repository.Text").to_string(), "https://aka.ms/powertoys".to_string()),
+            (res("GeneralPage_Documentation.Text").to_string(), super::catalog::docs!("toysrust-utilities").to_string()),
+            (res("General_Repository.Text").to_string(), crate::update::PAGE.to_string()),
         ];
         cards::intro(ui, c, Some(""), own(res("General.ModuleDescription").lines().next().unwrap_or_default()), &links);
         self.error(ui, c);
@@ -303,7 +303,7 @@ impl Settings {
         let y = c.y;
         cards::card(ui, c, &Card::new(""));
         let link = res("GeneralPage_ToggleSwitch_AlwaysRunElevated_Link.Content");
-        cards::web_link(ui, c.x + 58., (y + c.y) / 2., link, "https://aka.ms/powertoysDetectedElevatedHelp");
+        cards::web_link(ui, c.x + 58., (y + c.y) / 2., link, super::catalog::docs!("running-as-administrator"));
         cards::close(c);
     }
 

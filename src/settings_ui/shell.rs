@@ -11,7 +11,7 @@ fn item_height() -> f32 {
     if crate::prefs::compact() { 34. } else { 40. }
 }
 
-const ISSUES: &str = "https://github.com/microsoft/PowerToys/issues";
+const ISSUES: &str = "https://github.com/iagoesteevezz/toysRust/issues";
 
 pub(super) struct NavItem<'a> {
     pub art: Art,

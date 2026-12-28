@@ -14,11 +14,11 @@ impl Settings {
         ui.label = Default::default();
         c.y += ui.info(c.x, c.y, c.w, Tone::Info, catalog::own(res("Run_ConflictingKeywordInfo.Title"))) + 2.;
         let r = cards::panel(ui, c, 36.);
-        cards::web_link(ui, r.x + 48., r.cy(), res("Run_ConflictingKeywordInfo_Link.Content"), "https://aka.ms/PowerToysOverview_PowerToysRun#direct-activation-commands");
+        cards::web_link(ui, r.x + 48., r.cy(), res("Run_ConflictingKeywordInfo_Link.Content"), super::catalog::docs!("direct-activation-commands"));
         let what = Card { art: Art::Glyph('\u{EA86}'), desc: catalog::own(res("Run_PluginUseDescription.Text")), enabled, ..Card::new(res("Run_PluginUse.Header")) };
         cards::card(ui, c, &what);
         let r = cards::panel(ui, c, 36.);
-        cards::web_link(ui, r.x + 58., r.cy(), res("Run_PluginUseFindMorePlugins.Content"), "https://aka.ms/powerToysRunPlugins");
+        cards::web_link(ui, r.x + 58., r.cy(), res("Run_PluginUseFindMorePlugins.Content"), super::catalog::docs!("plugins"));
         if cfg.plugins.iter().all(|p| !p.on) {
             ui.label = Default::default();
             let text = format!("{}. {}", catalog::own(res("Run_AllPluginsDisabled.Title")), res("Run_AllPluginsDisabled.Message"));
