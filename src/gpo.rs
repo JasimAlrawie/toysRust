@@ -47,6 +47,14 @@ pub fn no_news_after_updates() -> bool {
     configured(&registry, "DisableShowWhatsNewAfterUpdates") == Some(true)
 }
 
+pub fn no_update_downloads() -> bool {
+    configured(&registry, "DisableAutomaticUpdateDownload") == Some(true)
+}
+
+pub fn no_update_toast() -> bool {
+    configured(&registry, "DisableNewUpdateToast") == Some(true)
+}
+
 /// Whether ToysRust must, or must not, start with Windows.
 pub fn run_at_startup() -> Option<bool> {
     configured(&registry, "ConfigureRunAtStartup")

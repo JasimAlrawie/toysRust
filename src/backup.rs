@@ -179,7 +179,7 @@ fn crc32(data: &[u8]) -> u32 {
     !data.iter().fold(!0u32, |c, &b| (0..8).fold(c ^ b as u32, |c, _| (c >> 1) ^ (0xEDB8_8320 & (c & 1).wrapping_neg())))
 }
 
-fn zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
+pub(crate) fn zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
     let (mut out, mut index) = (vec![], vec![]);
     for (name, data) in entries {
         let name = name.replace('\\', "/");
@@ -220,7 +220,7 @@ fn zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
 }
 
 /// Stored or deflated entries; None if the file is damaged.
-fn unzip(zip: &[u8]) -> Option<Vec<(String, Vec<u8>)>> {
+pub(crate) fn unzip(zip: &[u8]) -> Option<Vec<(String, Vec<u8>)>> {
     let number = |at: usize, n: usize| Some(zip.get(at..at.checked_add(n)?)?.iter().rev().fold(0usize, |v, &b| v << 8 | b as usize));
     let end = (0..=zip.len().checked_sub(22)?).rev().find(|&i| number(i, 4) == Some(0x0605_4B50))?;
     let (count, mut at) = (number(end + 10, 2)?, number(end + 16, 4)?);

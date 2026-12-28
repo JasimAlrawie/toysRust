@@ -628,7 +628,6 @@
   "To rename" : "変更予定",
   "Too many files to show" : "ファイルが多すぎて表示できません",
   "Top" : "上",
-  "ToysRust never connects to the network, so it does not look for updates." : "ToysRust はネットワークに接続しないため、更新プログラムを確認しません。",
   "ToysRust settings" : "ToysRust の設定",
   "Trigonometry unit" : "三角関数の単位",
   "Turquoise" : "ターコイズ",
@@ -960,5 +959,12 @@
   "Tuesday" : "火曜日",
   "Use system setting" : "システム設定を使用する",
   "Valid prefixes: 'u' for Unix time, 'ums' for Unix time in milliseconds, 'ft' for Windows file time" : "有効な接頭辞: Unix 時刻は「u」、ミリ秒単位の Unix 時刻は「ums」、Windows ファイル時刻は「ft」",
-  "Wednesday" : "水曜日"
+  "Wednesday" : "水曜日",
+  "Copies ToysRust to your user folder and adds it to the Start menu and to Windows' list of apps." : "ToysRust をユーザー フォルダーにコピーし、スタート メニューと Windows のアプリ一覧に追加します。",
+  "Could not check for updates." : "更新プログラムを確認できませんでした。",
+  "Install ToysRust for your user?" : "現在のユーザー用に ToysRust をインストールしますか?",
+  "Install on this computer" : "このコンピューターにインストール",
+  "Remove ToysRust from this computer?" : "このコンピューターから ToysRust を削除しますか?",
+  "Your settings are kept." : "設定は保持されます。",
+  "is missing" : "が見つかりません"
 }

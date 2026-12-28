@@ -30,6 +30,7 @@ features = [
   "Win32_System_WinRT_Graphics_Direct2D", "Win32_System_Wmi",
   "Win32_UI_Accessibility", "Win32_UI_Controls", "Win32_UI_Controls_Dialogs", "Win32_UI_HiDpi", "Win32_UI_Input", "Win32_UI_Input_Ime", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common",
   "Win32_UI_WindowsAndMessaging", "Win32_Globalization",
+  "Networking_Connectivity", "Security_Cryptography", "Security_Cryptography_Core", "Web_Http", "Web_Http_Headers",
 ]
 
 # Taking pictures of windows in tests.

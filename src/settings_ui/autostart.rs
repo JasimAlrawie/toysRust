@@ -7,9 +7,9 @@ use windows::{
     core::*,
 };
 
-const RUN: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
+const RUN: &str = r"Microsoft\Windows\CurrentVersion\Run";
 /// Where Task Manager and Windows' settings note that the user switched an entry off.
-const APPROVED: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run");
+const APPROVED: &str = r"Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 const NAME: PCWSTR = w!("ToysRust");
 
 fn command(exe: &Path) -> String {
@@ -22,10 +22,11 @@ fn starts(run: &[u8], approved: &[u8], exe: &Path) -> bool {
     run == wanted && approved.first().is_none_or(|b| b & 1 == 0)
 }
 
-fn value(key: PCWSTR) -> Vec<u8> {
+fn value(key: &str) -> Vec<u8> {
+    let key = sys::wide(key);
     let mut buf = vec![0u8; 2048];
     let mut size = buf.len() as u32;
-    let found = unsafe { RegGetValueW(HKEY_CURRENT_USER, key, NAME, RRF_RT_ANY, None, Some(buf.as_mut_ptr() as *mut c_void), Some(&mut size)) }.is_ok();
+    let found = unsafe { RegGetValueW(HKEY_CURRENT_USER, PCWSTR(key.as_ptr()), NAME, RRF_RT_ANY, None, Some(buf.as_mut_ptr() as *mut c_void), Some(&mut size)) }.is_ok();
     buf.truncate(if found { size as usize } else { 0 });
     buf
 }
@@ -37,17 +38,41 @@ fn done(r: WIN32_ERROR) -> io::Result<()> {
     }
 }
 
+fn delete(key: &str) -> io::Result<()> {
+    let key = sys::wide(key);
+    done(unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, PCWSTR(key.as_ptr()), NAME) })
+}
+
 pub fn enabled() -> bool {
-    std::env::current_exe().is_ok_and(|exe| starts(&value(RUN), &value(APPROVED), &exe))
+    std::env::current_exe().is_ok_and(|exe| enabled_at("Software", &exe))
 }
 
 pub fn set(on: bool) -> io::Result<()> {
+    set_at("Software", &std::env::current_exe()?, on)
+}
+
+/// `software` is the key under HKCU that stands for `Software`; tests use their own.
+pub fn enabled_at(software: &str, exe: &Path) -> bool {
+    starts(&value(&format!("{software}\\{RUN}")), &value(&format!("{software}\\{APPROVED}")), exe)
+}
+
+pub fn set_at(software: &str, exe: &Path, on: bool) -> io::Result<()> {
+    let run = format!("{software}\\{RUN}");
     if !on {
-        return done(unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, NAME) });
+        return delete(&run);
     }
-    let data = sys::wide(&command(&std::env::current_exe()?));
-    done(unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, APPROVED, NAME) })?;
-    done(unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, RUN, NAME, REG_SZ.0, Some(data.as_ptr() as *const c_void), (data.len() * 2) as u32) })
+    delete(&format!("{software}\\{APPROVED}"))?;
+    let (run, data) = (sys::wide(&run), sys::wide(&command(exe)));
+    done(unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, PCWSTR(run.as_ptr()), NAME, REG_SZ.0, Some(data.as_ptr() as *const c_void), (data.len() * 2) as u32) })
+}
+
+/// Takes the entry away only if it starts this executable.
+pub fn remove_at(software: &str, exe: &Path) -> io::Result<()> {
+    let wanted: Vec<u8> = sys::wide(&command(exe)).iter().flat_map(|c| c.to_le_bytes()).collect();
+    match value(&format!("{software}\\{RUN}")) == wanted {
+        true => set_at(software, exe, false),
+        false => Ok(()),
+    }
 }
 
 #[cfg(test)]

@@ -43,6 +43,10 @@ pub mod app;
 pub mod comp;
 #[cfg(windows)]
 pub mod gpo;
+#[cfg(windows)]
+pub mod install;
+#[cfg(windows)]
+pub mod update;
 pub mod lang;
 #[cfg(windows)]
 pub mod modules;

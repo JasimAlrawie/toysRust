@@ -628,7 +628,6 @@
   "To rename" : "A renomear",
   "Too many files to show" : "Arquivos demais para mostrar",
   "Top" : "Superior",
-  "ToysRust never connects to the network, so it does not look for updates." : "O ToysRust nunca se conecta à rede, por isso não procura atualizações.",
   "ToysRust settings" : "Configurações do ToysRust",
   "Trigonometry unit" : "Unidade trigonométrica",
   "Turquoise" : "Turquesa",
@@ -960,5 +959,12 @@
   "Tuesday" : "Terça-feira",
   "Use system setting" : "Usar a configuração do sistema",
   "Valid prefixes: 'u' for Unix time, 'ums' for Unix time in milliseconds, 'ft' for Windows file time" : "Prefixos válidos: “u” para hora Unix, “ums” para hora Unix em milissegundos, “ft” para hora de arquivo do Windows",
-  "Wednesday" : "Quarta-feira"
+  "Wednesday" : "Quarta-feira",
+  "Copies ToysRust to your user folder and adds it to the Start menu and to Windows' list of apps." : "Copia o ToysRust para sua pasta de usuário e o adiciona ao menu Iniciar e à lista de aplicativos do Windows.",
+  "Could not check for updates." : "Não foi possível verificar se há atualizações.",
+  "Install ToysRust for your user?" : "Instalar o ToysRust para seu usuário?",
+  "Install on this computer" : "Instalar neste computador",
+  "Remove ToysRust from this computer?" : "Remover o ToysRust deste computador?",
+  "Your settings are kept." : "Suas configurações são mantidas.",
+  "is missing" : "está ausente"
 }

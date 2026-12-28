@@ -628,7 +628,6 @@
   "To rename" : "待重命名",
   "Too many files to show" : "文件过多，无法全部显示",
   "Top" : "上边",
-  "ToysRust never connects to the network, so it does not look for updates." : "ToysRust 从不连接网络，因此不会检查更新。",
   "ToysRust settings" : "ToysRust 设置",
   "Trigonometry unit" : "三角函数单位",
   "Turquoise" : "青绿色",
@@ -960,5 +959,12 @@
   "Tuesday" : "星期二",
   "Use system setting" : "使用系统设置",
   "Valid prefixes: 'u' for Unix time, 'ums' for Unix time in milliseconds, 'ft' for Windows file time" : "有效前缀：“u”表示 Unix 时间，“ums”表示以毫秒计的 Unix 时间，“ft”表示 Windows 文件时间",
-  "Wednesday" : "星期三"
+  "Wednesday" : "星期三",
+  "Copies ToysRust to your user folder and adds it to the Start menu and to Windows' list of apps." : "将 ToysRust 复制到你的用户文件夹，并将其添加到“开始”菜单和 Windows 应用列表。",
+  "Could not check for updates." : "无法检查更新。",
+  "Install ToysRust for your user?" : "是否为当前用户安装 ToysRust?",
+  "Install on this computer" : "安装到此电脑",
+  "Remove ToysRust from this computer?" : "是否从此电脑中删除 ToysRust?",
+  "Your settings are kept." : "你的设置将会保留。",
+  "is missing" : "缺失"
 }

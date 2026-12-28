@@ -35,7 +35,7 @@ fn done(r: WIN32_ERROR) -> io::Result<()> {
 }
 
 /// A text value under HKCU; the empty name is the default value.
-fn read(key: &str, name: &str) -> Option<String> {
+pub(crate) fn read(key: &str, name: &str) -> Option<String> {
     let (key, name) = (wide(key), wide(name));
     let mut data = [0u16; 1024];
     let mut size = size_of_val(&data) as u32;
@@ -46,7 +46,7 @@ fn read(key: &str, name: &str) -> Option<String> {
 }
 
 /// Writes a value, creating its key, unless it already says that.
-fn write(key: &str, name: &str, value: &str, changed: &mut bool) -> io::Result<()> {
+pub(crate) fn write(key: &str, name: &str, value: &str, changed: &mut bool) -> io::Result<()> {
     if read(key, name).as_deref() == Some(value) {
         return Ok(());
     }
