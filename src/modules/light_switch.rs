@@ -1,9 +1,11 @@
 use super::*;
 use crate::{app::log_err, schedule::{self, Config, Mode, Schedule, World}, sys::{self, Event}, win::{self, THEME_KEY}};
 use serde_json::json;
+use std::sync::atomic::{AtomicU32, Ordering};
 use windows::{
     Win32::{
         Foundation::*,
+        Graphics::Dwm::DwmGetColorizationColor,
         System::{Registry::*, SystemInformation::{GetLocalTime, GetSystemTime}, Threading::*, Time::*},
         UI::WindowsAndMessaging::*,
     },
@@ -100,13 +102,28 @@ fn write_theme(theme: usize, light: bool) -> Result<()> {
 }
 
 /// Tells every window. It takes a while, as each of them repaints before answering.
-fn announce(system_light: bool) {
+/// Those told before Windows has renewed its own colors take the old ones, so all are told again a
+/// moment later (PowerToys does it by announcing the theme of Windows and that of the apps apart).
+fn announce() {
+    static LAST: AtomicU32 = AtomicU32::new(0);
+    let mine = LAST.fetch_add(1, Ordering::SeqCst) + 1;
     std::thread::spawn(move || {
-        let send = |msg, text: PCWSTR| unsafe { SendMessageTimeoutW(HWND_BROADCAST, msg, WPARAM(0), LPARAM(text.0 as isize), SMTO_ABORTIFHUNG, 5000, None) };
-        send(WM_SETTINGCHANGE, w!("ImmersiveColorSet"));
-        send(WM_THEMECHANGED, PCWSTR::null());
-        if system_light {
-            send(WM_DWMCOLORIZATIONCOLORCHANGED, PCWSTR::null());
+        let (mut accent, mut opaque) = (0, BOOL(0));
+        let _ = unsafe { DwmGetColorizationColor(&mut accent, &mut opaque) };
+        let messages = [
+            (WM_SETTINGCHANGE, WPARAM(0), LPARAM(w!("ImmersiveColorSet").0 as isize)),
+            (WM_THEMECHANGED, WPARAM(0), LPARAM(0)),
+            (WM_DWMCOLORIZATIONCOLORCHANGED, WPARAM(accent as usize), LPARAM(opaque.0 as isize)),
+        ];
+        for wait in [0, 500] {
+            std::thread::sleep(std::time::Duration::from_millis(wait));
+            for (msg, wp, lp) in messages {
+                // Changed again meanwhile: that announcement is the one that counts.
+                if LAST.load(Ordering::SeqCst) != mine {
+                    return;
+                }
+                unsafe { SendMessageTimeoutW(HWND_BROADCAST, msg, wp, lp, SMTO_ABORTIFHUNG, 5000, None) };
+            }
         }
     });
 }
@@ -119,7 +136,7 @@ impl World for Windows {
         for (theme, light) in light.iter().enumerate().filter_map(|(i, l)| Some((i, (*l)?))) {
             log_err("change theme", write_theme(theme, light));
         }
-        announce(light[schedule::SYSTEM] == Some(true));
+        announce();
     }
     fn night_light(&self) -> Option<bool> {
         let mut data = [0u8; 4096];
