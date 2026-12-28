@@ -401,6 +401,10 @@ impl Ui {
     pub fn mouse_cancel(&mut self) {
         self.active = 0;
     }
+    /// Whether the mouse button is held down on something.
+    pub fn holding(&self) -> bool {
+        self.active != 0
+    }
     pub fn mouse_leave(&mut self) {
         self.mouse = (-1., -1.);
         self.hot = 0;

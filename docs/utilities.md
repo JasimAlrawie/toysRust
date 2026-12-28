@@ -234,6 +234,9 @@ Previews the file selected in Explorer.
 Controls brightness, contrast, volume and more of your monitors.
 
 - Shortcut: `Win+Ctrl+Shift+P`.
+- Each monitor can be hidden from its own card, and the eye at the bottom brings it back.
+- Undo and redo every change (`Ctrl+Z`, `Ctrl+Y`).
+- Rest the pointer on an icon to read what it changes.
 - Options: which controls each monitor shows, profiles, tray icon.
 
 ### Monitor safety note

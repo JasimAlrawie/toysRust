@@ -1069,5 +1069,15 @@
   "Always at full width, as when the pointer is on them." : "Sempre a tutta larghezza, come con il puntatore sopra.",
   "Notification sound" : "Suono delle notifiche",
   "Off shows them in silence." : "Se disattivato, compaiono in silenzio.",
-  "PowerToys is already running. Exit it from its tray icon first." : "PowerToys è già in esecuzione. Chiudilo prima dalla sua icona nell’area di notifica."
+  "PowerToys is already running. Exit it from its tray icon first." : "PowerToys è già in esecuzione. Chiudilo prima dalla sua icona nell’area di notifica.",
+  "Brightness: how much light the screen gives off. Lower it in a dark room." : "Luminosità: quanta luce emette lo schermo. Abbassala in una stanza buia.",
+  "Contrast: the difference between the lightest and the darkest parts of the picture. If it is too high, details in the whites are lost." : "Contrasto: la differenza tra le parti più chiare e più scure dell’immagine. Se è troppo alto, si perdono dettagli nei bianchi.",
+  "Volume: how loud the monitor's own speakers sound." : "Volume: quanto suonano forte gli altoparlanti del monitor.",
+  "Refresh rate: how many times a second the picture is drawn. Higher looks smoother." : "Frequenza di aggiornamento: quante volte al secondo viene disegnata l’immagine. Più è alta, più è fluida.",
+  "Rotation: which way up the picture is, for a monitor that stands on its side." : "Rotazione: il verso dell’immagine, per un monitor messo di lato.",
+  "Hide this monitor" : "Nascondi questo monitor",
+  "Hidden monitors" : "Monitor nascosti",
+  "Show again" : "Mostra di nuovo",
+  "Redo" : "Ripeti",
+  "All the monitors are hidden. The eye below brings them back." : "Tutti i monitor sono nascosti. L’occhio qui sotto li fa tornare."
 }
