@@ -36,6 +36,11 @@
 
 <p align="center">
   <a href="https://github.com/iagoesteevezz/toysRust/releases/latest"><img alt="Für Windows herunterladen" src="https://img.shields.io/badge/Für_Windows_herunterladen-F2742E?style=for-the-badge&logoColor=white"></a>
+  <br>
+  <a href="https://github.com/sponsors/iagoesteevezz"><img alt="Sponsor on GitHub" src="https://img.shields.io/badge/Sponsor-EA4AAA?style=flat-square&logo=githubsponsors&logoColor=white"></a>
+  <a href="https://buymeacoffee.com/iagoestevez"><img alt="Buy me a coffee" src="https://img.shields.io/badge/Buy_me_a_coffee-FFDD00?style=flat-square&logo=buymeacoffee&logoColor=black"></a>
+  <br>
+  <sub>ToysRust ist kostenlos. Wenn es Ihnen nützt, können Sie die Entwicklung unterstützen.</sub>
 </p>
 
 <table align="center">
