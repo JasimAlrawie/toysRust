@@ -15,6 +15,8 @@ pub mod ocr;
 pub mod ocr_text;
 #[cfg(windows)]
 pub mod peek;
+#[cfg(windows)]
+pub mod power_display;
 pub mod schedule;
 pub mod selection;
 pub mod measure;
