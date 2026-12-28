@@ -638,7 +638,7 @@ fn keys_text(key: (u16, bool, bool)) -> String {
 /// Commands that leave the palette: it is hidden by now.
 fn outside(does: &Do, root: &Path, private: bool) {
     match does {
-        Do::Act(action) => run::os::perform(action, root),
+        Do::Act(action) => run::os::perform(action, root, private),
         Do::Paste(text) => {
             sys::set_clipboard(text);
             // The window that had the focus needs a moment to get it back.

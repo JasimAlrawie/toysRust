@@ -1,5 +1,5 @@
 //! The real computer: what the plugins ask about it, and what a chosen result does to it.
-use super::{Action, KEY, Power, Verb, plugins::*, timedate::{Moment, moment}};
+use super::{Action, KEY, Power, Verb, plugins::*, terminal::Terminal, timedate::{Moment, moment}};
 use crate::{app::{log_err, tr}, settings::Store, sys, win, workspaces::desktop};
 use serde_json::{Value, json};
 use std::{cell::RefCell, path::{Path, PathBuf}, rc::Rc};
@@ -8,7 +8,7 @@ use windows::{
         Foundation::*,
         Globalization::*,
         Graphics::Dwm::DWMWA_CLOAKED,
-        System::{Power::SetSuspendState, Registry::*, Services::*, Shutdown::LockWorkStation, SystemInformation::*, Threading::*, Time::*},
+        System::{Com::*, Power::SetSuspendState, Registry::*, Services::*, Shutdown::LockWorkStation, SystemInformation::*, Threading::*, Time::*},
         UI::{Shell::*, WindowsAndMessaging::*},
     },
     core::*,
@@ -227,6 +227,21 @@ impl Host for System {
         };
         Browser { name, path }
     }
+    fn general(&self) -> Value {
+        Store::read(&Store { root: self.root.clone() }.general_path()).unwrap_or_default()
+    }
+    fn terminals(&self) -> Vec<Terminal> {
+        let packages = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("Packages");
+        [("Microsoft.WindowsTerminal", "Windows Terminal"), ("Microsoft.WindowsTerminalPreview", "Windows Terminal Preview"), ("Microsoft.WindowsTerminalCanary", "Windows Terminal Canary")]
+            .iter()
+            .filter_map(|(package, name)| {
+                // The publisher of Microsoft's packages.
+                let family = format!("{package}_8wekyb3d8bbwe");
+                let settings = std::fs::read_to_string(packages.join(&family).join(r"LocalState\settings.json")).ok()?;
+                Some(Terminal { name: (*name).into(), aumid: format!("{family}!App"), settings })
+            })
+            .collect()
+    }
     fn uefi(&self) -> bool {
         let mut kind = FIRMWARE_TYPE::default();
         unsafe { GetFirmwareType(&mut kind) }.is_ok() && kind == FirmwareTypeUefi
@@ -248,6 +263,15 @@ fn execute(file: &str, args: &str, dir: &str, verb: Verb, hidden: bool) {
     }
 }
 
+fn activate(aumid: &str, args: &str) -> Result<()> {
+    let (aumid, args) = (sys::wide(aumid), sys::wide(args));
+    unsafe {
+        let manager: IApplicationActivationManager = CoCreateInstance(&ApplicationActivationManager, None, CLSCTX_LOCAL_SERVER)?;
+        manager.ActivateApplication(PCWSTR(aumid.as_ptr()), PCWSTR(args.as_ptr()), AO_NONE)?;
+    }
+    Ok(())
+}
+
 fn confirmed(question: &str) -> bool {
     let text = sys::wide(question);
     let title = sys::wide(tr("PowerToys Run", "PowerToys Run"));
@@ -255,9 +279,30 @@ fn confirmed(question: &str) -> bool {
 }
 
 /// Does what a result says. `Action::Query` is the window's business.
-pub fn perform(action: &Action, root: &Path) {
+pub fn perform(action: &Action, root: &Path, private: bool) {
     match action {
         Action::None | Action::Query(_) => {}
+        Action::Signal(name, delay) => {
+            let name = sys::wide(&format!("Local\\{name}{}", if private { "-private" } else { "" }));
+            let delay = *delay;
+            let signal = move || unsafe {
+                if let Ok(event) = OpenEventW(EVENT_MODIFY_STATE, false, PCWSTR(name.as_ptr())) {
+                    log_err("signal the utility", SetEvent(event));
+                    let _ = CloseHandle(event);
+                }
+            };
+            if delay == 0 {
+                signal();
+            } else {
+                // The launcher is a process of its own and stays.
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(delay));
+                    signal();
+                });
+            }
+        }
+        Action::Settings(page) => crate::settings_ui::open_page(root, private, HWND::default(), page),
+        Action::Activate { aumid, args } => log_err("start the application", activate(aumid, args)),
         Action::Open { file, args, dir, verb, hidden } => execute(file, args, dir, *verb, *hidden),
         Action::Copy(text) => {
             sys::set_clipboard(text);
@@ -287,7 +332,7 @@ pub fn perform(action: &Action, root: &Path) {
         },
         Action::Confirm(question, then) => {
             if confirmed(question) {
-                perform(then, root);
+                perform(then, root, private);
             }
         }
         Action::Regedit(key) => {
@@ -305,7 +350,7 @@ pub fn perform(action: &Action, root: &Path) {
                 *n = json!(n.as_i64().unwrap_or(0) + 1);
             });
             log_err("count the command", count);
-            perform(then, root);
+            perform(then, root, private);
         }
     }
 }

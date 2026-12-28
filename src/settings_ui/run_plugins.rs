@@ -68,15 +68,28 @@ impl Settings {
                         match o.kind {
                             OptKind::Switch(_) => {
                                 let on = p.flag(spec, o.key);
-                                if cards::check(ui, ui.id("option"), c, label, "", on, enabled) {
+                                if cards::check(ui, ui.id("option"), c, label, text(o.desc), on, enabled) {
                                     self.plugin_option(spec, o.key, "Value", json!(!on));
+                                }
+                            }
+                            OptKind::Lines => {
+                                let value = p.lines(o.key).join("\n");
+                                cards::card(ui, c, &Card { desc: text(o.desc), enabled, ..Card::new(label) });
+                                let r = cards::panel(ui, c, 116.);
+                                ui.label = (label.to_string(), String::new());
+                                let at = rect(r.x + 58., r.y + 12., r.w - 58. - 16., 92.);
+                                if let Typed::Changed(typed) | Typed::Done(typed) = ui.text_box(ui.id("option"), at, &value, BoxOpts { lines: true, enabled, ..Default::default() })
+                                    && typed != value
+                                {
+                                    // PowerToys separates the lines with a carriage return.
+                                    self.plugin_option(spec, o.key, "TextValue", json!(typed.replace("\r\n", "\n").replace('\n', "\r")));
                                 }
                             }
                             OptKind::Choice(_, items) => {
                                 let names: Vec<&str> = items.iter().map(|x| text(x.1)).collect();
                                 let value = p.choice(spec, o.key);
                                 let control = ui.dropdown_width(&names).max(WIDE);
-                                let at = cards::card(ui, c, &Card { control, enabled, ..Card::new(label) });
+                                let at = cards::card(ui, c, &Card { desc: text(o.desc), control, enabled, ..Card::new(label) });
                                 if let Some(k) = ui.dropdown(ui.id("option"), at, &names, items.iter().position(|x| x.0 == value), enabled) {
                                     self.plugin_option(spec, o.key, "ComboBoxValue", json!(items[k].0));
                                 }

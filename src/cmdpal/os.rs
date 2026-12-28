@@ -1,7 +1,6 @@
 //! What Command Palette asks Windows besides what PowerToys Run's plugins already do.
 use super::pages::Sys;
 use crate::run::{os::System, plugins::{App, Browser, Host, RegKey, Service, Win}, timedate::Moment};
-use serde_json::Value;
 use std::{rc::Rc, cell::RefCell, path::PathBuf};
 use windows::{ApplicationModel::DataTransfer::{Clipboard, ClipboardHistoryItemsResultStatus, StandardDataFormats}, Win32::System::Registry::*, core::*};
 
@@ -20,42 +19,9 @@ impl Windows {
     }
 }
 
-/// Windows Terminal keeps comments in its settings.
-pub fn strip_comments(text: &str) -> String {
-    let (mut out, mut chars, mut quoted) = (String::with_capacity(text.len()), text.chars().peekable(), false);
-    while let Some(c) = chars.next() {
-        if quoted {
-            out.push(c);
-            if c == '\\' {
-                out.extend(chars.next());
-            }
-            quoted = c != '"';
-        } else if c == '/' && chars.peek() == Some(&'/') {
-            while chars.peek().is_some_and(|&c| c != '\n') {
-                chars.next();
-            }
-        } else if c == '/' && chars.peek() == Some(&'*') {
-            chars.next();
-            let mut last = ' ';
-            for c in chars.by_ref() {
-                if last == '*' && c == '/' {
-                    break;
-                }
-                last = c;
-            }
-        } else {
-            out.push(c);
-            quoted = c == '"';
-        }
-    }
-    out
-}
-
 /// The visible profiles of a Windows Terminal `settings.json`.
 pub fn profiles(text: &str) -> Vec<String> {
-    let doc: Value = serde_json::from_str(&strip_comments(text.trim_start_matches('\u{FEFF}'))).unwrap_or_default();
-    let list = if doc["profiles"].is_array() { &doc["profiles"] } else { &doc["profiles"]["list"] };
-    list.as_array().map(|a| a.iter().filter(|p| p["hidden"] != true).filter_map(|p| p["name"].as_str().map(str::to_string)).collect()).unwrap_or_default()
+    crate::run::terminal::profiles(text).into_iter().filter(|p| !p.1).map(|p| p.0).collect()
 }
 
 fn history() -> windows::core::Result<Vec<String>> {

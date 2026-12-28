@@ -37,24 +37,37 @@ macro_rules! pictures {
         &[$(($name, include_bytes!(concat!("../../assets/run/", $name, ".dark.png")) as &[u8], include_bytes!(concat!("../../assets/run/", $name, ".light.png")) as &[u8])),*]
     };
 }
+macro_rules! utilities {
+    ($($name:literal),*) => {
+        &[$(($name, include_bytes!(concat!("../../assets/icons/", $name, ".png")) as &[u8])),*]
+    };
+}
 /// PowerToys' plugin icons (MIT).
 const PICTURES: &[(&str, &[u8], &[u8])] = pictures!(
     "app", "calculator", "folder", "file", "shell", "uri", "info", "WebSearch", "timeDate", "time", "calendar", "unitconverter", "ValueGenerator",
-    "WindowsSettings", "reg", "service", "history", "shutdown", "restart", "logoff", "lock", "sleep", "recyclebin", "firmwareSettings"
+    "WindowsSettings", "reg", "service", "history", "shutdown", "restart", "logoff", "lock", "sleep", "recyclebin", "firmwareSettings",
+    "PowerToys", "WindowsTerminal"
 );
+/// Icons of PowerToys' utilities, the same in both themes.
+const UTILITIES: &[(&str, &[u8])] = utilities!("ColorPicker", "FancyZones", "Hosts", "ScreenRuler", "TextExtractor", "ShortcutGuide", "RegistryPreview", "CropAndLock", "EnvironmentVariables", "Workspaces");
 
 /// One of the pictures above, decoded once.
 pub(crate) fn picture(name: &str, dark: bool) -> Option<Image> {
     thread_local!(static DONE: std::cell::RefCell<HashMap<(String, bool), Option<Image>>> = Default::default());
     DONE.with_borrow_mut(|done| {
         done.entry((name.to_string(), dark))
-            .or_insert_with(|| PICTURES.iter().find(|p| p.0 == name).and_then(|p| decode(if dark { p.1 } else { p.2 }, 0.).ok()))
+            .or_insert_with(|| {
+                let themed = PICTURES.iter().find(|p| p.0 == name).map(|p| if dark { p.1 } else { p.2 });
+                themed.or_else(|| UTILITIES.iter().find(|p| p.0 == name).map(|p| p.1)).and_then(|bytes| decode(bytes, 0.).ok())
+            })
             .clone()
     })
 }
 
 pub struct Launcher {
     pub root: PathBuf,
+    /// Uses private event names.
+    pub private: bool,
     pub host: Rc<dyn Host>,
     pub cfg: Config,
     pub query: String,
@@ -80,7 +93,7 @@ pub struct Launcher {
 
 impl Launcher {
     pub fn new(root: PathBuf, host: Rc<dyn Host>) -> Self {
-        let mut me = Self { root, host, cfg: Config::read(&serde_json::Value::Null), query: String::new(), items: vec![], selected: 0, button: None, first: 0, used: Default::default(), icons: HashMap::new(), done: None, put: None, quit: false, loading: None, reload: None };
+        let mut me = Self { root, private: false, host, cfg: Config::read(&serde_json::Value::Null), query: String::new(), items: vec![], selected: 0, button: None, first: 0, used: Default::default(), icons: HashMap::new(), done: None, put: None, quit: false, loading: None, reload: None };
         me.read();
         me
     }
@@ -171,8 +184,8 @@ impl Launcher {
         }
         self.done = Some(action.clone());
         self.hide(ui);
-        let root = self.root.clone();
-        ui.after.push(Box::new(move || os::perform(&action, &root)));
+        let (root, private) = (self.root.clone(), self.private);
+        ui.after.push(Box::new(move || os::perform(&action, &root, private)));
     }
 
     /// Moves the selection and shows its text in the box, without searching again.
@@ -590,6 +603,7 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
     }
     let system = Rc::new(os::System { root: root.clone(), apps: Default::default() });
     let mut view = Launcher::new(root, system.clone());
+    view.private = private;
     let loaded = unsafe { CreateEventW(None, false, false, None) }?;
     let (sender, receiver) = mpsc::channel();
     let wake = loaded.0 as isize;

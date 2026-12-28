@@ -736,7 +736,6 @@
   "one year ago" : "un anno fa",
   "only in" : "solo in",
   "recently" : "poco fa",
-  "recyclebin" : "recyclebin",
   "sha1" : "sha1",
   "sha256" : "sha256",
   "sha384" : "sha384",
@@ -862,5 +861,12 @@
   "Scanning monitors.." : "Ricerca dei monitor..",
   "Volume" : "Volume",
   "excluded" : "esclusi",
-  "linked" : "collegati"
+  "linked" : "collegati",
+  "Open PowerToys utilities and their settings" : "Apri le utilità di PowerToys e le relative impostazioni",
+  "Open profiles in a new tab" : "Apri i profili in una nuova scheda",
+  "Open profiles in the Windows Terminal quake window" : "Apri i profili nella finestra quake di Terminale Windows",
+  "Open profiles in the quake window" : "Apri i profili nella finestra quake",
+  "Open settings (Ctrl+Shift+S)" : "Apri le impostazioni (Ctrl+Maiusc+S)",
+  "PowerToys Utility" : "Utilità di PowerToys",
+  "Show hidden profiles" : "Mostra i profili nascosti"
 }

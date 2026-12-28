@@ -736,7 +736,6 @@
   "one year ago" : "1 年前",
   "only in" : "仅限",
   "recently" : "刚刚",
-  "recyclebin" : "recyclebin",
   "sha1" : "sha1",
   "sha256" : "sha256",
   "sha384" : "sha384",
@@ -862,5 +861,12 @@
   "Scanning monitors.." : "正在扫描显示器..",
   "Volume" : "音量",
   "excluded" : "已排除",
-  "linked" : "已联动"
+  "linked" : "已联动",
+  "Open PowerToys utilities and their settings" : "打开 PowerToys 实用工具及其设置",
+  "Open profiles in a new tab" : "在新标签页中打开配置文件",
+  "Open profiles in the Windows Terminal quake window" : "在 Windows 终端的 quake 窗口中打开配置文件",
+  "Open profiles in the quake window" : "在 quake 窗口中打开配置文件",
+  "Open settings (Ctrl+Shift+S)" : "打开设置 (Ctrl+Shift+S)",
+  "PowerToys Utility" : "PowerToys 实用工具",
+  "Show hidden profiles" : "显示隐藏的配置文件"
 }

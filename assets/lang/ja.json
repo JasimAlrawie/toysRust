@@ -736,7 +736,6 @@
   "one year ago" : "1 年前",
   "only in" : "対象:",
   "recently" : "たった今",
-  "recyclebin" : "recyclebin",
   "sha1" : "sha1",
   "sha256" : "sha256",
   "sha384" : "sha384",
@@ -862,5 +861,12 @@
   "Scanning monitors.." : "モニターをスキャンしています..",
   "Volume" : "音量",
   "excluded" : "除外",
-  "linked" : "連動"
+  "linked" : "連動",
+  "Open PowerToys utilities and their settings" : "PowerToys のユーティリティとその設定を開く",
+  "Open profiles in a new tab" : "プロファイルを新しいタブで開く",
+  "Open profiles in the Windows Terminal quake window" : "Windows ターミナルの quake ウィンドウでプロファイルを開く",
+  "Open profiles in the quake window" : "プロファイルを quake ウィンドウで開く",
+  "Open settings (Ctrl+Shift+S)" : "設定を開く (Ctrl+Shift+S)",
+  "PowerToys Utility" : "PowerToys ユーティリティ",
+  "Show hidden profiles" : "非表示のプロファイルを表示する"
 }

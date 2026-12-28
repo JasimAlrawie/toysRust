@@ -1,5 +1,5 @@
 //! The plugins: what each one answers. The system is asked through `Host`, so tests can fake it.
-use super::{Action, Extra, Icon, PluginId, Item, PluginCfg, Power, Query, Spec, Verb, calc, matcher, timedate, timedate::Moment, units, values};
+use super::{Action, Extra, Icon, PluginId, Item, PluginCfg, Power, Query, Spec, Verb, calc, matcher, powertoys, terminal, timedate, timedate::Moment, units, values};
 use crate::app::tr;
 use std::rc::Rc;
 
@@ -57,6 +57,13 @@ pub trait Host {
     fn first_day_of_week(&self) -> u32;
     fn browser(&self) -> Browser;
     fn uefi(&self) -> bool;
+    /// PowerToys' general `settings.json`.
+    fn general(&self) -> serde_json::Value {
+        Default::default()
+    }
+    fn terminals(&self) -> Vec<terminal::Terminal> {
+        vec![]
+    }
 }
 
 #[derive(Clone, Default)]
@@ -86,6 +93,8 @@ pub fn query(spec: &Spec, cfg: &PluginCfg, q: &Query, host: &dyn Host) -> Vec<It
         PluginId::Service => services(search, &host.services()),
         // Needs the other plugins: see `history` in the parent.
         PluginId::History => vec![],
+        PluginId::PowerToys => powertoys::query(search, &host.general()),
+        PluginId::Terminal => terminal::query(search, &host.terminals(), flag("OpenNewTab"), flag("OpenQuake"), flag("ShowHiddenProfiles")),
     }
 }
 
@@ -107,7 +116,7 @@ fn parent(path: &str) -> String {
     }
 }
 
-fn extra(glyph: char, title: &'static str, key: (u16, bool, bool), action: Action) -> Extra {
+pub(super) fn extra(glyph: char, title: &'static str, key: (u16, bool, bool), action: Action) -> Extra {
     Extra { glyph, title, key, action }
 }
 
