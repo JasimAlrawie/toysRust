@@ -985,5 +985,7 @@
   "Trim" : "修剪",
   "Start" : "开始",
   "Play" : "播放",
-  "Pause" : "暂停"
+  "Pause" : "暂停",
+  "Control this PC from the lock and login screens" : "Controlar este PC nos ecrãs de bloqueio e de início de sessão",
+  "Installs a Windows service (asks for administrator rights). It takes only mouse and keyboard. Turn it off and on again after pairing, moving devices or updating ToysRust." : "Instala um serviço do Windows (pede direitos de administrador). Só recebe rato e teclado. Desative e volte a ativar depois de emparelhar, mover dispositivos ou atualizar o ToysRust."
 }

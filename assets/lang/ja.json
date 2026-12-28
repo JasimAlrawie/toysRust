@@ -985,5 +985,7 @@
   "Trim" : "トリミング",
   "Start" : "開始",
   "Play" : "再生",
-  "Pause" : "一時停止"
+  "Pause" : "一時停止",
+  "Control this PC from the lock and login screens" : "在锁屏和登录界面控制此电脑",
+  "Installs a Windows service (asks for administrator rights). It takes only mouse and keyboard. Turn it off and on again after pairing, moving devices or updating ToysRust." : "安装一个 Windows 服务（需要管理员权限）。它只接收鼠标和键盘。配对、移动设备或更新 ToysRust 后，请关闭再重新打开。"
 }

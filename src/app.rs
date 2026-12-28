@@ -378,6 +378,16 @@ fn elevates(root: &std::path::Path) -> bool {
 /// The resident process starts itself again with `--settings` or `--panel RECT` to show a window, so
 /// that all a window needs is gone when it is closed; `--host` then says which window is the resident one.
 pub fn run() {
+    // Mouse Without Borders' service mode: before anything of the user's is read.
+    if let Some(done) = crate::mwb::service::dispatch(&std::env::args_os().skip(1).collect::<Vec<_>>()) {
+        if let Err(e) = done {
+            // Only installing and removing are run by someone who can read it.
+            if std::env::args().any(|a| a == crate::mwb::service::INSTALL || a == crate::mwb::service::REMOVE) {
+                message(&format!("ToysRust: {e}"));
+            }
+        }
+        return;
+    }
     let mut args = std::env::args_os().skip(1);
     let (mut private, mut window, mut host) = (None, None, HWND::default());
     let mut launcher = false;
