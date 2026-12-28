@@ -216,7 +216,13 @@ Shows the keyboard shortcuts of Windows and of the active application.
 A launcher for applications, commands, calculations, bookmarks, windows and extensions.
 
 - Shortcut: `Win+Alt+Space`.
-- Options: the shortcut, providers, aliases, dock.
+- Options: the shortcut, theme and material, position, providers with their options and aliases, dock.
+- Drag it by any empty part of its top or bottom, and resize it by its edges. It remembers its size, and also its place if "Show on" is "Last position".
+- `Alt+1` to `Alt+9` open one of the results in view; their numbers are shown while `Alt` is held.
+- **Files** searches by name in Windows' index, and walks folders when a path is typed.
+- **Calculator** keeps the last hundred results, to copy or edit them again.
+- **Clipboard history** also shows the pictures. Entries are pasted with their format, or as plain text from the "More" menu, and can be deleted with `Ctrl+Delete`.
+- Typing on the home page also finds pages of Windows' settings, the time and date, and Remote Desktop servers.
 
 ## PowerToys Run
 

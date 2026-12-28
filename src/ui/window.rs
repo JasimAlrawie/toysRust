@@ -93,7 +93,10 @@ fn set_attribute<T>(hwnd: HWND, which: DWMWINDOWATTRIBUTE, v: T) -> bool {
 impl Window {
     /// Matches the frame and the backdrop to the theme the view chose.
     fn dress(&mut self, hwnd: HWND) {
-        let choice = prefs::material();
+        let mut choice = prefs::material();
+        if let Some(own) = self.ui.material {
+            (choice.window, choice.flyout) = (own, own);
+        }
         let plain = self.ui.th.contrast || self.full.is_some() || material::system_plain();
         let kind = choice.now(self.flyout, self.ui.maximized, plain);
         let layer = material::layer(kind, self.flyout, choice.glass);
@@ -284,6 +287,23 @@ fn input(hwnd: HWND, f: impl FnOnce(&mut Ui, &mut dyn View)) {
     }
 }
 
+/// What is under a point of a flyout that can be moved and resized.
+fn strip_hit((x, y): (f32, f32), (w, h): (f32, f32), (top, bottom): (f32, f32), empty: bool) -> u32 {
+    const EDGE: f32 = 6.;
+    match (x < EDGE, x >= w - EDGE, y < EDGE, y >= h - EDGE) {
+        (true, _, true, _) => HTTOPLEFT,
+        (_, true, true, _) => HTTOPRIGHT,
+        (true, _, _, true) => HTBOTTOMLEFT,
+        (_, true, _, true) => HTBOTTOMRIGHT,
+        (true, ..) => HTLEFT,
+        (_, true, ..) => HTRIGHT,
+        (_, _, true, _) => HTTOP,
+        (.., true) => HTBOTTOM,
+        _ if empty && (y < top || y >= h - bottom) => HTCAPTION,
+        _ => HTCLIENT,
+    }
+}
+
 fn hit_test(hwnd: HWND, screen: POINT, normal: LRESULT) -> LRESULT {
     if normal.0 != HTCLIENT as isize {
         return normal;
@@ -292,10 +312,13 @@ fn hit_test(hwnd: HWND, screen: POINT, normal: LRESULT) -> LRESULT {
     let _ = unsafe { ScreenToClient(hwnd, &mut p) };
     let hit = with(|w| {
         // Hidden ones are never dragged; Command Palette's dock is one of them until it places itself.
+        let at = (p.x as f32 / w.ui.scale, p.y as f32 / w.ui.scale);
+        if let (true, Some(strips)) = (w.flyout, w.ui.strips) {
+            return strip_hit(at, w.ui.size, strips, w.ui.node_at(at).is_none());
+        }
         if w.flyout || w.hidden || w.full.is_some() {
             return HTCLIENT;
         }
-        let at = (p.x as f32 / w.ui.scale, p.y as f32 / w.ui.scale);
         match w.ui.node_at(at).map(|n| n.id) {
             // The thin top border goes first: it is the only way to grab it.
             Some(CAP_CLOSE | CAP_MAX | CAP_MIN) | None if at.1 < 5. && !w.ui.maximized => HTTOP,
@@ -364,6 +387,15 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         WM_MOVE => {
             input(hwnd, |ui, v| v.notice(ui, Notice::Moved));
             return default();
+        }
+        WM_ENTERSIZEMOVE => {
+            with(|w| w.ui.sizing = true);
+        }
+        WM_EXITSIZEMOVE => {
+            input(hwnd, |ui, v| {
+                ui.sizing = false;
+                v.notice(ui, Notice::Placed);
+            });
         }
         WM_DPICHANGED => {
             let r = unsafe { &*(lp.0 as *const RECT) };
@@ -442,9 +474,22 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             let notches = (wp.0 >> 16) as i16 as f32 / 120.;
             input(hwnd, |ui, _| ui.wheel(from_screen(point(lp)), notches * lines.min(20) as f32, notches));
         }
+        WM_KEYUP | WM_SYSKEYUP => {
+            let was = with(|w| wp.0 as u16 == VK_MENU.0 && std::mem::take(&mut w.ui.alt));
+            if was == Some(true) {
+                repaint(hwnd);
+            }
+            return default();
+        }
+        // Alt and a number is used as a key: Windows would beep for a menu that is not there.
+        WM_SYSCHAR if with(|w| w.flyout) == Some(true) && (0x30..=0x39).contains(&wp.0) => {}
         WM_KEYDOWN | WM_SYSKEYDOWN => {
             let mut used = false;
-            input(hwnd, |ui, v| used = ui.key(v, wp.0 as u16, mods()));
+            input(hwnd, |ui, v| {
+                let mods = mods();
+                ui.alt = mods.alt && !mods.ctrl;
+                used = ui.key(v, wp.0 as u16, mods);
+            });
             if !used {
                 if wp.0 as u16 == VK_ESCAPE.0 && with(|w| w.flyout) == Some(true) {
                     let _ = unsafe { PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)) };
@@ -481,7 +526,7 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             }
             let flyout = with(|w| w.flyout) == Some(true);
             input(hwnd, |ui, v| {
-                ui.active_window = on;
+                (ui.active_window, ui.alt) = (on, false);
                 v.notice(ui, Notice::Active(on));
             });
             if !on {

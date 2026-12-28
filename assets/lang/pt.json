@@ -756,7 +756,6 @@
   "Type a command…" : "Digite um comando…",
   "Type an equation…" : "Digite uma equação…",
   "Search files" : "Pesquisar arquivos",
-  "Type a path, such as C:\\…" : "Digite um caminho, como C:\\…",
   "Bookmarks" : "Favoritos",
   "Search bookmarks…" : "Pesquisar favoritos…",
   "Search windows…" : "Pesquisar janelas…",
@@ -786,7 +785,6 @@
   "Copy address" : "Copiar endereço",
   "Delete bookmark" : "Excluir favorito",
   "characters" : "caracteres",
-  "Windows Terminal profile" : "Perfil do Terminal do Windows",
   "Connect with Remote Desktop" : "Conectar com a Área de Trabalho Remota",
   "Connect" : "Conectar",
   "Open Remote Desktop" : "Abrir a Área de Trabalho Remota",
@@ -1251,5 +1249,12 @@
   "Shows the shortcuts you press, large, for a presentation, a class or a recording." : "Mostra em tamanho grande os atalhos que você pressiona, para uma apresentação, uma aula ou uma gravação.",
   "Start or stop showing the keys" : "Começar ou parar de mostrar as teclas",
   "They are only shown after you turn it on" : "Só aparecem depois de ativado",
-  "What is shown" : "O que é mostrado"
+  "What is shown" : "O que é mostrado",
+  "Type a name, or a path such as C:\\…" : "Digite um nome ou um caminho, como C:\\…",
+  "Clear history" : "Limpar histórico",
+  "Alt and a number" : "Alt e um número",
+  "Opens the result" : "Abre o resultado",
+  "Selects the result" : "Seleciona o resultado",
+  "Background material" : "Material do plano de fundo",
+  "The same as ToysRust" : "O mesmo do ToysRust"
 }

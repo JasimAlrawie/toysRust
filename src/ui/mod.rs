@@ -41,6 +41,8 @@ pub enum Notice {
     Signal,
     /// The window was moved.
     Moved,
+    /// The user has finished moving or resizing it.
+    Placed,
     /// Another launch sent its command line.
     Message(String),
     /// Colors or animation settings of Windows changed.
@@ -158,6 +160,15 @@ const TIP: usize = LAYERS - 1;
 pub struct Ui {
     pub text: TextEngine,
     pub th: Theme,
+    /// For a flyout that can be moved and resized: heights of its top and bottom strips, whose empty
+    /// parts drag it.
+    pub strips: Option<(f32, f32)>,
+    /// The user is moving or resizing the window.
+    pub sizing: bool,
+    /// Alt is held, alone.
+    pub alt: bool,
+    /// A material other than the one chosen for all windows.
+    pub material: Option<crate::material::Kind>,
     /// Which theme the view wants; the window loads it again when Windows changes its colors.
     pub mode: Mode,
     pub size: (f32, f32),
@@ -243,6 +254,10 @@ impl Ui {
         Ok(Self {
             text: TextEngine::new()?,
             th,
+            strips: None,
+            sizing: false,
+            alt: false,
+            material: None,
             mode: Mode::System,
             size: (0., 0.),
             scale: 1.,

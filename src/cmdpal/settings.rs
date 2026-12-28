@@ -59,6 +59,42 @@ pub struct Config {
     pub disabled: Vec<String>,
     pub enable_dock: bool,
     pub dock: Dock,
+    /// 0 Windows', 1 light, 2 dark.
+    pub theme: i64,
+    /// Position in `BACKDROP_NAMES`.
+    pub backdrop: i64,
+    /// Alt and a number only select the result.
+    pub number_selects: bool,
+    pub last: Option<Last>,
+    /// Run's settings with the options of the extensions; `options::load` reads them.
+    pub options: Value,
+}
+
+/// Where the palette was left, in pixels.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Last {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+    pub dpi: i32,
+}
+
+impl Last {
+    fn read(v: &Value) -> Option<Last> {
+        let n = |k: &str| v[k].as_i64().and_then(|n| i32::try_from(n).ok());
+        let last = Last { x: n("X")?, y: n("Y")?, w: n("Width")?, h: n("Height")?, dpi: n("Dpi").filter(|d| *d >= 96).unwrap_or(96) };
+        (last.w > 0 && last.h > 0).then_some(last)
+    }
+    /// Its size without scaling.
+    pub fn size(&self) -> (f32, f32) {
+        let scale = self.dpi as f32 / 96.;
+        (self.w as f32 / scale, self.h as f32 / scale)
+    }
+    /// `screen` is the size of the monitor's work area.
+    pub fn write(&self, doc: &mut Value, screen: (i32, i32)) {
+        doc["LastWindowPosition"] = json!({"X": self.x, "Y": self.y, "Width": self.w, "Height": self.h, "ScreenWidth": screen.0, "ScreenHeight": screen.1, "Dpi": self.dpi});
+    }
 }
 
 /// One of the things on the dock: (provider id, command id).
@@ -139,6 +175,10 @@ fn choice(v: &Value, names: &[&str], default: i64) -> i64 {
 }
 
 pub const SUMMON_NAMES: &[&str] = &["ToMouse", "ToPrimary", "ToFocusedWindow", "InPlace", "ToLast"];
+pub const THEME_NAMES: &[&str] = &["Default", "Light", "Dark"];
+/// Acrylic is what the palette starts with: there, the material chosen for all of ToysRust.
+pub const BACKDROP_NAMES: &[&str] = &["Acrylic", "Mica", "MicaAlt"];
+pub const NUMBER_NAMES: &[&str] = &["Run", "Select"];
 pub const ESCAPE_NAMES: &[&str] = &["ClearSearchFirstThenGoBack", "AlwaysGoBack", "AlwaysDismiss", "AlwaysHide"];
 
 impl Config {
@@ -167,6 +207,11 @@ impl Config {
             disabled: doc["ProviderSettings"].as_object().map(|m| m.iter().filter(|p| p.1["IsEnabled"] == false).map(|p| p.0.clone()).collect()).unwrap_or_default(),
             enable_dock: flag("EnableDock", false),
             dock: Dock::read(&doc["DockSettings"]),
+            theme: choice(&doc["Theme"], THEME_NAMES, 0),
+            backdrop: choice(&doc["BackdropStyle"], BACKDROP_NAMES, 0),
+            number_selects: choice(&doc["ListItemAltNumberBehavior"], NUMBER_NAMES, 0) == 1,
+            last: Last::read(&doc["LastWindowPosition"]),
+            options: Value::Null,
         }
     }
 
@@ -255,13 +300,17 @@ pub fn bookmarks(doc: &Value) -> Vec<Bookmark> {
     doc["Data"].as_array().map(|a| a.iter().map(|b| Bookmark { id: text(&b["Id"]), name: text(&b["Name"]), target: text(&b["Bookmark"]) }).filter(|b| !b.target.is_empty()).collect()).unwrap_or_default()
 }
 
+/// A GUID made from a number.
+pub fn new_id(seed: u128) -> String {
+    let h = format!("{seed:032x}");
+    format!("{}-{}-4{}-8{}-{}", &h[..8], &h[8..12], &h[13..16], &h[17..20], &h[20..])
+}
+
 pub fn add_bookmark(doc: &mut Value, name: &str, target: &str, seed: u128) {
     if !doc["Data"].is_array() {
         doc["Data"] = json!([]);
     }
-    let h = format!("{seed:032x}");
-    let id = format!("{}-{}-4{}-8{}-{}", &h[..8], &h[8..12], &h[13..16], &h[17..20], &h[20..]);
-    doc["Data"].as_array_mut().unwrap().push(json!({"Id": id, "Name": name, "Bookmark": target}));
+    doc["Data"].as_array_mut().unwrap().push(json!({"Id": new_id(seed), "Name": name, "Bookmark": target}));
 }
 
 pub fn remove_bookmark(doc: &mut Value, id: &str) {
