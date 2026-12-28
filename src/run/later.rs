@@ -7,6 +7,8 @@ type Answer = Box<dyn Any + Send>;
 pub struct Later {
     /// Called from the thread when an answer is ready.
     wake: Cell<Option<fn(isize)>>,
+    /// While set, nothing new is asked: only what is already known is answered.
+    pub hold: Cell<bool>,
     target: Cell<isize>,
     done: RefCell<HashMap<String, Rc<Answer>>>,
     /// The kinds with a thread at work: one each, the newest question is asked when it is done.
@@ -18,7 +20,7 @@ pub struct Later {
 impl Default for Later {
     fn default() -> Self {
         let (send, receive) = mpsc::channel();
-        Self { wake: Cell::new(None), target: Cell::new(0), done: Default::default(), busy: Default::default(), send, receive }
+        Self { wake: Cell::new(None), hold: Cell::new(false), target: Cell::new(0), done: Default::default(), busy: Default::default(), send, receive }
     }
 }
 
@@ -35,6 +37,9 @@ impl Later {
         let known = |key: &str| self.done.borrow().get(key).and_then(|a| a.downcast_ref::<T>().cloned());
         if let Some(answer) = known(&key) {
             return answer;
+        }
+        if self.hold.get() {
+            return T::default();
         }
         let Some(wake) = self.wake.get() else {
             let answer = job();
@@ -77,6 +82,9 @@ mod tests {
         let later = Later::default();
         assert_eq!(later.ask("n", "a", || 1), 1);
         assert_eq!(later.ask("n", "a", || 2), 1);
+        later.hold.set(true);
+        assert_eq!((later.ask("n", "a", || 9), later.ask("n", "held", || 9)), (1, 0));
+        later.hold.set(false);
         later.forget();
         later.wake_with(|_| {}, 0);
         assert_eq!(later.ask("n", "b", || 3), 0);
