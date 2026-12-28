@@ -1,57 +1,62 @@
 "use strict";
 const GUIDE = "https://github.com/iagoesteevezz/toysRust/blob/main/docs/utilities.md#";
-// [icon, name, what to press or do, the same in Spanish]
+// [title, text, picture, [icon, name, what to press or do]]. The translations are in lang/.
 const GROUPS = [
-  ["Windows", "Snap them into zones, keep one on top, or open a whole desk at once.", "Ventanas", "Encájalas en zonas, deja una siempre encima o abre un escritorio entero de golpe.", "zones", [
-    ["AlwaysOnTop", "Always On Top", "Win + Ctrl + T"], ["FancyZones", "FancyZones", "Hold Shift while dragging", "Shift mientras arrastras"], ["Workspaces", "Workspaces", "Win + Ctrl + `"],
-    ["WindowHopper", "Window Hopper", "Alt + `"], ["GrabAndMove", "Grab And Move", "Hold Alt and drag", "Alt y arrastra"], ["CropAndLock", "Crop And Lock", "Win + Ctrl + Shift + T"]]],
-  ["Tools", "Launch anything, pick a color, copy text off the screen, measure, zoom and record.", "Herramientas", "Abre lo que sea, captura un color, copia texto de la pantalla, mide, amplía y graba.", "colors", [
+  ["Windows", "Snap them into zones, keep one on top, or open a whole desk at once.", "zones", [
+    ["AlwaysOnTop", "Always On Top", "Win + Ctrl + T"], ["FancyZones", "FancyZones", "Hold Shift while dragging"], ["Workspaces", "Workspaces", "Win + Ctrl + `"],
+    ["WindowHopper", "Window Hopper", "Alt + `"], ["GrabAndMove", "Grab And Move", "Hold Alt and drag"], ["CropAndLock", "Crop And Lock", "Win + Ctrl + Shift + T"]]],
+  ["Tools", "Launch anything, pick a color, copy text off the screen, measure, zoom and record.", "colors", [
     ["CmdPal", "Command Palette", "Win + Alt + Space"], ["PowerToysRun", "PowerToys Run", "Alt + Space"], ["ColorPicker", "Color Picker", "Win + Shift + C"], ["TextExtractor", "Text Extractor", "Win + Shift + T"],
-    ["ScreenRuler", "Screen Ruler", "Win + Ctrl + Shift + M"], ["ZoomIt", "ZoomIt", "Ctrl + 1"], ["ShortcutGuide", "Shortcut Guide", "Win + Shift + /"], ["Awake", "Awake", "From the tray icon", "Desde el icono de la bandeja"],
+    ["ScreenRuler", "Screen Ruler", "Win + Ctrl + Shift + M"], ["ZoomIt", "ZoomIt", "Ctrl + 1"], ["ShortcutGuide", "Shortcut Guide", "Win + Shift + /"], ["Awake", "Awake", "From the tray icon"],
     ["LightSwitch", "Light Switch", "Win + Ctrl + Shift + D"], ["PowerDisplay", "Power Display", "Win + Ctrl + Shift + P"]]],
-  ["Keyboard and mouse", "Remap keys, type accents, find the pointer, or run several PCs with one mouse.", "Teclado y ratón", "Reasigna teclas, escribe acentos, encuentra el puntero o maneja varios PC con un ratón.", "keys", [
-    ["KeyboardManager", "Keyboard Manager", "Win + Shift + Q"], ["QuickAccent", "Quick Accent", "Hold a letter, press Space", "Mantén una letra y pulsa Espacio"], ["AdvancedPaste", "Advanced Paste", "Win + Shift + V"],
-    ["MouseWithoutBorders", "Mouse Without Borders", "One mouse, several PCs", "Un ratón, varios PC"], ["FindMyMouse", "Find My Mouse", "Press Ctrl twice", "Pulsa Ctrl dos veces"], ["MouseHighlighter", "Mouse Highlighter", "Win + Shift + H"],
-    ["MouseCrosshairs", "Mouse Pointer Crosshairs", "Win + Alt + P"], ["CursorWrap", "Cursor Wrap", "Win + Alt + U"], ["MouseButtonLock", "Mouse Button Lock", "Drag without holding", "Arrastra sin mantener pulsado"],
-    ["CursorHide", "Auto Hide Cursor", "Hides while you type", "Se esconde al escribir"], ["MouseJump", "Mouse Jump", "Win + Shift + D"]]],
-  ["Files", "Preview with one key, rename or resize in bulk, and see who has a file open.", "Archivos", "Vista previa con una tecla, nombres y tamaños en bloque, y quién tiene abierto un archivo.", "files", [
-    ["Peek", "Peek", "Space, in Explorer", "Espacio, en el Explorador"], ["PowerRename", "PowerRename", "Right-click your files", "Clic derecho en tus archivos"], ["ImageResizer", "Image Resizer", "Right-click your pictures", "Clic derecho en tus imágenes"],
-    ["FileLocksmith", "File Locksmith", "Right-click a file", "Clic derecho en un archivo"], ["NewPlus", "New+", "Right-click a folder", "Clic derecho en una carpeta"], ["FileExplorerPreview", "File Explorer add-ons", "Previews and thumbnails", "Vistas previas y miniaturas"]]],
-  ["System", "Editors for what Windows hides away.", "Sistema", "Editores para lo que Windows esconde.", "home-dark", [
-    ["Hosts", "Hosts File Editor", "Open it from Settings", "Ábrelo desde los ajustes"], ["EnvironmentVariables", "Environment Variables", "Open it from Settings", "Ábrelo desde los ajustes"],
-    ["RegistryPreview", "Registry Preview", "Open it from Settings", "Ábrelo desde los ajustes"], ["CommandNotFound", "Command Not Found", "In PowerShell", "En PowerShell"]]],
+  ["Keyboard and mouse", "Remap keys, type accents, find the pointer, or run several PCs with one mouse.", "keys", [
+    ["KeyboardManager", "Keyboard Manager", "Win + Shift + Q"], ["QuickAccent", "Quick Accent", "Hold a letter, press Space"], ["AdvancedPaste", "Advanced Paste", "Win + Shift + V"],
+    ["MouseWithoutBorders", "Mouse Without Borders", "One mouse, several PCs"], ["FindMyMouse", "Find My Mouse", "Press Ctrl twice"], ["MouseHighlighter", "Mouse Highlighter", "Win + Shift + H"],
+    ["MouseCrosshairs", "Mouse Pointer Crosshairs", "Win + Alt + P"], ["CursorWrap", "Cursor Wrap", "Win + Alt + U"], ["MouseButtonLock", "Mouse Button Lock", "Drag without holding"],
+    ["CursorHide", "Auto Hide Cursor", "Hides while you type"], ["MouseJump", "Mouse Jump", "Win + Shift + D"]]],
+  ["Files", "Preview with one key, rename or resize in bulk, and see who has a file open.", "files", [
+    ["Peek", "Peek", "Space, in Explorer"], ["PowerRename", "PowerRename", "Right-click your files"], ["ImageResizer", "Image Resizer", "Right-click your pictures"],
+    ["FileLocksmith", "File Locksmith", "Right-click a file"], ["NewPlus", "New+", "Right-click a folder"], ["FileExplorerPreview", "File Explorer add-ons", "Previews and thumbnails"]]],
+  ["System", "Editors for what Windows hides away.", "home-dark", [
+    ["Hosts", "Hosts File Editor", "Open it from Settings"], ["EnvironmentVariables", "Environment Variables", "Open it from Settings"],
+    ["RegistryPreview", "Registry Preview", "Open it from Settings"], ["CommandNotFound", "Command Not Found", "In PowerShell"]]],
 ];
-const TOOLS = GROUPS.flatMap(g => g[5]);
+const TOOLS = GROUPS.flatMap(g => g[3]);
 const link = name => GUIDE + name.toLowerCase().replace(/[^a-z0-9 -]/g, "").replaceAll(" ", "-");
 const still = matchMedia("(prefers-reduced-motion: reduce)");
-let es = false;
+let words = null;
 
-/* Language */
-const stored = (() => { try { return localStorage.lang } catch { return null } })();
-function speak(spanish) {
-  es = spanish;
-  document.documentElement.lang = es ? "es" : "en";
-  for (const e of document.querySelectorAll("[data-es]")) {
+/* Language: English unless the visitor chooses another or the link asks for one (?lang=fr) */
+async function speak(code) {
+  try { words = code === "en" ? null : await (await fetch(`site/lang/${code}.json`)).json() } catch { code = "en"; words = null }
+  document.documentElement.lang = picker.value = code;
+  for (const e of document.querySelectorAll("[data-t]")) {
     e.dataset.en ??= e.innerHTML;
-    e.innerHTML = es ? e.dataset.es : e.dataset.en;
+    e.innerHTML = words ? e.dataset.t.split(".").reduce((o, k) => o[k], words) : e.dataset.en;
   }
-  for (const [key, attribute] of [["esAlt", "alt"], ["esLabel", "aria-label"]])
-    for (const e of document.querySelectorAll(key === "esAlt" ? "[data-es-alt]" : "[data-es-label]")) {
+  for (const attribute of ["alt", "aria-label"]) {
+    const key = attribute === "alt" ? "tAlt" : "tLabel";
+    for (const e of document.querySelectorAll(attribute === "alt" ? "[data-t-alt]" : "[data-t-label]")) {
       e.dataset.was ??= e.getAttribute(attribute);
-      e.setAttribute(attribute, es ? e.dataset[key] : e.dataset.was);
+      e.setAttribute(attribute, words ? words[e.dataset[key]] : e.dataset.was);
     }
-  const b = document.getElementById("lang");
-  b.textContent = es ? "English" : "Español";
-  b.lang = es ? "en" : "es";
-  b.setAttribute("aria-label", es ? "Switch to English" : "Cambiar a español");
+  }
+}
+const picker = document.getElementById("lang");
+{
+  let code = new URLSearchParams(location.search).get("lang");
+  try { code ??= localStorage.getItem("toysrust-lang") } catch {}
+  if (code && code !== "en" && [...picker.options].some(o => o.value === code)) addEventListener("DOMContentLoaded", () => speak(code));
+  picker.value = "en";
+  picker.onchange = () => { speak(picker.value); try { localStorage.setItem("toysrust-lang", picker.value) } catch {} };
 }
 
 /* Utilities */
 const groups = document.getElementById("groups"), stage = document.getElementById("stage");
-GROUPS.forEach(([title, text, titulo, texto, picture, tools], i) => {
+GROUPS.forEach(([title, text, picture, tools], i) => {
   const g = document.createElement("div");
   g.className = "group";
-  g.innerHTML = `<h3 data-es="${titulo}">${title}</h3><p data-es="${texto}">${text}</p><ul>${tools.map(([icon, name]) => `<li><a href="${link(name)}"><img src="site/icons/${icon}.png" alt="" loading="lazy">${name}</a></li>`).join("")}</ul>`;
+  g.innerHTML = `<h3 data-t="groups.${i}.0">${title}</h3><p data-t="groups.${i}.1">${text}</p><ul>${tools.map(([icon, name]) => `<li><a href="${link(name)}"><img src="site/icons/${icon}.png" alt="" loading="lazy">${name}</a></li>`).join("")}</ul>`;
   groups.append(g);
   const im = new Image(1280, 800);
   im.loading = "lazy";
@@ -72,8 +77,6 @@ new IntersectionObserver(([e], seen) => {
   if (e.isIntersecting) { wall.classList.add("drop"); seen.disconnect() }
 }, { threshold: .15 }).observe(wall);
 
-speak(stored ? stored === "es" : navigator.language.startsWith("es"));
-document.getElementById("lang").onclick = () => { speak(!es); try { localStorage.lang = es ? "es" : "en" } catch {} };
 
 /* The field of bricks */
 {
@@ -217,9 +220,9 @@ document.getElementById("lang").onclick = () => { speak(!es); try { localStorage
     pointer = { x: e.clientX - r.left, y: e.clientY - r.top };
     const hit = pick(pointer.x, pointer.y), tool = hit?.tool ?? null;
     if (tool !== null && hit !== over) {
-      const [, name, how, como] = TOOLS[tool];
+      const [, name, how] = TOOLS[tool];
       tip.children[0].textContent = name;
-      tip.children[1].textContent = es && como || how;
+      tip.children[1].textContent = words?.hints[how] ?? how;
     }
     over = tool === null ? null : hit;
     tip.style.opacity = over ? 1 : 0;
@@ -247,5 +250,7 @@ document.getElementById("lang").onclick = () => { speak(!es); try { localStorage
   }, 5000);
   let size = 0;
   new ResizeObserver(() => { if (hero.clientWidth !== W || Math.abs(hero.clientHeight - H) > 1) { clearTimeout(size); size = setTimeout(build, W ? 120 : 0) } }).observe(hero);
+  // On a phone the bricks begin under the text, which changes with the language
+  new ResizeObserver(() => { if (W && W <= 860) build() }).observe(document.querySelector(".pitch"));
   Promise.all([document.fonts.ready, ...icons.map(i => i.decode().catch(() => {}))]).then(() => { born = performance.now(); build() });
 }

@@ -1,0 +1,77 @@
+{
+ "skip": "本文へ移動",
+ "nav_memory": "メモリ",
+ "nav_tools": "ユーティリティ",
+ "nav_install": "インストール",
+ "h1": "37 のツール。<br>小さな 1 プロセス。",
+ "pitch": "ToysRust は Rust で書き直した PowerToys です。設定もショートカットもそのまま、メモリは 3.6&nbsp;MB。",
+ "download": "Windows 版をダウンロード",
+ "free": "無料、オープンソース。64&nbsp;ビット版 Windows&nbsp;11。",
+ "tour_h": "<span>PowerToys を閉じて、</span> <span>ToysRust を開く。</span> <span>それだけ。</span>",
+ "tour_p": "同じ設定ファイルを読み書きします。ゾーン、ショートカット、キーの再割り当ては最初からそのまま使え、PowerToys に戻しても残ります。",
+ "mem_h": "このブロックが 3.6&nbsp;MB。",
+ "mem_1": "15 個のユーティリティを有効にした ToysRust が使うプライベートメモリのすべてです。壁は PowerToys。255&nbsp;MB、同じブロックで 71 個分です。",
+ "mem_2": "ディスク使用量は 6&nbsp;MB 対 1,062&nbsp;MB。CPU 時間に実質的な差はなく、アイドル時はどちらもほぼゼロです。",
+ "mem_note": "同じ PC で、別々の日に、有効なユーティリティが異なる状態で測定しました。<a href='https://github.com/iagoesteevezz/toysRust/blob/main/docs/readme/README.ja.md#どれだけ軽いか'>すべての測定結果</a>。",
+ "tools_h": "37 のユーティリティ",
+ "honest_h": "PowerToys のほうが向いている場合",
+ "lead": "ToysRust はまだ新しく、粗い部分があります。次のものが必要なら、元の PowerToys をお使いください。",
+ "no_ai": "Advanced Paste の AI",
+ "no_plugins": "PowerToys Run のサードパーティ製プラグイン",
+ "no_arm": "ARM 版 Windows",
+ "no_sign": "発行元が署名したプログラム",
+ "guide": "各ユーティリティの違いは<a href='https://github.com/iagoesteevezz/toysRust/blob/main/docs/utilities.md'>ガイド</a>(英語)にあります。",
+ "install_h": "1 つのファイル、3 つの手順",
+ "step_1": "最新リリースから <code>toysrust-…-x64.exe</code> をダウンロードします。",
+ "step_2": "PowerToys を使っている場合は、通知領域のアイコンから終了します。",
+ "step_3": "ファイルを開きます。インストールするには Settings › General の <b>Install on this computer</b> を選びます。",
+ "warn": "まだ署名がないため、Windows の警告が出ることがあります。その場合は<b>詳細情報 › 実行</b>を選んでください。アカウントも広告もテレメトリもありません。インストール版は 1 日 1 回 GitHub で更新を確認します。",
+ "source": "ソースコード",
+ "bug": "問題を報告",
+ "sponsor": "スポンサーになる",
+ "coffee": "コーヒーをおごる",
+ "legal": "MIT ライセンス。ToysRust は独立したプロジェクトで、Microsoft とは関係ありません。ユーティリティのアイコンとコードの一部は PowerToys(© Microsoft Corporation、MIT ライセンス)に由来します。",
+ "tour_alt": "ToysRust の設定ウィンドウ。ユーティリティをオンにし、FancyZones を開き、mouse を検索しています",
+ "welcome_alt": "おもちゃのブロックが積まれた ToysRust のようこそウィンドウ",
+ "piles": "ToysRust: ブロック 1 個。PowerToys: ブロック 71 個。",
+ "groups": [
+  [
+   "ウィンドウ",
+   "ゾーンに並べる、常に手前に表示する、作業環境をまとめて開く。"
+  ],
+  [
+   "ツール",
+   "何でも起動、色の取得、画面の文字のコピー、計測、拡大、録画。"
+  ],
+  [
+   "キーボードとマウス",
+   "キーの再割り当て、アクセント記号の入力、ポインターの発見、1 つのマウスで複数の PC を操作。"
+  ],
+  [
+   "ファイル",
+   "キー 1 つでプレビュー、一括での名前変更やサイズ変更、ファイルを開いているプロセスの確認。"
+  ],
+  [
+   "システム",
+   "Windows の奥にある設定のためのエディター。"
+  ]
+ ],
+ "hints": {
+  "Hold Shift while dragging": "Shift を押しながらドラッグ",
+  "Hold Alt and drag": "Alt を押しながらドラッグ",
+  "From the tray icon": "通知領域のアイコンから",
+  "Hold a letter, press Space": "文字を押したまま Space",
+  "One mouse, several PCs": "1 つのマウスで複数の PC",
+  "Press Ctrl twice": "Ctrl を 2 回押す",
+  "Drag without holding": "押し続けずにドラッグ",
+  "Hides while you type": "入力中は非表示",
+  "Space, in Explorer": "エクスプローラーで Space",
+  "Right-click your files": "ファイルを右クリック",
+  "Right-click your pictures": "画像を右クリック",
+  "Right-click a file": "ファイルを右クリック",
+  "Right-click a folder": "フォルダー内を右クリック",
+  "Previews and thumbnails": "プレビューとサムネイル",
+  "Open it from Settings": "設定から開く",
+  "In PowerShell": "PowerShell で"
+ }
+}

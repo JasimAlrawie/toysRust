@@ -1,0 +1,77 @@
+{
+ "skip": "Aller au contenu",
+ "nav_memory": "Mémoire",
+ "nav_tools": "Utilitaires",
+ "nav_install": "Installer",
+ "h1": "37 utilitaires. Un&nbsp;seul petit processus.",
+ "pitch": "ToysRust, c’est PowerToys réécrit en Rust. Il garde vos paramètres et vos raccourcis, et utilise 3,6&nbsp;Mo de mémoire.",
+ "download": "Télécharger pour Windows",
+ "free": "Gratuit et open source. Windows&nbsp;11 64&nbsp;bits.",
+ "tour_h": "<span>Fermez PowerToys.</span> <span>Ouvrez ToysRust.</span> <span>C’est tout.</span>",
+ "tour_p": "Il lit et écrit les mêmes fichiers de paramètres. Vos zones, raccourcis et touches remappées sont là dès la première minute, et y restent si vous revenez en arrière.",
+ "mem_h": "Cette brique, c’est 3,6&nbsp;Mo.",
+ "mem_1": "C’est toute la mémoire privée qu’utilise ToysRust avec 15 utilitaires actifs. Le mur, c’est PowerToys&nbsp;: 255&nbsp;Mo, 71 briques identiques.",
+ "mem_2": "Sur le disque, 6&nbsp;Mo contre 1&nbsp;062. Côté processeur, pas de vraie différence&nbsp;: au repos, les deux sont presque à zéro.",
+ "mem_note": "Mesuré sur un même PC, à des jours différents et sans les mêmes utilitaires actifs. <a href='https://github.com/iagoesteevezz/toysRust/blob/main/docs/readme/README.fr.md#sa-légèreté'>Toutes les mesures</a>.",
+ "tools_h": "Les 37 utilitaires",
+ "honest_h": "Quand préférer PowerToys",
+ "lead": "ToysRust est jeune et a des défauts. Gardez l’original si vous avez besoin de ceci&nbsp;:",
+ "no_ai": "L’IA dans Advanced Paste",
+ "no_plugins": "Des plugins tiers pour PowerToys Run",
+ "no_arm": "Windows sur ARM",
+ "no_sign": "Un programme signé par son éditeur",
+ "guide": "Ce qui change dans chaque utilitaire est dans <a href='https://github.com/iagoesteevezz/toysRust/blob/main/docs/utilities.md'>le guide</a> (en anglais).",
+ "install_h": "Un fichier, trois étapes",
+ "step_1": "Téléchargez <code>toysrust-…-x64.exe</code> depuis la dernière version.",
+ "step_2": "Fermez PowerToys depuis son icône de notification, si vous l’avez.",
+ "step_3": "Ouvrez-le. Pour le garder, choisissez <b>Install on this computer</b> dans Settings › General.",
+ "warn": "Il n’est pas encore signé, Windows peut donc vous avertir&nbsp;: <b>Informations complémentaires › Exécuter quand même</b>. Ni compte, ni publicité, ni télémétrie&nbsp;; la copie installée cherche des mises à jour sur GitHub une fois par jour.",
+ "source": "Code source",
+ "bug": "Signaler un problème",
+ "sponsor": "Parrainer",
+ "coffee": "Offrez-moi un café",
+ "legal": "Licence MIT. ToysRust est un projet indépendant, sans lien avec Microsoft. Les icônes des utilitaires et des parties du code viennent de PowerToys, © Microsoft Corporation, licence MIT.",
+ "tour_alt": "La fenêtre des paramètres de ToysRust : on active un utilitaire, on ouvre FancyZones et on cherche mouse",
+ "welcome_alt": "La fenêtre de bienvenue de ToysRust, avec un tas de briques",
+ "piles": "ToysRust : 1 brique. PowerToys : 71 briques.",
+ "groups": [
+  [
+   "Fenêtres",
+   "Ancrez-les dans des zones, gardez-en une au premier plan ou ouvrez tout un bureau d’un coup."
+  ],
+  [
+   "Outils",
+   "Lancez n’importe quoi, prélevez une couleur, copiez le texte à l’écran, mesurez, zoomez et enregistrez."
+  ],
+  [
+   "Clavier et souris",
+   "Remappez des touches, tapez des accents, retrouvez le pointeur ou pilotez plusieurs PC avec une souris."
+  ],
+  [
+   "Fichiers",
+   "Aperçu d’une touche, renommage et redimensionnement en masse, et qui garde un fichier ouvert."
+  ],
+  [
+   "Système",
+   "Des éditeurs pour ce que Windows cache."
+  ]
+ ],
+ "hints": {
+  "Hold Shift while dragging": "Maj en faisant glisser",
+  "Hold Alt and drag": "Alt et faites glisser",
+  "From the tray icon": "Depuis l’icône de notification",
+  "Hold a letter, press Space": "Maintenez une lettre, puis Espace",
+  "One mouse, several PCs": "Une souris, plusieurs PC",
+  "Press Ctrl twice": "Appuyez deux fois sur Ctrl",
+  "Drag without holding": "Faites glisser sans maintenir",
+  "Hides while you type": "Se masque pendant la saisie",
+  "Space, in Explorer": "Espace, dans l’Explorateur",
+  "Right-click your files": "Clic droit sur vos fichiers",
+  "Right-click your pictures": "Clic droit sur vos images",
+  "Right-click a file": "Clic droit sur un fichier",
+  "Right-click a folder": "Clic droit dans un dossier",
+  "Previews and thumbnails": "Aperçus et miniatures",
+  "Open it from Settings": "Ouvrez-le depuis les paramètres",
+  "In PowerShell": "Dans PowerShell"
+ }
+}
