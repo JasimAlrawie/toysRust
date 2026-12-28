@@ -111,11 +111,6 @@ PC: AMD Ryzen 5 7600X, 32 GB de memoria, Windows 11 Pro. Diciembre de 2026.
 | Archivos de configuración | Los mismos | Los mismos |
 | Ventanas de cristal y acrílico | **Sí, ajustables** | No |
 | Telemetría | **Ninguna** | Opcional |
-| IA en Advanced Paste | No, a propósito | **Sí** |
-| Complementos de terceros en PowerToys Run | No | **Sí** |
-| Firmado por su autor | Todavía no | **Sí** |
-| Windows en ARM | No | **Sí** |
-| Rodaje | Nuevo: puede tener fallos | **Años de uso y millones de usuarios** |
 
 ## Qué hace
 
