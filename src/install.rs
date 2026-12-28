@@ -91,20 +91,22 @@ fn shortcut(at: &Path, exe: &Path, dir: &Path) -> Result<()> {
     }
 }
 
-/// Copies the program from `from` and records it. `startup` of None leaves that as it is.
+/// Copies the program `from`, whatever its file is called (a release's is `toysrust-1.2.3-x64.exe`), and
+/// records it. `startup` of None leaves that as it is.
 pub fn install(from: &Path, target: &Target, startup: Option<bool>) -> io::Result<()> {
+    let sources = [from.to_path_buf(), from.with_file_name(DLL)];
     // A program that carries the DLL writes it itself.
-    if let Some(missing) = FILES.iter().find(|f| !from.join(f).is_file() && !(**f == DLL && file_explorer::has_embedded())) {
-        return Err(io::Error::new(io::ErrorKind::NotFound, format!("{} {}", from.join(missing).display(), tr("is missing", "no está"))));
+    if let Some((missing, _)) = sources.iter().zip(FILES).find(|(f, name)| !f.is_file() && !(*name == DLL && file_explorer::has_embedded())) {
+        return Err(io::Error::new(io::ErrorKind::NotFound, format!("{} {}", missing.display(), tr("is missing", "no está"))));
     }
     fs::create_dir_all(&target.dir)?;
     let mut size = 0;
-    for name in FILES {
-        let (source, to) = (from.join(name), target.dir.join(name));
+    for (source, name) in sources.iter().zip(FILES) {
+        let to = target.dir.join(name);
         if name == DLL && file_explorer::has_embedded() {
             file_explorer::dll_beside(&target.exe())?;
-        } else if !same(&source, &to) {
-            replace_file(&source, &to)?;
+        } else if !same(source, &to) {
+            replace_file(source, &to)?;
         }
         size += fs::metadata(&to)?.len();
     }
@@ -252,12 +254,11 @@ fn ask(main: &str, content: &str, yes: &str, check: Option<(&str, bool)>) -> Opt
     (pressed == IDOK.0).then_some(checked.as_bool())
 }
 
-/// `--install [--quiet] [--startup | --no-startup]`: from the folder of the running program. Starts
+/// `--install [--quiet] [--startup | --no-startup]`: the running program. Starts
 /// the installed one when done.
 pub fn run_install(quiet: bool, startup: Option<bool>, replaced: Option<HWND>) -> io::Result<()> {
     let target = Target::user();
     let exe = std::env::current_exe()?;
-    let from = exe.parent().ok_or_else(|| io::Error::other("no folder"))?;
     let fresh = !target.exe().is_file();
     let mut startup = startup.or_else(|| fresh.then_some(true));
     if !quiet {
@@ -272,7 +273,7 @@ pub fn run_install(quiet: bool, startup: Option<bool>, replaced: Option<HWND>) -
         crate::app::replace(old);
     }
     stop(&target.exe());
-    install(from, &target, startup)?;
+    install(&exe, &target, startup)?;
     let mut command = std::process::Command::new(target.exe());
     if quiet {
         command.arg(crate::app::BACKGROUND);
@@ -356,15 +357,15 @@ mod tests {
         let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
         let root = std::env::temp_dir().join(format!("toysrust-install-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        let (from, aside) = (root.join("from"), root.join("aside"));
+        // The name a release's file has.
+        let (from, aside) = (root.join(r"from\toysrust-1.2.3-x64.exe"), root.join("aside"));
         let software = format!(r"Software\ToysRustTest\install-{}", std::process::id());
         let target = Target { dir: root.join("app"), software: software.clone(), menu: root.join("menu") };
-        fs::create_dir_all(&from).unwrap();
+        fs::create_dir_all(from.parent().unwrap()).unwrap();
         fs::create_dir_all(&aside).unwrap();
         assert!(install(&from, &target, None).is_err(), "nothing to copy");
-        for name in FILES {
-            fs::write(from.join(name), name).unwrap();
-        }
+        fs::write(&from, "program").unwrap();
+        fs::write(from.with_file_name(DLL), DLL).unwrap();
         install(&from, &target, Some(true)).unwrap();
         let uninstall_key = r"Microsoft\Windows\CurrentVersion\Uninstall\ToysRust";
         let run = r"Microsoft\Windows\CurrentVersion\Run";
@@ -374,7 +375,7 @@ mod tests {
         assert_eq!(read(&target, run, "ToysRust").unwrap(), format!("{quoted} --background"));
 
         // Again over itself, as an update: the new files arrive and the start with Windows stays.
-        fs::write(from.join(EXE), "newer").unwrap();
+        fs::write(&from, "newer").unwrap();
         install(&from, &target, None).unwrap();
         assert_eq!(fs::read_to_string(target.exe()).unwrap(), "newer");
         assert!(!old(&target.exe()).exists() && autostart::enabled_at(&software, &target.exe()));
