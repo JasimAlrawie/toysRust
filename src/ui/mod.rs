@@ -664,7 +664,12 @@ impl Ui {
     }
     /// One line, centered vertically at `cy` and cut if longer than `max_w`. Returns its width.
     pub fn say(&mut self, s: &str, st: Style, x: f32, cy: f32, max_w: f32, c: Argb) -> f32 {
-        let l = self.text.layout(s, st, max_w);
+        let mut l = self.text.layout(s, st, max_w);
+        // Larger text than the place was made for gives way, down to its usual size, before it is cut.
+        if l.cut && text_scale() > 1. {
+            let fits = (max_w / self.text.layout(s, st, f32::MAX).w * 0.98).max(0.94 / text_scale());
+            l = self.text.layout(s, Style { size: st.size * fits, ..st }, max_w);
+        }
         if l.cut {
             self.cut.push(s.to_string());
         }

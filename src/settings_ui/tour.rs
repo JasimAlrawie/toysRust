@@ -248,7 +248,11 @@ impl Settings {
             }
             if t.step == 0 {
                 let note = tr("Also in General", "También en General");
-                ui.say(note, CAPTION, x, foot.cy(), foot.w - nw - ow - 24., ui.th.ink3);
+                let room = foot.w - nw - ow - 24.;
+                // With very large text the buttons need its place.
+                if ui.measure(note, CAPTION) <= room {
+                    ui.say(note, CAPTION, x, foot.cy(), room, ui.th.ink3);
+                }
             } else {
                 for n in 0..STEPS {
                     let long = ui.anim(id_of(owner, ("dot", n)), (n == t.step) as u8 as f32, 200.);
