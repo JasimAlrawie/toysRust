@@ -113,10 +113,15 @@ PC: AMD Ryzen 5 7600X, 32 GB di memoria, Windows 11 Pro. Dicembre 2026.
 | File di impostazioni | Gli stessi | Gli stessi |
 | Finestre di vetro e acrilico | **Sì, regolabili** | No |
 | Telemetria | **Nessuna** | Facoltativa |
+| Nuove utilità proprie | **5** | — |
 
 ## Cosa fa
 
 Ogni utilità ha la sua sezione nella [guida](../utilities.md) (in inglese): scorciatoia, opzioni e differenze da PowerToys.
+
+**Solo in ToysRust** — cinque utilità che PowerToys non ha: azioni negli angoli dello schermo, una scorciatoia che disattiva tutti i microfoni, un’altra che cambia altoparlanti, un bordo attorno alla finestra che stai usando e le tue scorciatoie a caratteri grandi.
+
+<sub><a href="../utilities.md#hot-corners">Hot Corners</a> · <a href="../utilities.md#mute-microphone">Mute Microphone</a> · <a href="../utilities.md#audio-switch">Audio Switch</a> · <a href="../utilities.md#active-window">Active Window</a> · <a href="../utilities.md#keys-on-screen">Keys On Screen</a></sub>
 
 **Finestre** — agganciale a zone, tienine una in primo piano, ritagliale o apri un’intera scrivania in un colpo.
 

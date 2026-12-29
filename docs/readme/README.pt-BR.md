@@ -113,10 +113,15 @@ PC: AMD Ryzen 5 7600X, 32 GB de memória, Windows 11 Pro. Dezembro de 2026.
 | Arquivos de configuração | Os mesmos | Os mesmos |
 | Janelas de vidro e acrílico | **Sim, ajustáveis** | Não |
 | Telemetria | **Nenhuma** | Opcional |
+| Utilitários novos próprios | **5** | — |
 
 ## O que faz
 
 Cada utilitário tem sua seção no [guia](../utilities.md) (em inglês): atalho, opções e diferenças em relação ao PowerToys.
+
+**Só no ToysRust** — cinco utilitários que o PowerToys não tem: ações nos cantos da tela, um atalho que silencia todos os microfones, outro que troca os alto-falantes, uma borda na janela que você está usando e seus atalhos em letras grandes.
+
+<sub><a href="../utilities.md#hot-corners">Hot Corners</a> · <a href="../utilities.md#mute-microphone">Mute Microphone</a> · <a href="../utilities.md#audio-switch">Audio Switch</a> · <a href="../utilities.md#active-window">Active Window</a> · <a href="../utilities.md#keys-on-screen">Keys On Screen</a></sub>
 
 **Janelas** — encaixe-as em zonas, mantenha uma sempre visível, recorte-as ou abra uma mesa de trabalho inteira de uma vez.
 

@@ -113,10 +113,15 @@ PC: AMD Ryzen 5 7600X、メモリ 32 GB、Windows 11 Pro。2026 年 12 月。
 | 設定ファイル | 同じ | 同じ |
 | ガラスとアクリルのウィンドウ | **あり(調整可能)** | なし |
 | テレメトリ | **なし** | 任意 |
+| 独自の新しいユーティリティ | **5** | — |
 
 ## できること
 
 各ユーティリティのショートカット、オプション、PowerToys との違いは[ガイド](../utilities.md)(英語)にあります。
+
+**ToysRust だけの機能** — PowerToys にはない 5 つのユーティリティ:画面の四隅への操作の割り当て、すべてのマイクをミュートするショートカット、スピーカーを切り替えるショートカット、使用中のウィンドウを囲む枠、押したショートカットの大きな文字表示。
+
+<sub><a href="../utilities.md#hot-corners">Hot Corners</a> · <a href="../utilities.md#mute-microphone">Mute Microphone</a> · <a href="../utilities.md#audio-switch">Audio Switch</a> · <a href="../utilities.md#active-window">Active Window</a> · <a href="../utilities.md#keys-on-screen">Keys On Screen</a></sub>
 
 **ウィンドウ** — ゾーンに並べる、常に手前に表示する、切り抜く、作業環境をまとめて開く。
 

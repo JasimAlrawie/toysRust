@@ -22,6 +22,8 @@ const GROUPS = [
     ["RegistryPreview", "Registry Preview", "Open it from Settings"], ["CommandNotFound", "Command Not Found", "In PowerShell"]]],
 ];
 const TOOLS = GROUPS.flatMap(g => g[3]);
+// The ones PowerToys does not have
+const OWN = new Set(["HotCorners", "MicMute", "AudioSwitch", "ActiveWindow", "KeysOnScreen"]);
 const link = name => GUIDE + name.toLowerCase().replace(/[^a-z0-9 -]/g, "").replaceAll(" ", "-");
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 let words = null;
@@ -29,7 +31,7 @@ let words = null;
 /* Language: the one of the link (?lang=fr), the one chosen before, the one of the system, or English */
 const picker = document.getElementById("lang"), langs = [...document.querySelectorAll("#langs button")];
 async function speak(code) {
-  try { words = code === "en" ? null : await (await fetch(`site/lang/${code}.json?v=10`)).json() } catch { code = "en"; words = null }
+  try { words = code === "en" ? null : await (await fetch(`site/lang/${code}.json?v=11`)).json() } catch { code = "en"; words = null }
   document.documentElement.lang = code;
   for (const b of langs) {
     b.hidden = b.lang === code;
@@ -79,7 +81,7 @@ const groups = document.getElementById("groups"), stage = document.getElementByI
 GROUPS.forEach(([title, text, picture, tools], i) => {
   const g = document.createElement("div");
   g.className = "group";
-  g.innerHTML = `<h3 data-t="groups.${i}.0">${title}</h3><p data-t="groups.${i}.1">${text}</p><ul>${tools.map(([icon, name]) => `<li><a href="${link(name)}"><img src="site/icons/${icon}.png" alt="" loading="lazy">${name}</a></li>`).join("")}</ul>`;
+  g.innerHTML = `<h3 data-t="groups.${i}.0">${title}</h3><p data-t="groups.${i}.1">${text}</p><ul>${tools.map(([icon, name]) => `<li><a href="${link(name)}"><img src="site/icons/${icon}.png" alt="" loading="lazy">${name}${OWN.has(icon) ? ' <small class="new" data-t="new">New</small>' : ""}</a></li>`).join("")}</ul>`;
   groups.append(g);
   const im = new Image(1280, 800);
   im.loading = "lazy";

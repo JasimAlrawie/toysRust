@@ -113,10 +113,15 @@ PC: AMD Ryzen 5 7600X, 32 GB of memory, Windows 11 Pro. December 2026.
 | Settings files | The same | The same |
 | Glass and acrylic windows | **Yes, adjustable** | No |
 | Telemetry | **None** | Optional |
+| New utilities of its own | **5** | — |
 
 ## What it does
 
 Every utility has its section in [the guide](docs/utilities.md): shortcut, options, and how it differs from PowerToys.
+
+**Only in ToysRust** — five utilities PowerToys does not have: actions in the corners of the screen, a shortcut that mutes every microphone, another that changes the speakers, a border around the window you are using and your shortcuts in large letters.
+
+<sub><a href="docs/utilities.md#hot-corners">Hot Corners</a> · <a href="docs/utilities.md#mute-microphone">Mute Microphone</a> · <a href="docs/utilities.md#audio-switch">Audio Switch</a> · <a href="docs/utilities.md#active-window">Active Window</a> · <a href="docs/utilities.md#keys-on-screen">Keys On Screen</a></sub>
 
 **Windows** — snap them into zones, keep one on top, crop them, or open a whole desk at once.
 

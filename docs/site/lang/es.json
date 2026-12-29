@@ -15,6 +15,8 @@
  "mem_2": "En disco, 6&nbsp;MB frente a 1062. En procesador no hay diferencia real: en reposo, los dos están casi a cero.",
  "mem_note": "Medido en un mismo PC, en días distintos y sin las mismas utilidades activas. <a href='https://github.com/iagoesteevezz/toysRust/blob/main/docs/readme/README.es.md#cuánto-gasta'>Todas las medidas</a>.",
  "tools_h": "Las 42 utilidades",
+ "tools_p": "Cinco son nuevas, propias de ToysRust: PowerToys no las tiene.",
+ "new": "Nueva",
  "install_h": "Un archivo, tres pasos",
  "step_1": "Descarga <code>toysrust-…-x64.exe</code> (o <code>-arm64.exe</code> si el procesador es ARM) de la última versión.",
  "step_2": "Cierra PowerToys desde su icono de la bandeja, si lo tienes.",
