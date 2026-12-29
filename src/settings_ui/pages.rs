@@ -1062,6 +1062,21 @@ pub const PAGES: &[Page] = &[
             any(field("position", ("Position", "Posición"), Kind::Choice { default: 1, options: PLACES }), "sign", 0, 0b11),
         ],
     },
+    // Its devices are listed below by `special.rs`.
+    Page {
+        key: "AudioSwitch",
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[
+            group(res("Shortcut.Header")),
+            card("playback_shortcut", ("Next playback device", "Siguiente dispositivo de salida"), ("Speakers, headphones, a monitor…", "Altavoces, auriculares, un monitor…"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: false, alt: true, key: 0x7A })),
+            card("recording_shortcut", ("Next microphone", "Siguiente micrófono"), ("", ""), Kind::Keys(Hotkey { win: false, ctrl: true, shift: false, alt: true, key: 0x76 })),
+            card("calls", ("Change it for calls too", "Cambiarlo también para las llamadas"), ("Windows keeps the device of calls apart", "Windows guarda aparte el dispositivo de las llamadas"), Kind::Switch(true)),
+            group(("Sign on the screen", "Aviso en pantalla")),
+            card("sign", ("Show the name of the new device", "Mostrar el nombre del nuevo dispositivo"), ("", ""), Kind::Switch(true)),
+            with(field("position", ("Position", "Posición"), Kind::Choice { default: 1, options: PLACES }), "sign", true),
+        ],
+    },
     Page {
         key: "ActiveWindow",
         shape: Shape::Wrapped,

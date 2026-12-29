@@ -2,7 +2,7 @@
 //! converting to be shown.
 use windows::Win32::{Graphics::Gdi::LOGFONTW, UI::Controls::Dialogs::{CF_INITTOLOGFONTSTRUCT, CF_SCREENFONTS, CHOOSEFONTW, ChooseFontW}};
 use super::{cards::{Card, Col}, pages::{Page as ModulePage, Text}, *};
-use crate::{color::{self, Rgb}, lang::res, modules::{ColorFormat, color_formats}, ui::widgets::Kind as Button};
+use crate::{color::{self, Rgb}, lang::res, modules::{ColorFormat, audio_switch, color_formats}, ui::widgets::{Kind as Button, Tone}};
 
 pub enum Dialog {
     /// A color format: the name it had, if it already existed.
@@ -49,25 +49,31 @@ pub fn ocr_languages() -> Vec<String> {
 
 /// The microphones: name, and id as ZoomIt keeps it (that of the WinRT device).
 pub fn microphones() -> Vec<(String, String)> {
-    use windows::Win32::{Devices::FunctionDiscovery::PKEY_Device_FriendlyName, Media::Audio::*, System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree, STGM_READ}};
     thread_local!(static FOUND: std::cell::OnceCell<Vec<(String, String)>> = const { std::cell::OnceCell::new() });
-    let list = || -> windows::core::Result<Vec<(String, String)>> {
-        unsafe {
-            let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
-            let all = devices.EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE)?;
-            (0..all.GetCount()?)
-                .map(|i| {
-                    let device = all.Item(i)?;
-                    let id = device.GetId()?;
-                    let text = id.to_string().unwrap_or_default();
-                    CoTaskMemFree(Some(id.0 as _));
-                    let name = device.OpenPropertyStore(STGM_READ)?.GetValue(&PKEY_Device_FriendlyName)?.to_string();
-                    Ok((name, format!(r"\\?\SWD#MMDEVAPI#{text}#{{2eef81be-33fa-4800-9670-1cd474972c3f}}")))
-                })
-                .collect()
-        }
+    let list = || {
+        let all = audio_switch::devices(windows::Win32::Media::Audio::eCapture).unwrap_or_default();
+        all.into_iter().map(|d| (d.name, format!(r"\\?\SWD#MMDEVAPI#{}#{{2eef81be-33fa-4800-9670-1cd474972c3f}}", d.id))).collect()
     };
-    FOUND.with(|f| f.get_or_init(|| list().unwrap_or_default()).clone())
+    FOUND.with(|f| f.get_or_init(list).clone())
+}
+
+/// The playback devices and the microphones, asked for again when what is known is two seconds old:
+/// they are plugged in and out while the page is open.
+#[cfg(not(test))]
+fn audio_devices(now: u64) -> [Vec<audio_switch::Device>; 2] {
+    use windows::Win32::Media::Audio::*;
+    thread_local!(static FOUND: std::cell::RefCell<(u64, [Vec<audio_switch::Device>; 2])> = Default::default());
+    FOUND.with_borrow_mut(|f| {
+        if f.0 == 0 || now.saturating_sub(f.0) > 2000 {
+            *f = (now, [eRender, eCapture].map(|flow| audio_switch::devices(flow).unwrap_or_default()));
+        }
+        f.1.clone()
+    })
+}
+#[cfg(test)]
+fn audio_devices(_: u64) -> [Vec<audio_switch::Device>; 2] {
+    let all = |names: &[&str]| names.iter().map(|n| audio_switch::Device { id: n.to_lowercase(), name: n.to_string() }).collect();
+    [all(&["Speakers (Realtek Audio)", "Headphones (USB Audio)", "Monitor (HDMI Audio)"]), all(&["Microphone (USB Audio)"])]
 }
 
 /// The presets PowerToys starts with.
@@ -132,6 +138,30 @@ fn editable(ui: &mut Ui, c: &mut Col, what: &Card) -> (Rect, bool) {
 }
 
 impl Settings {
+    /// Which devices Audio Switch goes through.
+    pub(super) fn audio_devices(&mut self, ui: &mut Ui, c: &mut Col, i: usize) {
+        let enabled = self.data.enabled(i);
+        let mut skipped = audio_switch::skipped(&Props(&self.data.docs[i]));
+        let titles = [tr("Playback devices", "Dispositivos de salida"), tr("Microphones", "Micrófonos")];
+        for (title, all) in titles.into_iter().zip(audio_devices(crate::sys::now())) {
+            cards::group(ui, c, title);
+            if all.is_empty() {
+                ui.label = Default::default();
+                c.y += ui.info(c.x, c.y, c.w, Tone::Info, tr("None is connected.", "No hay ninguno conectado.")) + 2.;
+            }
+            for d in &all {
+                let on = !skipped.contains(&d.id);
+                if ui.scope(d.id.as_str(), |ui| cards::check(ui, ui.id("device"), c, &d.name, "", on, enabled)) {
+                    if on { skipped.push(d.id.clone()) } else { skipped.retain(|s| *s != d.id) }
+                    if let Some(page) = pages::of(audio_switch::KEY) {
+                        self.data.save(page, "skipped", json!(skipped));
+                    }
+                }
+            }
+        }
+        ui.label = Default::default();
+    }
+
     /// Draws the dialog that is open, if `body` is for it. Returns the button pressed.
     pub(super) fn dialog_of(&mut self, ui: &mut Ui, title: &str, w: f32, h: f32, buttons: &[(&str, Button, bool)], body: impl FnOnce(&mut Ui, Rect, &mut Dialog)) -> Option<usize> {
         if !ui.is_open(owner()) {

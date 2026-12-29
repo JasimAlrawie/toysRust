@@ -1256,5 +1256,18 @@
   "Opens the result" : "打开结果",
   "Selects the result" : "选中结果",
   "Background material" : "背景材质",
-  "The same as ToysRust" : "与 ToysRust 相同"
+  "The same as ToysRust" : "与 ToysRust 相同",
+  "Audio Switch" : "切换音频",
+  "Change the speakers or the microphone in use with a shortcut, without opening Windows' settings." : "用快捷键切换扬声器或麦克风，无需打开 Windows 设置。",
+  "Next playback device" : "下一个播放设备",
+  "Speakers, headphones, a monitor…" : "扬声器、耳机、显示器…",
+  "Next microphone" : "下一个麦克风",
+  "Change it for calls too" : "通话设备也一起切换",
+  "Windows keeps the device of calls apart" : "Windows 会单独保存通话所用的设备",
+  "Show the name of the new device" : "显示新设备的名称",
+  "Playback devices" : "播放设备",
+  "Microphones" : "麦克风",
+  "None is connected." : "没有已连接的设备。",
+  "There is no other device to switch to" : "没有其他可切换的设备",
+  "The device could not be changed" : "无法切换设备"
 }
