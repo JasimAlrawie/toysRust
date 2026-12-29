@@ -52,6 +52,26 @@ fn typing(window: HWND) -> bool {
     unsafe { GetGUIThreadInfo(thread, &mut info) }.is_ok() && typing_in(&if info.hwndFocus.is_invalid() { String::new() } else { win::class(info.hwndFocus) }, info.flags)
 }
 
+/// Typing a name in Explorer to jump to it: a space soon after a letter belongs to the name.
+#[derive(Default)]
+struct Naming(Option<u32>);
+
+impl Naming {
+    fn letter(&mut self, time: u32) {
+        self.0 = Some(time);
+    }
+    /// Something else was done: the name is no longer being typed.
+    fn end(&mut self) {
+        self.0 = None;
+    }
+    /// Whether the space pressed at `time` is one more letter.
+    fn takes_space(&mut self, time: u32) -> bool {
+        let typing = self.0.is_some_and(|last| time.wrapping_sub(last) < 1000);
+        self.0 = typing.then_some(time);
+        typing
+    }
+}
+
 impl Peek {
     pub fn new(cx: Cx) -> Self {
         Self { cx, starting: None }
@@ -101,10 +121,16 @@ impl Peek {
 impl Module for Peek {
     fn configure(&mut self, p: &Props) {
         let keys = shortcut(p);
-        let (module, mut held) = (self.cx.index, false);
+        let (module, mut held, mut naming) = (self.cx.index, false, Naming::default());
         // Not an ordinary binding: elsewhere than Explorer the keys must go on to where they were typed.
         sys::filter_keys(module, Some(Box::new(move |k, down| {
             if k.vkCode != keys.key as u32 {
+                let writes = || unsafe { MapVirtualKeyW(k.vkCode, MAPVK_VK_TO_CHAR) } & 0xFFFF >= 0x20;
+                if down && keys == SPACE && writes() && !sys::win_down() && !sys::is_down(VK_CONTROL) && !sys::is_down(VK_MENU) {
+                    naming.letter(k.time);
+                } else if down && [VK_LEFT, VK_UP, VK_RIGHT, VK_DOWN, VK_HOME, VK_END, VK_PRIOR, VK_NEXT, VK_RETURN, VK_ESCAPE, VK_TAB].iter().any(|v| v.0 as u32 == k.vkCode) {
+                    naming.end();
+                }
                 return false;
             }
             if !down {
@@ -114,7 +140,7 @@ impl Module for Peek {
             let pressed = |vk: VIRTUAL_KEY| sys::is_down(vk);
             let now = Hotkey { win: sys::win_down(), ctrl: pressed(VK_CONTROL), shift: pressed(VK_SHIFT), alt: pressed(VK_MENU), key: keys.key };
             let front = unsafe { GetForegroundWindow() };
-            if now != keys || !previewable(front) || typing(front) {
+            if now != keys || !previewable(front) || typing(front) || (!held && naming.takes_space(k.time)) {
                 return false;
             }
             if !std::mem::replace(&mut held, true) {
@@ -157,6 +183,21 @@ mod tests {
         assert_eq!(read(json!({"properties": {"ActivationShortcut": f4.clone(), "EnableSpaceToActivate": {"value": false}}})).key, 115);
         assert_eq!(read(json!({"version": "0.0.1", "properties": {"ActivationShortcut": f4.clone()}})).key, 115);
         assert_eq!(read(json!({"version": "0.0.2", "properties": {"ActivationShortcut": f4}})), SPACE);
+    }
+
+    #[test]
+    fn a_space_soon_after_a_letter_is_part_of_the_name() {
+        let mut n = Naming::default();
+        assert!(!n.takes_space(5000));
+        n.letter(5000);
+        assert!(n.takes_space(5400) && n.takes_space(6300));
+        assert!(!n.takes_space(7400) && !n.takes_space(7500));
+        n.letter(8000);
+        n.end();
+        assert!(!n.takes_space(8100));
+        // The clock starts again after 49 days.
+        n.letter(u32::MAX - 100);
+        assert!(n.takes_space(200));
     }
 
     #[test]

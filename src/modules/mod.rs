@@ -1,7 +1,9 @@
-use crate::{editors::Editor, settings::{Hotkey, Props, Store}, shell_menu::Menu, sys::Event};
+use crate::{editors::Editor, settings::{Hotkey, Props, Store}, shell_menu::Menu, sys::{self, Event}};
 use std::rc::Rc;
 
 pub mod advanced_paste;
+mod active_window;
+pub mod audio_switch;
 mod always_on_top;
 mod awake;
 pub mod awake_cli;
@@ -20,6 +22,9 @@ mod find_my_mouse;
 mod grab_and_move;
 mod hide_cursor;
 mod highlighter;
+mod mic_mute;
+mod plate;
+mod hot_corners;
 pub mod mouse_jump;
 pub mod mouse_without_borders;
 mod peek;
@@ -36,6 +41,7 @@ pub mod quick_accent;
 mod ruler;
 mod run;
 mod shortcut_guide;
+mod show_keys;
 
 /// What a module gets at creation. Timer ids and hook bits are derived from `index`.
 #[derive(Clone)]
@@ -49,6 +55,13 @@ pub struct Cx {
 impl Cx {
     pub fn timer(&self, n: usize) -> usize {
         self.index << 8 | n
+    }
+    /// A notice about programs run as administrator, unless the general settings turn these off.
+    fn warn_elevated(&self, title: &str, text: &str) {
+        let general = Store::read(&self.store.general_path()).unwrap_or_default();
+        if general["enable_warnings_elevated_apps"].as_bool().unwrap_or(true) {
+            sys::notify(sys::host(), title, text);
+        }
     }
 }
 
@@ -261,6 +274,17 @@ pub const ALL: &[Info] = &[
         create: |cx| Box::new(cmdpal::CmdPal::new(cx)),
         signals: &[crate::cmdpal::SHOW_EVENT, crate::cmdpal::EXIT_EVENT],
     },
+    Info { key: "HotCorners", title: "Hot Corners", default_on: false, create: |cx| Box::new(hot_corners::HotCorners::new(cx)), signals: &[] },
+    Info { key: "MicMute", title: "Mute Microphone", default_on: false, create: |cx| Box::new(mic_mute::MicMute::new(cx)), signals: &["ToysRust-MicMuteEvent-3f0b8c55-2c0e-4a53-9d0c-7a1f5e6b2d48"] },
+    Info {
+        key: audio_switch::KEY,
+        title: "Audio Switch",
+        default_on: false,
+        create: |cx| Box::new(audio_switch::AudioSwitch::new(cx)),
+        signals: &["ToysRust-AudioSwitchPlaybackEvent-6a1f0c7e-9b54-4d0a-8f37-c25e41d7b390", "ToysRust-AudioSwitchRecordingEvent-e83d52b6-17fc-4a69-b0c8-5d9a2f60e714"],
+    },
+    Info { key: "ActiveWindow", title: "Active Window", default_on: false, create: |cx| Box::new(active_window::ActiveWindow::new(cx)), signals: &[] },
+    Info { key: "KeysOnScreen", title: "Keys On Screen", default_on: false, create: |cx| Box::new(show_keys::ShowKeys::new(cx)), signals: &["ToysRust-KeysOnScreenEvent-b0d6f5a1-7a55-4c38-8d57-2f1c9b6e4a90"] },
     Info { key: zoomit::KEY, title: "ZoomIt", default_on: false, create: |cx| Box::new(zoomit::ZoomIt::new(cx)), signals: zoomit::SIGNALS },
 ];
 

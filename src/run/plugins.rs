@@ -8,6 +8,8 @@ pub struct App {
     pub name: String,
     /// Executable, or the package folder.
     pub path: String,
+    /// What its shortcut passes to the executable.
+    pub args: String,
     pub aumid: String,
     pub packaged: bool,
 }
@@ -71,6 +73,10 @@ pub trait Host {
     /// Whether it exists, and if so whether it is a folder.
     fn kind(&self, path: &str) -> Option<bool>;
     fn env(&self) -> Vec<(String, String)>;
+    /// The file that a command such as `regedit` starts. None also while it is being looked for.
+    fn command(&self, _name: &str) -> Option<String> {
+        None
+    }
     /// Commands run by the Shell plugin and how often.
     fn shell_history(&self) -> Vec<(String, i64)>;
     /// The decimal separator of the user's format.
@@ -129,7 +135,7 @@ pub fn query(spec: &Spec, cfg: &PluginCfg, q: &Query, host: &dyn Host) -> Vec<It
     let search = q.search.as_str();
     let flag = |k: &str| cfg.flag(spec, k);
     match spec.id {
-        PluginId::Program => programs(search, &host.apps()),
+        PluginId::Program => program(search, host),
         PluginId::Calculator => calculator(search, flag("InputUseEnglishFormat"), flag("OutputUseEnglishFormat"), cfg.choice(spec, "TrigMode"), host.decimal()),
         PluginId::Folder => folder(search, host),
         PluginId::Shell => shell(search, cfg.choice(spec, "ShellCommandExecution"), flag("LeaveShellOpen"), host),
@@ -205,7 +211,42 @@ pub(super) fn run_as(open: &dyn Fn(Verb) -> Action) -> [Extra; 2] {
     ]
 }
 
-pub fn programs(search: &str, apps: &[App]) -> Vec<Item> {
+/// The program that was typed and the arguments for it: those after ` -- `, or else from the first
+/// word that looks like an option (`-x`, `--long`, `/x`).
+pub fn arguments(search: &str) -> (&str, &str) {
+    let words = || search.match_indices(' ').map(|(i, _)| (&search[..i], &search[i + 1..]));
+    let option = |rest: &str| {
+        let word = rest.strip_prefix("--").or_else(|| rest.strip_prefix(['-', '/']));
+        word.is_some_and(|w| w.starts_with(|c: char| c.is_ascii_alphabetic()))
+    };
+    let dashes = words().find(|(_, rest)| *rest == "--" || rest.starts_with("-- ")).map(|(name, rest)| (name, &rest[2..]));
+    let (name, args) = dashes.or_else(|| words().find(|(_, rest)| option(rest))).unwrap_or((search, ""));
+    (name.trim(), args.trim())
+}
+
+fn program(search: &str, host: &dyn Host) -> Vec<Item> {
+    let (name, args) = arguments(search);
+    let mut out = programs(name, args, &host.apps());
+    // Only what matches nearly as well as the best.
+    let most = out.iter().map(|i| i.score).max().unwrap_or(0);
+    out.retain(|i| i.score * 4 > most * 3);
+    let apps = host.apps();
+    let listed = |path: &str| out.iter().any(|i| i.title.eq_ignore_ascii_case(name)) || apps.iter().any(|a| a.args.is_empty() && a.path.eq_ignore_ascii_case(path));
+    if let Some(path) = host.command(name).filter(|p| !listed(p)) {
+        // After the applications that match: it is what is left when there is none.
+        let score = matcher::score(name, file_name(&path));
+        let mut item = Item::new(file_name(&path), tr("Run command", "Ejecutar la orden"), "app", if most > 0 { score.min(most - 1) } else { score }, Action::run(path.clone(), args, Verb::Open));
+        item.icon = Icon::Shell(path.clone());
+        item.menu.extend(run_as(&|v| Action::run(path.clone(), args, v)));
+        item.menu.push(open_folder(&path));
+        item.menu.push(console(&parent(&path)));
+        out.push(item);
+    }
+    out
+}
+
+/// `args` are added to the ones an application already has.
+pub fn programs(search: &str, args: &str, apps: &[App]) -> Vec<Item> {
     apps.iter()
         .filter_map(|a| {
             let exe = file_name(&a.path);
@@ -217,15 +258,22 @@ pub fn programs(search: &str, apps: &[App]) -> Vec<Item> {
             let shell = format!("shell:AppsFolder\\{}", a.aumid);
             let target = if a.aumid.is_empty() { a.path.clone() } else { shell.clone() };
             let sub = if a.packaged { tr("Packaged application", "Aplicación empaquetada") } else { tr("Win32 application", "Aplicación Win32") };
-            let mut item = Item::new(a.name.clone(), sub, "app", score, Action::open(target.clone()));
+            let all_args = format!("{} {args}", a.args).trim().to_string();
+            let open = match args {
+                "" => Action::open(target.clone()),
+                _ if a.packaged => Action::Activate { aumid: a.aumid.clone(), args: args.into() },
+                _ if is_exe => Action::run(a.path.clone(), all_args.clone(), Verb::Open),
+                _ => Action::run(target.clone(), args, Verb::Open),
+            };
+            let mut item = Item::new(a.name.clone(), sub, "app", score, open);
             item.icon = Icon::Shell(target.clone());
             if a.packaged {
-                item.menu.push(run_as(&|v| Action::run(target.clone(), "", v))[0].clone());
+                item.menu.push(run_as(&|v| Action::run(target.clone(), args, v))[0].clone());
             } else {
                 // Elevation needs the file itself when there is one.
-                let file = if is_exe { a.path.clone() } else { target.clone() };
-                item.menu.extend(run_as(&|v| Action::run(file.clone(), "", v)));
-                if is_exe {
+                let (file, args) = if is_exe { (&a.path, all_args.as_str()) } else { (&target, args) };
+                item.menu.extend(run_as(&|v| Action::run(file, args, v)));
+                if is_exe || a.aumid.is_empty() {
                     item.menu.push(open_folder(&a.path));
                     item.menu.push(console(&parent(&a.path)));
                 }

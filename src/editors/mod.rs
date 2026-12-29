@@ -117,7 +117,7 @@ fn caption(ui: &mut Ui, glyph: char, title: &str) {
 }
 
 /// A question with two answers, shown while `owner` is open. Some once it was answered.
-fn ask(ui: &mut Ui, owner: Id, title: &str, text: &str, yes: &str, no: &str) -> Option<bool> {
+pub(crate) fn ask(ui: &mut Ui, owner: Id, title: &str, text: &str, yes: &str, no: &str) -> Option<bool> {
     let buttons = [(yes, Kind::Accent, true), (no, Kind::Standard, true)];
     let height = ui.paragraph_height(text, BODY, 372.);
     let hit = ui.dialog(owner, title, 420., height + 8., &buttons, |ui, r| {

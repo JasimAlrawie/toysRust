@@ -2,7 +2,6 @@
 //! which runs on its own.
 use super::{Cx, Module};
 use crate::{cmdpal::{dock, settings::{self, Config}, window}, settings::{Hotkey, Props}, sys::Event};
-use windows::Win32::UI::Shell::*;
 
 /// PowerToys' two events come first, then the shortcut, then those of single commands.
 const SHORTCUT: u8 = 2;
@@ -18,11 +17,6 @@ impl CmdPal {
     pub fn new(cx: Cx) -> Self {
         Self { cx, cfg: Config::default(), dock: None }
     }
-}
-
-/// A game or a presentation has the screen.
-fn full_screen() -> bool {
-    unsafe { SHQueryUserNotificationState() }.is_ok_and(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN || s == QUNS_PRESENTATION_MODE || s == QUNS_BUSY)
 }
 
 impl Module for CmdPal {
@@ -51,7 +45,7 @@ impl Module for CmdPal {
         match id {
             0 => window::toggle(&self.cx.store.root, self.cx.private),
             1 => window::close(self.cx.private),
-            _ if self.cfg.ignore_full_screen && full_screen() => {}
+            _ if self.cfg.ignore_full_screen && crate::sys::full_screen() => {}
             SHORTCUT => window::toggle(&self.cx.store.root, self.cx.private),
             n => {
                 if let Some((_, command)) = self.cfg.command_hotkeys.get((n - SHORTCUT - 1) as usize) {

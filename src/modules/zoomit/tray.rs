@@ -81,11 +81,7 @@ pub fn menu(recording: bool) -> Option<Choice> {
                 }
             }
         }
-        let at = sys::cursor();
-        // Required for the menu to close when clicking elsewhere.
-        let _ = SetForegroundWindow(sys::host());
-        let id = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, at.x, at.y, None, sys::host(), None);
-        let _ = DestroyMenu(menu);
-        items.get((id.0 as usize).checked_sub(1)?)?.map(|i| i.0)
+        let id = sys::show_menu(menu, sys::cursor(), sys::host(), crate::comp::dark());
+        items.get(id.checked_sub(1)?)?.map(|i| i.0)
     }
 }

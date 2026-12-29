@@ -236,6 +236,18 @@ pub const LANGUAGES: &[(&str, Text)] = &[
     ("SV", res("QuickAccent_SelectedLanguage_Swedish")), ("TK", res("QuickAccent_SelectedLanguage_Turkish")), ("VI", res("QuickAccent_SelectedLanguage_Vietnamese")), ("CY", res("QuickAccent_SelectedLanguage_Welsh")),
 ];
 
+/// What Hot Corners can do, in the order of `hot_corners::ACTIONS`.
+const CORNER_ACTIONS: &[Text] = &[
+    ("Nothing", "Nada"), ("Task View", "Vista de tareas"), ("Show the desktop", "Mostrar el escritorio"), ("Start menu", "Menú Inicio"), ("Notifications", "Notificaciones"),
+    ("Quick settings", "Configuración rápida"), ("Lock the computer", "Bloquear el equipo"), ("Turn off the screen", "Apagar la pantalla"), ("Command Palette", "Command Palette"),
+];
+
+/// Where `modules::plate` can be, in its order.
+const PLACES: &[Text] = &[
+    ("Top left", "Arriba a la izquierda"), ("Top center", "Arriba en el centro"), ("Top right", "Arriba a la derecha"),
+    ("Bottom left", "Abajo a la izquierda"), ("Bottom center", "Abajo en el centro"), ("Bottom right", "Abajo a la derecha"),
+];
+
 pub const PAGES: &[Page] = &[
     // The key and the layout, above these, are drawn by `mwb.rs`.
     Page {
@@ -1021,6 +1033,84 @@ pub const PAGES: &[Page] = &[
             card("SnipOcrToggleKey", res("ZoomIt_SnipOcr_Shortcut.Header"), res("ZoomIt_SnipOcr_Shortcut.Description"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: false, alt: true, key: b'6' })),
             card("SnipPanoramaToggleKey", res("ZoomIt_Panorama_Shortcut.Header"), res("ZoomIt_Panorama_Shortcut.Description"), Kind::Keys(ctrl(b'8'))),
             field("SnipPanoramaSaveToggleKey", res("ZoomIt_PanoramaSave_Shortcut.Header"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: true, alt: false, key: b'8' })),
+        ],
+    },
+    Page {
+        key: "HotCorners",
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[
+            group(("Corners", "Esquinas")),
+            field("top_left", ("Top left", "Arriba a la izquierda"), Kind::Choice { default: 0, options: CORNER_ACTIONS }),
+            field("top_right", ("Top right", "Arriba a la derecha"), Kind::Choice { default: 0, options: CORNER_ACTIONS }),
+            field("bottom_left", ("Bottom left", "Abajo a la izquierda"), Kind::Choice { default: 0, options: CORNER_ACTIONS }),
+            field("bottom_right", ("Bottom right", "Abajo a la derecha"), Kind::Choice { default: 0, options: CORNER_ACTIONS }),
+            group(("Behavior", "Comportamiento")),
+            card("delay_ms", ("Delay (ms)", "Espera (ms)"), ("How long the pointer rests in the corner before anything happens", "Cuánto tiempo está el puntero en la esquina antes de que ocurra algo"), Kind::Number { default: 300, min: 0, max: 5000 }),
+            card("skip_full_screen", ("Do nothing while an app fills the screen", "No hacer nada mientras una aplicación ocupa toda la pantalla"), ("Games, films and presentations", "Juegos, películas y presentaciones"), Kind::Switch(true)),
+        ],
+    },
+    Page {
+        key: "MicMute",
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[
+            group(res("Shortcut.Header")),
+            card("activation_shortcut", ("Mute or unmute", "Silenciar o activar"), ("Works in every app, without opening it", "Funciona en todas las aplicaciones, sin abrirlas"), Kind::Keys(win(false, true, false, b'A'))),
+            group(("Sign on the screen", "Aviso en pantalla")),
+            card("sign", ("Show it", "Mostrarlo"), ("A small icon says that the microphone is off", "Un icono pequeño dice que el micrófono está apagado"), Kind::Choice { default: 0, options: &[("While it is muted", "Mientras está silenciado"), ("Only for a moment", "Solo un momento"), ("Never", "Nunca")] }),
+            any(field("position", ("Position", "Posición"), Kind::Choice { default: 1, options: PLACES }), "sign", 0, 0b11),
+        ],
+    },
+    // Its devices are listed below by `special.rs`.
+    Page {
+        key: "AudioSwitch",
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[
+            group(res("Shortcut.Header")),
+            card("playback_shortcut", ("Next playback device", "Siguiente dispositivo de salida"), ("Speakers, headphones, a monitor…", "Altavoces, auriculares, un monitor…"), Kind::Keys(Hotkey { win: false, ctrl: true, shift: false, alt: true, key: 0x7A })),
+            card("recording_shortcut", ("Next microphone", "Siguiente micrófono"), ("", ""), Kind::Keys(Hotkey { win: false, ctrl: true, shift: false, alt: true, key: 0x76 })),
+            card("calls", ("Change it for calls too", "Cambiarlo también para las llamadas"), ("Windows keeps the device of calls apart", "Windows guarda aparte el dispositivo de las llamadas"), Kind::Switch(true)),
+            group(("Sign on the screen", "Aviso en pantalla")),
+            card("sign", ("Show the name of the new device", "Mostrar el nombre del nuevo dispositivo"), ("", ""), Kind::Switch(true)),
+            with(field("position", ("Position", "Posición"), Kind::Choice { default: 1, options: PLACES }), "sign", true),
+        ],
+    },
+    Page {
+        key: "ActiveWindow",
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[
+            group(res("Shortcut.Header")),
+            card("activation_shortcut", ("Turn on or off", "Activar o desactivar"), ("Until ToysRust starts again", "Hasta que ToysRust se vuelva a iniciar"), Kind::Keys(win(true, true, false, b'F'))),
+            group(("Appearance", "Aspecto")),
+            open(field("border", ("Border around the active window", "Borde alrededor de la ventana activa"), Kind::Switch(true))),
+            sub(with(field("thickness", ("Thickness (px)", "Grosor (px)"), Kind::Slider { default: 3., min: 1., max: 20., step: 1. }), "border", true)),
+            sub(with(field("accent_color", ("Use the accent color of Windows", "Usar el color de énfasis de Windows"), Kind::Check(true)), "border", true)),
+            sub(only(field("border_color", ("Color", "Color"), Kind::Color { default: "#0078D4", alpha: false }), "accent_color", 1, 0)),
+            sub(with(field("round_corners", ("Round corners", "Esquinas redondeadas"), Kind::Check(true)), "border", true)),
+            open(field("dim", ("Darken the rest of the screen", "Oscurecer el resto de la pantalla"), Kind::Switch(false))),
+            sub(with(field("dim_level", ("How dark (%)", "Cuánto (%)"), Kind::Slider { default: 40., min: 5., max: 95., step: 5. }), "dim", false)),
+            group(res("ExcludedApps.Header")),
+            open(card("excluded", res("FancyZones_ExcludeApps.Header"), ("Windows of these apps get no border and darken nothing", "Las ventanas de estas aplicaciones no llevan borde ni oscurecen nada"), Kind::None)),
+            apps("excluded_apps"),
+        ],
+    },
+    Page {
+        key: "KeysOnScreen",
+        shape: Shape::Wrapped,
+        version: "1.0",
+        fields: &[
+            group(res("Shortcut.Header")),
+            open(card("activation_shortcut", ("Start or stop showing the keys", "Empezar o dejar de mostrar las teclas"), ("They are only shown after you turn it on", "Solo se muestran después de activarlo"), Kind::Keys(win(false, true, false, b'K')))),
+            sub(field("auto_activate", res("MouseUtils_AutoActivate.Content"), Kind::Check(false))),
+            group(("What is shown", "Qué se muestra")),
+            card("letters", ("Letters too, not only shortcuts", "También las letras, no solo los atajos"), ("Everything you type is seen, passwords included", "Se ve todo lo que escribes, también las contraseñas"), Kind::Switch(false)),
+            group(("Appearance", "Aspecto")),
+            field("size", ("Text size", "Tamaño del texto"), Kind::Slider { default: 28., min: 12., max: 96., step: 2. }),
+            field("position", ("Position", "Posición"), Kind::Choice { default: 4, options: PLACES }),
+            field("duration_ms", ("Seconds on the screen", "Segundos en pantalla"), Kind::Seconds { default: 2, min: 1, max: 20 }),
         ],
     },
     // Its plugins are listed below by `run_plugins.rs`. PowerToys' options that would do nothing

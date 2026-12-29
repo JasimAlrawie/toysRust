@@ -1,6 +1,6 @@
 //! The page of a utility, and the one that gathers the mouse utilities.
 use super::{cards::{Art, Card, Col}, catalog::MOUSE, jump_preview, light_switch, pages::Page as ModulePage, *};
-use crate::{lang::res, ui::widgets::Kind as Button};
+use crate::{lang::res, modules::audio_switch, ui::widgets::Kind as Button};
 
 /// Controls of PowerToys' cards are at least this wide.
 const WIDE: f32 = 240.;
@@ -119,6 +119,9 @@ impl Settings {
         }
         if ALL[i].key == crate::run::KEY {
             self.run_plugins(ui, c, i);
+        }
+        if ALL[i].key == audio_switch::KEY {
+            self.audio_devices(ui, c, i);
         }
         if ALL[i].key == "LightSwitch" {
             self.light_switch_profiles(ui, c, i);

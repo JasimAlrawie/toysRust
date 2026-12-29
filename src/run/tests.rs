@@ -7,7 +7,7 @@ pub struct Fake;
 
 impl Host for Fake {
     fn apps(&self) -> Rc<Vec<App>> {
-        let app = |name: &str, path: &str, packaged| App { name: name.into(), path: path.into(), aumid: format!("id.{name}"), packaged };
+        let app = |name: &str, path: &str, packaged| App { name: name.into(), path: path.into(), args: if name.contains("Code") { "--new-window".into() } else { String::new() }, aumid: format!("id.{name}"), packaged };
         Rc::new(vec![app("Notepad", r"C:\Windows\notepad.exe", false), app("Calculator", r"C:\Program Files\WindowsApps\calc", true), app("Visual Studio Code", r"C:\Apps\Code.exe", false)])
     }
     fn windows(&self) -> Vec<Win> {
@@ -35,6 +35,9 @@ impl Host for Fake {
     }
     fn env(&self) -> Vec<(String, String)> {
         vec![("USERPROFILE".into(), r"C:\Users\me".into()), ("WINDIR".into(), r"C:\Windows".into())]
+    }
+    fn command(&self, name: &str) -> Option<String> {
+        ["regedit", "notepad"].contains(&name).then(|| format!(r"C:\Windows\{name}.exe"))
     }
     fn shell_history(&self) -> Vec<(String, i64)> {
         vec![("ipconfig /all".into(), 2), ("ping localhost".into(), 9)]
@@ -132,9 +135,30 @@ fn programs_offer_their_actions() {
     assert_eq!(code.title, "Visual Studio Code");
     assert_eq!(code.action, Action::open("shell:AppsFolder\\id.Visual Studio Code"));
     assert_eq!(code.menu.len(), 4);
-    assert_eq!(code.menu[0].action, Action::run(r"C:\Apps\Code.exe", "", Verb::Admin));
+    assert_eq!(code.menu[0].action, Action::run(r"C:\Apps\Code.exe", "--new-window", Verb::Admin));
     assert_eq!(code.text, ". Visual Studio Code");
     assert_eq!(ask(". calculator")[0].menu.len(), 1);
+    // Arguments, after two dashes or written as an option.
+    assert_eq!(arguments("visual code -- a -b"), ("visual code", "a -b"));
+    assert_eq!(arguments("code --goto x /y"), ("code", "--goto x /y"));
+    assert_eq!((arguments("a - b"), arguments("-x"), arguments("ñ -- ")), (("a - b", ""), ("-x", ""), ("ñ", "")));
+    let code = &ask(". code -- my file")[0];
+    assert_eq!((&code.action, &code.menu[0].action), (&Action::run(r"C:\Apps\Code.exe", "--new-window my file", Verb::Open), &Action::run(r"C:\Apps\Code.exe", "--new-window my file", Verb::Admin)));
+    assert_eq!(code.marks, [(14, 4)]);
+    assert_eq!(ask(". calculator -- 1")[0].action, Action::Activate { aumid: "id.Calculator".into(), args: "1".into() });
+    assert_eq!(ask(". calculator -- 1")[0].menu[0].action, Action::run(r"shell:AppsFolder\id.Calculator", "1", Verb::Admin));
+    // A command of the path, only by its name.
+    assert_eq!((titles(". regedit"), titles(". regedi").len()), (vec!["regedit.exe".to_string()], 0));
+    // Not again when an application is that program.
+    assert_eq!(titles(". notepad"), ["Notepad"]);
+    assert_eq!(ask(". regedit /s x")[0].action, Action::run(r"C:\Windows\regedit.exe", "/s x", Verb::Open));
+}
+
+#[test]
+fn weak_matches_leave_with_a_good_one() {
+    // "co" is also in Calculator, scattered.
+    assert_eq!(programs("co", "", &Fake.apps()).len(), 2);
+    assert_eq!(titles(". co"), ["Visual Studio Code"]);
 }
 
 #[test]
@@ -200,7 +224,8 @@ fn system_things_are_only_described() {
 fn reads_this_computer() {
     use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
-    let apps = os::installed();
+    let mut apps = vec![];
+    os::installed(|a| apps = a);
     let system = os::System::new(std::env::temp_dir());
     *system.apps.borrow_mut() = Rc::new(apps);
     use plugins::Host;
@@ -213,6 +238,8 @@ fn reads_this_computer() {
     println!("vscode: {:?}", system.vscode().iter().map(|s| super::vscode::query("", std::slice::from_ref(s), &|p| system.kind(p).is_some()).len()).collect::<Vec<_>>());
     println!("index: {} files, partly {}", system.files("notepad", &[]).len(), system.partly_indexed());
     println!("terminals: {:?}", system.terminals().iter().map(|t| super::terminal::profiles(&t.settings).len()).collect::<Vec<_>>());
+    println!("commands: {:?}", ["regedit", "winver.exe", "control", "nothing-like-it"].map(|n| system.command(n)));
+    println!("{} apps without id: {:?}", system.apps().iter().filter(|a| a.aumid.is_empty()).count(), system.apps().iter().filter(|a| a.aumid.is_empty()).map(|a| a.path.rsplit('.').next().unwrap_or("").to_string()).collect::<std::collections::HashSet<_>>());
     println!("{} apps, {} windows, {} services, browser {:?}", system.apps().len(), system.windows().len(), system.services().len(), system.browser().name);
 }
 

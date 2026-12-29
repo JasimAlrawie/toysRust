@@ -44,15 +44,15 @@ pub fn file_explorer(handler: &str) -> Option<bool> {
 
 /// Whether an administrator turned off "What's new" after updates.
 pub fn no_news_after_updates() -> bool {
-    configured(&registry, "DisableShowWhatsNewAfterUpdates") == Some(true)
+    configured(&registry, "DoNotShowWhatsNewAfterUpdates") == Some(true)
 }
 
 pub fn no_update_downloads() -> bool {
-    configured(&registry, "DisableAutomaticUpdateDownload") == Some(true)
+    configured(&registry, "AutomaticUpdateDownloadDisabled") == Some(true)
 }
 
 pub fn no_update_toast() -> bool {
-    configured(&registry, "DisableNewUpdateToast") == Some(true)
+    configured(&registry, "DisableNewUpdateAvailableToast") == Some(true)
 }
 
 /// Whether ToysRust must, or must not, start with Windows.

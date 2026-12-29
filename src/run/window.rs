@@ -153,6 +153,14 @@ impl Launcher {
         me
     }
 
+    fn mode(&self) -> Mode {
+        match self.cfg.theme {
+            1 => Mode::Light,
+            2 => Mode::Dark,
+            _ => Mode::System,
+        }
+    }
+
     /// Settings and history as they are now.
     fn read(&mut self) {
         let thumbnails = self.cfg.thumbnails;
@@ -424,7 +432,7 @@ impl Launcher {
             let buttons = if i == self.selected || over { item.menu.len() } else { 0 };
             let text_w = r.w - 62. - buttons as f32 * 44.;
             let up = if item.sub.is_empty() { 0. } else { 9. };
-            ui.say(&item.title, title, r.x + 52., r.cy() - up, text_w, ui.th.ink);
+            ui.say_bold(&item.title, &item.marks, title, r.x + 52., r.cy() - up, text_w, ui.th.ink);
             ui.say(&item.sub, CAPTION, r.x + 52., r.cy() + 11., text_w, ui.th.ink2);
             for (k, extra) in item.menu.iter().take(buttons).enumerate() {
                 let b = rect(r.right() - 4. - (buttons - k) as f32 * 44., r.cy() - 21., 42., 42.);
@@ -518,6 +526,7 @@ impl Launcher {
 
 impl View for Launcher {
     fn view(&mut self, ui: &mut Ui) {
+        ui.set_mode(self.mode());
         let input = id_of(1, "search");
         self.keys(ui);
         if let Some(text) = self.put.take() {
@@ -717,9 +726,11 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
         let sender = sender.clone();
         std::thread::spawn(move || unsafe {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-            if sender.send(os::installed()).is_ok() {
-                let _ = SetEvent(HANDLE(wake as *mut _));
-            }
+            os::installed(|apps| {
+                if sender.send(apps).is_ok() {
+                    let _ = SetEvent(HANDLE(wake as *mut _));
+                }
+            });
             CoUninitialize();
         });
     };
@@ -731,11 +742,7 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
         }, wake);
     }
     view.loading = Some((receiver, system));
-    let theme = Theme::load(match view.cfg.theme {
-        1 => Mode::Light,
-        2 => Mode::Dark,
-        _ => Mode::System,
-    });
+    let theme = Theme::load(view.mode());
     let height = view.height();
     let (middle, top, scale) = place(view.cfg.position);
     // The toolkit puts a panel below its anchor, with a gap of 12.

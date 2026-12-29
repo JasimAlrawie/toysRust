@@ -80,9 +80,60 @@ fn shell_path(root: &Path) -> PathBuf {
     root.join(KEY).join(r"Settings\Plugins\Microsoft.Plugin.Shell\ShellPluginSettings.json")
 }
 
-/// The installed applications; slow, so it is run on a thread of its own.
-pub fn installed() -> Vec<App> {
-    desktop::installed().into_iter().map(|a| App { packaged: !a.package_full_name.is_empty(), name: a.name, path: a.path, aumid: a.aumid }).collect()
+/// Tells the installed applications, and again with those of the desktop, which may be a slow
+/// folder of the network. It is run on a thread of its own.
+pub fn installed(mut tell: impl FnMut(Vec<App>)) {
+    let mut all: Vec<App> = desktop::installed().into_iter().map(|a| App { packaged: !a.package_full_name.is_empty(), name: a.name, path: a.path, args: a.args, aumid: a.aumid }).collect();
+    tell(all.clone());
+    for folder in [&FOLDERID_Desktop, &FOLDERID_PublicDesktop] {
+        let Ok(found) = (unsafe { SHGetKnownFolderPath(folder, KF_FLAG_DEFAULT, None) }) else { continue };
+        let path = unsafe { found.to_string() }.unwrap_or_default();
+        unsafe { CoTaskMemFree(Some(found.0 as *const _)) };
+        on_desktop(Path::new(&path), 0, &mut 2000, &mut all);
+    }
+    tell(all);
+}
+
+/// Adds the programs and shortcuts of the desktop that `all` lacks.
+// shortcut: two folders deep and 2000 files, PowerToys reads it whole; raise them if someone keeps programs deeper.
+fn on_desktop(dir: &Path, depth: u32, left: &mut u32, all: &mut Vec<App>) {
+    let mut folders = vec![];
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        if *left == 0 {
+            return;
+        }
+        *left -= 1;
+        let path = entry.path();
+        let word = |s: Option<&std::ffi::OsStr>| s.map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        if entry.file_type().is_ok_and(|t| t.is_dir()) {
+            folders.push(path);
+        } else if ["lnk", "url", "exe", "bat", "appref-ms"].contains(&word(path.extension()).to_lowercase().as_str()) {
+            let name = word(path.file_stem());
+            if !all.iter().any(|a| a.name.to_lowercase() == name.to_lowercase()) {
+                all.push(App { name, path: path.to_string_lossy().into_owned(), ..Default::default() });
+            }
+        }
+    }
+    // Last: a big one must not leave out what is beside it.
+    if depth < 2 {
+        folders.iter().for_each(|f| on_desktop(f, depth + 1, left, all));
+    }
+}
+
+/// The file of a command: in the folders of the path, or registered by its application.
+fn find_command(name: &str) -> Option<String> {
+    const ENDS: [&str; 7] = ["exe", "bat", "appref-ms", "lnk", "url", "cpl", "msc"];
+    let whole = name.rsplit_once('.').is_some_and(|n| ENDS.iter().any(|e| n.1.eq_ignore_ascii_case(e)));
+    let names: Vec<String> = if whole { vec![name.into()] } else { ENDS.iter().map(|e| format!("{name}.{e}")).collect() };
+    // Not `is_file`: the aliases of packaged applications cannot be opened.
+    let is_file = |p: &Path| p.symlink_metadata().is_ok_and(|m| !m.is_dir());
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let found = std::env::split_paths(&path).filter(|d| d.is_absolute()).flat_map(|d| names.iter().map(move |n| d.join(n))).find(|p| is_file(p));
+    let registered = || {
+        let key = format!(r"Software\Microsoft\Windows\CurrentVersion\App Paths\{}", names[0]);
+        [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE].iter().filter_map(|hive| read_string(*hive, &key, "")).map(|p| PathBuf::from(p.trim_matches('"'))).find(|p| is_file(p))
+    };
+    found.or_else(registered).map(|p| p.to_string_lossy().into_owned())
 }
 
 /// The VS Code of each `bin` folder of the path, and what it remembers.
@@ -321,6 +372,13 @@ impl Host for System {
     }
     fn env(&self) -> Vec<(String, String)> {
         std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned())).filter(|v| !v.0.is_empty()).collect()
+    }
+    fn command(&self, name: &str) -> Option<String> {
+        if name.is_empty() || name.contains(['\\', '/', ':', '*', '?', '"', '<', '>', '|']) {
+            return None;
+        }
+        let asked = name.to_string();
+        self.later.ask("command", name, move || find_command(&asked))
     }
     fn shell_history(&self) -> Vec<(String, i64)> {
         let doc = Store::read(&shell_path(&self.root)).unwrap_or_default();

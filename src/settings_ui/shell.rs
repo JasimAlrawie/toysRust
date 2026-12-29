@@ -23,9 +23,11 @@ pub(super) struct NavItem<'a> {
 }
 
 pub(super) fn nav_item(ui: &mut Ui, id: Id, r: Rect, item: &NavItem) -> bool {
-    ui.label = Default::default();
+    let new = matches!(item.art, Art::Icon(name) if catalog::is_new(name));
+    ui.label = (String::new(), if new { cards::only_here().to_string() } else { String::new() });
     let role = item.group.map_or(Role::Nav(item.current), Role::Expander);
     let st = ui.node(id, r, role, item.label, true, id_of(1, "nav"));
+    ui.label = Default::default();
     if item.current {
         ui.fill(r, 4., ui.th.chosen);
     } else if st.press {
@@ -44,7 +46,13 @@ pub(super) fn nav_item(ui: &mut Ui, id: Id, r: Rect, item: &NavItem) -> bool {
         Art::Icon(name) => assets::icon(ui, name, 16., x + 20., r.cy()),
         Art::None => {}
     }
-    ui.say(item.label, BODY, x + 44., r.cy(), r.right() - x - 72., ink);
+    let mut room = r.right() - x - 72.;
+    if new {
+        let at = r.right() - 8. - cards::pill_width(ui);
+        cards::pill(ui, at, r.cy());
+        room = at - x - 50.;
+    }
+    ui.say(item.label, BODY, x + 44., r.cy(), room, ink);
     if let Some(open) = item.group {
         ui.icon(if open { '\u{E70E}' } else { '\u{E70D}' }, 10., r.right() - 20., r.cy(), ui.th.ink2);
     }

@@ -131,11 +131,13 @@ pub struct Item {
     pub plugin: usize,
     /// Usage does not raise it.
     pub fixed: bool,
+    /// The letters of the title that matched, as runs in UTF-16.
+    pub marks: Vec<(u32, u32)>,
 }
 
 impl Item {
     pub fn new(title: impl Into<String>, sub: impl Into<String>, icon: &'static str, score: i32, action: Action) -> Self {
-        Self { title: title.into(), sub: sub.into(), icon: Icon::Picture(icon), score, action, menu: vec![], text: String::new(), plugin: 0, fixed: false }
+        Self { title: title.into(), sub: sub.into(), icon: Icon::Picture(icon), score, action, menu: vec![], text: String::new(), plugin: 0, fixed: false, marks: vec![] }
     }
     /// PowerToys' key for the usage history.
     pub fn record_key(&self) -> String {
@@ -480,10 +482,22 @@ pub fn run_query(text: &str, cfg: &Config, host: &dyn plugins::Host, used: &Valu
                 it.text = format!("{} {}", q.keyword, it.text);
             }
             it.plugin = i;
+            it.marks = marks(&PLUGINS[i], &q.search, &it.title);
         }
         all.append(&mut found);
     }
     rank(all, cfg, used)
+}
+
+/// Why a title was found. Titles worked out from the query have nothing to point at.
+fn marks(spec: &Spec, search: &str, title: &str) -> Vec<(u32, u32)> {
+    use PluginId::*;
+    let search = match spec.id {
+        Calculator | TimeDate | UnitConverter | ValueGenerator | WebSearch | Uri | Shell => return vec![],
+        Program => plugins::arguments(search).0,
+        _ => search,
+    };
+    matcher::search(search, title).map_or(vec![], |m| matcher::runs(title, &m.at))
 }
 
 /// The History plugin asks each plugin again for what was chosen.

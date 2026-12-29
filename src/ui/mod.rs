@@ -16,7 +16,7 @@ use crate::settings::Argb;
 use edit::Edit;
 use gfx::*;
 use std::{collections::HashMap, rc::Rc};
-use theme::Theme;
+use theme::{Mode, Theme};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
 pub type Id = u64;
@@ -41,10 +41,14 @@ pub enum Notice {
     Signal,
     /// The window was moved.
     Moved,
+    /// The user has finished moving or resizing it.
+    Placed,
     /// Another launch sent its command line.
     Message(String),
     /// Colors or animation settings of Windows changed.
     SystemColors,
+    /// For a bar of the screen's edge: another program fills the screen, or has stopped.
+    FullScreen(bool),
     Closing,
 }
 
@@ -156,6 +160,17 @@ const TIP: usize = LAYERS - 1;
 pub struct Ui {
     pub text: TextEngine,
     pub th: Theme,
+    /// For a flyout that can be moved and resized: heights of its top and bottom strips, whose empty
+    /// parts drag it.
+    pub strips: Option<(f32, f32)>,
+    /// The user is moving or resizing the window.
+    pub sizing: bool,
+    /// Alt is held, alone.
+    pub alt: bool,
+    /// A material other than the one chosen for all windows.
+    pub material: Option<crate::material::Kind>,
+    /// Which theme the view wants; the window loads it again when Windows changes its colors.
+    pub mode: Mode,
     pub size: (f32, f32),
     pub scale: f32,
     /// Whether the user wants animations.
@@ -229,10 +244,21 @@ fn ease(x: f32) -> f32 {
 }
 
 impl Ui {
+    /// The view's own choice of theme.
+    pub fn set_mode(&mut self, mode: Mode) {
+        if mode != self.mode {
+            (self.mode, self.th) = (mode, Theme::load(mode));
+        }
+    }
     pub fn new(th: Theme) -> windows::core::Result<Self> {
         Ok(Self {
             text: TextEngine::new()?,
             th,
+            strips: None,
+            sizing: false,
+            alt: false,
+            material: None,
+            mode: Mode::System,
             size: (0., 0.),
             scale: 1.,
             motion: true,
@@ -664,11 +690,17 @@ impl Ui {
     }
     /// One line, centered vertically at `cy` and cut if longer than `max_w`. Returns its width.
     pub fn say(&mut self, s: &str, st: Style, x: f32, cy: f32, max_w: f32, c: Argb) -> f32 {
-        let mut l = self.text.layout(s, st, max_w);
+        self.say_bold(s, &[], st, x, cy, max_w, c)
+    }
+    /// The same with semibold runs, each a (start, length) in UTF-16.
+    #[allow(clippy::too_many_arguments)]
+    pub fn say_bold(&mut self, s: &str, bold: &[(u32, u32)], st: Style, x: f32, cy: f32, max_w: f32, c: Argb) -> f32 {
+        let text: Vec<u16> = s.encode_utf16().collect();
+        let mut l = self.text.rich(&text, bold, st, max_w);
         // Larger text than the place was made for gives way, down to its usual size, before it is cut.
         if l.cut && text_scale() > 1. {
-            let fits = (max_w / self.text.layout(s, st, f32::MAX).w * 0.98).max(0.94 / text_scale());
-            l = self.text.layout(s, Style { size: st.size * fits, ..st }, max_w);
+            let fits = (max_w / self.text.rich(&text, bold, st, f32::MAX).w * 0.98).max(0.94 / text_scale());
+            l = self.text.rich(&text, bold, Style { size: st.size * fits, ..st }, max_w);
         }
         if l.cut {
             self.cut.push(s.to_string());

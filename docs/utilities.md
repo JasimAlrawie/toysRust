@@ -1,5 +1,7 @@
 # ToysRust utilities
 
+Besides the utilities of PowerToys, ToysRust has five of its own: [Hot Corners](#hot-corners), [Mute Microphone](#mute-microphone), [Audio Switch](#audio-switch), [Active Window](#active-window) and [Keys On Screen](#keys-on-screen).
+
 One section per utility: what it does, its default shortcut, and its main options. Every option is on the utility's page in ToysRust's Settings, where the shortcuts can be changed.
 
 ToysRust reads and writes the same settings as PowerToys (`%LOCALAPPDATA%\Microsoft\PowerToys`), and does not start while PowerToys is running.
@@ -18,6 +20,14 @@ Keeps the active window above the others, with a colored border.
 
 - Shortcut: `Win+Ctrl+T`. Opacity up and down: `Win+Ctrl+=` and `Win+Ctrl+-`.
 - Options: border color, thickness and opacity, rounded corners, sound, excluded apps.
+
+## Active Window
+
+Puts a border around the window you are using and, if you like, darkens everything else.
+
+- Shortcut: `Win+Ctrl+Shift+F` turns it on and off until ToysRust starts again.
+- Options: the border, its thickness and color, how dark the rest of the screen gets, and excluded apps.
+- A maximized window has no border, and one that fills the screen darkens nothing.
 
 ## Awake
 
@@ -77,7 +87,7 @@ Shows a small picture of all screens: click to move the pointer there. Shortcut:
 Switches between the windows of the same application (Alt Window Cycle).
 
 - Shortcut: ``Alt+` `` (with `Shift`, backwards).
-- Options: the two shortcuts and excluded apps.
+- Options: the two shortcuts.
 
 ## Workspaces
 
@@ -91,6 +101,30 @@ Saves a set of applications with their window positions and opens them again.
 Moves a window by dragging anywhere in it with `Alt` held; the right button resizes it.
 
 - Options: modifier key, excluded apps, off in games.
+
+## Hot Corners
+
+Rest the pointer in a corner of the screen and something happens: Task View, the desktop, the Start menu, the notifications, the quick settings, the lock screen, the screen turned off or Command Palette.
+
+- Options: what each corner does (nothing, until you choose), the delay, and whether it also works while an app fills the screen.
+- With several screens, only the corners where the desktop ends count, so moving from one screen to another triggers nothing. Nothing happens either while a button of the mouse is held.
+
+## Mute Microphone
+
+Turns off every microphone of the computer with one shortcut, whatever app is using it, and turns them on again the same way.
+
+- Shortcut: `Win+Shift+A`.
+- Options: the sign on the screen (while it is muted, only for a moment, or never) and its position.
+- A microphone connected while they are off is muted too. If you turn one on somewhere else, the sign goes away. Closing ToysRust turns them on again.
+
+## Audio Switch
+
+Sends the sound to the next device with a shortcut: from the speakers to the headphones and back, without opening Windows' settings. Another one does the same with the microphones.
+
+- Shortcuts: `Ctrl+Alt+F11` for playback and `Ctrl+Alt+F7` for the microphone.
+- Keep `Ctrl+Alt` down and press the other key again to go on to the next one.
+- Options: which devices take part, whether calls change too, and the sign with the name of the new device.
+- A device plugged in later takes part from the start; untick it in Settings if you do not want it.
 
 ## Mouse Without Borders
 
@@ -157,6 +191,14 @@ Remaps keys and shortcuts.
 - Shortcut: `Win+Shift+Q` opens the editor.
 - Options: key and shortcut remappings, for all programs or one.
 
+## Keys On Screen
+
+Writes the shortcuts you press in large letters, for a presentation, a class or a recording.
+
+- Shortcut: `Win+Shift+K` starts and stops it. Until then no key is looked at.
+- Options: the size of the text, its position, how long it stays, and starting with it on.
+- What you type is not shown, only shortcuts and keys such as Enter or F5. There is an option to show the letters too: then passwords are seen as well.
+
 ## Quick Accent
 
 Types accented characters: hold a letter and press `Space` or an arrow.
@@ -175,7 +217,10 @@ Measures pixels on the screen.
 Shows the keyboard shortcuts of Windows and of the active application.
 
 - Shortcut: `Win+Shift+/`.
-- Options: theme, opacity, excluded apps.
+- Options: theme, side of the screen, excluded apps.
+- Drag it by its title to put it anywhere: it opens there the next time. Choosing the other side in Settings brings it back.
+- The **ToysRust** tab has the shortcuts of the utilities you have on, as you have set them.
+- The numbers over the taskbar belong to `Win+1` to `Win+0`, which open the button with that number. They show beside the guide while its taskbar shortcuts are in view, and by themselves when `Win` is held.
 - The shortcuts of Windows are in your language, and can be searched in it or in English.
 - Scroll with the wheel, a touchpad, the bar or the keys, and type to search. Rest the pointer on a program to read its whole name.
 - The shortcuts of Windows and of more than 40 programs come inside ToysRust. Others can be added in `%LOCALAPPDATA%\Microsoft\WinGet\KeyboardShortcuts`.
@@ -185,7 +230,13 @@ Shows the keyboard shortcuts of Windows and of the active application.
 A launcher for applications, commands, calculations, bookmarks, windows and extensions.
 
 - Shortcut: `Win+Alt+Space`.
-- Options: the shortcut, providers, aliases, dock.
+- Options: the shortcut, theme and material, position, providers with their options and aliases, dock.
+- Drag it by any empty part of its top or bottom, and resize it by its edges. It remembers its size, and also its place if "Show on" is "Last position".
+- `Alt+1` to `Alt+9` open one of the results in view; their numbers are shown while `Alt` is held.
+- **Files** searches by name in Windows' index, and walks folders when a path is typed.
+- **Calculator** keeps the last hundred results, to copy or edit them again.
+- **Clipboard history** also shows the pictures. Entries are pasted with their format, or as plain text from the "More" menu, and can be deleted with `Ctrl+Delete`.
+- Typing on the home page also finds pages of Windows' settings, the time and date, and Remote Desktop servers.
 
 ## PowerToys Run
 
@@ -218,6 +269,12 @@ Start a query with a plugin's keyword to ask only that plugin. The keywords can 
 | `_` | Windows Terminal |
 | `{` | VS Code workspaces |
 | `o:` | OneNote |
+
+### Programs
+
+- The letters that match what you typed are shown in bold.
+- Besides the Start menu, it finds the programs and shortcuts on the desktop, and any command of your `PATH` by its exact name, such as `regedit`.
+- Arguments can be typed after the name: `code -- C:\work`, or directly when they start with `-` or `/`, as in `notepad /p notes.txt`.
 
 ### Plugins
 

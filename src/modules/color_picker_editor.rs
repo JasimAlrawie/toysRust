@@ -7,12 +7,12 @@ use crate::{
     settings::{Argb, Props, Store},
     settings_ui::{self, Window},
     sys,
-    ui::{gfx::*, theme::{Mode, Theme}, widgets::*, window, *},
+    ui::{gfx::*, widgets::*, window, *},
 };
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use windows::{
-    Win32::{Foundation::*, System::Threading::*, UI::WindowsAndMessaging::*},
+    Win32::{Foundation::*, System::Threading::*, UI::{Input::KeyboardAndMouse::VK_ESCAPE, WindowsAndMessaging::*}},
     core::PCWSTR,
 };
 
@@ -430,12 +430,18 @@ impl View for Editor {
             y + 24.
         });
         ui.caption_buttons();
+        if ui.shortcut(VK_ESCAPE, false) {
+            if self.managing {
+                (self.managing, self.form, self.error) = (false, None, None);
+            } else {
+                ui.close = true;
+            }
+        }
     }
 
-    fn notice(&mut self, ui: &mut Ui, n: Notice) {
+    fn notice(&mut self, _ui: &mut Ui, n: Notice) {
         match n {
             Notice::Signal | Notice::Active(true) => self.reload(),
-            Notice::SystemColors => ui.th = Theme::load(Mode::System),
             _ => {}
         }
     }
@@ -444,6 +450,7 @@ impl View for Editor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::theme::Theme;
     use std::fs;
 
     fn temp(name: &str) -> PathBuf {

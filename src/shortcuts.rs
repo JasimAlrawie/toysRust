@@ -271,25 +271,14 @@ pub fn applications(index: &str, front: &str, running: impl Fn(&str) -> Option<S
     Some(found)
 }
 
-/// Puts the shortcuts of our own utilities (keys, name, description) in PowerToys' manifest, in the same way
-/// as PowerToys so that neither rewrites the file of the other. None if it has no place for them.
-pub fn populate(text: &str, own: &[(Hotkey, &str, Option<&str>)]) -> Option<String> {
-    const START: &str = "# <Populate start>";
-    const END: &str = "# <Populate end>";
-    let (before, rest) = text.split_once(START)?;
-    let (_, after) = rest.rsplit_once(END)?;
-    let mut new = format!("{before}{START}\r\n{after}");
-    let word = |b| if b { "True" } else { "False" };
-    for (k, name, description) in own {
-        new += &format!(
-            "      - Name: {name}\r\n        Shortcut: \r\n        - Win: {}\r\n          Ctrl: {}\r\n          Alt: {}\r\n          Shift: {}\r\n          Keys:\r\n            - {}\r\n",
-            word(k.win), word(k.ctrl), word(k.alt), word(k.shift), k.key
-        );
-        if let Some(d) = description {
-            new += &format!("        Description: {d}\r\n");
-        }
-    }
-    Some(new + END)
+/// A shortcut of a utility of ours: its name, what it does and its keys.
+pub type Own = (&'static str, Option<String>, Hotkey);
+
+/// The shortcuts of our own utilities, by sections.
+pub fn own_manifest(name: &str, sections: Vec<(&str, Vec<Own>)>) -> Manifest {
+    let chord = |k: Hotkey| Chord { win: k.win, ctrl: k.ctrl, alt: k.alt, shift: k.shift, keys: vec![k.key.to_string()] };
+    let entry = |(name, description, keys): Own| Entry { name: name.into(), description, recommended: false, chords: vec![chord(keys)] };
+    Manifest { name: name.into(), sections: sections.into_iter().map(|(name, all)| Section { name: name.into(), entries: all.into_iter().map(entry).collect() }).collect() }
 }
 
 // ---- keys ----------------------------------------------------------------
@@ -318,7 +307,8 @@ pub fn caps(c: &Chord, key_name: &dyn Fn(u32) -> String) -> Vec<Cap> {
     all.extend(c.ctrl.then(|| text("Ctrl")));
     all.extend(c.alt.then(|| text("Alt")));
     all.extend(c.shift.then_some(Cap::Glyph("\u{E752}")));
-    all.extend(c.keys.iter().map(|k| match k.as_str() {
+    // A shortcut of modifiers alone has an empty key.
+    all.extend(c.keys.iter().filter(|k| !k.is_empty()).map(|k| match k.as_str() {
         "37" | "Left" | "<Left>" => Cap::Glyph(left),
         "38" | "Up" | "<Up>" => Cap::Glyph(up),
         "39" | "Right" | "<Right>" => Cap::Glyph(right),
@@ -572,13 +562,25 @@ pub fn margins(edge: Edge, on_right: bool, numbers: bool) -> [f32; 4] {
     m
 }
 
-/// The card: at one side of the usable area, within its margins.
-pub fn pane(usable: Rect, edge: Edge, on_right: bool, numbers: bool, scale: f32) -> Rect {
+const TALLEST: f32 = 640.;
+
+/// The card: in the middle of one side of the usable area, within its margins, or where the user left it, which is
+/// how far it was from the corner of that area at 96 dpi.
+pub fn pane(usable: Rect, edge: Edge, on_right: bool, numbers: bool, left_at: Option<(f32, f32)>, scale: f32) -> Rect {
     let [left, top, right, bottom] = margins(edge, on_right, numbers).map(|m| (m * scale).round() as i32);
     let (left, right) = (usable.left + left, usable.right - right);
     let width = ((586. * scale).round() as i32).min(right - left);
-    let left = if on_right { right - width } else { left };
-    Rect { left, top: usable.top + top, right: left + width, bottom: usable.bottom - bottom }
+    let (top, bottom) = (usable.top + top, usable.bottom - bottom);
+    let height = ((TALLEST * scale).round() as i32).min(bottom - top);
+    let (left, top) = match left_at {
+        // The screen may be a smaller one now.
+        Some((x, y)) => (
+            (usable.left + (x * scale).round() as i32).min(usable.right - width).max(usable.left),
+            (usable.top + (y * scale).round() as i32).min(usable.bottom - height).max(usable.top),
+        ),
+        None => (if on_right { right - width } else { left }, top + (bottom - top - height) / 2),
+    };
+    Rect { left, top, right: left + width, bottom: top + height }
 }
 
 /// Side of the number boxes at 96 dpi, for the narrowest taskbar button.
@@ -650,17 +652,6 @@ mod tests {
     }
 
     #[test]
-    fn fills_the_powertoys_manifest_again_and_again() {
-        let empty = "Shortcuts:\r\n# <Populate start>\r\n# <Populate end>";
-        let keys = Hotkey { win: true, ctrl: false, shift: true, alt: false, key: 67 };
-        let once = populate(empty, &[(keys, "Color Picker", None)]).unwrap();
-        assert!(once.contains("- Win: True") && once.ends_with("- 67\r\n# <Populate end>"));
-        assert_eq!(populate(&once, &[(keys, "Color Picker", None)]).unwrap(), once);
-        assert_eq!(populate(&once, &[]).unwrap(), empty);
-        assert_eq!(populate("Shortcuts:", &[]), None);
-    }
-
-    #[test]
     fn decides_what_to_show() {
         use {Action::*, Source::*, Surface::*};
         let act = |source, excluded, active, key| action(source, excluded, active, key);
@@ -682,8 +673,12 @@ mod tests {
         assert_eq!(margins(Edge::Left, false, true), [70., 16., 16., 62.]);
         assert_eq!(margins(Edge::Right, false, false), [16.; 4]);
         assert_eq!([number_size(30, 1.), number_size(66, 1.5), number_size(200, 1.)], [28., 40., 40.]);
-        assert_eq!(pane(screen, Edge::Bottom, false, true, 1.), rect(16, 16, 602, 438));
-        assert_eq!(pane(screen, Edge::Right, true, false, 1.), rect(344, 16, 930, 484));
+        assert_eq!(pane(screen, Edge::Bottom, false, true, None, 1.), rect(16, 16, 602, 438));
+        assert_eq!(pane(screen, Edge::Right, true, false, None, 1.), rect(344, 16, 930, 484));
+        let tall = rect(100, 0, 2100, 1032);
+        assert_eq!(pane(tall, Edge::Bottom, false, false, None, 1.), rect(116, 196, 702, 836), "no taller than it needs");
+        assert_eq!(pane(tall, Edge::Bottom, false, false, Some((300., 50.)), 1.), rect(400, 50, 986, 690));
+        assert_eq!(pane(tall, Edge::Bottom, false, false, Some((-9., 5000.)), 1.), rect(100, 392, 686, 1032), "always on the screen");
         let button = |app: &str, x| (app.to_string(), rect(x, 0, x + 40, 40));
         assert_eq!(numbered(vec![button("a", 0), button("a", 40), button("b", 80), button("c", 0)]).len(), 2);
     }

@@ -765,7 +765,6 @@ impl View for Flyout {
                 self.hide(ui);
             }
             Notice::Message(text) => super::process::message(self, ui, &text),
-            Notice::SystemColors => ui.th = crate::ui::theme::Theme::load(crate::ui::theme::Mode::System),
             _ => {}
         }
     }

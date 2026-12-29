@@ -2,7 +2,6 @@
 //! which runs on its own.
 use super::{Cx, Module, keys};
 use crate::{run::window, settings::{Hotkey, Props}, sys::Event};
-use windows::Win32::UI::Shell::*;
 
 pub struct Run {
     cx: Cx,
@@ -21,11 +20,6 @@ impl Run {
     }
 }
 
-/// A game or a presentation has the screen.
-fn full_screen() -> bool {
-    unsafe { SHQueryUserNotificationState() }.is_ok_and(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN || s == QUNS_PRESENTATION_MODE || s == QUNS_BUSY)
-}
-
 impl Module for Run {
     fn configure(&mut self, p: &Props) {
         self.hotkey = p.hotkey("open_powerlauncher", DEFAULT);
@@ -42,7 +36,7 @@ impl Module for Run {
 
     fn event(&mut self, ev: &Event) {
         let Event::Hotkey { id, .. } = *ev else { return };
-        if id >= 2 && self.ignore_full_screen && full_screen() {
+        if id >= 2 && self.ignore_full_screen && crate::sys::full_screen() {
             return;
         }
         window::toggle(&self.cx.store.root, self.cx.private);

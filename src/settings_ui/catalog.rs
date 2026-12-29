@@ -1,6 +1,6 @@
 //! What PowerToys' window says about each utility: its name, icon, picture, documentation and place in
 //! the navigation, in the order of `ShellPage.xaml`.
-use crate::{lang::res, modules::ALL};
+use crate::{app::tr, lang::res, modules::ALL};
 use std::{collections::HashMap, sync::Mutex};
 
 /// A text of PowerToys, asked for where it is written so that `build.rs` packs it.
@@ -57,6 +57,11 @@ const ENTRIES: &[Entry] = &[
     entry!("PowerToys Run", || res("Shell_PowerLauncher.Content"), || res("PowerLauncher.ModuleDescription"), "PowerToysRun", "PowerToysRun", "powertoys-run", Some(|| res("LearnMore_Run.Text"))),
     entry!("Peek", || res("Shell_Peek.Content"), || res("Peek.ModuleDescription"), "Peek", "Peek", "peek", Some(|| res("LearnMore_Peek.Text"))),
     entry!("PowerDisplay", || res("Shell_PowerDisplay.Content"), || res("PowerDisplay.ModuleDescription"), "PowerDisplay", "PowerDisplay", "power-display", Some(|| res("LearnMore_PowerDisplay.Text"))),
+    entry!("HotCorners", || tr("Hot Corners", "Esquinas activas"), || tr("Rest the pointer in a corner of the screen to show the desktop, lock the computer and more.", "Deja el puntero en una esquina de la pantalla para mostrar el escritorio, bloquear el equipo y más."), "HotCorners", "HotCorners", "hot-corners", None),
+    entry!("MicMute", || tr("Mute Microphone", "Silenciar micrófono"), || tr("Turn off every microphone of the computer with a shortcut, in any call, and see that it is off.", "Apaga todos los micrófonos del equipo con un atajo, en cualquier llamada, y ve que está apagado."), "MicMute", "MicMute", "mute-microphone", None),
+    entry!("AudioSwitch", || tr("Audio Switch", "Cambiar audio"), || tr("Change the speakers or the microphone in use with a shortcut, without opening Windows' settings.", "Cambia de altavoces o de micrófono con un atajo, sin abrir la configuración de Windows."), "AudioSwitch", "AudioSwitch", "audio-switch", None),
+    entry!("ActiveWindow", || tr("Active Window", "Ventana activa"), || tr("Put a border around the window you are using, and darken the rest if you like.", "Pon un borde a la ventana que estás usando y, si quieres, oscurece el resto."), "ActiveWindow", "ActiveWindow", "active-window", None),
+    entry!("KeysOnScreen", || tr("Keys On Screen", "Teclas en pantalla"), || tr("Shows the shortcuts you press, large, for a presentation, a class or a recording.", "Muestra en grande los atajos que pulsas, para una presentación, una clase o una grabación."), "KeysOnScreen", "KeysOnScreen", "keys-on-screen", None),
     entry!("PowerRename", || res("Shell_PowerRename.Content"), || res("PowerRename.ModuleDescription"), "PowerRename", "PowerRename", "powerrename", Some(|| res("LearnMore_PowerRename.Text"))),
     entry!("Image Resizer", || res("Shell_ImageResizer.Content"), || res("ImageResizer.ModuleDescription"), "ImageResizer", "ImageResizer", "image-resizer", Some(|| res("LearnMore_ImageResizer.Text"))),
     entry!("File Explorer", || res("FileExplorerPreview.ModuleTitle"), || res("FileExplorerPreview.ModuleDescription"), "FileExplorerPreview", "FileExplorerPreview", "file-explorer-add-ons", Some(|| res("LearnMore_PowerPreview.Text"))),
@@ -70,6 +75,19 @@ const ENTRIES: &[Entry] = &[
 
 pub fn entry(i: usize) -> &'static Entry {
     ENTRIES.iter().find(|e| e.key == ALL[i].key).unwrap_or(&ENTRIES[0])
+}
+
+/// The utilities of our own, which PowerToys does not have; their icons have the same names.
+pub const NEW: [&str; 5] = ["HotCorners", "MicMute", "AudioSwitch", "ActiveWindow", "KeysOnScreen"];
+
+pub fn is_new(key: &str) -> bool {
+    NEW.contains(&key)
+}
+
+/// What the Welcome window and the General page say of them.
+pub fn news() -> &'static str {
+    tr("Besides the utilities of PowerToys, it brings new ones of its own: Hot Corners, Mute Microphone, Audio Switch, Active Window and Keys On Screen.",
+        "Además de las utilidades de PowerToys, trae otras nuevas propias: Esquinas activas, Silenciar micrófono, Cambiar audio, Ventana activa y Teclas en pantalla.")
 }
 
 /// The name PowerToys shows.
@@ -165,8 +183,8 @@ pub const GROUPS: [(Res, &str, &[Item]); 5] = {
     use Item::{Module as M, Mouse};
     [
         (|| res("Shell_TopLevelSystemTools.Content"), "SystemTools", &[M("AdvancedPaste"), M("Awake"), M("CmdPal"), M("ColorPicker"), M("LightSwitch"), M("PowerToys Run"), M("Measure Tool"), M("Shortcut Guide"), M("TextExtractor"), M("ZoomIt")]),
-        (|| res("Shell_TopLevelWindowsAndLayouts.Content"), "WindowingAndLayouts", &[M("AlwaysOnTop"), M("CropAndLock"), M("FancyZones"), M("GrabAndMove"), M("AltWindowCycle"), M("Workspaces")]),
-        (|| res("Shell_TopLevelInputOutput.Content"), "InputOutput", &[M("Keyboard Manager"), Mouse, M("MouseWithoutBorders"), M("PowerDisplay"), M("QuickAccent")]),
+        (|| res("Shell_TopLevelWindowsAndLayouts.Content"), "WindowingAndLayouts", &[M("ActiveWindow"), M("AlwaysOnTop"), M("CropAndLock"), M("FancyZones"), M("GrabAndMove"), M("AltWindowCycle"), M("Workspaces")]),
+        (|| res("Shell_TopLevelInputOutput.Content"), "InputOutput", &[M("AudioSwitch"), M("HotCorners"), M("Keyboard Manager"), M("KeysOnScreen"), Mouse, M("MouseWithoutBorders"), M("MicMute"), M("PowerDisplay"), M("QuickAccent")]),
         (|| res("Shell_TopLevelFileManagement.Content"), "FileManagement", &[M("File Explorer"), M("File Locksmith"), M("Image Resizer"), M("NewPlus"), M("Peek"), M("PowerRename")]),
         (|| res("Shell_TopLevelAdvanced.Content"), "Advanced", &[M("CmdNotFound"), M("EnvironmentVariables"), M("Hosts"), M("RegistryPreview")]),
     ]

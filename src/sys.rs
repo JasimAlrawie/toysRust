@@ -84,7 +84,7 @@ thread_local! {
     static BINDS: RefCell<Vec<Bind>> = const { RefCell::new(Vec::new()) };
     static WATCH_KEYS: Cell<bool> = const { Cell::new(false) };
     /// Modules (one bit each) that see every key for a while, besides those that always do.
-    static KEY_WATCHERS: Cell<u32> = const { Cell::new(0) };
+    static KEY_WATCHERS: Cell<u64> = const { Cell::new(0) };
     /// Module that currently owns clicks and Esc/Enter/Space (the color picker), if any.
     static CAPTURE: Cell<bool> = const { Cell::new(false) };
     /// A window is being dragged: Shift and Ctrl are reported, and Shift is kept from the window.
@@ -95,6 +95,7 @@ thread_local! {
     static TAKE_KEY: Cell<Option<VIRTUAL_KEY>> = const { Cell::new(None) };
     static HELD: Cell<u32> = const { Cell::new(0) };
     static HOST: Cell<HWND> = const { Cell::new(HWND(std::ptr::null_mut())) };
+    static KEYBOARD: Cell<Option<HHOOK>> = const { Cell::new(None) };
     static MOUSE: RefCell<(u64, Option<HHOOK>)> = const { RefCell::new((0, None)) };
     static FILTERS: RefCell<Vec<(usize, MouseFilter)>> = const { RefCell::new(Vec::new()) };
     static KEY_FILTERS: RefCell<Vec<(usize, KeyFilter)>> = const { RefCell::new(Vec::new()) };
@@ -132,9 +133,6 @@ pub fn set_remap(module: usize, filter: Option<Rc<dyn KeyRemap>>) {
 fn any_remap(mut hides: impl FnMut(&dyn KeyRemap) -> bool) -> bool {
     (0..).map_while(|i| REMAPS.with_borrow(|f| f.get(i).map(|(_, f)| f.clone()))).any(|f| hides(&*f))
 }
-pub fn binds() -> Vec<Bind> {
-    BINDS.with_borrow(Clone::clone)
-}
 pub fn watch_keys(on: bool) {
     WATCH_KEYS.set(on);
 }
@@ -168,6 +166,24 @@ pub fn cursor() -> POINT {
     let mut p = POINT::default();
     let _ = unsafe { GetCursorPos(&mut p) };
     p
+}
+/// Shows a menu at a point of the screen, destroys it, and tells what was chosen (0: nothing).
+pub fn show_menu(menu: HMENU, at: POINT, owner: HWND, dark: bool) -> usize {
+    use crate::ui::gfx::import;
+    // Windows paints menus light unless the program asks for this, and uxtheme has it only by number: `SetPreferredAppMode`
+    // (2: dark, 3: light) and `FlushMenuThemes`. Without them the menu is as it always was.
+    let by_number = |n: usize| PCSTR(n as *const u8);
+    unsafe {
+        if let (Ok(mode), Ok(flush)) = (import::<unsafe extern "system" fn(i32) -> i32>(w!("uxtheme.dll"), by_number(135)), import::<unsafe extern "system" fn()>(w!("uxtheme.dll"), by_number(136))) {
+            mode(if dark { 2 } else { 3 });
+            flush();
+        }
+        // Required for the menu to close when clicking elsewhere.
+        let _ = SetForegroundWindow(owner);
+        let id = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, at.x, at.y, None, owner, None);
+        let _ = DestroyMenu(menu);
+        id.0 as usize
+    }
 }
 pub fn set_timer(id: usize, ms: u32) {
     unsafe { SetTimer(Some(host()), id, ms, None) };
@@ -221,6 +237,15 @@ pub fn win_down() -> bool {
     is_down(VK_LWIN) || is_down(VK_RWIN)
 }
 
+/// Whether this is a key that was already down. One released counts again, also with the others of its shortcut still held.
+fn repeats(vk: u32, down: bool) -> bool {
+    let held = HELD.get() == vk;
+    if down || held {
+        HELD.set(if down { vk } else { 0 });
+    }
+    down && held
+}
+
 unsafe extern "system" fn keyboard_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     let pass = || unsafe { CallNextHookEx(None, code, wp, lp) };
     if code < 0 {
@@ -235,7 +260,7 @@ unsafe extern "system" fn keyboard_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LR
     if any_remap(|f| f.key(&key)) {
         return LRESULT(1);
     }
-    let repeated = down && HELD.replace(if down { vk } else { 0 }) == vk;
+    let repeated = repeats(vk, down);
     if KEY_FILTERS.with(|f| f.try_borrow_mut().is_ok_and(|mut f| f.iter_mut().fold(false, |taken, (_, f)| f(info, down) | taken))) {
         return LRESULT(1);
     }
@@ -320,8 +345,27 @@ pub fn filter_keys(module: usize, filter: Option<KeyFilter>) {
     });
 }
 
-pub fn install_keyboard_hook() -> Result<HHOOK> {
-    unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), Some(instance()), 0) }
+pub fn install_keyboard_hook() -> Result<()> {
+    KEYBOARD.set(Some(unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), Some(instance()), 0) }?));
+    Ok(())
+}
+pub fn remove_keyboard_hook() {
+    if let Some(h) = KEYBOARD.take() {
+        let _ = unsafe { UnhookWindowsHookEx(h) };
+    }
+}
+/// Windows drops a hook that answers late and says nothing: after a stall, or a sleep, they are installed again.
+pub fn renew_hooks() {
+    if KEYBOARD.get().is_some() {
+        remove_keyboard_hook();
+        crate::app::log_err("install the keyboard hook again", install_keyboard_hook());
+    }
+    MOUSE.with_borrow_mut(|(_, hook)| {
+        if let Some(h) = hook.take() {
+            let _ = unsafe { UnhookWindowsHookEx(h) };
+            *hook = unsafe { SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_proc), Some(instance()), 0) }.ok();
+        }
+    });
 }
 
 // ---- mouse ---------------------------------------------------------------
@@ -432,6 +476,54 @@ unsafe extern "system" fn win_event_proc(_: HWINEVENTHOOK, event: u32, hwnd: HWN
 
 // ---- windows -------------------------------------------------------------
 
+/// Whether a WM_SETTINGCHANGE is about `what`.
+pub fn names(lp: LPARAM, what: &str) -> bool {
+    lp.0 != 0 && unsafe { PCWSTR(lp.0 as _).to_string() }.is_ok_and(|s| s == what)
+}
+
+/// Takes the environment variables as they are now, so that what is started from here gets them, as from Explorer.
+// shortcut: a deleted variable stays until ToysRust starts again, since one of the environment we were started
+// with looks the same; remember which came from the registry if someone misses it.
+pub fn renew_environment() {
+    use windows::Win32::System::{Environment::{CreateEnvironmentBlock, DestroyEnvironmentBlock}, Threading::{GetCurrentProcess, OpenProcessToken}};
+    let (mut token, mut block) = (HANDLE::default(), std::ptr::null_mut());
+    unsafe {
+        if OpenProcessToken(GetCurrentProcess(), windows::Win32::Security::TOKEN_QUERY | windows::Win32::Security::TOKEN_DUPLICATE, &mut token).is_err() {
+            return;
+        }
+        if CreateEnvironmentBlock(&mut block, Some(token), false).is_ok() {
+            for (name, value) in variables(block as *const u16) {
+                std::env::set_var(name, value);
+            }
+            let _ = DestroyEnvironmentBlock(block);
+        }
+        let _ = CloseHandle(token);
+    }
+}
+
+/// The `name=value` texts of an environment block, each ended by a zero and the last by two.
+unsafe fn variables(mut at: *const u16) -> Vec<(String, String)> {
+    let mut out = vec![];
+    unsafe {
+        while *at != 0 {
+            let text = PCWSTR(at);
+            at = at.add(text.len() + 1);
+            // `=C:` and its like are the current folders of the drives.
+            if let Some((name, value)) = String::from_utf16_lossy(text.as_wide()).split_once('=').filter(|v| !v.0.is_empty()) {
+                out.push((name.to_string(), value.to_string()));
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn an_environment_block_is_read() {
+    let block: Vec<u16> = "=C:=C:\\x\0PATH=a;b\0Empty=\0E=mc=2\0\0".encode_utf16().collect();
+    let read: Vec<String> = unsafe { variables(block.as_ptr()) }.into_iter().map(|(name, value)| format!("{name} is {value}")).collect();
+    assert_eq!(read, ["PATH is a;b", "Empty is ", "E is mc=2"]);
+}
+
 unsafe extern "system" fn host_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
         WM_TIMER => push(Event::Timer(wp.0)),
@@ -453,7 +545,8 @@ unsafe extern "system" fn host_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
         }
         WM_DISPLAYCHANGE => push(Event::DisplayChange),
         WM_SETTINGCHANGE if wp.0 == SPI_SETWORKAREA.0 as usize => push(Event::DisplayChange),
-        WM_SETTINGCHANGE if lp.0 != 0 && unsafe { PCWSTR(lp.0 as _).to_string() }.is_ok_and(|s| s == "ImmersiveColorSet") => push(Event::ThemeChange),
+        WM_SETTINGCHANGE if names(lp, "ImmersiveColorSet") => push(Event::ThemeChange),
+        WM_SETTINGCHANGE if names(lp, "Environment") => renew_environment(),
         WM_TIMECHANGE => push(Event::ClockChange),
         WM_QUERYENDSESSION => return LRESULT(1),
         WM_ENDSESSION if wp.0 != 0 => push(Event::Quit),
@@ -614,6 +707,11 @@ pub fn game_mode() -> bool {
     unsafe { SHQueryUserNotificationState() }.is_ok_and(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN)
 }
 
+/// A game, a film or a presentation has the screen.
+pub fn full_screen() -> bool {
+    unsafe { SHQueryUserNotificationState() }.is_ok_and(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN || s == QUNS_PRESENTATION_MODE || s == QUNS_BUSY)
+}
+
 /// Virtual screen, one pixel smaller on each side: a full-size overlay makes the taskbar opaque.
 pub fn overlay_rect() -> RECT {
     let m = |i| unsafe { GetSystemMetrics(i) };
@@ -747,4 +845,17 @@ pub fn run_as_administrator(args: &[String]) -> bool {
     let started = unsafe { windows::Win32::UI::Shell::ShellExecuteW(None, windows::core::w!("runas"), PCWSTR(exe.as_ptr()), PCWSTR(args.as_ptr()), None, SW_SHOWNORMAL) };
     // Above 32 it started.
     started.0 as usize > 32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Ctrl and Alt stay down while the last key of the shortcut is pressed again.
+    #[test]
+    fn a_shortcut_counts_again_once_its_key_is_released() {
+        let (ctrl, alt, f11) = (0xA2, 0xA4, 0x7A);
+        let keys = [(ctrl, true), (alt, true), (f11, true), (f11, true), (f11, false), (f11, true), (alt, false), (f11, true)];
+        assert_eq!(keys.map(|(vk, down)| repeats(vk, down)), [false, false, false, true, false, false, false, true]);
+    }
 }

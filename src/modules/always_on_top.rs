@@ -1,6 +1,6 @@
 use super::*;
 use crate::sys::Event;
-use crate::{app::log_err, comp::*, logic::step_opacity, settings::Argb, sys::{self, WinEventHook}, win::{self, Opacity, dwm, ex_style}};
+use crate::{app::{log_err, tr}, comp::*, logic::step_opacity, settings::Argb, sys::{self, WinEventHook}, win::{self, Opacity, dwm, ex_style}};
 use windows::{
     UI::{Composition::*, ViewManagement::UIColorType},
     Win32::{
@@ -17,8 +17,8 @@ const PINNED: PCWSTR = w!("AlwaysOnTop_Pinned");
 const MENU_ID: u32 = 0xEFE0;
 const MENU_TAG: usize = 0x414F5450;
 
-/// Frame drawn around a pinned window.
-struct Border {
+/// Frame drawn around a window.
+pub(super) struct Border {
     overlay: Overlay,
     geometry: CompositionRoundedRectangleGeometry,
     shape: CompositionSpriteShape,
@@ -34,6 +34,9 @@ struct Pinned {
 }
 
 pub struct AlwaysOnTop {
+    cx: Cx,
+    /// Said once that a program run as administrator is out of reach.
+    warned: bool,
     pin: Hotkey,
     more: Hotkey,
     less: Hotkey,
@@ -65,7 +68,7 @@ fn is_pinned(w: HWND) -> bool {
 }
 
 impl Border {
-    fn new() -> Result<Self> {
+    pub fn new() -> Result<Self> {
         let overlay = Overlay::new(RECT::default())?;
         let hwnd = overlay.hwnd;
         unsafe {
@@ -85,6 +88,32 @@ impl Border {
         overlay.root.Children()?.InsertAtTop(&visual)?;
         Ok(Self { overlay, geometry, shape, drawn: None })
     }
+    pub fn hwnd(&self) -> HWND {
+        self.overlay.hwnd
+    }
+    /// Puts it around `w`, `t` pixels thick.
+    pub fn place(&mut self, w: HWND, t: i32, c: Argb, round: bool) -> Result<()> {
+        let Some(r) = dwm::<RECT>(w, DWMWA_EXTENDED_FRAME_BOUNDS) else {
+            self.overlay.show(false);
+            return Ok(());
+        };
+        let (width, height) = (r.right - r.left + 2 * t, r.bottom - r.top + 2 * t);
+        let dpi = unsafe { GetDpiForWindow(w) };
+        let corner = if round { win::corner_radius(w) } else { 0 };
+        if self.drawn.replace((width, height, dpi, corner)) != Some((width, height, dpi, corner)) {
+            let scale = dpi as f32 / 96.;
+            let stroke = (t as f32 * scale).trunc();
+            // One extra pixel inwards closes the gap between frame and window.
+            let inset = stroke / 2. + 1.;
+            self.geometry.SetOffset(v2(inset, inset))?;
+            self.geometry.SetSize(v2(width as f32 - 2. * inset, height as f32 - 2. * inset))?;
+            self.geometry.SetCornerRadius(v2(corner as f32 * scale, corner as f32 * scale))?;
+            self.shape.SetStrokeThickness(stroke)?;
+            self.shape.SetStrokeBrush(&self.overlay.c.CreateColorBrushWithColor(color(c))?)?;
+        }
+        // Directly behind the window, so the frame never covers it.
+        unsafe { SetWindowPos(self.overlay.hwnd, Some(w), r.left - t, r.top - t, width, height, SWP_NOACTIVATE | SWP_NOREDRAW | SWP_SHOWWINDOW) }
+    }
 }
 
 impl AlwaysOnTop {
@@ -92,7 +121,7 @@ impl AlwaysOnTop {
         let k = Hotkey::default();
         Self {
             pin: k, more: k, less: k, frame: true, thickness: 4, color: Argb { a: 255, r: 0, g: 153, b: 204 }, use_accent: true, opacity: 1., round: true, sound: true,
-            skip_games: true, in_menu: false, excluded: vec![], started: cx.private, windows: vec![], foreground: None, menu_hooks: vec![], menu_window: HWND::default(),
+            skip_games: true, in_menu: false, excluded: vec![], started: cx.private, windows: vec![], foreground: None, menu_hooks: vec![], menu_window: HWND::default(), warned: false, cx,
         }
     }
     fn play(&self, file: PCWSTR) {
@@ -112,6 +141,12 @@ impl AlwaysOnTop {
             let _ = unsafe { SetPropW(w, PINNED, Some(HANDLE(1 as _))) };
             self.track(w);
             self.play(w!("Media\\Speech On.wav"));
+        } else if !self.warned && win::out_of_reach(w) {
+            self.warned = true;
+            self.cx.warn_elevated("Always On Top", tr(
+                "Windows of programs run as administrator cannot be pinned unless ToysRust also runs as administrator.",
+                "Las ventanas de programas ejecutados como administrador no se pueden fijar si ToysRust no se ejecuta también como administrador.",
+            ));
         }
         self.update_menu(w);
     }
@@ -159,32 +194,12 @@ impl AlwaysOnTop {
             }
         }
         let mut border = self.windows[i].border.take().unwrap();
-        log_err("always on top frame", self.place(w, &mut border));
+        log_err("always on top frame", border.place(w, self.thickness, self.color(), self.round));
         self.windows[i].border = Some(border);
     }
-    fn place(&self, w: HWND, b: &mut Border) -> Result<()> {
-        let Some(r) = dwm::<RECT>(w, DWMWA_EXTENDED_FRAME_BOUNDS) else {
-            b.overlay.show(false);
-            return Ok(());
-        };
-        let t = self.thickness;
-        let (width, height) = (r.right - r.left + 2 * t, r.bottom - r.top + 2 * t);
-        let dpi = unsafe { GetDpiForWindow(w) };
-        let corner = if self.round { win::corner_radius(w) } else { 0 };
-        if b.drawn.replace((width, height, dpi, corner)) != Some((width, height, dpi, corner)) {
-            let scale = dpi as f32 / 96.;
-            let stroke = (t as f32 * scale).trunc();
-            // One extra pixel inwards closes the gap between frame and window.
-            let inset = stroke / 2. + 1.;
-            b.geometry.SetOffset(v2(inset, inset))?;
-            b.geometry.SetSize(v2(width as f32 - 2. * inset, height as f32 - 2. * inset))?;
-            b.geometry.SetCornerRadius(v2(corner as f32 * scale, corner as f32 * scale))?;
-            b.shape.SetStrokeThickness(stroke)?;
-            let c = if self.use_accent { ui_color(UIColorType::Accent).unwrap_or(self.color) } else { self.color };
-            b.shape.SetStrokeBrush(&b.overlay.c.CreateColorBrushWithColor(color(Argb { a: (self.opacity * 255.) as u8, ..c }))?)?;
-        }
-        // Directly behind the window, so the frame never covers it.
-        unsafe { SetWindowPos(b.overlay.hwnd, Some(w), r.left - t, r.top - t, width, height, SWP_NOACTIVATE | SWP_NOREDRAW | SWP_SHOWWINDOW) }
+    fn color(&self) -> Argb {
+        let c = if self.use_accent { ui_color(UIColorType::Accent).unwrap_or(self.color) } else { self.color };
+        Argb { a: (self.opacity * 255.) as u8, ..c }
     }
     fn step(&mut self, delta: i32) {
         let w = unsafe { GetForegroundWindow() };

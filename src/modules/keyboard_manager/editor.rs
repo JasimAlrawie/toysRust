@@ -1,6 +1,6 @@
 //! The window that lists, adds, edits and deletes the mappings. It runs in a process of its own.
 use super::{KEY, editor_event, keys::{self, DISABLED}, names, store::{self, Entry, Mapping, Problem, To}};
-use crate::{app::{log_err, tr}, settings::Store, sys, ui::{gfx::*, widgets::*, window, *}};
+use crate::{app::{log_err, tr}, editors::ask, settings::Store, sys, ui::{gfx::*, widgets::*, window, *}};
 use serde_json::Value;
 use std::{cell::RefCell, path::PathBuf};
 use windows::{
@@ -189,13 +189,15 @@ pub struct Editor {
     hook: Option<HHOOK>,
     /// While it is set, the engine leaves the keys alone.
     aside: HANDLE,
+    /// The entry whose deletion is being asked about.
+    deleting: Option<usize>,
 }
 
 impl Editor {
     pub fn new(root: PathBuf, private: bool) -> Self {
         let name = sys::wide(&editor_event(private));
         let aside = unsafe { CreateEventW(None, true, false, PCWSTR(name.as_ptr())) }.unwrap_or_default();
-        let mut e = Self { root, profile: String::new(), entries: vec![], draft: None, error: None, keys: names::list(), recording: None, hook: None, aside };
+        let mut e = Self { root, profile: String::new(), entries: vec![], draft: None, error: None, keys: names::list(), recording: None, hook: None, aside, deleting: None };
         e.reload();
         e
     }
@@ -479,7 +481,7 @@ impl Editor {
         if self.entries.is_empty() {
             y += ui.paragraph(tr("Nothing is remapped yet.", "Todavía no hay nada reasignado."), BODY, x, y + 8., w, ui.th.ink2) + 16.;
         }
-        let (mut toggle, mut open, mut delete) = (None, None, None);
+        let (mut toggle, mut open) = (None, None);
         for (title, single) in [(tr("Keys", "Teclas"), true), (tr("Shortcuts", "Atajos"), false)] {
             let group: Vec<usize> = (0..self.entries.len()).filter(|&i| self.entries[i].m.single() == single).collect();
             if group.is_empty() {
@@ -518,7 +520,8 @@ impl Editor {
                     }
                     name_last(ui, tr("Edit", "Editar"), &from);
                     if ui.button(ui.id("delete"), rect(at.x + 84., at.y, 32., at.h), "", Some('\u{E74D}'), Kind::Subtle, true) {
-                        delete = Some(i);
+                        self.deleting = Some(i);
+                        ui.open(id_of(2, "delete"), false);
                     }
                     name_last(ui, tr("Delete", "Eliminar"), &from);
                 });
@@ -538,10 +541,6 @@ impl Editor {
                     self.save();
                 }
             }
-        }
-        if let Some(i) = delete {
-            self.entries.remove(i);
-            self.save();
         }
         y
     }
@@ -571,18 +570,27 @@ impl View for Editor {
             let y = if self.draft.is_some() { self.edit(ui, x, top + 16., cw) } else { self.list(ui, x, top + 16., cw) };
             y + 24.
         });
+        if let Some(i) = self.deleting {
+            let text = format!("{}\n{}", tr("Are you sure you want to delete this entry?", "¿Seguro que quieres eliminar esta entrada?"), self.entries.get(i).map_or(String::new(), |e| show(&e.m.from)));
+            if let Some(yes) = ask(ui, id_of(2, "delete"), tr("Delete", "Eliminar"), &text, tr("Yes", "Sí"), tr("No", "No")) {
+                self.deleting = None;
+                if yes && i < self.entries.len() {
+                    self.entries.remove(i);
+                    self.save();
+                }
+            }
+        }
         ui.caption_buttons();
     }
 
-    fn notice(&mut self, ui: &mut Ui, n: Notice) {
+    fn notice(&mut self, _ui: &mut Ui, n: Notice) {
         match n {
             Notice::Closing | Notice::Active(false) => self.stop(),
             // Something else may have written the files.
-            Notice::Signal | Notice::Active(true) if self.draft.is_none() => {
+            Notice::Signal | Notice::Active(true) if self.draft.is_none() && self.deleting.is_none() => {
                 self.error = None;
                 self.reload();
             }
-            Notice::SystemColors => ui.th = crate::ui::theme::Theme::load(crate::ui::theme::Mode::System),
             _ => {}
         }
     }

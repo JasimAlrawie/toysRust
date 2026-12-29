@@ -223,9 +223,8 @@ impl View for NotFoundWindow {
         }
     }
 
-    fn notice(&mut self, ui: &mut Ui, n: Notice) {
+    fn notice(&mut self, _ui: &mut Ui, n: Notice) {
         match n {
-            Notice::SystemColors => ui.th = Theme::load(Mode::System),
             Notice::Active(true) => self.look(),
             // A job ended; the next pass takes it in.
             Notice::Signal => self.collect(),

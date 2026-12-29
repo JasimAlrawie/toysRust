@@ -1,6 +1,6 @@
 //! Command Palette's dock: a bar along an edge of the screen, which Windows keeps other windows off,
 //! with the bands of `DockSettings`. A process of its own that ends when the dock is turned off.
-use super::{os, pages::{Art, Ctx, Item, Page, Sys}, settings::{self, Band, Config}, window::{self, spawn}, DOCK_FLAG};
+use super::{os, pages::{Art, Ctx, Do, Item, Sys}, settings::{self, Band, Config}, window::{self, spawn}, DOCK_FLAG};
 use crate::{
     app::{log_err, tr},
     run::{self, Icon, plugins::Host},
@@ -9,13 +9,13 @@ use crate::{
     workspaces::desktop,
 };
 use serde_json::Value;
-use std::{path::{Path, PathBuf}, rc::Rc};
+use std::{path::{Path, PathBuf}, rc::Rc, sync::mpsc};
 use windows::{
     Win32::{
         Foundation::*,
         Graphics::Gdi::*,
         NetworkManagement::IpHelper::*,
-        System::{SystemInformation::*, Threading::GetSystemTimes},
+        System::{SystemInformation::*, Threading::{CreateEventW, GetSystemTimes}},
         UI::{HiDpi::GetDpiForWindow, Shell::*, WindowsAndMessaging::*},
     },
     core::*,
@@ -24,7 +24,6 @@ use windows::{
 /// Thickness in device-independent pixels, for a horizontal and a vertical dock.
 const HIGH: f32 = 40.;
 const WIDE: f32 = 120.;
-const APPBAR_MESSAGE: u32 = WM_APP + 40;
 
 fn class(private: bool) -> PCWSTR {
     if private { w!("ToysRust.CmdPalDock-private") } else { w!("ToysRust.CmdPalDock") }
@@ -48,8 +47,8 @@ pub enum Tile {
     /// Processor and memory in use.
     Performance,
     Network,
-    /// A top-level command: (id, title, picture).
-    Command(String, String, Art),
+    /// A command: (id, title, picture, what it does).
+    Command(String, String, Art, Do),
 }
 
 /// The tiles of one part of the dock. Bands of things we do not have are left out.
@@ -61,7 +60,7 @@ pub fn tiles(bands: &[Band], commands: &[Item]) -> Vec<Tile> {
             "com.microsoft.cmdpal.timedate.dockBand" => Some(Tile::Clock),
             "com.microsoft.cmdpal.performanceWidget" => Some(Tile::Performance),
             "com.microsoft.cmdpal.performanceWidget.networkSpeed" => Some(Tile::Network),
-            id => commands.iter().find(|c| c.id == id).map(|c| Tile::Command(c.id.clone(), c.title.clone(), c.art.clone())),
+            id => commands.iter().find(|c| c.id == id).map(|c| Tile::Command(c.id.clone(), c.title.clone(), c.art.clone(), c.primary.does.clone())),
         })
         .collect()
 }
@@ -126,6 +125,8 @@ struct DockView {
     readings: Readings,
     next: f64,
     placed: bool,
+    /// The applications, listed on another thread when one is pinned.
+    apps: Option<mpsc::Receiver<Vec<run::plugins::App>>>,
 }
 
 impl DockView {
@@ -134,11 +135,23 @@ impl DockView {
         let host = Rc::new(os::Windows::new(system));
         let dir = settings::folder(&root, private);
         let cfg = Config::load(&dir);
-        let ctx = Ctx { sys: &*host as &dyn Sys, cfg: &cfg, state: &Value::Null, dir: &dir, root: root.clone(), extra: &[] };
+        let mut dock = Self { root, private, cfg, host, start: vec![], center: vec![], end: vec![], readings: Default::default(), next: 0., placed: false, apps: None };
+        dock.read();
+        dock
+    }
+
+    /// The dock's pins: provider and command.
+    fn pins(&self) -> Vec<Band> {
+        [&self.cfg.dock.start, &self.cfg.dock.center, &self.cfg.dock.end].into_iter().flatten().cloned().collect()
+    }
+
+    fn read(&mut self) {
+        let (host, cfg, root) = (&self.host, &self.cfg, &self.root);
+        let dir = settings::folder(root, self.private);
+        let ctx = Ctx { sys: &**host as &dyn Sys, cfg, state: &Value::Null, dir: &dir, root: root.clone(), extra: &[] };
         let mut commands = ctx.top_level();
-        commands.extend(ctx.items(Page::System, "", 0));
-        let [start, center, end] = [&cfg.dock.start, &cfg.dock.center, &cfg.dock.end].map(|b| tiles(b, &commands));
-        Self { root, private, cfg, host, start, center, end, readings: Default::default(), next: 0., placed: false }
+        commands.extend(ctx.inside(&self.pins()));
+        [self.start, self.center, self.end] = [&cfg.dock.start, &cfg.dock.center, &cfg.dock.end].map(|b| tiles(b, &commands));
     }
 
     fn vertical(&self) -> bool {
@@ -156,7 +169,7 @@ impl DockView {
             }
             Tile::Performance => vec![format!("CPU {}%", r.cpu), format!("RAM {}%", r.memory)],
             Tile::Network => vec![format!("\u{2193} {}/s", crate::peek::kind::size_text(r.down)), format!("\u{2191} {}/s", crate::peek::kind::size_text(r.up))],
-            Tile::Command(_, title, _) => {
+            Tile::Command(_, title, ..) => {
                 if self.cfg.dock.labels { vec![title.clone()] } else { vec![] }
             }
         }
@@ -176,7 +189,7 @@ impl DockView {
         let lines = self.text(tile);
         let name = match tile {
             Tile::Home => "Command Palette".to_string(),
-            Tile::Command(_, title, _) => title.clone(),
+            Tile::Command(_, title, ..) => title.clone(),
             _ => lines.join(", "),
         };
         let st = ui.node(id, r, Role::Button, &name, true, 0);
@@ -187,7 +200,7 @@ impl DockView {
         let mut x = r.x + 10.;
         let glyph = match tile {
             Tile::Home => Some('\u{E721}'),
-            Tile::Command(_, _, Art::Glyph(g)) => Some(*g),
+            Tile::Command(_, _, Art::Glyph(g), _) => Some(*g),
             _ => None,
         };
         // Alone, a picture goes in the middle.
@@ -195,7 +208,7 @@ impl DockView {
         if let Some(glyph) = glyph {
             ui.icon(glyph, 16., centre(x), r.cy(), ui.th.ink);
             x += 24.;
-        } else if let Tile::Command(_, _, Art::Image(icon)) = tile {
+        } else if let Tile::Command(_, _, Art::Image(icon), _) = tile {
             let image = match icon {
                 Icon::Picture(name) => run::window::picture(name, ui.th.dark),
                 Icon::Shell(path) => desktop::icon(path, "", (16. * ui.scale) as i32),
@@ -219,6 +232,8 @@ impl DockView {
         match tile {
             Tile::Home => window::toggle(&self.root, self.private),
             Tile::Clock => window::command(&self.root, self.private, "com.microsoft.cmdpal.timedate"),
+            // What needs no page or question of the palette is done from here.
+            Tile::Command(_, _, _, does @ (Do::Act(run::Action::Open { .. }) | Do::Signal(_) | Do::Own(_))) => window::outside(does, &self.root, self.private),
             Tile::Command(id, ..) => window::command(&self.root, self.private, id),
             Tile::Performance | Tile::Network => log_err("open Task Manager", std::process::Command::new("taskmgr").spawn().map(drop)),
         }
@@ -229,7 +244,7 @@ impl DockView {
 fn dock(hwnd: HWND, side: i64, on_top: bool) {
     unsafe {
         SetWindowLongPtrW(hwnd, GWL_STYLE, (WS_POPUP | WS_VISIBLE).0 as isize);
-        let mut data = APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, hWnd: hwnd, uCallbackMessage: APPBAR_MESSAGE, ..Default::default() };
+        let mut data = APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, hWnd: hwnd, uCallbackMessage: frame::APPBAR, ..Default::default() };
         SHAppBarMessage(ABM_NEW, &mut data);
         let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
         let _ = GetMonitorInfoW(MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY), &mut mi);
@@ -294,9 +309,23 @@ impl View for DockView {
     }
 
     fn notice(&mut self, ui: &mut Ui, n: Notice) {
-        if let Notice::Closing = n {
-            undock(sys::host());
-            ui.close = true;
+        match n {
+            Notice::Closing => {
+                undock(sys::host());
+                ui.close = true;
+            }
+            Notice::Signal => {
+                if let Some(apps) = self.apps.as_ref().and_then(|a| a.try_recv().ok()) {
+                    *self.host.base.apps.borrow_mut() = Rc::new(apps);
+                    self.read();
+                }
+            }
+            // A film or a game in full screen is not covered.
+            Notice::FullScreen(on) => {
+                let place = if on { HWND_BOTTOM } else if self.cfg.dock.always_on_top { HWND_TOPMOST } else { HWND_TOP };
+                let _ = unsafe { SetWindowPos(sys::host(), Some(place), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
+            }
+            _ => {}
         }
     }
 }
@@ -317,8 +346,16 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
         return Ok(());
     }
     let size = (640., HIGH);
-    let options = frame::Options { class: class(private), title: tr("Command Palette dock", "Dock de Command Palette").into(), size, min: (0., 0.), icon, flyout: None, hidden: true, signal: None, on_signal: |_| {} };
-    frame::run(options, Theme::load(Mode::System), Box::new(DockView::new(root, private)))
+    let mut view = DockView::new(root, private);
+    let mut listed = None;
+    if view.pins().iter().any(|p| p.0 == "AllApps") {
+        let event = unsafe { CreateEventW(None, false, false, None) }?;
+        let (sender, receiver) = mpsc::channel();
+        window::list_apps(sender, event);
+        (view.apps, listed) = (Some(receiver), Some(event));
+    }
+    let options = frame::Options { class: class(private), title: tr("Command Palette dock", "Dock de Command Palette").into(), size, min: (0., 0.), icon, flyout: None, hidden: true, signal: listed, on_signal: |_| {} };
+    frame::run(options, Theme::load(Mode::System), Box::new(view))
 }
 
 #[cfg(test)]

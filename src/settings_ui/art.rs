@@ -437,6 +437,52 @@ const SCENES: &[(&str, Scene)] = &[
         p.dot(138., 76., 12., GREEN);
         p.glyph('\u{E768}', 11., 138., 76., WHITE);
     }),
+    ("HotCorners", |p| {
+        p.screen(20., 10., 120., 74., Argb::rgb(0x1D3766));
+        for (r, a) in [(40., 0.25), (27., 0.45), (14., 0.9)] {
+            p.fill(22.5, 12.5, r, r, r * 0.45, AMBER.alpha(a));
+        }
+        p.window(70., 32., 54., 36.);
+        p.text(76., 48., &[40., 30.], p.ink.alpha(0.4));
+        p.cursor(25., 15., 20.);
+    }),
+    ("MicMute", |p| {
+        p.window(14., 16., 92., 66.);
+        for (i, c) in [BLUE, GREEN, VIOLET, AMBER].into_iter().enumerate() {
+            let (x, y) = (22. + 40. * (i % 2) as f32, 32. + 23. * (i / 2) as f32);
+            p.fill(x, y, 36., 19., 3., c.alpha(0.35));
+            p.dot(x + 18., y + 9.5, 5., c);
+        }
+        p.dot(118., 56., 26., BLACK.alpha(0.85));
+        p.glyph('\u{E720}', 26., 118., 56., WHITE);
+        p.line((102., 72.), (134., 40.), RED, 4.);
+    }),
+    ("AudioSwitch", |p| {
+        p.window(12., 14., 136., 72.);
+        for (x, glyph, c) in [(46., '\u{E7F5}', BLUE), (114., '\u{E7F6}', GREEN)] {
+            p.dot(x, 52., 24., c.alpha(0.3));
+            p.glyph(glyph, 26., x, 52., p.ink);
+        }
+        p.glyph('\u{E8AB}', 16., 80., 52., p.ink.alpha(0.7));
+    }),
+    ("ActiveWindow", |p| {
+        p.window(12., 12., 66., 44.);
+        p.window(86., 50., 62., 40.);
+        p.fill(0., 0., 160., 100., 0., BLACK.alpha(0.45));
+        p.window(42., 26., 78., 50.);
+        p.text(50., 45., &[60., 46., 54.], p.ink.alpha(0.4));
+        p.stroke(40., 24., 82., 54., 6., BLUE, 3.);
+    }),
+    ("KeysOnScreen", |p| {
+        p.screen(20., 8., 120., 76., Argb::rgb(0x1D3766));
+        p.window(30., 16., 72., 36.);
+        p.text(36., 32., &[56., 40.], p.ink.alpha(0.4));
+        p.fill(40., 55., 80., 24., 6., BLACK.alpha(0.9));
+        p.stroke(40., 55., 80., 24., 6., WHITE.alpha(0.35), 0.8);
+        p.key(46., 58., 28., "Ctrl");
+        p.word("+", 10., 80., 67., WHITE);
+        p.key(86., 58., 28., "C");
+    }),
     ("ZoomIt", |p| {
         p.window(16., 14., 112., 72.);
         p.text(26., 36., &[86., 66., 90., 52., 74., 40.], p.ink.alpha(0.25));

@@ -33,7 +33,8 @@ fn key_cap(vk: u8) -> Cap {
     if !name.is_empty() {
         return Cap::Text(name.into());
     }
-    if vk.is_ascii_alphanumeric() {
+    // The small letters are the codes of the number pad and the function keys.
+    if vk.is_ascii_digit() || vk.is_ascii_uppercase() {
         return Cap::Text((vk as char).into());
     }
     // The rest depends on the keyboard layout.
@@ -41,6 +42,17 @@ fn key_cap(vk: u8) -> Cap {
     let n = unsafe { GetKeyNameTextW((MapVirtualKeyW(vk as u32, MAPVK_VK_TO_VSC) << 16) as i32, &mut buf) };
     let name = String::from_utf16_lossy(&buf[..n.max(0) as usize]);
     Cap::Text(if name.is_empty() { format!("{vk:#04X}") } else { name })
+}
+
+/// The key in one or two words.
+pub fn key_name(vk: u8) -> String {
+    match (key_cap(vk), VIRTUAL_KEY(vk as u16)) {
+        (Cap::Text(t), _) => t,
+        (_, VK_UP) => "↑".into(),
+        (_, VK_DOWN) => "↓".into(),
+        (_, VK_LEFT) => "←".into(),
+        _ => "→".into(),
+    }
 }
 
 fn caps_of(h: Hotkey) -> Vec<Cap> {
@@ -292,6 +304,12 @@ mod tests {
         assert_eq!((r.shown(), r.done), (want, want));
         assert_eq!(press(&mut r, &[(VK_T, false), (VK_LWIN, false), (VK_LCONTROL, false)]), [true, true, true]);
         assert_eq!(r.shown(), want);
+    }
+
+    #[test]
+    fn function_keys_are_not_letters() {
+        assert_eq!([VK_F1, VK_F5, VK_F11, VK_F12, VK_A].map(|k| key_name(k.0 as u8)), ["F1", "F5", "F11", "F12", "A"]);
+        assert_ne!(key_name(VK_NUMPAD1.0 as u8), "a");
     }
 
     #[test]

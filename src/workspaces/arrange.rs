@@ -9,6 +9,8 @@ pub struct Installed {
     pub name: String,
     /// Executable or folder.
     pub path: String,
+    /// What its shortcut passes to the executable.
+    pub args: String,
     pub package_full_name: String,
     pub aumid: String,
     /// `steam://…` for Steam games.

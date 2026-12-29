@@ -1,8 +1,9 @@
 //! The palette, a process of its own. It hides rather than closes, so it is there at once the next
 //! time; the resident process shows it again.
-use super::{ext, pages::{Art, Cmd, Ctx, Do, ENTER, Item, Page, Sys, cmd, matching, provider_of}, settings::{self, Config}, *};
+use super::{ext, options, pages::{Art, Cmd, Ctx, Do, ENTER, Item, Page, Sys, cmd, matching, provider_of}, settings::{self, Config, Last}, *};
 use crate::{
     app::{log_err, tr},
+    material,
     run::{self, Action, Icon},
     settings::Store,
     sys,
@@ -20,15 +21,15 @@ use windows::{
     core::*,
 };
 
+/// The size it starts with, and the smallest it can be given.
 pub const WIDTH: f32 = 800.;
 pub const HEIGHT: f32 = 480.;
+const MIN: (f32, f32) = (520., 300.);
 const TOP: f32 = 56.;
 const BAR: f32 = 40.;
 const ROW_H: f32 = 44.;
-/// Rows that fit between the search box and the command bar.
-const ROWS: usize = ((HEIGHT - TOP - BAR - 10.) / ROW_H) as usize;
-/// Width of the list when the details pane is shown.
-const LIST: f32 = 480.;
+/// Part of the width that the list keeps when the details pane is shown.
+const LIST: f32 = 0.6;
 const SHOW: &str = "show";
 const EXIT: &str = "exit";
 /// Followed by the id of a command to run, for its own shortcut.
@@ -79,6 +80,10 @@ pub struct Palette {
     /// Forgets what is read once per showing.
     forget: Option<Box<dyn Fn()>>,
     pub extensions: Extensions,
+    /// Its size when it is not collapsed.
+    pub size: (f32, f32),
+    /// Pictures of the clipboard history, by id and side.
+    clips: HashMap<(String, u32), Option<Image>>,
 }
 
 /// What the palette knows of third-party extensions.
@@ -147,7 +152,7 @@ impl Palette {
         let dir = settings::folder(&root, private);
         let mut me = Self {
             root, private, dir, sys, cfg: Config::default(), state: Value::Null, page: Page::Home, stack: vec![], query: String::new(), items: vec![], selected: 0, first: 0,
-            menu: None, confirm: None, form: Default::default(), put: None, icons: HashMap::new(), done: None, quit: false, loading: None, reload: None, forget: None, extensions: Default::default(),
+            menu: None, confirm: None, form: Default::default(), put: None, icons: HashMap::new(), done: None, quit: false, loading: None, reload: None, forget: None, extensions: Default::default(), size: (WIDTH, HEIGHT), clips: HashMap::new(),
         };
         me.read();
         me.refresh();
@@ -163,11 +168,24 @@ impl Palette {
     /// Settings and history as they are now.
     fn read(&mut self) {
         match Store::read(&settings::path(&self.dir)) {
-            Ok(doc) => self.cfg = Config::read(&doc),
+            Ok(doc) => {
+                self.cfg = Config { options: options::load(&self.dir), ..Config::read(&doc) };
+                self.size = self.cfg.last.map_or((WIDTH, HEIGHT), |l| l.size());
+                self.size = (self.size.0.max(MIN.0), self.size.1.max(MIN.1));
+            }
             // Being written right now: the last settings stay.
             Err(e) => log_err("read the settings", Err(e)),
         }
         self.state = Store::read(&settings::state_path(&self.dir)).unwrap_or_default();
+    }
+
+    fn mode(&self) -> Mode {
+        [Mode::System, Mode::Light, Mode::Dark][self.cfg.theme.clamp(0, 2) as usize]
+    }
+
+    /// Rows that fit between the search box and the command bar.
+    fn rows(&self) -> usize {
+        ((self.size.1 - TOP - BAR - 10.) / ROW_H) as usize
     }
 
     fn ctx(&self) -> Ctx<'_> {
@@ -256,7 +274,7 @@ impl Palette {
         self.refresh();
         if let Some(i) = self.items.iter().position(|i| Some((i.title.clone(), i.sub.clone())) == chosen) {
             self.selected = i;
-            self.first = i.saturating_sub(ROWS - 1);
+            self.first = i.saturating_sub(self.rows() - 1);
         }
     }
 
@@ -279,7 +297,7 @@ impl Palette {
         self.page = page;
         self.set_query(&query);
         self.selected = selected.min(self.items.len().saturating_sub(1));
-        self.first = self.selected.saturating_sub(ROWS - 1);
+        self.first = self.selected.saturating_sub(self.rows() - 1);
     }
 
     fn home(&mut self) {
@@ -299,10 +317,12 @@ impl Palette {
     fn shown(&mut self) {
         if let Some((_, system)) = &self.loading {
             system.far.forget();
+            system.later.forget();
         }
         if let Some(forget) = &self.forget {
             forget();
         }
+        self.clips.clear();
         self.read();
         if let Some(reload) = &self.reload {
             reload();
@@ -330,6 +350,15 @@ impl Palette {
         log_err(what, Store::update(&path, change));
     }
 
+    fn change_sums(&self, change: impl FnOnce(&mut Value)) {
+        let path = options::sums_path(&self.dir);
+        // One that cannot be read is left alone.
+        log_err("save the calculator's history", Store::read(&path).and_then(|mut doc| {
+            change(&mut doc);
+            Store::write(&path, &doc)
+        }));
+    }
+
     fn remember(&mut self, id: &str) {
         if id.is_empty() {
             return;
@@ -350,6 +379,7 @@ impl Palette {
                 self.remember(id);
                 self.confirm = Some((question, Do::Act(*then)));
             }
+            Do::Ask(question, then) => self.confirm = Some((question, *then)),
             Do::Extension(handle) => {
                 self.remember(id);
                 self.extensions.message.clear();
@@ -359,6 +389,28 @@ impl Palette {
             Do::Go(page) => {
                 self.remember(id);
                 self.go(page);
+            }
+            Do::Find(page, text) => {
+                self.go(page);
+                self.set_query(&text);
+            }
+            Do::Sum(query, result) => {
+                let id = settings::new_id(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
+                self.change_sums(|doc| options::add_sum(doc, &query, &result, unix_now(), id));
+                self.perform(ui, "", Do::Act(Action::Copy(result)));
+            }
+            Do::ForgetSum(id) => {
+                self.change_sums(|doc| options::forget_sum(doc, id.as_deref()));
+                self.refresh();
+            }
+            Do::DeleteClip(id) => {
+                self.sys.delete_clip(&id);
+                self.refresh();
+            }
+            // Closing a window from the list, with the option to stay open.
+            Do::Act(action @ Action::KeepOpen(_)) => {
+                let (root, private) = (self.root.clone(), self.private);
+                ui.after.push(Box::new(move || run::os::perform(&action, &root, private)));
             }
             Do::Pin(provider, command, on) => {
                 let path = settings::path(&self.dir);
@@ -454,6 +506,7 @@ impl Palette {
             return ui.take_key();
         }
         let n = self.items.len();
+        let rows = self.rows();
         let (_, selection) = ui.caret_state().unwrap_or((true, false));
         let form = self.page == Page::AddBookmark;
         match key {
@@ -472,11 +525,21 @@ impl Palette {
             VK_BACK if self.query.is_empty() && !form && self.cfg.backspace_goes_back && self.page != Page::Home => self.back(),
             VK_RETURN if form => self.perform(ui, "", Do::SaveBookmark),
             _ if form => return,
+            // One of the rows in view, by its number.
+            VK_1 | VK_2 | VK_3 | VK_4 | VK_5 | VK_6 | VK_7 | VK_8 | VK_9 if mods.alt && !mods.ctrl && !mods.shift => {
+                let at = (vk - VK_1.0) as usize;
+                if at < rows && self.first + at < n {
+                    self.selected = self.first + at;
+                    if !self.cfg.number_selects {
+                        self.run_selected(ui, 0);
+                    }
+                }
+            }
             VK_K if mods.ctrl && n > 0 => self.menu = Some(Menu::default()),
             VK_DOWN if n > 0 => self.selected = (self.selected + 1) % n,
             VK_UP if n > 0 => self.selected = (self.selected + n - 1) % n,
-            VK_NEXT if n > 0 => self.selected = (self.selected + ROWS).min(n - 1),
-            VK_PRIOR if n > 0 => self.selected = self.selected.saturating_sub(ROWS),
+            VK_NEXT if n > 0 => self.selected = (self.selected + rows).min(n - 1),
+            VK_PRIOR if n > 0 => self.selected = self.selected.saturating_sub(rows),
             VK_RETURN if mods.ctrl && !mods.shift && self.items.get(self.selected).is_some_and(|i| !i.more.iter().any(|c| c.key == (13, true, false)) && secondary(i).is_some()) => self.run_selected(ui, 1),
             _ => {
                 let copying = key == VK_C && mods.ctrl && !mods.shift && selection;
@@ -490,7 +553,7 @@ impl Palette {
             }
         }
         if matches!(key, VK_DOWN | VK_UP | VK_NEXT | VK_PRIOR) {
-            self.first = self.first.clamp((self.selected + 1).saturating_sub(ROWS), self.selected);
+            self.first = self.first.clamp((self.selected + 1).saturating_sub(rows), self.selected);
         }
         ui.take_key();
     }
@@ -517,6 +580,14 @@ impl Palette {
     fn draw_art(&mut self, ui: &mut Ui, art: &Art, cx: f32, cy: f32, size: f32) {
         match art {
             Art::Glyph(g) => ui.icon(*g, size * 0.8, cx, cy, ui.th.ink),
+            Art::Clip(id) => {
+                let side = (size * ui.scale).round() as u32;
+                let sys = self.sys.clone();
+                if let Some(image) = self.clips.entry((id.clone(), side)).or_insert_with(|| sys.clip_picture(id, side)) {
+                    let (w, h) = (image.size.0 as f32 / ui.scale, image.size.1 as f32 / ui.scale);
+                    ui.image(rect(cx - w / 2., cy - h / 2., w, h), image);
+                }
+            }
             Art::Image(icon) => {
                 let px = (size * ui.scale).round() as i32;
                 let dark = ui.th.dark;
@@ -529,17 +600,18 @@ impl Palette {
     }
 
     pub fn height(&self) -> f32 {
-        if self.cfg.compact && self.page == Page::Home && self.query.is_empty() && self.confirm.is_none() { TOP } else { HEIGHT }
+        if self.cfg.compact && self.page == Page::Home && self.query.is_empty() && self.confirm.is_none() { TOP } else { self.size.1 }
     }
 
     fn list(&mut self, ui: &mut Ui, width: f32) {
-        let view = rect(0., TOP + 1., width, HEIGHT - TOP - BAR - 2.);
+        let rows = self.rows();
+        let view = rect(0., TOP + 1., width, self.size.1 - TOP - BAR - 2.);
         if self.items.is_empty() {
             let what = tr("No results found", "No hay resultados");
             ui.centered(what, BODY, rect(view.x, view.y, view.w, 80.), ui.th.ink2);
             return;
         }
-        let most = self.items.len().saturating_sub(ROWS);
+        let most = self.items.len().saturating_sub(rows);
         let spin = std::mem::take(&mut ui.spin);
         if spin != 0. {
             self.first = (self.first as isize - spin.signum() as isize).clamp(0, most as isize) as usize;
@@ -547,7 +619,7 @@ impl Palette {
         self.first = self.first.min(most);
         let mut y = view.y + 4.;
         ui.follow = true;
-        for i in self.first..(self.first + ROWS).min(self.items.len()) {
+        for i in self.first..(self.first + rows).min(self.items.len()) {
             let item = self.items[i].clone();
             let r = rect(8., y, width - 16., ROW_H - 4.);
             let id = id_of(1, ("result", i));
@@ -560,6 +632,12 @@ impl Palette {
             }
             self.draw_art(ui, &item.art, r.x + 22., r.cy(), 20.);
             let mut right = r.right() - 8.;
+            if ui.alt && i - self.first < 9 {
+                let tag = rect(right - 20., r.cy() - 10., 20., 20.);
+                ui.fill(tag, 4., ui.th.accent);
+                ui.centered(&(i - self.first + 1).to_string(), CAPTION, tag, ui.th.on_accent);
+                right = tag.x - 8.;
+            }
             if let Some(alias) = self.cfg.alias_of(&item.id).map(str::trim_end).filter(|_| !item.id.is_empty()) {
                 let w = ui.measure(alias, CAPTION) + 16.;
                 let tag = rect(right - w, r.cy() - 10., w, 20.);
@@ -587,18 +665,25 @@ impl Palette {
             y += ROW_H;
         }
         if most > 0 {
-            let track = ROWS as f32 * ROW_H;
-            let len = (track * ROWS as f32 / self.items.len() as f32).max(24.);
+            let track = rows as f32 * ROW_H;
+            let len = (track * rows as f32 / self.items.len() as f32).max(24.);
             let y = view.y + 4. + (track - len) * self.first as f32 / most as f32;
             ui.fill(rect(width - 6., y, 3., len), 1.5, ui.th.strong_line.alpha(0.55));
         }
     }
 
     fn details(&mut self, ui: &mut Ui, item: &Item) {
-        let pane = rect(LIST, TOP + 1., WIDTH - LIST, HEIGHT - TOP - BAR - 2.);
+        let list = self.size.0 * LIST;
+        let pane = rect(list, TOP + 1., self.size.0 - list, self.size.1 - TOP - BAR - 2.);
         ui.fill(rect(pane.x, pane.y, 1., pane.h), 0., ui.th.line);
-        self.draw_art(ui, &item.art, pane.x + 40., pane.y + 40., 48.);
         let w = pane.w - 32.;
+        if let Art::Clip(_) = item.art {
+            let side = w.min(pane.h - 56.);
+            self.draw_art(ui, &item.art, pane.x + pane.w / 2., pane.y + 16. + side / 2., side);
+            ui.say(&item.details, CAPTION, pane.x + 16., pane.bottom() - 20., w, ui.th.ink2);
+            return;
+        }
+        self.draw_art(ui, &item.art, pane.x + 40., pane.y + 40., 48.);
         ui.clipped(pane, |ui| {
             let mut y = pane.y + 80.;
             let title: String = item.title.chars().take(120).collect();
@@ -608,8 +693,8 @@ impl Palette {
     }
 
     /// A command of the bar: its name and its keys. Returns whether it was clicked.
-    fn bar_button(ui: &mut Ui, right: &mut f32, id: Id, name: &str, keys: &[&str]) -> bool {
-        let y = HEIGHT - BAR / 2.;
+    fn bar_button(&self, ui: &mut Ui, right: &mut f32, id: Id, name: &str, keys: &[&str]) -> bool {
+        let y = self.size.1 - BAR / 2.;
         let name_w = ui.measure(name, CAPTION).min(160.);
         let widths: Vec<f32> = keys.iter().map(|k| ui.measure(k, CAPTION).max(12.) + 10.).collect();
         let total = name_w + widths.iter().map(|w| w + 4.).sum::<f32>() + 16.;
@@ -632,9 +717,9 @@ impl Palette {
     }
 
     fn command_bar(&mut self, ui: &mut Ui) {
-        let top = HEIGHT - BAR;
-        ui.fill(rect(0., top, WIDTH, BAR), 0., ui.th.card);
-        ui.fill(rect(0., top, WIDTH, 1.), 0., ui.th.line);
+        let (width, top) = (self.size.0, self.size.1 - BAR);
+        ui.fill(rect(0., top, width, BAR), 0., ui.th.card);
+        ui.fill(rect(0., top, width, 1.), 0., ui.th.line);
         let y = top + BAR / 2.;
         let title = match self.page {
             Page::Extension(handle) => self.extensions.pages.get(&handle).map(|p| p.title.clone()),
@@ -662,9 +747,9 @@ impl Palette {
                 return self.perform(ui, "", Do::Settings);
             }
         }
-        let mut right = WIDTH - 8.;
+        let mut right = width - 8.;
         if self.page == Page::AddBookmark {
-            if Self::bar_button(ui, &mut right, id_of(1, "save"), tr("Save", "Guardar"), &["\u{21B5}"]) {
+            if self.bar_button(ui, &mut right, id_of(1, "save"), tr("Save", "Guardar"), &["\u{21B5}"]) {
                 self.perform(ui, "", Do::SaveBookmark);
             }
             return;
@@ -672,15 +757,15 @@ impl Palette {
         let Some(item) = self.items.get(self.selected) else { return };
         let (primary, secondary) = (item.primary.name.clone(), secondary(item).map(|c| c.name.clone()));
         let more = item.more.len() > secondary.is_some() as usize;
-        if more && Self::bar_button(ui, &mut right, id_of(1, "more"), tr("More", "Más"), &["Ctrl", "K"]) {
+        if more && self.bar_button(ui, &mut right, id_of(1, "more"), tr("More", "Más"), &["Ctrl", "K"]) {
             self.menu = if self.menu.is_some() { None } else { Some(Menu::default()) };
         }
         if let Some(name) = secondary
-            && Self::bar_button(ui, &mut right, id_of(1, "secondary"), &name, &["Ctrl", "\u{21B5}"])
+            && self.bar_button(ui, &mut right, id_of(1, "secondary"), &name, &["Ctrl", "\u{21B5}"])
         {
             return self.run_selected(ui, 1);
         }
-        if Self::bar_button(ui, &mut right, id_of(1, "primary"), &primary, &["\u{21B5}"]) {
+        if self.bar_button(ui, &mut right, id_of(1, "primary"), &primary, &["\u{21B5}"]) {
             self.run_selected(ui, 0);
         }
     }
@@ -689,7 +774,8 @@ impl Palette {
         let commands = self.menu_commands();
         let w = 320.;
         let h = commands.len() as f32 * 32. + 48.;
-        let r = rect(WIDTH - w - 8., (HEIGHT - BAR - 4. - h).max(4.), w, h.min(HEIGHT - BAR - 8.));
+        let (width, height) = self.size;
+        let r = rect(width - w - 8., (height - BAR - 4. - h).max(4.), w, h.min(height - BAR - 8.));
         ui.fill(r, 8., ui.th.flyout);
         ui.stroke(r, 8., ui.th.flyout_line, 1.);
         let selected = self.menu.as_ref().map_or(0, |m| m.selected);
@@ -726,9 +812,10 @@ impl Palette {
 
     fn question(&mut self, ui: &mut Ui) {
         let Some((question, does)) = self.confirm.clone() else { return };
-        ui.fill(rect(0., 0., WIDTH, HEIGHT), 0., ui.th.scrim);
-        ui.node(id_of(1, "behind"), rect(0., 0., WIDTH, HEIGHT), Role::Barrier, "", true, 0);
-        let card = rect(WIDTH / 2. - 180., HEIGHT / 2. - 70., 360., 140.);
+        let (width, height) = self.size;
+        ui.fill(rect(0., 0., width, height), 0., ui.th.scrim);
+        ui.node(id_of(1, "behind"), rect(0., 0., width, height), Role::Barrier, "", true, 0);
+        let card = rect(width / 2. - 180., height / 2. - 70., 360., 140.);
         ui.fill(card, 8., ui.th.flyout);
         ui.stroke(card, 8., ui.th.flyout_line, 1.);
         ui.paragraph(&question, Style { size: 16., weight: 600, ..BODY }, card.x + 20., card.y + 20., card.w - 40., ui.th.ink);
@@ -743,7 +830,7 @@ impl Palette {
     }
 
     fn form(&mut self, ui: &mut Ui) {
-        let w = WIDTH - 48.;
+        let w = self.size.0 - 48.;
         let fields = [("name", tr("Name", "Nombre")), ("target", tr("Address or command", "Dirección o comando"))];
         for (n, (key, label)) in fields.iter().enumerate() {
             let y = TOP + 16. + n as f32 * 64.;
@@ -763,11 +850,12 @@ impl Palette {
     }
 
     fn resize(&self, ui: &mut Ui) {
-        let want = self.height();
-        if (want - ui.size.1).abs() < 0.5 {
+        let want = (self.size.0, self.height());
+        // Half a pixel is lost when it is rounded.
+        if (want.0 - ui.size.0).abs() < 1. && (want.1 - ui.size.1).abs() < 1. {
             return;
         }
-        let (w, h) = ((ui.size.0 * ui.scale).round() as i32, (want * ui.scale).round() as i32);
+        let (w, h) = ((want.0 * ui.scale).round() as i32, (want.1 * ui.scale).round() as i32);
         ui.after.push(Box::new(move || unsafe {
             let _ = SetWindowPos(sys::host(), None, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
         }));
@@ -792,18 +880,18 @@ fn keys_text(key: (u16, bool, bool)) -> String {
 }
 
 /// Commands that leave the palette: it is hidden by now.
-fn outside(does: &Do, root: &Path, private: bool) {
+pub(super) fn outside(does: &Do, root: &Path, private: bool) {
     match does {
         Do::Act(action) => run::os::perform(action, root, private),
         Do::Paste(text) => {
             sys::set_clipboard(text);
-            // The window that had the focus needs a moment to get it back.
-            let paste = std::thread::spawn(|| {
-                std::thread::sleep(std::time::Duration::from_millis(120));
-                let key = |vk, up| sys::Input::Key(vk, 0, if up { KEYEVENTF_KEYUP } else { Default::default() });
-                sys::send_all(&[key(VK_CONTROL, false), key(VK_V, false), key(VK_V, true), key(VK_CONTROL, true)]);
-            });
-            let _ = paste.join();
+            paste();
+        }
+        Do::Clip(id, pasted) => {
+            // Not what was there before, if the entry is gone.
+            if super::os::use_clip(id) && *pasted {
+                paste();
+            }
         }
         Do::Settings => spawn(&[SETTINGS_FLAG], root, private),
         Do::Own(args) => spawn(&args.iter().map(String::as_str).collect::<Vec<_>>(), root, private),
@@ -818,6 +906,16 @@ fn outside(does: &Do, root: &Path, private: bool) {
         }
         _ => {}
     }
+}
+
+/// Ctrl+V into the window that had the focus, which needs a moment to get it back.
+fn paste() {
+    let paste = std::thread::spawn(|| {
+        std::thread::sleep(std::time::Duration::from_millis(120));
+        let key = |vk, up| sys::Input::Key(vk, 0, if up { KEYEVENTF_KEYUP } else { Default::default() });
+        sys::send_all(&[key(VK_CONTROL, false), key(VK_V, false), key(VK_V, true), key(VK_CONTROL, true)]);
+    });
+    let _ = paste.join();
 }
 
 pub(super) fn spawn(args: &[&str], root: &Path, private: bool) {
@@ -837,6 +935,16 @@ pub(super) fn spawn(args: &[&str], root: &Path, private: bool) {
 
 impl View for Palette {
     fn view(&mut self, ui: &mut Ui) {
+        ui.set_mode(self.mode());
+        ui.material = [None, Some(material::Kind::Mica), Some(material::Kind::MicaAlt)][self.cfg.backdrop.clamp(0, 2) as usize];
+        ui.strips = Some((TOP, BAR));
+        if ui.sizing {
+            self.size.0 = ui.size.0.max(MIN.0);
+            if self.height() > TOP {
+                self.size.1 = ui.size.1.max(MIN.1);
+            }
+        }
+        let width = self.size.0;
         let input = id_of(1, "search");
         self.keys(ui);
         if let Some(text) = self.put.take() {
@@ -860,10 +968,10 @@ impl View for Palette {
         let hint = provider_of(self.page).map_or(tr("Search for apps, files and commands…", "Buscar aplicaciones, archivos y comandos…"), |p| run::text(p.placeholder));
         let hint = own.as_deref().filter(|p| !p.is_empty()).unwrap_or(hint);
         if form {
-            ui.say(tr("Add bookmark", "Añadir marcador"), STRONG, x + 8., TOP / 2., WIDTH - x, ui.th.ink);
+            ui.say(tr("Add bookmark", "Añadir marcador"), STRONG, x + 8., TOP / 2., width - x, ui.th.ink);
             self.form(ui);
         } else {
-            let at = rect(x, TOP / 2. - 18., WIDTH - x - 16., 36.);
+            let at = rect(x, TOP / 2. - 18., width - x - 16., 36.);
             let o = BoxOpts { placeholder: hint, bare: true, size: Some(18.), ..Default::default() };
             ui.label = (tr("Search", "Buscar").into(), String::new());
             let typed = ui.text_box(input, at, &self.query, o);
@@ -876,10 +984,10 @@ impl View for Palette {
             }
         }
         if self.height() > TOP {
-            ui.fill(rect(0., TOP, WIDTH, 1.), 0., ui.th.line);
+            ui.fill(rect(0., TOP, width, 1.), 0., ui.th.line);
             if !form {
                 let detailed = self.items.get(self.selected).filter(|i| !i.details.is_empty()).cloned();
-                self.list(ui, if detailed.is_some() { LIST } else { WIDTH });
+                self.list(ui, if detailed.is_some() { width * LIST } else { width });
                 if let Some(item) = detailed {
                     self.details(ui, &item);
                 }
@@ -893,7 +1001,9 @@ impl View for Palette {
         if self.put.is_some() {
             ui.wake_at(ui.now);
         }
-        self.resize(ui);
+        if !ui.sizing {
+            self.resize(ui);
+        }
     }
 
     fn notice(&mut self, ui: &mut Ui, n: Notice) {
@@ -906,7 +1016,7 @@ impl View for Palette {
                 } else {
                     self.put = Some(self.query.clone());
                 }
-                move_to_place(self.cfg.summon_on, self.height());
+                self.move_to_place();
             }
             Notice::Message(m) if m == EXIT => {
                 self.quit = true;
@@ -917,9 +1027,15 @@ impl View for Palette {
                 self.read();
                 self.home();
                 if let Some(item) = self.command_item(id) {
-                    move_to_place(self.cfg.summon_on, self.height());
+                    self.move_to_place();
                     self.perform(ui, &item.id, item.primary.does);
                 }
+            }
+            Notice::Placed => {
+                let last = self.left_at();
+                let path = settings::path(&self.dir);
+                self.save("save the position", path, |doc| last.0.write(doc, last.1));
+                self.cfg.last = Some(last.0);
             }
             // It only hides.
             Notice::Active(false) => {
@@ -935,7 +1051,7 @@ impl View for Palette {
                 let Some((receive, system)) = &self.loading else { return };
                 let apps = receive.try_iter().last();
                 // A network folder has answered, or the applications are listed.
-                let answered = system.far.poll();
+                let answered = system.far.poll() | system.later.poll();
                 let listed = apps.is_some();
                 if let Some(apps) = apps {
                     *system.apps.borrow_mut() = Rc::new(apps);
@@ -949,33 +1065,60 @@ impl View for Palette {
     }
 }
 
-/// Centered on the screen chosen in the settings: (left, top, width, height) in pixels.
-fn place(summon_on: i64, height: f32) -> (i32, i32, i32, i32) {
-    unsafe {
-        let monitor = match summon_on {
-            1 => MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY),
-            2 => MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTOPRIMARY),
-            _ => MonitorFromPoint(sys::cursor(), MONITOR_DEFAULTTONEAREST),
-        };
-        let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
-        let _ = GetMonitorInfoW(monitor, &mut info);
-        let (mut dx, mut dy) = (96, 96);
-        let _ = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dx, &mut dy);
-        let scale = dx as f32 / 96.;
-        let work = info.rcWork;
-        let (w, h) = ((WIDTH * scale) as i32, (height * scale) as i32);
-        // A collapsed palette sits where the box of the whole one would.
-        ((work.left + work.right - w) / 2, work.top + (work.bottom - work.top - (HEIGHT * scale) as i32) / 2, w, h)
-    }
+fn work_area(monitor: HMONITOR) -> RECT {
+    let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+    let _ = unsafe { GetMonitorInfoW(monitor, &mut info) };
+    info.rcWork
 }
 
-fn move_to_place(summon_on: i64, height: f32) {
-    // In place and at the last position, it stays where it was left.
-    if summon_on >= 3 {
-        return;
+/// Position of something of size `w` from `at`, kept inside a screen's edges.
+fn inside(at: i32, w: i32, from: i32, to: i32) -> i32 {
+    at.min(to - w).max(from)
+}
+
+impl Palette {
+    /// Where it goes: (left, top, width, height) in pixels. In the last position, or centered on the
+    /// screen chosen in the settings.
+    fn place(&self) -> (i32, i32, i32, i32) {
+        let last = self.cfg.last.filter(|_| self.cfg.summon_on == 4);
+        unsafe {
+            let monitor = match (last, self.cfg.summon_on) {
+                (Some(l), _) => MonitorFromRect(&RECT { left: l.x, top: l.y, right: l.x + l.w, bottom: l.y + l.h }, MONITOR_DEFAULTTONEAREST),
+                (_, 1) => MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY),
+                (_, 2) => MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTOPRIMARY),
+                _ => MonitorFromPoint(sys::cursor(), MONITOR_DEFAULTTONEAREST),
+            };
+            let (mut dx, mut dy) = (96, 96);
+            let _ = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dx, &mut dy);
+            let scale = dx as f32 / 96.;
+            let work = work_area(monitor);
+            let (w, whole) = ((self.size.0 * scale) as i32, (self.size.1 * scale) as i32);
+            // A collapsed palette sits where the box of the whole one would.
+            let (x, y) = last.map_or(((work.left + work.right - w) / 2, (work.top + work.bottom - whole) / 2), |l| (l.x, l.y));
+            (inside(x, w, work.left, work.right), inside(y, whole, work.top, work.bottom), w, (self.height() * scale) as i32)
+        }
     }
-    let (x, y, w, h) = place(summon_on, height);
-    let _ = unsafe { SetWindowPos(sys::host(), None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS) };
+
+    fn move_to_place(&self) {
+        // In place, it stays where it was left.
+        if self.cfg.summon_on == 3 {
+            return;
+        }
+        let (x, y, w, h) = self.place();
+        let _ = unsafe { SetWindowPos(sys::host(), None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS) };
+    }
+
+    /// Where the user has just left it, and the size of the screen it is on.
+    fn left_at(&self) -> (Last, (i32, i32)) {
+        let mut r = RECT::default();
+        let (dpi, work) = unsafe {
+            let _ = GetWindowRect(sys::host(), &mut r);
+            (GetDpiForWindow(sys::host()).max(96) as i32, work_area(MonitorFromWindow(sys::host(), MONITOR_DEFAULTTONEAREST)))
+        };
+        let scale = dpi as f32 / 96.;
+        let last = Last { x: r.left, y: r.top, w: (self.size.0 * scale).round() as i32, h: (self.size.1 * scale).round() as i32, dpi };
+        (last, (work.right - work.left, work.bottom - work.top))
+    }
 }
 
 fn send(w: HWND, text: &str) {
@@ -1047,6 +1190,20 @@ fn write_metadata() {
     log_err("write the extensions' metadata", std::fs::write(file, bytes));
 }
 
+/// Lists the installed applications on a thread of its own, and then signals `done`.
+pub(super) fn list_apps(sender: mpsc::Sender<Vec<run::plugins::App>>, done: HANDLE) {
+    let done = done.0 as usize;
+    std::thread::spawn(move || unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        run::os::installed(|apps| {
+            if sender.send(apps).is_ok() {
+                let _ = SetEvent(HANDLE(done as *mut _));
+            }
+        });
+        CoUninitialize();
+    });
+}
+
 /// The palette process.
 pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
     if running(private).is_some() {
@@ -1068,21 +1225,14 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
     }
     let (sender, receiver) = mpsc::channel();
     let wake = loaded.0 as isize;
-    let reload = move || {
-        let sender = sender.clone();
-        std::thread::spawn(move || unsafe {
-            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-            if sender.send(run::os::installed()).is_ok() {
-                let _ = SetEvent(HANDLE(wake as *mut _));
-            }
-            CoUninitialize();
-        });
-    };
+    let reload = move || list_apps(sender.clone(), loaded);
     reload();
     view.reload = Some(Box::new(reload));
-    system.far.wake_with(|event| {
-        let _ = unsafe { SetEvent(HANDLE(event as *mut _)) };
-    }, wake);
+    for slow in [&system.far, &system.later] {
+        slow.wake_with(|event| {
+            let _ = unsafe { SetEvent(HANDLE(event as *mut _)) };
+        }, wake);
+    }
     view.loading = Some((receiver, system));
     if let Ok(id) = std::env::var(COMMAND_ENV) {
         // Only its page is opened: nothing runs before the window is there to ask.
@@ -1092,12 +1242,12 @@ pub fn run(root: PathBuf, private: bool, icon: HICON) -> Result<()> {
             None => {}
         }
     }
-    let theme = Theme::load(Mode::System);
-    let height = view.height();
-    let (x, y, w, _) = place(view.cfg.summon_on, height);
+    let theme = Theme::load(view.mode());
+    let (width, height) = (view.size.0, view.height());
+    let (x, y, w, _) = view.place();
     // The toolkit puts a panel below its anchor, with a gap of 12.
-    let y = y - (12. * w as f32 / WIDTH) as i32;
+    let y = y - (12. * w as f32 / width) as i32;
     let anchor = RECT { left: x + w / 2, top: y, right: x + w / 2, bottom: y };
-    let options = window::Options { class: class(private), title: "Command Palette".into(), size: (WIDTH, height), min: (0., 0.), icon, flyout: Some(anchor), hidden: false, signal: Some(loaded), on_signal: |_| {} };
+    let options = window::Options { class: class(private), title: "Command Palette".into(), size: (width, height), min: (0., 0.), icon, flyout: Some(anchor), hidden: false, signal: Some(loaded), on_signal: |_| {} };
     window::run(options, theme, Box::new(view))
 }
