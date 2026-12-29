@@ -207,12 +207,7 @@ impl App {
             item(menu, MENU_BUG, tr("Report a bug", "Informar de un error"), false);
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
             item(menu, MENU_EXIT, tr("Exit", "Salir"), false);
-            let at = sys::cursor();
-            // Required for the menu to close when clicking elsewhere.
-            let _ = SetForegroundWindow(sys::host());
-            let id = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, at.x, at.y, None, sys::host(), None);
-            let _ = DestroyMenu(menu);
-            id.0 as usize
+            sys::show_menu(menu, sys::cursor(), sys::host(), crate::comp::dark())
         };
         match chosen {
             MENU_EXIT => return false,
