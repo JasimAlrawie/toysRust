@@ -520,7 +520,7 @@ pub(crate) mod capture {
         let root = temp("film");
         let data = root.clone();
         let script = [
-            (1200, Do::Click(1387, 644)), // Crop And Lock on
+            (1200, Do::Click(1387, 694)), // Crop And Lock on
             (2400, Do::Click(145, 247)),  // Windowing & Layouts
             (3400, Do::Click(140, 447)),  // FancyZones
             (5200, Do::Click(700, 30)),

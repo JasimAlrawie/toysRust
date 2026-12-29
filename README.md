@@ -13,7 +13,7 @@
 
 <p align="center">
   <b>The PowerToys utilities, rewritten in Rust to use a fraction of the memory.</b><br>
-  41 utilities, the same settings files and the same shortcuts, in one small process.<br>
+  42 utilities, the same settings files and the same shortcuts, in one small process.<br>
   Close PowerToys, open ToysRust, and carry on where you were.
 </p>
 
@@ -22,7 +22,7 @@
     <td align="center" width="25%"><h3>3.6 MB</h3>of memory with 15 utilities on<br><sub>PowerToys: 255 MB</sub></td>
     <td align="center" width="25%"><h3>1</h3>process in the background<br><sub>PowerToys: 4 when measured</sub></td>
     <td align="center" width="25%"><h3>6 MB</h3>on disk<br><sub>PowerToys: 1,062 MB</sub></td>
-    <td align="center" width="25%"><h3>41</h3>utilities<br><sub>in 8 languages</sub></td>
+    <td align="center" width="25%"><h3>42</h3>utilities<br><sub>in 8 languages</sub></td>
   </tr>
 </table>
 
@@ -124,7 +124,7 @@ Every utility has its section in [the guide](docs/utilities.md): shortcut, optio
 
 **Tools** — find and launch anything, pick a color, copy text from the screen, measure, zoom and record.
 
-<sub><a href="docs/utilities.md#command-palette">Command Palette</a> · <a href="docs/utilities.md#powertoys-run">PowerToys Run</a> · <a href="docs/utilities.md#color-picker">Color Picker</a> · <a href="docs/utilities.md#text-extractor">Text Extractor</a> · <a href="docs/utilities.md#screen-ruler">Screen Ruler</a> · <a href="docs/utilities.md#zoomit">ZoomIt</a> · <a href="docs/utilities.md#shortcut-guide">Shortcut Guide</a> · <a href="docs/utilities.md#awake">Awake</a> · <a href="docs/utilities.md#light-switch">Light Switch</a> · <a href="docs/utilities.md#power-display">Power Display</a> · <a href="docs/utilities.md#mute-microphone">Mute Microphone</a></sub>
+<sub><a href="docs/utilities.md#command-palette">Command Palette</a> · <a href="docs/utilities.md#powertoys-run">PowerToys Run</a> · <a href="docs/utilities.md#color-picker">Color Picker</a> · <a href="docs/utilities.md#text-extractor">Text Extractor</a> · <a href="docs/utilities.md#screen-ruler">Screen Ruler</a> · <a href="docs/utilities.md#zoomit">ZoomIt</a> · <a href="docs/utilities.md#shortcut-guide">Shortcut Guide</a> · <a href="docs/utilities.md#awake">Awake</a> · <a href="docs/utilities.md#light-switch">Light Switch</a> · <a href="docs/utilities.md#power-display">Power Display</a> · <a href="docs/utilities.md#mute-microphone">Mute Microphone</a> · <a href="docs/utilities.md#audio-switch">Audio Switch</a></sub>
 
 **Keyboard and mouse** — remap keys, type accents, find the pointer, or control several PCs with one mouse.
 
@@ -249,7 +249,7 @@ They are real windows of ToysRust, drawn off screen with made-up data. [make.py]
 
 ## Status
 
-All 41 utilities are there, with more than 400 automated tests, some of them against answers recorded from PowerToys itself. How each one works, in detail, is in [the guide](docs/utilities.md).
+All 42 utilities are there, with more than 400 automated tests, some of them against answers recorded from PowerToys itself. How each one works, in detail, is in [the guide](docs/utilities.md).
 
 Found a problem or want something? [Tell us](https://github.com/iagoesteevezz/toysRust/issues/new/choose).
 

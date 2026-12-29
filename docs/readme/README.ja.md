@@ -13,7 +13,7 @@
 
 <p align="center">
   <b>PowerToys のユーティリティを Rust で書き直し、メモリ使用量をごくわずかに。</b><br>
-  41 のユーティリティ、同じ設定ファイル、同じショートカットを、小さな 1 つのプロセスで。<br>
+  42 のユーティリティ、同じ設定ファイル、同じショートカットを、小さな 1 つのプロセスで。<br>
   PowerToys を閉じて ToysRust を開けば、そのまま続けられます。
 </p>
 
@@ -22,7 +22,7 @@
     <td align="center" width="25%"><h3>3.6 MB</h3>15 個のユーティリティ有効時のメモリ<br><sub>PowerToys: 255 MB</sub></td>
     <td align="center" width="25%"><h3>1</h3>バックグラウンドのプロセス<br><sub>PowerToys: 測定時 4</sub></td>
     <td align="center" width="25%"><h3>6 MB</h3>ディスク使用量<br><sub>PowerToys: 1,062 MB</sub></td>
-    <td align="center" width="25%"><h3>41</h3>ユーティリティ<br><sub>8 言語に対応</sub></td>
+    <td align="center" width="25%"><h3>42</h3>ユーティリティ<br><sub>8 言語に対応</sub></td>
   </tr>
 </table>
 
@@ -124,7 +124,7 @@ PC: AMD Ryzen 5 7600X、メモリ 32 GB、Windows 11 Pro。2026 年 12 月。
 
 **ツール** — 何でも検索して起動、色の取得、画面の文字のコピー、計測、拡大、録画。
 
-<sub><a href="../utilities.md#command-palette">Command Palette</a> · <a href="../utilities.md#powertoys-run">PowerToys Run</a> · <a href="../utilities.md#color-picker">Color Picker</a> · <a href="../utilities.md#text-extractor">Text Extractor</a> · <a href="../utilities.md#screen-ruler">Screen Ruler</a> · <a href="../utilities.md#zoomit">ZoomIt</a> · <a href="../utilities.md#shortcut-guide">Shortcut Guide</a> · <a href="../utilities.md#awake">Awake</a> · <a href="../utilities.md#light-switch">Light Switch</a> · <a href="../utilities.md#power-display">Power Display</a> · <a href="../utilities.md#mute-microphone">Mute Microphone</a></sub>
+<sub><a href="../utilities.md#command-palette">Command Palette</a> · <a href="../utilities.md#powertoys-run">PowerToys Run</a> · <a href="../utilities.md#color-picker">Color Picker</a> · <a href="../utilities.md#text-extractor">Text Extractor</a> · <a href="../utilities.md#screen-ruler">Screen Ruler</a> · <a href="../utilities.md#zoomit">ZoomIt</a> · <a href="../utilities.md#shortcut-guide">Shortcut Guide</a> · <a href="../utilities.md#awake">Awake</a> · <a href="../utilities.md#light-switch">Light Switch</a> · <a href="../utilities.md#power-display">Power Display</a> · <a href="../utilities.md#mute-microphone">Mute Microphone</a> · <a href="../utilities.md#audio-switch">Audio Switch</a></sub>
 
 **キーボードとマウス** — キーの再割り当て、アクセント記号の入力、ポインターの発見、1 つのマウスで複数の PC を操作。
 
@@ -174,7 +174,7 @@ ToysRust は通知領域に常駐します。アイコンをクリックする�
 
 ## 現状
 
-41 のユーティリティはすべて揃っており、400 を超える自動テストがあります。一部は PowerToys 自体から記録した結果と照合しています。各ユーティリティの詳しい動作は[ガイド](../utilities.md)にあります。
+42 のユーティリティはすべて揃っており、400 を超える自動テストがあります。一部は PowerToys 自体から記録した結果と照合しています。各ユーティリティの詳しい動作は[ガイド](../utilities.md)にあります。
 
 問題や要望があれば[お知らせください](https://github.com/iagoesteevezz/toysRust/issues/new/choose)。自分でビルドする方法は[英語の README](../../README.md#build-from-source) を参照してください。
 

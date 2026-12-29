@@ -9,6 +9,7 @@ The "What's new" window shows this file. Newest first, each release headed `## v
 
 - **Hot Corners:** rest the pointer in a corner of the screen to show the desktop, open Task View, lock the computer and more.
 - **Mute Microphone:** `Win+Shift+A` turns off every microphone, whatever app is using it, with a sign on the screen while they are off.
+- **Audio Switch:** `Ctrl+Alt+F11` sends the sound to the next device, from the speakers to the headphones and back, and `Ctrl+Alt+F7` changes the microphone.
 - **Active Window:** a border around the window in use and, if you like, the rest of the screen darker (`Win+Ctrl+Shift+F`).
 - **Keys On Screen:** the shortcuts you press, in large letters, for presentations and recordings (`Win+Shift+K`). What you type stays out unless you ask for it.
 - **PowerToys Run:** the letters that match are in bold, the programs of the desktop and the commands of the PATH are found, and a program can be given arguments (`code --new-window`).
@@ -24,6 +25,7 @@ The "What's new" window shows this file. Newest first, each release headed `## v
 - **Image Resizer** never loses the original if something goes wrong while saving.
 - **Command Palette:** what is pinned from inside a page shows at home and in the dock, the dock goes behind full-screen apps, and deleting a bookmark asks first.
 - **Run as administrator** keeps the arguments of the shortcut, and new environment variables reach what ToysRust opens.
+- **Function keys** and those of the number pad are written with their name in every shortcut.
 - **Escape** closes Advanced Paste and the Color Picker editor, and Keyboard Manager asks before deleting.
 
 ## 0.4.0 - 2026-12-28

@@ -13,7 +13,7 @@
 
 <p align="center">
   <b>Die PowerToys-Werkzeuge, neu in Rust geschrieben, mit einem Bruchteil des Speichers.</b><br>
-  41 Werkzeuge, dieselben Einstellungsdateien und dieselben Tastenkürzel, in einem kleinen Prozess.<br>
+  42 Werkzeuge, dieselben Einstellungsdateien und dieselben Tastenkürzel, in einem kleinen Prozess.<br>
   PowerToys schließen, ToysRust öffnen und weitermachen.
 </p>
 
@@ -22,7 +22,7 @@
     <td align="center" width="25%"><h3>3,6 MB</h3>Speicher mit 15 aktiven Werkzeugen<br><sub>PowerToys: 255 MB</sub></td>
     <td align="center" width="25%"><h3>1</h3>Prozess im Hintergrund<br><sub>PowerToys: 4 bei der Messung</sub></td>
     <td align="center" width="25%"><h3>6 MB</h3>auf der Festplatte<br><sub>PowerToys: 1.062 MB</sub></td>
-    <td align="center" width="25%"><h3>41</h3>Werkzeuge<br><sub>in 8 Sprachen</sub></td>
+    <td align="center" width="25%"><h3>42</h3>Werkzeuge<br><sub>in 8 Sprachen</sub></td>
   </tr>
 </table>
 
@@ -124,7 +124,7 @@ Jedes Werkzeug hat einen Abschnitt in [der Anleitung](../utilities.md) (auf Engl
 
 **Hilfsmittel** — alles finden und starten, Farben aufnehmen, Text vom Bildschirm kopieren, messen, zoomen und aufnehmen.
 
-<sub><a href="../utilities.md#command-palette">Command Palette</a> · <a href="../utilities.md#powertoys-run">PowerToys Run</a> · <a href="../utilities.md#color-picker">Color Picker</a> · <a href="../utilities.md#text-extractor">Text Extractor</a> · <a href="../utilities.md#screen-ruler">Screen Ruler</a> · <a href="../utilities.md#zoomit">ZoomIt</a> · <a href="../utilities.md#shortcut-guide">Shortcut Guide</a> · <a href="../utilities.md#awake">Awake</a> · <a href="../utilities.md#light-switch">Light Switch</a> · <a href="../utilities.md#power-display">Power Display</a> · <a href="../utilities.md#mute-microphone">Mute Microphone</a></sub>
+<sub><a href="../utilities.md#command-palette">Command Palette</a> · <a href="../utilities.md#powertoys-run">PowerToys Run</a> · <a href="../utilities.md#color-picker">Color Picker</a> · <a href="../utilities.md#text-extractor">Text Extractor</a> · <a href="../utilities.md#screen-ruler">Screen Ruler</a> · <a href="../utilities.md#zoomit">ZoomIt</a> · <a href="../utilities.md#shortcut-guide">Shortcut Guide</a> · <a href="../utilities.md#awake">Awake</a> · <a href="../utilities.md#light-switch">Light Switch</a> · <a href="../utilities.md#power-display">Power Display</a> · <a href="../utilities.md#mute-microphone">Mute Microphone</a> · <a href="../utilities.md#audio-switch">Audio Switch</a></sub>
 
 **Tastatur und Maus** — Tasten neu belegen, Akzente tippen, den Zeiger finden oder mehrere PCs mit einer Maus steuern.
 
@@ -174,7 +174,7 @@ Die Sprache, zu Beginn Englisch, ändern Sie unter Settings › General, ebenso 
 
 ## Stand
 
-Alle 41 Werkzeuge sind da, mit über 400 automatischen Tests, einige davon gegen aufgezeichnete Antworten von PowerToys selbst. Wie jedes im Detail funktioniert, steht in [der Anleitung](../utilities.md).
+Alle 42 Werkzeuge sind da, mit über 400 automatischen Tests, einige davon gegen aufgezeichnete Antworten von PowerToys selbst. Wie jedes im Detail funktioniert, steht in [der Anleitung](../utilities.md).
 
 Ein Problem oder ein Wunsch? [Schreiben Sie uns](https://github.com/iagoesteevezz/toysRust/issues/new/choose). Zum Selbstkompilieren siehe das [englische README](../../README.md#build-from-source).
 

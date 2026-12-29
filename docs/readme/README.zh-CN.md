@@ -13,7 +13,7 @@
 
 <p align="center">
   <b>用 Rust 重写的 PowerToys 实用工具，只占用极少的内存。</b><br>
-  41 个实用工具，相同的设置文件，相同的快捷键，只用一个小巧的进程。<br>
+  42 个实用工具，相同的设置文件，相同的快捷键，只用一个小巧的进程。<br>
   关闭 PowerToys，打开 ToysRust，接着用就行。
 </p>
 
@@ -22,7 +22,7 @@
     <td align="center" width="25%"><h3>3.6 MB</h3>启用 15 个工具时的内存<br><sub>PowerToys:255 MB</sub></td>
     <td align="center" width="25%"><h3>1</h3>个后台进程<br><sub>PowerToys：测量时为 4 个</sub></td>
     <td align="center" width="25%"><h3>6 MB</h3>磁盘占用<br><sub>PowerToys:1,062 MB</sub></td>
-    <td align="center" width="25%"><h3>41</h3>个实用工具<br><sub>支持 8 种语言</sub></td>
+    <td align="center" width="25%"><h3>42</h3>个实用工具<br><sub>支持 8 种语言</sub></td>
   </tr>
 </table>
 
@@ -124,7 +124,7 @@ ToysRust **启用 15 个工具时占用 3.6 MB 专用内存**。在 PowerToys �
 
 **工具** — 查找并启动任何内容，取色，复制屏幕上的文字，测量，放大和录制。
 
-<sub><a href="../utilities.md#command-palette">Command Palette</a> · <a href="../utilities.md#powertoys-run">PowerToys Run</a> · <a href="../utilities.md#color-picker">Color Picker</a> · <a href="../utilities.md#text-extractor">Text Extractor</a> · <a href="../utilities.md#screen-ruler">Screen Ruler</a> · <a href="../utilities.md#zoomit">ZoomIt</a> · <a href="../utilities.md#shortcut-guide">Shortcut Guide</a> · <a href="../utilities.md#awake">Awake</a> · <a href="../utilities.md#light-switch">Light Switch</a> · <a href="../utilities.md#power-display">Power Display</a> · <a href="../utilities.md#mute-microphone">Mute Microphone</a></sub>
+<sub><a href="../utilities.md#command-palette">Command Palette</a> · <a href="../utilities.md#powertoys-run">PowerToys Run</a> · <a href="../utilities.md#color-picker">Color Picker</a> · <a href="../utilities.md#text-extractor">Text Extractor</a> · <a href="../utilities.md#screen-ruler">Screen Ruler</a> · <a href="../utilities.md#zoomit">ZoomIt</a> · <a href="../utilities.md#shortcut-guide">Shortcut Guide</a> · <a href="../utilities.md#awake">Awake</a> · <a href="../utilities.md#light-switch">Light Switch</a> · <a href="../utilities.md#power-display">Power Display</a> · <a href="../utilities.md#mute-microphone">Mute Microphone</a> · <a href="../utilities.md#audio-switch">Audio Switch</a></sub>
 
 **键盘和鼠标** — 重映射按键，输入重音字符，找到指针，或用一个鼠标控制多台电脑。
 
@@ -174,7 +174,7 @@ ToysRust 位于通知区域。点击图标会打开快速访问，其中有你�
 
 ## 现状
 
-41 个工具均已具备，并有超过 400 项自动测试，其中一些与从 PowerToys 本身记录的结果进行了比对。各工具的详细说明见[指南](../utilities.md)。
+42 个工具均已具备，并有超过 400 项自动测试，其中一些与从 PowerToys 本身记录的结果进行了比对。各工具的详细说明见[指南](../utilities.md)。
 
 发现问题或有想法？[告诉我们](https://github.com/iagoesteevezz/toysRust/issues/new/choose)。如需自行编译，请参阅[英文 README](../../README.md#build-from-source)。
 

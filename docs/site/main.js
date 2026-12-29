@@ -8,7 +8,7 @@ const GROUPS = [
   ["Tools", "Launch anything, pick a color, copy text off the screen, measure, zoom and record.", "colors", [
     ["CmdPal", "Command Palette", "Win + Alt + Space"], ["PowerToysRun", "PowerToys Run", "Alt + Space"], ["ColorPicker", "Color Picker", "Win + Shift + C"], ["TextExtractor", "Text Extractor", "Win + Shift + T"],
     ["ScreenRuler", "Screen Ruler", "Win + Ctrl + Shift + M"], ["ZoomIt", "ZoomIt", "Ctrl + 1"], ["ShortcutGuide", "Shortcut Guide", "Win + Shift + /"], ["Awake", "Awake", "From the tray icon"],
-    ["LightSwitch", "Light Switch", "Win + Ctrl + Shift + D"], ["PowerDisplay", "Power Display", "Win + Ctrl + Shift + P"], ["MicMute", "Mute Microphone", "Win + Shift + A"]]],
+    ["LightSwitch", "Light Switch", "Win + Ctrl + Shift + D"], ["PowerDisplay", "Power Display", "Win + Ctrl + Shift + P"], ["MicMute", "Mute Microphone", "Win + Shift + A"], ["AudioSwitch", "Audio Switch", "Ctrl + Alt + F11"]]],
   ["Keyboard and mouse", "Remap keys, type accents, find the pointer, or run several PCs with one mouse.", "keys", [
     ["KeyboardManager", "Keyboard Manager", "Win + Shift + Q"], ["QuickAccent", "Quick Accent", "Hold a letter, press Space"], ["KeysOnScreen", "Keys On Screen", "Win + Shift + K"], ["AdvancedPaste", "Advanced Paste", "Win + Shift + V"],
     ["MouseWithoutBorders", "Mouse Without Borders", "One mouse, several PCs"], ["FindMyMouse", "Find My Mouse", "Press Ctrl twice"], ["MouseHighlighter", "Mouse Highlighter", "Win + Shift + H"],
