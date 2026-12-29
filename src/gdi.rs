@@ -52,6 +52,23 @@ impl Canvas {
             std::slice::from_raw_parts_mut(self.bits, (self.w * self.h) as usize)
         }
     }
+    /// An icon for a menu, which takes the height of the picture: a glyph over nothing, with premultiplied alpha.
+    pub fn glyph(glyph: &str, scale: f32, dark: bool) -> Result<Self> {
+        let px = |v: f32| (v * scale).round() as i32;
+        let mut c = Self::new(px(16.), px(28.))?;
+        c.text(glyph, RECT { left: 0, top: 0, right: c.w, bottom: c.h }, &Font::new("Segoe Fluent Icons", px(14.), 400), 0xFFFFFF, DT_CENTER);
+        // Drawn in white over black, so how light a pixel is tells how much of it is ink.
+        c.pixels_mut().iter_mut().for_each(|p| {
+            let alpha = *p >> 8 & 0xFF;
+            *p = alpha << 24 | if dark { alpha * 0x010101 } else { 0 };
+        });
+        Ok(c)
+    }
+    /// The bitmap, free for others to draw it while this lives. Nothing more can be drawn on it.
+    pub fn bitmap(&self) -> HBITMAP {
+        unsafe { SelectObject(self.dc, self.old) };
+        self.bmp
+    }
     pub fn copy_to(&self, dc: HDC, x: i32, y: i32) {
         let _ = unsafe { BitBlt(dc, x, y, self.w, self.h, Some(self.dc), 0, 0, SRCCOPY) };
     }

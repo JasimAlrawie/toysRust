@@ -1,6 +1,6 @@
 //! The window of the guide, painted with GDI: title and search box, the applications at the left and the
 //! shortcuts of the selected one.
-use crate::{app::{log_err, tr}, comp::{animations, ui_color}, settings::Store, shortcuts::*, sys, zones::Rect};
+use crate::{app::{log_err, tr}, comp::{animations, ui_color}, gdi::Canvas, settings::Store, shortcuts::*, sys, zones::Rect};
 use serde_json::{Value, json};
 use std::{path::PathBuf, time::Instant};
 use windows::{
@@ -141,6 +141,7 @@ pub struct Card {
     pins: Value,
     pins_path: PathBuf,
     theme: Theme,
+    dark: bool,
     scale: f32,
     gdi: Gdi,
     key_name: fn(u32) -> String,
@@ -174,7 +175,7 @@ impl Card {
             small: font(12, 400, w!("Segoe UI")),
             icons: font(16, 400, w!("Segoe Fluent Icons")),
         };
-        Ok(Self { hwnd, apps, selected: 0, query: String::new(), scroll: 0, target: 0., moved: Instant::now(), rail: 0, hot: Hot::Nothing, grab: None, carry: None, items: vec![], pins, pins_path, theme, scale, gdi, key_name })
+        Ok(Self { hwnd, apps, selected: 0, query: String::new(), scroll: 0, target: 0., moved: Instant::now(), rail: 0, hot: Hot::Nothing, grab: None, carry: None, items: vec![], pins, pins_path, theme, dark, scale, gdi, key_name })
     }
 
     pub fn uses_taskbar(&self) -> bool {
@@ -601,17 +602,8 @@ impl Card {
         }
         let Some(Row::Shortcut(entry)) = self.items.iter().find(|i| (i.top..i.top + i.height).contains(&at)).map(|i| i.row.clone()) else { return };
         let Some(app) = self.apps.get(self.selected) else { return };
-        let label = if pinned(&self.pins, &app.id).contains(&entry) { tr("Unpin", "Desanclar") } else { tr("Pin", "Anclar") };
-        let chosen = unsafe {
-            let Ok(menu) = CreatePopupMenu() else { return };
-            let label = sys::wide(label);
-            let _ = AppendMenuW(menu, MF_STRING, MENU_PIN, PCWSTR(label.as_ptr()));
-            let p = sys::cursor();
-            let id = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, p.x, p.y, None, self.hwnd, None);
-            let _ = DestroyMenu(menu);
-            id.0 as usize
-        };
-        if chosen == MENU_PIN {
+        let on = pinned(&self.pins, &app.id).contains(&entry);
+        if ask_pin(on, self.dark, self.scale, sys::cursor(), self.hwnd) {
             toggle_pin(&mut self.pins, &app.id, &entry);
             if let Some(folder) = self.pins_path.parent() {
                 let _ = std::fs::create_dir_all(folder);
@@ -732,6 +724,24 @@ impl Drop for Card {
 }
 
 /// Text of the rows that are not shortcuts.
+/// A menu with one command, to pin or unpin, and whether it was chosen.
+fn ask_pin(on: bool, dark: bool, scale: f32, at: POINT, owner: HWND) -> bool {
+    let (label, glyph) = if on { (tr("Unpin", "Desanclar"), "\u{E77A}") } else { (tr("Pin", "Anclar"), "\u{E718}") };
+    let (mut label, icon) = (sys::wide(label), Canvas::glyph(glyph, scale, dark));
+    let Ok(menu) = (unsafe { CreatePopupMenu() }) else { return false };
+    let mut item = MENUITEMINFOW { cbSize: size_of::<MENUITEMINFOW>() as u32, fMask: MIIM_ID | MIIM_STRING, wID: MENU_PIN as u32, dwTypeData: PWSTR(label.as_mut_ptr()), ..Default::default() };
+    if let Ok(icon) = &icon {
+        (item.fMask, item.hbmpItem) = (item.fMask | MIIM_BITMAP, icon.bitmap());
+    }
+    // Without the column for check marks, which this menu has no use for.
+    let look = MENUINFO { cbSize: size_of::<MENUINFO>() as u32, fMask: MIM_STYLE, dwStyle: MNS_CHECKORBMP, ..Default::default() };
+    unsafe {
+        let _ = SetMenuInfo(menu, &look);
+        let _ = InsertMenuItemW(menu, 0, true, &item);
+    }
+    sys::show_menu(menu, at, owner, dark) == MENU_PIN
+}
+
 fn text_of(row: &Row) -> String {
     match row {
         Row::Pinned => tr("Pinned shortcuts", "Atajos anclados"),
@@ -751,15 +761,51 @@ mod tests {
 
     /// What is painted, as a BMP file in the target folder.
     fn picture(card: &Card, name: &str) {
-        let (w, h) = card.gdi.size;
+        save(card.gdi.dc, card.gdi.bitmap, card.gdi.size, name);
+    }
+    fn save(dc: HDC, bitmap: HBITMAP, (w, h): (i32, i32), name: &str) {
         let header = BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..Default::default() };
         let mut px = vec![0u8; (w * h * 4) as usize];
-        unsafe { GetDIBits(card.gdi.dc, card.gdi.bitmap, 0, h as u32, Some(px.as_mut_ptr() as *mut _), &mut BITMAPINFO { bmiHeader: header, ..Default::default() }, DIB_RGB_COLORS) };
+        unsafe { GetDIBits(dc, bitmap, 0, h as u32, Some(px.as_mut_ptr() as *mut _), &mut BITMAPINFO { bmiHeader: header, ..Default::default() }, DIB_RGB_COLORS) };
         let mut file = b"BM".to_vec();
         [54 + px.len() as u32, 0, 54].iter().for_each(|v| file.extend(v.to_le_bytes()));
         file.extend(unsafe { std::slice::from_raw_parts(&header as *const _ as *const u8, 40) });
         file.extend(px);
         std::fs::write(PathBuf::from(std::env::var_os("CARGO_TARGET_DIR").unwrap()).join(format!("capture-{name}.bmp")), file).unwrap();
+    }
+
+    /// The menu follows the theme asked for: its background, taken while it is open in a corner of the screen.
+    #[test]
+    #[ignore = "needs a desktop: opens a small menu for a moment"]
+    fn menus_follow_the_theme() {
+        thread_local!(static SEEN: std::cell::Cell<u32> = const { std::cell::Cell::new(0) });
+        unsafe extern "system" fn look(_: HWND, _: u32, timer: usize, _: u32) {
+            unsafe {
+                let _ = KillTimer(None, timer);
+                let mut r = RECT::default();
+                if let Ok(menu) = FindWindowW(w!("#32768"), None) && GetWindowRect(menu, &mut r).is_ok() {
+                    let screen = GetDC(None);
+                    let dc = CreateCompatibleDC(Some(screen));
+                    let bitmap = CreateCompatibleBitmap(screen, r.right - r.left, r.bottom - r.top);
+                    SelectObject(dc, bitmap.into());
+                    let _ = windows::Win32::Storage::Xps::PrintWindow(menu, dc, windows::Win32::Storage::Xps::PRINT_WINDOW_FLAGS(2));
+                    SEEN.set(GetPixel(dc, (r.right - r.left) / 2, 5).0);
+                    save(dc, bitmap, (r.right - r.left, r.bottom - r.top), if SEEN.get() & 0xFF < 128 { "menu-dark" } else { "menu-light" });
+                    let _ = DeleteDC(dc);
+                    let _ = DeleteObject(bitmap.into());
+                    ReleaseDC(None, screen);
+                }
+                let _ = EndMenu();
+            }
+        }
+        sys::create_host().unwrap();
+        for dark in [true, false] {
+            unsafe {
+                SetTimer(None, 0, 700, Some(look));
+                assert!(!ask_pin(!dark, dark, 1., POINT::default(), sys::host()));
+            }
+            assert_eq!(SEEN.get() & 0xFF < 128, dark, "{:x}", SEEN.get());
+        }
     }
 
     /// `cargo test capture_guide -- --ignored --nocapture`. Paints it off screen with the manifests of this machine.

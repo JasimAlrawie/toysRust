@@ -376,12 +376,7 @@ fn menu(window: HWND) {
             let text = sys::wide(text);
             let _ = AppendMenuW(menu, MF_STRING, id, PCWSTR(text.as_ptr()));
         }
-        let at = sys::cursor();
-        // Required for the menu to close when clicking elsewhere.
-        let _ = SetForegroundWindow(window);
-        let id = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, at.x, at.y, None, window, None);
-        let _ = DestroyMenu(menu);
-        id.0
+        sys::show_menu(menu, sys::cursor(), window, crate::comp::dark())
     };
     match chosen {
         1 => crate::settings_ui::open_page(&root, private, Default::default(), data::KEY),
