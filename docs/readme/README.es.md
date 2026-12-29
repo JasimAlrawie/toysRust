@@ -113,10 +113,15 @@ PC: AMD Ryzen 5 7600X, 32 GB de memoria, Windows 11 Pro. Diciembre de 2026.
 | Archivos de configuración | Los mismos | Los mismos |
 | Ventanas de cristal y acrílico | **Sí, ajustables** | No |
 | Telemetría | **Ninguna** | Opcional |
+| Utilidades nuevas propias | **5** | — |
 
 ## Qué hace
 
 Cada utilidad tiene su apartado en [la guía](../utilities.md) (en inglés): atajo, opciones y diferencias con PowerToys.
+
+**Solo en ToysRust** — cinco utilidades que PowerToys no tiene: acciones en las esquinas de la pantalla, un atajo que silencia todos los micrófonos, otro que cambia de altavoces, un borde en la ventana que usas y tus atajos en letras grandes.
+
+<sub><a href="../utilities.md#hot-corners">Hot Corners</a> · <a href="../utilities.md#mute-microphone">Mute Microphone</a> · <a href="../utilities.md#audio-switch">Audio Switch</a> · <a href="../utilities.md#active-window">Active Window</a> · <a href="../utilities.md#keys-on-screen">Keys On Screen</a></sub>
 
 **Ventanas** — encájalas en zonas, deja una siempre encima, recórtalas o abre un escritorio entero de golpe.
 

@@ -113,10 +113,15 @@ PC: AMD Ryzen 5 7600X, 32 GB Speicher, Windows 11 Pro. Dezember 2026.
 | Einstellungsdateien | Dieselben | Dieselben |
 | Fenster aus Glas und Acryl | **Ja, einstellbar** | Nein |
 | Telemetrie | **Keine** | Optional |
+| Eigene neue Werkzeuge | **5** | — |
 
 ## Was es kann
 
 Jedes Werkzeug hat einen Abschnitt in [der Anleitung](../utilities.md) (auf Englisch): Kürzel, Optionen und Unterschiede zu PowerToys.
+
+**Nur in ToysRust** — fünf Werkzeuge, die PowerToys nicht hat: Aktionen in den Bildschirmecken, ein Kürzel, das alle Mikrofone stummschaltet, eines, das die Lautsprecher wechselt, ein Rahmen um das Fenster, das Sie gerade verwenden, und Ihre Tastenkürzel in großer Schrift.
+
+<sub><a href="../utilities.md#hot-corners">Hot Corners</a> · <a href="../utilities.md#mute-microphone">Mute Microphone</a> · <a href="../utilities.md#audio-switch">Audio Switch</a> · <a href="../utilities.md#active-window">Active Window</a> · <a href="../utilities.md#keys-on-screen">Keys On Screen</a></sub>
 
 **Fenster** — in Zonen einrasten, eines im Vordergrund halten, zuschneiden oder einen ganzen Arbeitsplatz auf einmal öffnen.
 

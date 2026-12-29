@@ -15,6 +15,8 @@
  "mem_2": "Auf der Festplatte sind es 6&nbsp;MB gegen 1.062. Bei der Prozessorzeit gibt es keinen echten Unterschied: Im Leerlauf liegen beide fast bei null.",
  "mem_note": "Gemessen auf einem PC, an verschiedenen Tagen und nicht mit denselben aktiven Werkzeugen. <a href='https://github.com/iagoesteevezz/toysRust/blob/main/docs/readme/README.de.md#wie-leicht'>Alle Messungen</a>.",
  "tools_h": "Alle 42 Werkzeuge",
+ "tools_p": "Fünf davon sind neu und nur in ToysRust: PowerToys hat sie nicht.",
+ "new": "Neu",
  "install_h": "Eine Datei, drei Schritte",
  "step_1": "Laden Sie <code>toysrust-…-x64.exe</code> (oder <code>-arm64.exe</code> für ARM-Prozessoren) aus der neuesten Version.",
  "step_2": "Schließen Sie PowerToys über sein Symbol im Infobereich, falls vorhanden.",

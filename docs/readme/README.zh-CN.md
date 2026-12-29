@@ -113,10 +113,15 @@ ToysRust **启用 15 个工具时占用 3.6 MB 专用内存**。在 PowerToys �
 | 设置文件 | 相同 | 相同 |
 | 玻璃和亚克力窗口 | **有，可调节** | 无 |
 | 遥测 | **无** | 可选 |
+| 独有的新工具 | **5** | — |
 
 ## 功能
 
 每个工具在[指南](../utilities.md)（英文）中都有一节：快捷键、选项以及与 PowerToys 的区别。
+
+**ToysRust 独有** —— PowerToys 没有的五个工具：屏幕四角触发操作、一键静音所有麦克风、一键切换扬声器、给正在使用的窗口加边框、用大字显示按下的快捷键。
+
+<sub><a href="../utilities.md#hot-corners">Hot Corners</a> · <a href="../utilities.md#mute-microphone">Mute Microphone</a> · <a href="../utilities.md#audio-switch">Audio Switch</a> · <a href="../utilities.md#active-window">Active Window</a> · <a href="../utilities.md#keys-on-screen">Keys On Screen</a></sub>
 
 **窗口** — 吸附到区域，置顶，裁剪，或一次打开整套工作环境。
 
