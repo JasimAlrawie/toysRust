@@ -84,6 +84,20 @@ fn zoomit_settings_go_to_the_registry_of_a_test_key() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// What Shortcut Guide lists of ToysRust: what is on, with the keys the user chose.
+#[test]
+fn the_shortcuts_of_the_utilities_that_are_on() {
+    let root = temp("own-shortcuts");
+    Store::write(&root.join("settings.json"), &json!({"enabled": {"AudioSwitch": true, "ColorPicker": false}})).unwrap();
+    fs::create_dir_all(root.join("AudioSwitch")).unwrap();
+    fs::write(root.join("AudioSwitch").join("settings.json"), r#"{"properties":{"recording_shortcut":{"value":{"win":true,"code":77}}}}"#).unwrap();
+    let all: Vec<_> = Data::new(root.clone(), true).shortcuts().into_iter().flat_map(|g| g.1).collect();
+    let audio: Vec<_> = all.iter().filter(|s| s.0 == "Audio Switch").map(|s| (s.1.as_deref(), describe(s.2))).collect();
+    assert_eq!(audio, [(Some("Next playback device"), "Ctrl + Alt + F11".into()), (Some("Next microphone"), "Win + M".into())]);
+    assert!(!all.iter().any(|s| s.0 == "Color Picker"));
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn flat_files_are_written_flat() {
     let root = temp("flat");

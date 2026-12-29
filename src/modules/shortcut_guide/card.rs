@@ -34,8 +34,6 @@ impl App {
     pub fn new(id: String, path: Option<String>, manifest: Manifest) -> Self {
         let title = match id.as_str() {
             SHELL => "Windows".into(),
-            // It lists our own shortcuts.
-            "Microsoft.PowerToys" => "ToysRust".into(),
             _ => manifest.name.clone(),
         };
         let icon = path.and_then(|p| {
@@ -68,6 +66,8 @@ pub enum Out {
     Selected,
     /// The list is on its way: `step` must be called until it arrives.
     Moving,
+    /// The user left the window in another place.
+    Moved,
 }
 
 /// What the pointer is over.
@@ -135,6 +135,8 @@ pub struct Card {
     hot: Hot,
     /// Where in the thumb it was grabbed.
     grab: Option<i32>,
+    /// Where in the window it was taken, to move it, and whether it did move.
+    carry: Option<(POINT, bool)>,
     items: Vec<Item>,
     pins: Value,
     pins_path: PathBuf,
@@ -172,11 +174,16 @@ impl Card {
             small: font(12, 400, w!("Segoe UI")),
             icons: font(16, 400, w!("Segoe Fluent Icons")),
         };
-        Ok(Self { hwnd, apps, selected: 0, query: String::new(), scroll: 0, target: 0., moved: Instant::now(), rail: 0, hot: Hot::Nothing, grab: None, items: vec![], pins, pins_path, theme, scale, gdi, key_name })
+        Ok(Self { hwnd, apps, selected: 0, query: String::new(), scroll: 0, target: 0., moved: Instant::now(), rail: 0, hot: Hot::Nothing, grab: None, carry: None, items: vec![], pins, pins_path, theme, scale, gdi, key_name })
     }
 
     pub fn uses_taskbar(&self) -> bool {
         self.apps.get(self.selected).is_some_and(|a| a.manifest.uses_taskbar())
+    }
+
+    /// Whether the shortcuts that go with the numbers over the taskbar are in sight.
+    pub fn shows_taskbar(&self) -> bool {
+        self.items.iter().any(|i| i.row == Row::TaskbarNote && i.top + i.height > self.scroll && i.top - self.scroll < self.viewport())
     }
 
     /// Moves it, and paints it again if its size changed.
@@ -622,6 +629,11 @@ impl Card {
             // Something else was clicked or started.
             WM_ACTIVATE if wp as u16 == WA_INACTIVE as u16 => return Ok(Out::Close),
             WM_CLOSE => return Ok(Out::Close),
+            WM_MOUSEMOVE if let Some((from, moved)) = &mut self.carry => {
+                let p = sys::cursor();
+                *moved = true;
+                let _ = unsafe { SetWindowPos(self.hwnd, None, p.x - from.x, p.y - from.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE) };
+            }
             WM_MOUSEMOVE => match self.grab {
                 Some(grab) => self.drag(y, grab),
                 None => self.heat(self.over(x, y)),
@@ -636,12 +648,23 @@ impl Card {
                 unsafe { SetCapture(self.hwnd) };
                 self.drag(y, grab);
             }
+            // By the title, as any window.
+            WM_LBUTTONDOWN if y < self.px(HEADER) && self.over(x, y) != Hot::Close => {
+                self.carry = Some((POINT { x, y }, false));
+                unsafe { SetCapture(self.hwnd) };
+            }
+            WM_LBUTTONUP if let Some((_, moved)) = self.carry.take() => {
+                let _ = unsafe { ReleaseCapture() };
+                if moved {
+                    return Ok(Out::Moved);
+                }
+            }
             WM_LBUTTONUP if self.grab.take().is_some() => {
                 let _ = unsafe { ReleaseCapture() };
                 self.hot = self.over(x, y);
                 self.paint();
             }
-            WM_CAPTURECHANGED => self.grab = None,
+            WM_CAPTURECHANGED => (self.grab, self.carry) = (None, None),
             WM_LBUTTONUP => match self.over(x, y) {
                 Hot::Close => return Ok(Out::Close),
                 Hot::Tab(i) => return Ok(self.select(i)),
@@ -783,8 +806,33 @@ mod tests {
         card.jump(600.);
         card.paint();
         picture(&card, "guide-es");
+        // Taken by its title it follows the pointer, and says so when it is left.
+        assert!(matches!(card.message(WM_LBUTTONDOWN, 1, at(20, 20)).unwrap(), Out::Nothing) && card.carry.is_some());
+        assert!(matches!(card.message(WM_LBUTTONUP, 0, at(20, 20)).unwrap(), Out::Nothing), "a click alone moves nothing");
+        card.message(WM_LBUTTONDOWN, 1, at(20, 20)).unwrap();
+        card.message(WM_MOUSEMOVE, 1, at(90, 50)).unwrap();
+        let (now, p) = (crate::win::rect(card.hwnd).unwrap(), sys::cursor());
+        assert!((now.left - (p.x - 20)).abs() < 40 && (now.top - (p.y - 20)).abs() < 40, "{now:?} {p:?}");
+        assert!(matches!(card.message(WM_LBUTTONUP, 0, at(20, 20)).unwrap(), Out::Moved));
+        // The numbers of the taskbar go with the end of the list.
+        card.jump(0.);
+        assert!(card.uses_taskbar() && !card.shows_taskbar());
+        card.jump(1e6);
+        assert!(card.shows_taskbar());
+        // Our own shortcuts, with everything on.
+        let root = std::env::temp_dir().join(format!("toysrust-guide-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let on: serde_json::Map<_, _> = crate::modules::ALL.iter().map(|m| (m.key.to_string(), json!(true))).collect();
+        Store::write(&root.join("settings.json"), &json!({"enabled": on})).unwrap();
+        let own = own_manifest("ToysRust", crate::settings_ui::Data::new(root.clone(), true).shortcuts());
+        std::fs::remove_dir_all(root).unwrap();
+        card.apps[3] = App::new("Microsoft.PowerToys".into(), None, own);
+        card.select(3);
+        assert!(card.items.len() > 20);
+        picture(&card, "guide-own");
         // On a small screen the applications scroll too, and Tab brings the chosen one into sight.
         card.place(Rect { left: -20000, top: 0, right: -20000 + 732, bottom: 220 });
+        card.select(2);
         card.select(3);
         assert_eq!(card.rail, card.rail_end());
     }
