@@ -1256,5 +1256,18 @@
   "Opens the result" : "結果を開く",
   "Selects the result" : "結果を選択する",
   "Background material" : "背景の素材",
-  "The same as ToysRust" : "ToysRust と同じ"
+  "The same as ToysRust" : "ToysRust と同じ",
+  "Audio Switch" : "オーディオ切り替え",
+  "Change the speakers or the microphone in use with a shortcut, without opening Windows' settings." : "Windows の設定を開かずに、ショートカットでスピーカーやマイクを切り替えます。",
+  "Next playback device" : "次の再生デバイス",
+  "Speakers, headphones, a monitor…" : "スピーカー、ヘッドホン、モニターなど",
+  "Next microphone" : "次のマイク",
+  "Change it for calls too" : "通話でも切り替える",
+  "Windows keeps the device of calls apart" : "Windows は通話用のデバイスを別に管理しています",
+  "Show the name of the new device" : "新しいデバイスの名前を表示する",
+  "Playback devices" : "再生デバイス",
+  "Microphones" : "マイク",
+  "None is connected." : "接続されていません。",
+  "There is no other device to switch to" : "切り替えられるデバイスがほかにありません",
+  "The device could not be changed" : "デバイスを切り替えられませんでした"
 }

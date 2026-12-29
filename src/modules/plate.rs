@@ -91,7 +91,7 @@ mod tests {
         use windows::Win32::{Graphics::Dwm::DwmFlush, System::Com::*};
         let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
         sys::create_host().unwrap();
-        for (name, icon, text, size) in [("keys", None, "Ctrl + Shift + P  ×2", 28.), ("mic", Some(('\u{F781}', Argb::rgb(0xFF6B70))), "Micrófono silenciado", 14.), ("mic-icon", Some(('\u{F781}', Argb::rgb(0xFF6B70))), "", 14.), ("arrow", None, "Win + ←", 28.)] {
+        for (name, icon, text, size) in [("keys", None, "Ctrl + Shift + P  ×2", 28.), ("mic", Some(('\u{F781}', Argb::rgb(0xFF6B70))), "Micrófono silenciado", 14.), ("mic-icon", Some(('\u{F781}', Argb::rgb(0xFF6B70))), "", 14.), ("audio", Some(('\u{E767}', INK)), "Headphones (USB Audio)", 14.), ("arrow", None, "Win + ←", 28.)] {
             let p = Plate::new().unwrap();
             p.show(icon, text, size, 100_000).unwrap_or_else(|e| panic!("{e}"));
             unsafe {

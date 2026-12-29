@@ -457,6 +457,14 @@ const SCENES: &[(&str, Scene)] = &[
         p.glyph('\u{E720}', 26., 118., 56., WHITE);
         p.line((102., 72.), (134., 40.), RED, 4.);
     }),
+    ("AudioSwitch", |p| {
+        p.window(12., 14., 136., 72.);
+        for (x, glyph, c) in [(46., '\u{E7F5}', BLUE), (114., '\u{E7F6}', GREEN)] {
+            p.dot(x, 52., 24., c.alpha(0.3));
+            p.glyph(glyph, 26., x, 52., p.ink);
+        }
+        p.glyph('\u{E8AB}', 16., 80., 52., p.ink.alpha(0.7));
+    }),
     ("ActiveWindow", |p| {
         p.window(12., 12., 66., 44.);
         p.window(86., 50., 62., 40.);
