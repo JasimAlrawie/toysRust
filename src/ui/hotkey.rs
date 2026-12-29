@@ -33,7 +33,8 @@ fn key_cap(vk: u8) -> Cap {
     if !name.is_empty() {
         return Cap::Text(name.into());
     }
-    if vk.is_ascii_alphanumeric() {
+    // The small letters are the codes of the number pad and the function keys.
+    if vk.is_ascii_digit() || vk.is_ascii_uppercase() {
         return Cap::Text((vk as char).into());
     }
     // The rest depends on the keyboard layout.
@@ -303,6 +304,12 @@ mod tests {
         assert_eq!((r.shown(), r.done), (want, want));
         assert_eq!(press(&mut r, &[(VK_T, false), (VK_LWIN, false), (VK_LCONTROL, false)]), [true, true, true]);
         assert_eq!(r.shown(), want);
+    }
+
+    #[test]
+    fn function_keys_are_not_letters() {
+        assert_eq!([VK_F1, VK_F5, VK_F11, VK_F12, VK_A].map(|k| key_name(k.0 as u8)), ["F1", "F5", "F11", "F12", "A"]);
+        assert_ne!(key_name(VK_NUMPAD1.0 as u8), "a");
     }
 
     #[test]

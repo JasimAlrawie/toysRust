@@ -1256,5 +1256,18 @@
   "Opens the result" : "Öffnet das Ergebnis",
   "Selects the result" : "Wählt das Ergebnis aus",
   "Background material" : "Hintergrundmaterial",
-  "The same as ToysRust" : "Wie in ToysRust"
+  "The same as ToysRust" : "Wie in ToysRust",
+  "Audio Switch" : "Audio wechseln",
+  "Change the speakers or the microphone in use with a shortcut, without opening Windows' settings." : "Wechseln Sie Lautsprecher oder Mikrofon mit einem Tastenkürzel, ohne die Windows-Einstellungen zu öffnen.",
+  "Next playback device" : "Nächstes Wiedergabegerät",
+  "Speakers, headphones, a monitor…" : "Lautsprecher, Kopfhörer, ein Monitor…",
+  "Next microphone" : "Nächstes Mikrofon",
+  "Change it for calls too" : "Auch für Anrufe wechseln",
+  "Windows keeps the device of calls apart" : "Windows verwaltet das Gerät für Anrufe getrennt",
+  "Show the name of the new device" : "Namen des neuen Geräts anzeigen",
+  "Playback devices" : "Wiedergabegeräte",
+  "Microphones" : "Mikrofone",
+  "None is connected." : "Keines ist angeschlossen.",
+  "There is no other device to switch to" : "Es gibt kein anderes Gerät zum Wechseln",
+  "The device could not be changed" : "Das Gerät konnte nicht gewechselt werden"
 }

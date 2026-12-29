@@ -3,6 +3,7 @@ use std::rc::Rc;
 
 pub mod advanced_paste;
 mod active_window;
+pub mod audio_switch;
 mod always_on_top;
 mod awake;
 pub mod awake_cli;
@@ -275,6 +276,13 @@ pub const ALL: &[Info] = &[
     },
     Info { key: "HotCorners", title: "Hot Corners", default_on: false, create: |cx| Box::new(hot_corners::HotCorners::new(cx)), signals: &[] },
     Info { key: "MicMute", title: "Mute Microphone", default_on: false, create: |cx| Box::new(mic_mute::MicMute::new(cx)), signals: &["ToysRust-MicMuteEvent-3f0b8c55-2c0e-4a53-9d0c-7a1f5e6b2d48"] },
+    Info {
+        key: audio_switch::KEY,
+        title: "Audio Switch",
+        default_on: false,
+        create: |cx| Box::new(audio_switch::AudioSwitch::new(cx)),
+        signals: &["ToysRust-AudioSwitchPlaybackEvent-6a1f0c7e-9b54-4d0a-8f37-c25e41d7b390", "ToysRust-AudioSwitchRecordingEvent-e83d52b6-17fc-4a69-b0c8-5d9a2f60e714"],
+    },
     Info { key: "ActiveWindow", title: "Active Window", default_on: false, create: |cx| Box::new(active_window::ActiveWindow::new(cx)), signals: &[] },
     Info { key: "KeysOnScreen", title: "Keys On Screen", default_on: false, create: |cx| Box::new(show_keys::ShowKeys::new(cx)), signals: &["ToysRust-KeysOnScreenEvent-b0d6f5a1-7a55-4c38-8d57-2f1c9b6e4a90"] },
     Info { key: zoomit::KEY, title: "ZoomIt", default_on: false, create: |cx| Box::new(zoomit::ZoomIt::new(cx)), signals: zoomit::SIGNALS },
