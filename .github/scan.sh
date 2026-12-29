@@ -15,6 +15,8 @@ for pair in "${pairs[@]}"; do
   done
   [ "$status" = completed ] || { echo "::error::VirusTotal did not finish"; exit 1; }
   echo "$(basename "${pair%%=*}"): $(jq -c .data.attributes.stats <<< "$report")"
+  # An engine that did not answer has not said that the file is clean.
+  jq -r '.data.attributes.results[] | select(.category == "timeout" or .category == "failure") | "  \(.engine_name): no answer"' <<< "$report"
   bad=$(jq -r '.data.attributes.results[] | select(.category == "malicious" or .category == "suspicious") | "  \(.engine_name): \(.result)"' <<< "$report")
   [ -z "$bad" ] || { echo "$bad"; flagged=1; }
 done
