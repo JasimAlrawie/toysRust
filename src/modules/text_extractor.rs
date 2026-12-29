@@ -213,9 +213,7 @@ impl Overlay {
                 add(CANCEL, tr("Cancel (Esc)", "Cancelar (Esc)"), false);
             }
             let _ = ClientToScreen(self.w, &mut at);
-            let choice = TrackPopupMenuEx(menu, (TPM_RETURNCMD | TPM_NONOTIFY).0, at.x, at.y, self.w, None).0 as usize;
-            let _ = DestroyMenu(menu);
-            choice
+            sys::show_menu(menu, at, self.w, crate::comp::dark())
         };
         match choice {
             0 => {}

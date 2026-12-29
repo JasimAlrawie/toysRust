@@ -218,11 +218,7 @@ fn tray_exit(host: HWND) -> bool {
         let Ok(menu) = CreatePopupMenu() else { return false };
         let text = sys::wide(tr("Exit", "Salir"));
         let _ = AppendMenuW(menu, MF_STRING, 1, PCWSTR(text.as_ptr()));
-        let at = sys::cursor();
-        let _ = SetForegroundWindow(host);
-        let chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, at.x, at.y, None, host, None);
-        let _ = DestroyMenu(menu);
-        chosen.0 == 1
+        sys::show_menu(menu, sys::cursor(), host, crate::comp::dark()) == 1
     }
 }
 

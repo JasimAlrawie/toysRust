@@ -167,6 +167,24 @@ pub fn cursor() -> POINT {
     let _ = unsafe { GetCursorPos(&mut p) };
     p
 }
+/// Shows a menu at a point of the screen, destroys it, and tells what was chosen (0: nothing).
+pub fn show_menu(menu: HMENU, at: POINT, owner: HWND, dark: bool) -> usize {
+    use crate::ui::gfx::import;
+    // Windows paints menus light unless the program asks for this, and uxtheme has it only by number: `SetPreferredAppMode`
+    // (2: dark, 3: light) and `FlushMenuThemes`. Without them the menu is as it always was.
+    let by_number = |n: usize| PCSTR(n as *const u8);
+    unsafe {
+        if let (Ok(mode), Ok(flush)) = (import::<unsafe extern "system" fn(i32) -> i32>(w!("uxtheme.dll"), by_number(135)), import::<unsafe extern "system" fn()>(w!("uxtheme.dll"), by_number(136))) {
+            mode(if dark { 2 } else { 3 });
+            flush();
+        }
+        // Required for the menu to close when clicking elsewhere.
+        let _ = SetForegroundWindow(owner);
+        let id = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, at.x, at.y, None, owner, None);
+        let _ = DestroyMenu(menu);
+        id.0 as usize
+    }
+}
 pub fn set_timer(id: usize, ms: u32) {
     unsafe { SetTimer(Some(host()), id, ms, None) };
 }
