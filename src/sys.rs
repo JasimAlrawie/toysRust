@@ -222,6 +222,15 @@ pub fn win_down() -> bool {
     is_down(VK_LWIN) || is_down(VK_RWIN)
 }
 
+/// Whether this is a key that was already down. One released counts again, also with the others of its shortcut still held.
+fn repeats(vk: u32, down: bool) -> bool {
+    let held = HELD.get() == vk;
+    if down || held {
+        HELD.set(if down { vk } else { 0 });
+    }
+    down && held
+}
+
 unsafe extern "system" fn keyboard_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     let pass = || unsafe { CallNextHookEx(None, code, wp, lp) };
     if code < 0 {
@@ -236,7 +245,7 @@ unsafe extern "system" fn keyboard_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LR
     if any_remap(|f| f.key(&key)) {
         return LRESULT(1);
     }
-    let repeated = down && HELD.replace(if down { vk } else { 0 }) == vk;
+    let repeated = repeats(vk, down);
     if KEY_FILTERS.with(|f| f.try_borrow_mut().is_ok_and(|mut f| f.iter_mut().fold(false, |taken, (_, f)| f(info, down) | taken))) {
         return LRESULT(1);
     }
@@ -821,4 +830,17 @@ pub fn run_as_administrator(args: &[String]) -> bool {
     let started = unsafe { windows::Win32::UI::Shell::ShellExecuteW(None, windows::core::w!("runas"), PCWSTR(exe.as_ptr()), PCWSTR(args.as_ptr()), None, SW_SHOWNORMAL) };
     // Above 32 it started.
     started.0 as usize > 32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Ctrl and Alt stay down while the last key of the shortcut is pressed again.
+    #[test]
+    fn a_shortcut_counts_again_once_its_key_is_released() {
+        let (ctrl, alt, f11) = (0xA2, 0xA4, 0x7A);
+        let keys = [(ctrl, true), (alt, true), (f11, true), (f11, true), (f11, false), (f11, true), (alt, false), (f11, true)];
+        assert_eq!(keys.map(|(vk, down)| repeats(vk, down)), [false, false, false, true, false, false, false, true]);
+    }
 }

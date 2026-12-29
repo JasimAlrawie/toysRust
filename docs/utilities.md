@@ -120,6 +120,7 @@ Turns off every microphone of the computer with one shortcut, whatever app is us
 Sends the sound to the next device with a shortcut: from the speakers to the headphones and back, without opening Windows' settings. Another one does the same with the microphones.
 
 - Shortcuts: `Ctrl+Alt+F11` for playback and `Ctrl+Alt+F7` for the microphone.
+- Keep `Ctrl+Alt` down and press the other key again to go on to the next one.
 - Options: which devices take part, whether calls change too, and the sign with the name of the new device.
 - A device plugged in later takes part from the start; untick it in Settings if you do not want it.
 
