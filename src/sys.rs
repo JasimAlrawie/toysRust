@@ -133,9 +133,6 @@ pub fn set_remap(module: usize, filter: Option<Rc<dyn KeyRemap>>) {
 fn any_remap(mut hides: impl FnMut(&dyn KeyRemap) -> bool) -> bool {
     (0..).map_while(|i| REMAPS.with_borrow(|f| f.get(i).map(|(_, f)| f.clone()))).any(|f| hides(&*f))
 }
-pub fn binds() -> Vec<Bind> {
-    BINDS.with_borrow(Clone::clone)
-}
 pub fn watch_keys(on: bool) {
     WATCH_KEYS.set(on);
 }

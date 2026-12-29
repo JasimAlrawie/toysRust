@@ -1,5 +1,5 @@
 //! The first page, as PowerToys' `DashboardPage.xaml`: quick access, shortcuts and utilities.
-use super::{assets, cards::Col, *};
+use super::{assets, cards::Col, catalog::{GROUPS, Item, MOUSE}, *};
 use crate::{lang::res, ui::widgets::Kind as Button};
 
 const HEAD: f32 = 44.;
@@ -29,15 +29,15 @@ fn card(ui: &mut Ui, x: f32, y: f32, w: f32, title: &str, f: impl FnOnce(&mut Ui
     )
 }
 
-impl Settings {
+impl Data {
     /// (label, how it is started) of each shortcut of a utility, as the dashboard names them.
     fn ways(&self, i: usize) -> Vec<(String, Way)> {
         let key = ALL[i].key;
         let keys = |field: &str| {
             let f = pages::of(key)?.fields.iter().find(|f| f.key == field)?;
-            self.data.visible(i, f).then(|| self.data.keys_of(i, f)).flatten().filter(|h| h.key != 0)
+            self.visible(i, f).then(|| self.keys_of(i, f)).flatten().filter(|h| h.key != 0)
         };
-        let props = Props(&self.data.docs[i]);
+        let props = Props(&self.docs[i]);
         let one = |label: &str, field: &str| keys(field).map(|h| (label.to_string(), Way::Keys(h)));
         let activation = res("Dashboard_Activation");
         let words = |text: &str| (activation.to_string(), Way::Words(text.to_string()));
@@ -104,10 +104,48 @@ impl Settings {
             "Measure Tool" => one(res("ScreenRuler_ShortDescription"), "ActivationShortcut").into_iter().collect(),
             "Shortcut Guide" => one(res("ShortcutGuide_ShortDescription"), "open_shortcutguide").into_iter().collect(),
             "TextExtractor" => one(res("PowerOcr_ShortDescription"), "ActivationShortcut").into_iter().collect(),
+            "AudioSwitch" => [
+                one(tr("Next playback device", "Siguiente dispositivo de salida"), "playback_shortcut"),
+                one(tr("Next microphone", "Siguiente micrófono"), "recording_shortcut"),
+            ]
+            .into_iter()
+            .flatten()
+            .collect(),
+            "ActiveWindow" | "KeysOnScreen" | "MicMute" => one(catalog::name(i), "activation_shortcut").into_iter().collect(),
             _ => Vec::new(),
         }
     }
 
+    /// The shortcuts of every enabled utility, as (name, what it does if the name does not say it, keys), by groups of the navigation.
+    pub fn shortcuts(&self) -> Vec<(&'static str, Vec<(&'static str, Option<String>, Hotkey)>)> {
+        let usual = [res("Activation_Shortcut.Header"), res("Dashboard_Activation")];
+        let mut groups = Vec::new();
+        for (title, _, items) in GROUPS {
+            let keys = items.iter().flat_map(|item| match item {
+                Item::Module(key) => vec![*key],
+                Item::Mouse => MOUSE.iter().map(|m| m.0).collect(),
+            });
+            let mut found = Vec::new();
+            for i in keys.filter_map(|key| ALL.iter().position(|m| m.key == key)).filter(|i| self.enabled(*i)) {
+                let (name, ways) = (catalog::name(i), self.ways(i));
+                if ALL[i].key == "CmdPal" {
+                    found.extend(self.shortcut(i, "").map(|h| (name, None, h)));
+                }
+                for f in pages::of(ALL[i].key).map_or(&[][..], |p| p.fields) {
+                    let Some(h) = self.keys_of(i, f).filter(|h| h.key != 0 && self.visible(i, f)) else { continue };
+                    let way = ways.iter().find(|w| matches!(w.1, Way::Keys(k) if k == h)).map_or(t(f.title), |w| &w.0);
+                    found.push((name, (way != name && !usual.contains(&way)).then(|| way.to_string()), h));
+                }
+            }
+            if !found.is_empty() {
+                groups.push((title(), found));
+            }
+        }
+        groups
+    }
+}
+
+impl Settings {
     /// Shortcuts that two enabled utilities (or two actions) share.
     fn conflicts(&self) -> Vec<(Hotkey, String)> {
         let mut found: Vec<(Hotkey, String)> = Vec::new();
@@ -232,7 +270,7 @@ impl Settings {
     }
 
     fn shortcuts(&mut self, ui: &mut Ui, x: f32, y: f32, w: f32, order: &[usize]) -> f32 {
-        let list: Vec<_> = order.iter().filter(|i| self.data.enabled(**i)).map(|i| (*i, self.ways(*i))).filter(|m| !m.1.is_empty()).collect();
+        let list: Vec<_> = order.iter().filter(|i| self.data.enabled(**i)).map(|i| (*i, self.data.ways(*i))).filter(|m| !m.1.is_empty()).collect();
         card(ui, x, y, w, res("ShortcutsOverview.Title"), |ui, top| {
             let mut y = top + 4.;
             if list.is_empty() {
