@@ -28,6 +28,7 @@ The "What's new" window shows this file. Newest first, each release headed `## v
 - **Image Resizer** never loses the original if something goes wrong while saving.
 - **Command Palette:** what is pinned from inside a page shows at home and in the dock, the dock goes behind full-screen apps, and deleting a bookmark asks first.
 - **Run as administrator** keeps the arguments of the shortcut, and new environment variables reach what ToysRust opens.
+- **Menus** are dark when Windows is, also the one of the icon by the clock.
 - **The numbers over the taskbar** show with Shortcut Guide only while its taskbar shortcuts are in view.
 - **Function keys** and those of the number pad are written with their name in every shortcut.
 - **Escape** closes Advanced Paste and the Color Picker editor, and Keyboard Manager asks before deleting.
