@@ -98,7 +98,8 @@ impl Settings {
             (res("GeneralPage_Documentation.Text").to_string(), super::catalog::docs!("toysrust-utilities").to_string()),
             (res("General_Repository.Text").to_string(), crate::update::PAGE.to_string()),
         ];
-        cards::intro(ui, c, Some(""), own(res("General.ModuleDescription").lines().next().unwrap_or_default()), &links);
+        let about = own(res("General.ModuleDescription").lines().next().unwrap_or_default());
+        cards::intro(ui, c, Some(""), &format!("{about} {}", super::catalog::news()), &links);
         self.error(ui, c);
 
         cards::group(ui, c, res("General_VersionAndUpdate.Header"));

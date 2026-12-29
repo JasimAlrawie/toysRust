@@ -120,6 +120,7 @@ Turns off every microphone of the computer with one shortcut, whatever app is us
 Sends the sound to the next device with a shortcut: from the speakers to the headphones and back, without opening Windows' settings. Another one does the same with the microphones.
 
 - Shortcuts: `Ctrl+Alt+F11` for playback and `Ctrl+Alt+F7` for the microphone.
+- Keep `Ctrl+Alt` down and press the other key again to go on to the next one.
 - Options: which devices take part, whether calls change too, and the sign with the name of the new device.
 - A device plugged in later takes part from the start; untick it in Settings if you do not want it.
 
@@ -214,7 +215,10 @@ Measures pixels on the screen.
 Shows the keyboard shortcuts of Windows and of the active application.
 
 - Shortcut: `Win+Shift+/`.
-- Options: theme, opacity, excluded apps.
+- Options: theme, side of the screen, excluded apps.
+- Drag it by its title to put it anywhere: it opens there the next time. Choosing the other side in Settings brings it back.
+- The **ToysRust** tab has the shortcuts of the utilities you have on, as you have set them.
+- The numbers over the taskbar belong to `Win+1` to `Win+0`, which open the button with that number. They show beside the guide while its taskbar shortcuts are in view, and by themselves when `Win` is held.
 - The shortcuts of Windows are in your language, and can be searched in it or in English.
 - Scroll with the wheel, a touchpad, the bar or the keys, and type to search. Rest the pointer on a program to read its whole name.
 - The shortcuts of Windows and of more than 40 programs come inside ToysRust. Others can be added in `%LOCALAPPDATA%\Microsoft\WinGet\KeyboardShortcuts`.

@@ -84,6 +84,20 @@ fn zoomit_settings_go_to_the_registry_of_a_test_key() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// What Shortcut Guide lists of ToysRust: what is on, with the keys the user chose.
+#[test]
+fn the_shortcuts_of_the_utilities_that_are_on() {
+    let root = temp("own-shortcuts");
+    Store::write(&root.join("settings.json"), &json!({"enabled": {"AudioSwitch": true, "ColorPicker": false}})).unwrap();
+    fs::create_dir_all(root.join("AudioSwitch")).unwrap();
+    fs::write(root.join("AudioSwitch").join("settings.json"), r#"{"properties":{"recording_shortcut":{"value":{"win":true,"code":77}}}}"#).unwrap();
+    let all: Vec<_> = Data::new(root.clone(), true).shortcuts().into_iter().flat_map(|g| g.1).collect();
+    let audio: Vec<_> = all.iter().filter(|s| s.0 == "Audio Switch").map(|s| (s.1.as_deref(), describe(s.2))).collect();
+    assert_eq!(audio, [(Some("Next playback device"), "Ctrl + Alt + F11".into()), (Some("Next microphone"), "Win + M".into())]);
+    assert!(!all.iter().any(|s| s.0 == "Color Picker"));
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn flat_files_are_written_flat() {
     let root = temp("flat");
@@ -540,7 +554,7 @@ pub(crate) mod capture {
             });
         }
         let data = root.clone();
-        let script = [(2600, Do::Click(120, 286)), (4200, Do::Click(120, 336)), (5800, Do::Click(120, 536))];
+        let script = [(2600, Do::Click(120, 536)), (4200, Do::Click(120, 586)), (5800, Do::Click(120, 786))];
         film("welcome", (1100., 700.), false, 7800, &script, move || Box::new(oobe::Welcome::new(Data::new(data, true), HWND::default())));
         fs::remove_dir_all(root).unwrap();
     }
@@ -608,7 +622,7 @@ pub(crate) mod capture {
             view.page = Page::Performance;
             Box::new(view)
         });
-        let welcome = [("oobe", None, (1100., 700.)), ("oobe-colorpicker", Some("ColorPicker"), (1100., 700.)), ("oobe-zones", Some("FancyZones"), (1100., 700.)), ("oobe-narrow", Some("AdvancedPaste"), (640., 620.))];
+        let welcome = [("oobe", None, (1100., 700.)), ("oobe-colorpicker", Some("ColorPicker"), (1100., 700.)), ("oobe-zones", Some("FancyZones"), (1100., 700.)), ("oobe-narrow", Some("AdvancedPaste"), (640., 620.)), ("oobe-audio", Some("AudioSwitch"), (1100., 700.))];
         for (name, page, size) in welcome {
             let data = root.clone();
             shot(name, size, false, move || {

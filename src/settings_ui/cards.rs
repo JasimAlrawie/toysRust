@@ -156,6 +156,36 @@ pub fn close(c: &mut Col) {
     }
 }
 
+const PILL: Style = Style { size: 11., ..STRONG };
+
+/// What the mark of our own utilities says to a screen reader.
+pub fn only_here() -> &'static str {
+    tr("Only in ToysRust", "Solo en ToysRust")
+}
+
+pub fn pill_width(ui: &mut Ui) -> f32 {
+    ui.measure(tr("NEW", "NUEVO"), PILL).ceil() + 12.
+}
+
+/// The mark of our own utilities, from `x`, centered at `cy`.
+pub fn pill(ui: &mut Ui, x: f32, cy: f32) {
+    let w = pill_width(ui);
+    ui.fill(rect(x, cy - 8., w, 16.), 8., ui.th.accent);
+    ui.say(tr("NEW", "NUEVO"), PILL, x + 6., cy, w - 11., ui.th.on_accent);
+}
+
+/// The title of a page, with the mark beside it if the utility is ours.
+pub fn title(ui: &mut Ui, text: &str, st: Style, x: f32, cy: f32, max_w: f32, new: bool) {
+    let room = if new { pill_width(ui) + 12. } else { 0. };
+    ui.label = (String::new(), if new { only_here().to_string() } else { String::new() });
+    ui.heading(text, st, x, cy, max_w - room);
+    ui.label = Default::default();
+    if new {
+        let w = ui.measure(text, st).min(max_w - room);
+        pill(ui, x + w + 12., cy + 2.);
+    }
+}
+
 /// Title of a group of cards.
 pub fn group(ui: &mut Ui, c: &mut Col, title: &str) {
     ui.label = Default::default();

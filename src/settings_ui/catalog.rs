@@ -77,6 +77,19 @@ pub fn entry(i: usize) -> &'static Entry {
     ENTRIES.iter().find(|e| e.key == ALL[i].key).unwrap_or(&ENTRIES[0])
 }
 
+/// The utilities of our own, which PowerToys does not have; their icons have the same names.
+pub const NEW: [&str; 5] = ["HotCorners", "MicMute", "AudioSwitch", "ActiveWindow", "KeysOnScreen"];
+
+pub fn is_new(key: &str) -> bool {
+    NEW.contains(&key)
+}
+
+/// What the Welcome window and the General page say of them.
+pub fn news() -> &'static str {
+    tr("Besides the utilities of PowerToys, it brings new ones of its own: Hot Corners, Mute Microphone, Audio Switch, Active Window and Keys On Screen.",
+        "Además de las utilidades de PowerToys, trae otras nuevas propias: Esquinas activas, Silenciar micrófono, Cambiar audio, Ventana activa y Teclas en pantalla.")
+}
+
 /// The name PowerToys shows.
 pub fn name(i: usize) -> &'static str {
     let n = (entry(i).name)();
