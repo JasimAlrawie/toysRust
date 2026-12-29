@@ -219,9 +219,10 @@ git -C PowerToys checkout bc4e1883ba70751c937d0da3dc10166436ded72b
 
 #### Releases
 
-The tag is the version (`v0.3.2`) and the file is the program with the File Explorer DLL inside, `toysrust-0.3.2-x64.exe`. Pushing the tag is all it takes: [the release workflow](.github/workflows/release.yml) builds it on GitHub, attests where it was built, sends it to VirusTotal ([virustotal.yml](.github/workflows/virustotal.yml), with the `VT_API_KEY` secret), and publishes it with the notes of its CHANGELOG entry.
+The tag is the version (`v0.3.2`) and the file is the program with the File Explorer DLL inside, `toysrust-0.3.2-x64.exe`. [The release workflow](.github/workflows/release.yml), run by hand on the commit to release, builds it on GitHub, attests where it was built and has it scanned on VirusTotal (with the `VT_API_KEY` secret). Pushing the tag on that same commit publishes the very files that were scanned, the ones no engine flagged, with the notes of their CHANGELOG entry.
 
 ```powershell
+gh workflow run release.yml --ref release/0.3.2   # and once it is done:
 git tag v0.3.2; git push origin v0.3.2
 gh attestation verify toysrust-0.3.2-x64.exe --repo iagoesteevezz/toysRust   # anyone can check a download
 ```
@@ -265,7 +266,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 - **Committers and reviewers:** [iagoesteevezz](https://github.com/iagoesteevezz)
 - **Approvers:** [iagoesteevezz](https://github.com/iagoesteevezz)
 
-Every release is built from this repository by [GitHub Actions](.github/workflows/release.yml), from a tag on the main branch, with a build provenance attestation, and scanned on VirusTotal before it is offered.
+Every release is built from this repository by [GitHub Actions](.github/workflows/release.yml), from a tagged commit of the main branch, with a build provenance attestation, and scanned on VirusTotal before it is offered.
 
 **Privacy.** ToysRust sends no telemetry and collects no personal data. It connects to other systems only to check this repository's releases for updates (Settings › General), and when you ask it to: Mouse Without Borders with the computers you connect, or a web search from PowerToys Run or Command Palette.
 
