@@ -271,10 +271,13 @@ pub fn applications(index: &str, front: &str, running: impl Fn(&str) -> Option<S
     Some(found)
 }
 
-/// The shortcuts of our own utilities, by sections: (name, what it does, keys).
-pub fn own_manifest(name: &str, sections: Vec<(&str, Vec<(&str, Option<String>, Hotkey)>)>) -> Manifest {
+/// A shortcut of a utility of ours: its name, what it does and its keys.
+pub type Own = (&'static str, Option<String>, Hotkey);
+
+/// The shortcuts of our own utilities, by sections.
+pub fn own_manifest(name: &str, sections: Vec<(&str, Vec<Own>)>) -> Manifest {
     let chord = |k: Hotkey| Chord { win: k.win, ctrl: k.ctrl, alt: k.alt, shift: k.shift, keys: vec![k.key.to_string()] };
-    let entry = |(name, description, keys): (&str, _, _)| Entry { name: name.into(), description, recommended: false, chords: vec![chord(keys)] };
+    let entry = |(name, description, keys): Own| Entry { name: name.into(), description, recommended: false, chords: vec![chord(keys)] };
     Manifest { name: name.into(), sections: sections.into_iter().map(|(name, all)| Section { name: name.into(), entries: all.into_iter().map(entry).collect() }).collect() }
 }
 
