@@ -116,8 +116,8 @@ impl Data {
         }
     }
 
-    /// The shortcuts of every enabled utility, as (name, what it does if the name does not say it, keys), by groups of the navigation.
-    pub fn shortcuts(&self) -> Vec<(&'static str, Vec<(&'static str, Option<String>, Hotkey)>)> {
+    /// The shortcuts of every enabled utility, with what each does if the name does not say it, by groups of the navigation.
+    pub fn shortcuts(&self) -> Vec<(&'static str, Vec<crate::shortcuts::Own>)> {
         let usual = [res("Activation_Shortcut.Header"), res("Dashboard_Activation")];
         let mut groups = Vec::new();
         for (title, _, items) in GROUPS {
