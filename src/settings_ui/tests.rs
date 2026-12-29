@@ -540,7 +540,7 @@ pub(crate) mod capture {
             });
         }
         let data = root.clone();
-        let script = [(2600, Do::Click(120, 286)), (4200, Do::Click(120, 336)), (5800, Do::Click(120, 536))];
+        let script = [(2600, Do::Click(120, 536)), (4200, Do::Click(120, 586)), (5800, Do::Click(120, 786))];
         film("welcome", (1100., 700.), false, 7800, &script, move || Box::new(oobe::Welcome::new(Data::new(data, true), HWND::default())));
         fs::remove_dir_all(root).unwrap();
     }

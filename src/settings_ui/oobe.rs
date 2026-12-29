@@ -8,8 +8,9 @@ use windows::Win32::Globalization::{DATE_LONGDATE, DATE_SHORTDATE, ENUM_DATE_FOR
 const MOUSE: &str = "Mouse";
 
 /// The pages after "Getting started", in the order of `OobeWindow.xaml`: (module, picture).
-/// Those of utilities we do not have are left out; ours come after them.
+/// Those of utilities we do not have are left out; our own go first.
 const PAGES: [[&str; 2]; 36] = [
+    ["HotCorners", "HotCorners"], ["MicMute", "MicMute"], ["AudioSwitch", "AudioSwitch"], ["ActiveWindow", "ActiveWindow"], ["KeysOnScreen", "KeysOnScreen"],
     ["AdvancedPaste", "AdvancedPaste"], ["AlwaysOnTop", "AlwaysOnTop"], ["Awake", "Awake"], ["ColorPicker", "ColorPicker"], ["CmdPal", "CmdPal"],
     ["CmdNotFound", "CmdNotFound"], ["CropAndLock", "CropAndLock"], ["EnvironmentVariables", "EnvironmentVariables"], ["FancyZones", "FancyZones"],
     ["File Locksmith", "FileLocksmith"], ["File Explorer", "FileExplorer"], ["GrabAndMove", "GrabAndMove"], ["Hosts", "HostsFileEditor"],
@@ -18,7 +19,6 @@ const PAGES: [[&str; 2]; 36] = [
     ["PowerRename", "PowerRename"], ["PowerToys Run", "Run"], ["QuickAccent", "QuickAccent"], ["RegistryPreview", "RegistryPreview"],
     ["Measure Tool", "ScreenRuler"], ["Shortcut Guide", "ShortcutGuide"], ["TextExtractor", "TextExtractor"], ["AltWindowCycle", "WindowHopper"],
     ["Workspaces", "Workspaces"], ["ZoomIt", "ZoomIt"],
-    ["HotCorners", "HotCorners"], ["MicMute", "MicMute"], ["AudioSwitch", "AudioSwitch"], ["ActiveWindow", "ActiveWindow"], ["KeysOnScreen", "KeysOnScreen"],
 ];
 
 enum Block {
@@ -337,8 +337,12 @@ impl Welcome {
                 let width = (ui.measure(&line, BODY) + 1.).min(w);
                 y += ui.paragraph(&line, BODY, cx - width / 2., y, width, ink2) + 8.;
             }
-            let width = (ui.measure(catalog::news(), BODY) + 1.).min(w);
-            y += ui.paragraph(catalog::news(), BODY, cx - width / 2., y, width, ink2) + 24.;
+            // Too long for a line: the names go in another.
+            for line in catalog::news().split_inclusive([':', '：']).map(str::trim) {
+                let width = (ui.measure(line, BODY) + 1.).min(w);
+                y += ui.paragraph(line, BODY, cx - width / 2., y, width, ink2);
+            }
+            y += 24.;
             let configure = own(res("Oobe_Overview_ConfigurePowerToysButton_Text.Text"));
             let docs = res("Oobe_Overview_DescriptionLinkText.Text");
             let (bw, lw) = (ui.button_width(configure, Some('\u{E713}')), ui.measure(docs, BODY));
