@@ -349,7 +349,8 @@ impl View for Settings {
         let area = rect(side, window::CAPTION + 56., w - side, h - window::CAPTION - 56.);
         let cw = (area.w - 40.).min(1000.);
         let x = area.x + (area.w - cw) / 2.;
-        ui.heading(title, Style { size: 28., ..TITLE }, x, window::CAPTION + 26., cw);
+        let new = matches!(self.page, Page::Module(i) if catalog::is_new(ALL[i].key));
+        cards::title(ui, title, Style { size: 28., ..TITLE }, x, window::CAPTION + 26., cw, new);
         // Pages keep their own state, such as which popups are open.
         ui.scroll_area(id_of(1, "page"), area, |ui, top| {
             let mut c = Col { x, y: top + 4., w: cw, inside: false };

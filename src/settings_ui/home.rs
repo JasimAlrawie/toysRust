@@ -320,14 +320,19 @@ impl Settings {
                 let r = rect(x + 4., y, w - 8., 40.);
                 let id = id_of(5, ("utility", ALL[i].key));
                 let about = panel::reminder(i, "");
-                ui.label = (String::new(), about.clone());
+                let new = catalog::is_new(ALL[i].key);
+                ui.label = (String::new(), if new { format!("{}. {about}", cards::only_here()) } else { about.clone() });
                 let st = ui.node(id, r, Role::Link, catalog::name(i), true, 0);
                 ui.tip_by(id, &about, Some(r));
                 if st.hover {
                     ui.fill(r, 4., ui.th.hover);
                 }
                 assets::icon(ui, catalog::entry(i).icon, 20., x + 22., r.cy());
-                ui.say(catalog::name(i), BODY, x + 48., r.cy(), w - 140., ui.th.ink);
+                let room = w - 140. - if new { cards::pill_width(ui) + 8. } else { 0. };
+                let nw = ui.say(catalog::name(i), BODY, x + 48., r.cy(), room, ui.th.ink);
+                if new {
+                    cards::pill(ui, x + 56. + nw, r.cy());
+                }
                 ui.icon('\u{E76C}', 12., r.right() - 14., r.cy(), ui.th.ink2);
                 ui.ring(st, r, 4.);
                 if ui.clicked(id) {

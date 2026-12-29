@@ -8,8 +8,9 @@ use windows::Win32::Globalization::{DATE_LONGDATE, DATE_SHORTDATE, ENUM_DATE_FOR
 const MOUSE: &str = "Mouse";
 
 /// The pages after "Getting started", in the order of `OobeWindow.xaml`: (module, picture).
-/// Those of utilities we do not have are left out.
-const PAGES: [[&str; 2]; 31] = [
+/// Those of utilities we do not have are left out; our own go first.
+const PAGES: [[&str; 2]; 36] = [
+    ["HotCorners", "HotCorners"], ["MicMute", "MicMute"], ["AudioSwitch", "AudioSwitch"], ["ActiveWindow", "ActiveWindow"], ["KeysOnScreen", "KeysOnScreen"],
     ["AdvancedPaste", "AdvancedPaste"], ["AlwaysOnTop", "AlwaysOnTop"], ["Awake", "Awake"], ["ColorPicker", "ColorPicker"], ["CmdPal", "CmdPal"],
     ["CmdNotFound", "CmdNotFound"], ["CropAndLock", "CropAndLock"], ["EnvironmentVariables", "EnvironmentVariables"], ["FancyZones", "FancyZones"],
     ["File Locksmith", "FileLocksmith"], ["File Explorer", "FileExplorer"], ["GrabAndMove", "GrabAndMove"], ["Hosts", "HostsFileEditor"],
@@ -124,6 +125,48 @@ fn guide(key: &str) -> Guide {
             tips(), Text(res("Oobe_AltWindowCycle_TipsAndTricks.Text"))]),
         "Workspaces" => g(res("Oobe_Workspaces.Title"), res("Oobe_Workspaces.Description"), vec![how(), Text(res("Oobe_Workspaces_HowToUse.Text")),
             Keys("hotkey", res("Oobe_Workspaces_HowToUse_Shortcut.Text")), tips(), Text(res("Oobe_Workspaces_TipsAndTricks.Text"))]),
+        "HotCorners" => g(tr("Hot Corners", "Esquinas activas"),
+            tr("Flick the pointer into a corner of the screen and Task View, the desktop, the lock screen and more are right there. No keys to remember.",
+                "Lleva el puntero a una esquina de la pantalla y tendrás a mano la Vista de tareas, el escritorio, la pantalla de bloqueo y más. Sin teclas que recordar."),
+            vec![how(),
+                Text(tr("Choose in its settings what each corner does, then rest the pointer in that corner.",
+                    "Elige en su configuración qué hace cada esquina y deja el puntero quieto en ella.")),
+                tips(),
+                Text(tr("With several screens, only the corners where the desktop ends count, so moving from one screen to another triggers nothing.",
+                    "Con varias pantallas solo cuentan las esquinas donde termina el escritorio, así que pasar de una pantalla a otra no activa nada."))]),
+        "MicMute" => g(tr("Mute Microphone", "Silenciar micrófono"),
+            tr("One shortcut turns off every microphone of the computer, whatever app is using it. Handy when somebody walks in during a call.",
+                "Un atajo apaga todos los micrófonos del equipo, los use la aplicación que los use. Muy útil cuando alguien entra en mitad de una llamada."),
+            vec![how(),
+                Keys("activation_shortcut", tr("to turn off every microphone, or turn them on again.", "para apagar todos los micrófonos o volver a encenderlos.")),
+                tips(),
+                Text(tr("A microphone connected while they are off is muted too. In its settings you choose when the sign on the screen shows, and where.",
+                    "Un micrófono que conectes mientras están apagados también queda silenciado. En su configuración eliges cuándo se muestra el indicador en pantalla y dónde."))]),
+        "AudioSwitch" => g(tr("Audio Switch", "Cambiar audio"),
+            tr("From the speakers to the headphones and back with a shortcut, without opening Windows' settings. Microphones too.",
+                "De los altavoces a los auriculares y vuelta con un atajo, sin abrir la configuración de Windows. Y también con los micrófonos."),
+            vec![how(),
+                Keys("playback_shortcut", tr("to send the sound to the next device.", "para llevar el sonido al siguiente dispositivo.")),
+                Keys("recording_shortcut", tr("to change to the next microphone.", "para cambiar al siguiente micrófono.")),
+                tips(),
+                Text(tr("Hold **Ctrl+Alt** and press the key again to go through the devices. In its settings you choose which ones take part.",
+                    "Mantén **Ctrl+Alt** y vuelve a pulsar la tecla para ir pasando por los dispositivos. En su configuración eliges cuáles participan."))]),
+        "ActiveWindow" => g(tr("Active Window", "Ventana activa"),
+            tr("A border around the window you are using, so you never lose sight of it. It can darken everything else, too.",
+                "Un borde alrededor de la ventana que estás usando, para no perderla de vista. También puede oscurecer todo lo demás."),
+            vec![how(),
+                Keys("activation_shortcut", tr("to turn it off, or on again.", "para desactivarla o volver a activarla.")),
+                tips(),
+                Text(tr("In its settings you choose the thickness and color of the border, how dark the rest of the screen gets and which apps are left out.",
+                    "En su configuración eliges el grosor y el color del borde, cuánto se oscurece el resto de la pantalla y qué aplicaciones se excluyen."))]),
+        "KeysOnScreen" => g(tr("Keys On Screen", "Teclas en pantalla"),
+            tr("Shows the shortcuts you press in large letters, so everybody can follow a presentation, a class or a recording.",
+                "Muestra en letras grandes los atajos que pulsas, para que todos puedan seguir una presentación, una clase o una grabación."),
+            vec![how(),
+                Keys("activation_shortcut", tr("to start showing your shortcuts, or stop.", "para empezar a mostrar tus atajos o dejar de hacerlo.")),
+                tips(),
+                Text(tr("What you type is not shown, only shortcuts and keys such as Enter or F5. There is an option to show the letters too: then passwords are seen as well.",
+                    "Lo que escribes no se muestra, solo atajos y teclas como Entrar o F5. Hay una opción para mostrar también las letras: entonces se ven las contraseñas."))]),
         _ => g(res("Oobe_ZoomIt.Title"), res("Oobe_ZoomIt.Description"), vec![how(), Text(res("Oobe_ZoomIt_HowToUse.Text"))]),
     }
 }
@@ -294,7 +337,12 @@ impl Welcome {
                 let width = (ui.measure(&line, BODY) + 1.).min(w);
                 y += ui.paragraph(&line, BODY, cx - width / 2., y, width, ink2) + 8.;
             }
-            y += 16.;
+            // Too long for a line: the names go in another.
+            for line in catalog::news().split_inclusive([':', '：']).map(str::trim) {
+                let width = (ui.measure(line, BODY) + 1.).min(w);
+                y += ui.paragraph(line, BODY, cx - width / 2., y, width, ink2);
+            }
+            y += 24.;
             let configure = own(res("Oobe_Overview_ConfigurePowerToysButton_Text.Text"));
             let docs = res("Oobe_Overview_DescriptionLinkText.Text");
             let (bw, lw) = (ui.button_width(configure, Some('\u{E713}')), ui.measure(docs, BODY));
@@ -319,8 +367,7 @@ impl Welcome {
         let mine = |s: &'static str| if key == "PowerToys Run" { s } else { own(s) };
         ui.scroll_area(id_of(8, "page"), rect(area.x, area.y + hero, area.w, area.h - hero), |ui, top| {
             let (x, w, ink, ink2) = (area.x + 32., area.w - 64., ui.th.ink, ui.th.ink2);
-            ui.label = Default::default();
-            ui.heading(mine(guide.title), Style { size: 28., ..TITLE }, x, top + 40., w);
+            cards::title(ui, mine(guide.title), Style { size: 28., ..TITLE }, x, top + 40., w, catalog::is_new(key));
             let mut y = top + 68.;
             y += ui.markdown(mine(guide.about), BODY, x, y, w, ink2) + 20.;
             for block in &guide.blocks {
@@ -568,6 +615,9 @@ mod tests {
             assert!(!g.title.is_empty() && !g.about.is_empty(), "{key}");
             assert!(g.blocks.iter().all(|b| !matches!(b, Block::Head("") | Block::Text("") | Block::Keys(_, ""))), "{key}");
             assert!(art::has(picture), "{key}");
+        }
+        for key in catalog::NEW {
+            assert!(module(key).is_some() && PAGES.iter().any(|p| p[0] == key), "{key}");
         }
     }
 

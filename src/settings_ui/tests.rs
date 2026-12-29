@@ -554,7 +554,7 @@ pub(crate) mod capture {
             });
         }
         let data = root.clone();
-        let script = [(2600, Do::Click(120, 286)), (4200, Do::Click(120, 336)), (5800, Do::Click(120, 536))];
+        let script = [(2600, Do::Click(120, 536)), (4200, Do::Click(120, 586)), (5800, Do::Click(120, 786))];
         film("welcome", (1100., 700.), false, 7800, &script, move || Box::new(oobe::Welcome::new(Data::new(data, true), HWND::default())));
         fs::remove_dir_all(root).unwrap();
     }
@@ -622,7 +622,7 @@ pub(crate) mod capture {
             view.page = Page::Performance;
             Box::new(view)
         });
-        let welcome = [("oobe", None, (1100., 700.)), ("oobe-colorpicker", Some("ColorPicker"), (1100., 700.)), ("oobe-zones", Some("FancyZones"), (1100., 700.)), ("oobe-narrow", Some("AdvancedPaste"), (640., 620.))];
+        let welcome = [("oobe", None, (1100., 700.)), ("oobe-colorpicker", Some("ColorPicker"), (1100., 700.)), ("oobe-zones", Some("FancyZones"), (1100., 700.)), ("oobe-narrow", Some("AdvancedPaste"), (640., 620.)), ("oobe-audio", Some("AudioSwitch"), (1100., 700.))];
         for (name, page, size) in welcome {
             let data = root.clone();
             shot(name, size, false, move || {
