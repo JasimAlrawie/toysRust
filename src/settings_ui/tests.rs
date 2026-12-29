@@ -608,7 +608,7 @@ pub(crate) mod capture {
             view.page = Page::Performance;
             Box::new(view)
         });
-        let welcome = [("oobe", None, (1100., 700.)), ("oobe-colorpicker", Some("ColorPicker"), (1100., 700.)), ("oobe-zones", Some("FancyZones"), (1100., 700.)), ("oobe-narrow", Some("AdvancedPaste"), (640., 620.))];
+        let welcome = [("oobe", None, (1100., 700.)), ("oobe-colorpicker", Some("ColorPicker"), (1100., 700.)), ("oobe-zones", Some("FancyZones"), (1100., 700.)), ("oobe-narrow", Some("AdvancedPaste"), (640., 620.)), ("oobe-audio", Some("AudioSwitch"), (1100., 700.))];
         for (name, page, size) in welcome {
             let data = root.clone();
             shot(name, size, false, move || {
